@@ -1,0 +1,19 @@
+# Secrets and local data
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pdf
+*.epub
+*.sqlite*
+*.db
+/data/
+/cache/
+/target/
+.dart_tool/
+build/
+.flutter-plugins*
+.idea/
+.vscode/
+.DS_Store

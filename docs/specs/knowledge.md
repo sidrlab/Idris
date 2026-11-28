@@ -1,0 +1,4 @@
+# Граф исламского знания
+Узлы: Scholar, Work, Edition, Passage, Concept, School, Position, HadithReference, Manuscript. Связи: authored, commentary_on, gloss_on, cites, defines, discusses, attributed_to, supports, disputes, variant_of. Каждая связь имеет evidence ID, происхождение, статус proposed/verified/rejected, confidence и reviewer.
+Не превращать совпадение имен в тождество авторов, не выводить авторитетность мнения из числа упоминаний. Граф поддерживает навигацию матн → шарх → хашия, сравнение взглядов и переход к месту цитирования. Семантическая близость не означает доказательство связи. Начать с PostgreSQL relations; отдельный графовый движок только по результатам измерений.
+Тахкик: сравнение изданий по сегментам, сохранение вариантов, экспертное подтверждение. Не исправлять исходный текст автоматически.

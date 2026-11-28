@@ -1,2 +1,17 @@
-# Idris
-Intelligent Islamic Digital Library and Research Enviroment
+# Idris — إدريس
+
+Intelligent Islamic Digital Library and Research Environment.
+
+Idris — кроссплатформенная среда поиска, чтения, перевода, комментирования и исследования исламского письменного наследия. В центре интерфейса — оригинальная книга, а не сгенерированный ответ.
+
+**Статус:** проектирование; реализация и лицензия пока не утверждены.
+
+## Начать
+- [VISION.md](VISION.md) — назначение и принципы.
+- [ARCHITECTURE.md](ARCHITECTURE.md) — архитектура и границы модулей.
+- [ROADMAP.md](ROADMAP.md) — этапы и критерии готовности.
+- [AGENTS.md](AGENTS.md) — правила работы разработчиков и агентов.
+- [docs/](docs/README.md) — спецификации.
+- [research/](research/README.md) — исследовательская программа.
+
+Целевые платформы: Android, iOS, Linux, Windows, macOS. Предпочтительный стек: Rust + Flutter; выбор конкретных библиотек подлежит проверке. Корпус книг не входит в репозиторий.

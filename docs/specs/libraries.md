@@ -1,0 +1,7 @@
+# Библиотечный шлюз
+Порты: capabilities(), search(query, filters, cursor), get_work(id), get_edition(id), get_passage(locator), get_page(locator), get_download(id). Все возвращают типизированные DTO с provider, version, rights, citation и явными ошибками Unsupported, Forbidden, RateLimited, NotFound, Unavailable, Ambiguous. Cursor непрозрачен, повторы ограничены, timeout/circuit breaker. Политика доступа различает просмотр, цитирование, индексирование, хранение, скачивание и перераспространение.
+
+## Кандидаты, не подтвержденные интеграции
+Shamela (shamela.ws), Turath (app.turath.io), Waqfeya (waqfeya.com), KetabOnline (ketabonline.com), OpenITI (openiti.org), Dorar (dorar.net), Internet Archive (archive.org), Qaf (qaf.ai), Al-Furqan. Проверить официальную документацию, API-ключи, права на конкретные издания, территорию, коммерческое использование, лимиты и стабильность локаторов. Не считать публичный сайт разрешением на массовое копирование. API и объемы источников еще не проверены на практике.
+
+Статусы: candidate → terms_verified → contract_tested → enabled. Сначала один источник + легальный локальный fixture. Альтернативные источники только через адаптер, без жестких ссылок на провайдера в core. Сбой одного источника не скрывает результаты других.

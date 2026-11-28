@@ -1,0 +1,12 @@
+# Документация
+- [Модель данных](specs/domain.md)
+- [Источники и адаптеры](specs/libraries.md)
+- [Поиск и происхождение](specs/retrieval.md)
+- [Интерфейс и reader](specs/reader.md)
+- [Перевод](specs/translation.md)
+- [Хаваши](specs/annotations.md)
+- [Граф знаний](specs/knowledge.md)
+- [API](specs/api.md)
+- [Безопасность](specs/security.md)
+- [Верификация и тестирование](specs/quality.md)
+- [ADR](adr/0001-architecture.md)
