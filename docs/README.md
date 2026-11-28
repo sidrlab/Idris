@@ -10,3 +10,5 @@
 - [Безопасность](specs/security.md)
 - [Верификация и тестирование](specs/quality.md)
 - [ADR](adr/0001-architecture.md)
+- [Доказательный научный агент (R6)](specs/evidence-agent.md)
+- [ADR-0002: независимый шлюз выпуска](adr/0002-evidence-gate.md)
