@@ -103,13 +103,15 @@ Distant supervision опирается на параллельный текст.
 
 ## Черновая библиография
 
+Статусы проверки записей сведены на этапе III в [BIBLIOGRAPHY](BIBLIOGRAPHY.md).
+
 - **TA1.** King Saud University, [Makhtota](https://makhtota.ksu.edu.sa/). OpenITI, [документация по идентификаторам и страницам](https://openiti.org/documentation/).
 - **TA2.** TEI Consortium, [TEI P5: Representation of Primary Sources](https://www.tei-c.org/release/doc/tei-p5-doc/en/html/PH.html).
 - **TA3.** Library of Congress, [ALTO](https://www.loc.gov/standards/alto/).
-- **TA4.** OCR-D, [PAGE XML conventions](https://ocr-d.de/en/gt-guidelines/pagexml/pagecontent.html).
+- **TA4.** PRImA Research Lab, [PAGE XML schema and documentation](https://github.com/PRImA-Research-Lab/PAGE-XML); OCR-D, [Ground Truth guidelines](https://ocr-d.de/en/gt-guidelines/trans/). Исправлено на этапе III: прежняя страница OCR-D о PAGE XML 2026-11-30 возвращала 404.
 - **TA5.** IIIF Consortium, [Presentation API 3.0](https://iiif.io/api/presentation/3.0/) и [Image API 3.0](https://iiif.io/api/image/3.0/).
-- **TA6.** Mansoor Alghamdi, William Teahan, [Experimental evaluation of Arabic OCR systems](https://www.emerald.com/prr/article/1/3/229/330019/Experimental-evaluation-of-Arabic-OCR-systems), PSU Research Review.
-- **TA7.** Benjamin Kiessling, Gennady Kurin, Matthew Thomas Miller, Kader Smail, [Advances and Limitations in Open Source Arabic-Script OCR: A Case Study](https://doi.org/10.16995/dscn.8094), Digital Studies / Le champ numérique. [Kraken documentation](https://kraken.re/main/).
+- **TA6.** Mansoor Alghamdi, William Teahan (2017), [Experimental evaluation of Arabic OCR systems](https://doi.org/10.1108/PRR-05-2017-0026), PSU Research Review 1(3):229. DOI установлен на этапе III.
+- **TA7.** Benjamin Kiessling, Gennady Kurin, Matthew Thomas Miller, Kader Smail (2021), [Advances and Limitations in Open Source Arabic-Script OCR: A Case Study](https://doi.org/10.16995/dscn.8094), Digital Studies / Le champ numérique 11(1). Год и том — по Crossref, этап III. [Kraken documentation](https://kraken.re/main/).
 - **TA8.** David A. Smith, Jacob Murel, Jonathan Parkes Allen, Matthew Thomas Miller (2023), [Automatic Collation for Diversifying Corpora: Commonly Copied Texts as Distant Supervision for Handwritten Text Recognition](https://khoury.northeastern.edu/home/dasmith/smith-chr-2023.pdf), Computational Humanities Research.
 - **TA9.** Jonathan Parkes Allen et al. (2026), [OpenITI MAKHZAN: An Open Annotated Dataset of Arabic, Persian, Ottoman Turkish, and Urdu Print and Manuscript Data](https://doi.org/10.5334/johd.465), Journal of Open Humanities Data, разделы Coverage и Reuse potential. [Депозит данных MAKHZAN](https://doi.org/10.5281/zenodo.19861912).
 - **TA10.** KITAB, [Optical Character Recognition](https://kitab-project.org/corpus/ocr), [Text reuse](https://kitab-project.org/methods/text-reuse) и [Download our data](https://kitab-project.org/data/download).

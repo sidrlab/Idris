@@ -4,6 +4,8 @@
 
 Документ определяет, какие свойства агента Idris и его доказательного ядра можно доказать в Rocq, какие проверяются только тестами, экспериментом или экспертизой, а какие не поддаются проверке в принципе. Сначала разделяются пять видов «точности»: относительно цифрового текста, относительно факсимиле, истинность метаданных, смысловая корректность и действительность прав (F1-03). Затем критически разобрана [предварительная формальная модель R6](../evidence-agent/FORMAL_MODEL.md). Выявлены 15 изъянов: от смешения проверки и рендеринга цитаты до неполного перечня доверенной базы. Предложены явные предпосылки A1–A12, переформулированные теоремы T1′–T8 без глобальной аксиомы `Supports`, эскиз спецификации на Gallina и план связи модели с Rust-реализацией. Эскиз не компилировался: Rocq в среде исследования не установлен. Ни одно свойство не доказано механически.
 
+**Изменения этапа III.** Исправлены формулировки §4.3 о теореме Райса (F2-02). Эскиз §5 переработан в версию v0.2: допустимые скалярные значения Unicode, уникальность ID, привязка цитаты к ревизии, снимку и политике, типизированный отчёт рецензента, закрытые конструкторы без «одобренного свободного текста», замыкание по обязательным квалификаторам (F2-03, F2-06). Модель статусов §5.1 заменена произведением независимых проверок (F2-04). Сведения §7 о Rocq, Aeneas и rocq-of-rust перепроверены 2026-11-30 (F2-09). Статусы источников сведены в [BIBLIOGRAPHY](BIBLIOGRAPHY.md).
+
 ## Методология и границы
 
 Поиск 2026-11-29 по запросам `Rocq Prover 9.0 release Coq renamed`, `Aeneas Rust verification by functional translation`, `rocq-of-rust coq-of-rust`, `Verified Extraction from Coq to OCaml`, `CeTA certified termination analysis`, `Certifying algorithms McConnell Mehlhorn`. Проверены страница выпуска Rocq 9.0 и метаданные публикаций. Остальные источники по формальным методам — классические работы, приведённые по памяти исследователя с пометкой [Н] (F1-06). Анализ модели R6 выполнен по тексту репозитория: [FORMAL_MODEL](../evidence-agent/FORMAL_MODEL.md), [спецификация R6](../../docs/specs/evidence-agent.md), [ARCHITECTURE](../../ARCHITECTURE.md), [домен](../../docs/specs/domain.md).
@@ -77,7 +79,7 @@
 | T5 Разделение типов | Статус `verified_structural` получают только цитаты. Перевод и толкование его не получают | Безопасность | T5, I11 |
 | T6′ Корректность проверки сертификата | Принятый сертификат — вывод в фиксированной системе правил из указанных посылок | Безопасность. Проверка доказательства | T6 |
 | T7 Невмешательство генератора | Байты цитат и структурные статусы не зависят от текста генератора, только от выбора диапазонов | Гиперсвойство (2-безопасность) | I1, I13, новое |
-| T8 Монотонность статуса | Статус меняется только при новом подписанном отчёте или свидетельстве. Повышение без них невозможно | Безопасность | I11, I12 |
+| T8 Монотонность сведений внутри снимка | В фиксированном K компоненты состояния меняются только добавлением подписанного отчёта или свидетельства; отзыв и смена ревизии создают новый снимок (§5.1) | Безопасность | I11, I12 |
 | Сохранение рамки | Выпуск содержания вложенной рамки требует пути голосов | Типовое свойство | [KNOWLEDGE_REPRESENTATION](KNOWLEDGE_REPRESENTATION.md#43-рамка-высказывания-голос-модальность-условия-контекст) |
 | Замыкание квалификаций | При заданном графе D ни один выпущенный атом не усиливается удалением | Безопасность относительно D | P5 |
 | Идемпотентность выпуска | Повтор с тем же ключом и тем же K даёт то же решение | Безопасность | I8 |
@@ -94,9 +96,11 @@
 | Отображение в UI (A10) | Flutter вне модели | Тесты интерфейса, экранный диктор, RTL, клиентский проверяющий |
 | Точность β, γ | Эмпирические свойства данных | Выборочная сверка с доверительными интервалами |
 
-### 4.3 Принципиально не поддающиеся формальной верификации
+### 4.3 Свойства без формальной спецификации в текущей постановке
 
-[Авторская гипотеза] Ниже перечислены такие свойства. Для части пунктов формальное обоснование дано в P2, P4 и P8 [EVIDENCE_GROUNDED_AI](EVIDENCE_GROUNDED_AI.md):
+> Исправлено на этапе III (замечание F2-02). Прежнее название «принципиально не поддающиеся формальной верификации» и ссылка на теорему Райса как на основание были некорректны. Ниже — утверждение о состоянии формализации, а не теорема о невозможности.
+
+[Авторская гипотеза] Для перечисленных свойств в Idris нет формальной спецификации, относительно которой можно было бы доказывать. Часть из них допускает формализацию в ограниченной семантике: вывод в контролируемом языке, фиксированная экспертная система правил наследования, буквальное отсутствие строки. Тогда гарантия возможна относительно этой семантики, но её перенос на естественный язык требует отдельного обоснования и пока не установлен. Связанные пределы описаны в P2, P4 и P8 [EVIDENCE_GROUNDED_AI](EVIDENCE_GROUNDED_AI.md#6-принципиальные-теоретические-границы):
 
 - смысловая поддержка утверждения свидетельствами (δ);
 - верность разметки голоса и модальности;
@@ -108,130 +112,311 @@
 - полезность и покрытие;
 - «честность» генератора.
 
-[Математически доказуемое свойство] Свойства, зависящие от поведения генератора как произвольной программы, неразрешимы по теореме Райса [FV12]. Поэтому архитектура должна опираться на свойства шлюза, которые не зависят от генератора, а не на свойства генератора.
+[Существующий научный результат] Теорема Райса: для любого нетривиального экстенсионального свойства частично вычислимых функций множество индексов программ (в допустимой нумерации), вычисляющих функции с этим свойством, неразрешимо [FV12, FV16]. Теорема не запрещает доказывать свойства конкретной программы и не относится к свойствам на конечной области.
+
+[Авторская гипотеза] Для Idris из неё следует только инженерный довод. Общего алгоритма, проверяющего семантические свойства произвольного и меняющегося генератора, ожидать нельзя. Поэтому гарантии формулируются о малом фиксированном шлюзе, а не о генераторе. Этот довод не доказывает неразрешимость отношения `Supports` в Idris: оно просто не определено формально.
 
 ## 5. Эскиз спецификации на Gallina
 
-Эскиз показывает форму теорем, а не готовую разработку. **Код не компилировался.** Rocq в среде исследования отсутствует, и имена модулей стандартной библиотеки (`Stdlib` в Rocq 9.x, `Coq` в 8.x) могут потребовать правки. Доказательство приведено только для T1′ и отказа по умолчанию. Остальные утверждения даны как формулировки.
+> Переработано на этапе III (замечание F2-03). Эскиз этапа II доказывал принадлежность и равенство среза, но в заключении не фиксировал допустимость диапазона, уникальность ID, ревизию и политику. В нём также был непрозрачный параметр `review_ok` и конструктор `IEndorsed`, который позволял выпустить свободный текст генератора со статусом «рецензировано» и принять `FormalInf` через рецензию без сертификата. Это была неполнота эскиза, а не контрпример к заявленной будущей модели. Ниже — версия v0.2.
+
+**Статус кода.** Эскиз **не компилировался**. Rocq в среде исследования отсутствует, а установка инструментов в изолированное окружение в этой сессии была отклонена политикой среды. Поэтому все теоремы закрыты `Admitted`. Неформальные схемы доказательств даны в комментариях. Это формулировки для механизации на этапе A2, а не доказанные результаты. Имена модулей стандартной библиотеки указаны для Rocq 9.x (`Stdlib`).
+
+**Что моделируется.** Корректность среза (slice correctness) относительно доверенного снимка K. Сквозная целостность выпуска (end-to-end release integrity) требует ещё четырёх условий вне модели: соответствия K подписанному манифесту импорта (A1, A4, A13), записи события выпуска в журнал, корректной проекции в интерфейс (A10) и свежести политики (A8).
 
 ```coq
-(* ЭСКИЗ. НЕ КОМПИЛИРОВАЛСЯ. *)
+(* ЭСКИЗ v0.2 (этап III). НЕ КОМПИЛИРОВАЛСЯ. Все теоремы — Admitted. *)
 From Stdlib Require Import List Arith Bool.
 Import ListNotations.
 
-(* Текст ревизии: последовательность кодовых точек Unicode. *)
+(* ---------- 1. Текст: последовательность скалярных значений Unicode ---------- *)
+(* Скалярное значение: n < 0x110000 и n вне диапазона суррогатов D800–DFFF.     *)
+(* Реализация на Rust хранит UTF-8 (&str); связь — отношение уточнения          *)
+(* utf8_decode bytes = Some t, которое входит в предпосылку A5.                  *)
+Definition scalar (n : nat) : bool :=
+  (n <? 1114112) && negb ((55296 <=? n) && (n <=? 57343)).
 Definition Text := list nat.
+Definition valid_text (t : Text) : bool := forallb scalar t.
+
+(* ---------- 2. Снимок как содержание доверенного манифеста ---------- *)
+Definition EvId := nat.      Definition RevId := nat.     Definition SnapId := nat.
+Definition PolicyRev := nat. Definition ClaimId := nat.   Definition ReviewerId := nat.
 
 Record Entry := {
-  e_id    : nat;   (* evidence ID внутри снимка *)
-  e_rev   : nat;   (* ревизия текстового выражения *)
-  e_text  : Text;  (* текст ревизии фрагмента *)
-  e_quote : bool   (* политика: цитирование разрешено *)
+  e_id    : EvId;        (* evidence ID внутри снимка *)
+  e_rev   : RevId;       (* ревизия текстового выражения (TextExpression) *)
+  e_text  : Text;
+  e_quote : bool         (* политика ревизии s_policy: цитирование разрешено *)
 }.
 
-Record Snapshot := { s_id : nat; s_entries : list Entry }.
-Record Span := { sp_ev : nat; sp_off : nat; sp_len : nat }.
+Record Snapshot := {
+  s_id      : SnapId;
+  s_policy  : PolicyRev;
+  s_entries : list Entry
+}.
+
+(* Корректность снимка: ID уникальны, тексты допустимы. *)
+Definition wf_snapshot (K : Snapshot) : Prop :=
+  NoDup (map e_id (s_entries K)) /\
+  Forall (fun e => valid_text (e_text e) = true) (s_entries K).
+
+(* ---------- 3. Диапазоны и рендеринг цитаты ---------- *)
+Record Span := { sp_ev : EvId; sp_off : nat; sp_len : nat }.
 
 Definition slice (t : Text) (off len : nat) : Text := firstn len (skipn off t).
 
-Definition lookup (K : Snapshot) (i : nat) : option Entry :=
+Definition lookup (K : Snapshot) (i : EvId) : option Entry :=
   find (fun e => Nat.eqb (e_id e) i) (s_entries K).
 
-(* Байты цитаты берутся только из K. *)
-Definition render_quote (K : Snapshot) (s : Span) : option Text :=
+(* Диапазон допустим: непуст и не выходит за границу текста. *)
+Definition span_ok (e : Entry) (s : Span) : bool :=
+  (0 <? sp_len s) && (sp_off s + sp_len s <=? length (e_text e)).
+
+(* Цитата несёт свою привязку: диапазон, ревизию, снимок, политику. *)
+Record QuoteOut := {
+  q_text : Text; q_span : Span; q_rev : RevId; q_snap : SnapId; q_policy : PolicyRev
+}.
+
+Definition render_quote (K : Snapshot) (s : Span) : option QuoteOut :=
   match lookup K (sp_ev s) with
   | Some e =>
-      if e_quote e && (sp_off s + sp_len s <=? length (e_text e))
-      then Some (slice (e_text e) (sp_off s) (sp_len s))
+      if e_quote e && span_ok e s
+      then Some {| q_text := slice (e_text e) (sp_off s) (sp_len s);
+                   q_span := s; q_rev := e_rev e;
+                   q_snap := s_id K; q_policy := s_policy K |}
       else None
   | None => None
   end.
 
-(* T1': целостность цитаты относительно K. *)
+(* T1′ (усиленная): корректность среза относительно K. *)
 Theorem quote_integrity :
-  forall K s q, render_quote K s = Some q ->
+  forall K s q, wf_snapshot K -> render_quote K s = Some q ->
   exists e, In e (s_entries K) /\ e_id e = sp_ev s /\
-            e_quote e = true /\ q = slice (e_text e) (sp_off s) (sp_len s).
-Proof.
-  intros K s q H. unfold render_quote in H.
-  destruct (lookup K (sp_ev s)) as [e|] eqn:L; [|discriminate].
-  destruct (e_quote e && (sp_off s + sp_len s <=? length (e_text e))) eqn:C;
-    [|discriminate].
-  apply andb_true_iff in C as [Cq _].
-  injection H as <-.
-  unfold lookup in L. apply find_some in L as [Hin Heq].
-  apply Nat.eqb_eq in Heq.
-  exists e; repeat split; auto.
-Qed.
+    (forall e', In e' (s_entries K) -> e_id e' = sp_ev s -> e' = e) /\
+    e_quote e = true /\ 0 < sp_len s /\
+    sp_off s + sp_len s <= length (e_text e) /\
+    q_text q = slice (e_text e) (sp_off s) (sp_len s) /\
+    length (q_text q) = sp_len s /\ valid_text (q_text q) = true /\
+    q_span q = s /\ q_rev q = e_rev e /\ q_snap q = s_id K /\ q_policy q = s_policy K.
+Admitted.
+(* Схема: разбор lookup; find_some даёт In и равенство ID; из NoDup (map e_id)
+   следует единственность записи с данным ID; span_ok даёт границы; длина
+   firstn len (skipn off t) равна len при off + len <= length t; forallb
+   сохраняется на skipn и firstn. *)
 
 (* T4: отказ при отсутствии свидетельства. *)
 Theorem fail_closed_missing :
   forall K s, lookup K (sp_ev s) = None -> render_quote K s = None.
-Proof. intros K s H. unfold render_quote. rewrite H. reflexivity. Qed.
+Admitted.  (* Схема: развернуть render_quote, переписать по гипотезе. *)
 
-Inductive Kind   := Quote | Attribution | Fact | Translation | FormalInf | Interp.
-Inductive Status := Verified | Reviewed | Uncertain | Unsupported | Conflicting | Unknown.
+(* ---------- 4. Рамки голоса (внешняя разметка) ---------- *)
+Record Voice := { v_speaker : nat; v_modality : nat; v_stance : nat }.
+Record Frame := { f_id : nat; f_voices : list Voice; f_anchor : Span }.
+Record Annot := { a_id : nat; a_frames : list Frame }.  (* статус разметки — вне модели *)
 
-(* Предложение генератора недоверенно: тип, выбранный диапазон, произвольный текст. *)
-Record Proposal := { p_kind : Kind; p_span : Span; p_text : Text }.
+Definition frame_of (A : Annot) (i : nat) : option Frame :=
+  find (fun f => Nat.eqb (f_id f) i) (a_frames A).
 
-(* Подписанный отчёт рецензента: проверяются только подпись и протокол (A3, A11). *)
-Parameter Review : Type.
-Parameter review_ok : Snapshot -> Proposal -> Review -> bool.
+Definition span_eqb (a b : Span) : bool :=
+  Nat.eqb (sp_ev a) (sp_ev b) && Nat.eqb (sp_off a) (sp_off b) && Nat.eqb (sp_len a) (sp_len b).
 
+(* ---------- 5. Типизированные отчёты и сертификаты ---------- *)
+Inductive Kind := KQuote | KNaql | KFahm | KFormal | KTranslation.
+Inductive Verdict := Supported | NotSupported | Contested.
+
+Record Review := {
+  r_claim : ClaimId; r_digest : nat; r_snap : SnapId; r_policy : PolicyRev;
+  r_reviewer : ReviewerId; r_protocol : nat; r_verdict : Verdict; r_sig : nat
+}.
+
+(* Явные предпосылки (A2, A3, A11): стойкость дайджеста, подлинность подписи,
+   реестр полномочий рецензентов. Они параметры, а не теоремы. *)
+Parameter digest : Text -> nat.
+Parameter sig_valid : Review -> bool.
+Parameter authorized : ReviewerId -> Kind -> nat -> bool.
+
+(* Отчёт принимается, только если он привязан к этому утверждению, его тексту,
+   снимку и политике, подписан и выдан уполномоченным рецензентом. *)
+Definition review_ok (K : Snapshot) (c : ClaimId) (t : Text) (k : Kind) (r : Review) : bool :=
+  Nat.eqb (r_claim r) c && Nat.eqb (r_digest r) (digest t) &&
+  Nat.eqb (r_snap r) (s_id K) && Nat.eqb (r_policy r) (s_policy K) &&
+  authorized (r_reviewer r) k (r_protocol r) && sig_valid r &&
+  match r_verdict r with Supported => true | _ => false end.
+
+(* T6′: проверяющий сертификатов фиксированной системы правил (A12). *)
+Parameter Cert : Type.
+Parameter check_cert : Snapshot -> list Span -> Cert -> bool.
+
+(* ---------- 6. Недоверенное предложение и закрытые конструкторы выпуска ---------- *)
+Record Proposal := {
+  p_id    : ClaimId;
+  p_kind  : Kind;
+  p_spans : list Span;     (* опорные диапазоны *)
+  p_frame : option nat;    (* рамка разметки для KNaql *)
+  p_text  : Text           (* текст генератора: читается только для KFahm и KTranslation *)
+}.
+
+Inductive Status := SReviewed | SUnreviewed.
+
+(* В факт-канале (IQuote, INaql, IFormal) нет текста генератора.
+   Текст генератора возможен только в IFahm и ITrans, и их статус не бывает
+   «проверено как факт». Отдельного конструктора «одобренный свободный текст» нет. *)
 Inductive Item :=
-  | IQuote    (q : Text) (s : Span)
-  | ILabel    (k : Kind) (st : Status) (s : Span)
-  | IEndorsed (k : Kind) (t : Text) (s : Span).   (* текст, прошедший рецензию *)
+  | IQuote    (c : ClaimId) (q : QuoteOut)
+  | INaql     (c : ClaimId) (fr : Frame) (q : QuoteOut)
+  | IFormal   (c : ClaimId) (premises : list QuoteOut)
+  | IFahm     (c : ClaimId) (t : Text) (basis : list QuoteOut) (st : Status)
+  | ITrans    (c : ClaimId) (t : Text) (src : QuoteOut) (st : Status)
+  | IWithheld (c : ClaimId) (reason : nat).
 
-Definition release (K : Snapshot) (p : Proposal) (r : option Review) : list Item :=
-  match p_kind p with
-  | Quote =>
-      match render_quote K (p_span p) with
-      | Some q => [IQuote q (p_span p); ILabel Quote Verified (p_span p)]
-      | None   => [ILabel Quote Unknown (p_span p)]
-      end
-  | k =>
-      match r with
-      | Some rv => if review_ok K p rv
-                   then [IEndorsed k (p_text p) (p_span p); ILabel k Reviewed (p_span p)]
-                   else [ILabel k Unknown (p_span p)]
-      | None => [ILabel k Unknown (p_span p)]
-      end
+Fixpoint all_some {A : Type} (l : list (option A)) : option (list A) :=
+  match l with
+  | [] => Some []
+  | Some x :: r => match all_some r with Some ys => Some (x :: ys) | None => None end
+  | None :: _ => None
   end.
 
-(* T7 (часть): выход для цитаты не зависит от текста генератора и рецензии. *)
-Theorem quote_noninterference :
-  forall K s t1 t2 r1 r2,
-    release K {| p_kind := Quote; p_span := s; p_text := t1 |} r1
-  = release K {| p_kind := Quote; p_span := s; p_text := t2 |} r2.
-Proof. reflexivity. Qed.  (* по определению: ветвь Quote не читает p_text и r *)
+Definition status_of (K : Snapshot) (p : Proposal) (k : Kind) (rv : option Review) : Status :=
+  match rv with
+  | Some r => if review_ok K (p_id p) (p_text p) k r then SReviewed else SUnreviewed
+  | None => SUnreviewed
+  end.
 
-(* Каждый выпущенный IQuote восстановим из K. Доказательство: разбор случаев. *)
-Theorem released_quotes_from_K :
-  forall K p r q s, In (IQuote q s) (release K p r) -> render_quote K s = Some q.
+Definition release (K : Snapshot) (A : Annot) (p : Proposal)
+                   (rv : option Review) (ct : option Cert) : Item :=
+  match p_kind p, p_spans p with
+  | KQuote, [s] =>
+      match render_quote K s with Some q => IQuote (p_id p) q | None => IWithheld (p_id p) 1 end
+  | KNaql, [s] =>
+      match p_frame p with
+      | Some i =>
+          match frame_of A i, render_quote K s with
+          | Some fr, Some q =>
+              if span_eqb (f_anchor fr) s && negb (Nat.eqb (length (f_voices fr)) 0)
+              then INaql (p_id p) fr q else IWithheld (p_id p) 2
+          | _, _ => IWithheld (p_id p) 2
+          end
+      | None => IWithheld (p_id p) 2
+      end
+  | KFormal, ((_ :: _) as ss) =>
+      match all_some (map (render_quote K) ss), ct with
+      | Some qs, Some c => if check_cert K ss c then IFormal (p_id p) qs else IWithheld (p_id p) 4
+      | _, _ => IWithheld (p_id p) 4
+      end
+  | KFahm, ((_ :: _) as ss) =>
+      match all_some (map (render_quote K) ss) with
+      | Some qs => IFahm (p_id p) (p_text p) qs (status_of K p KFahm rv)
+      | None => IWithheld (p_id p) 3
+      end
+  | KTranslation, [s] =>
+      match render_quote K s with
+      | Some q => ITrans (p_id p) (p_text p) q (status_of K p KTranslation rv)
+      | None => IWithheld (p_id p) 5
+      end
+  | _, _ => IWithheld (p_id p) 0
+  end.
+
+(* T5: факт-канал собирается только из render_quote; фахм без основы не выпускается. *)
+Theorem naql_from_K :
+  forall K A p rv ct c fr q, release K A p rv ct = INaql c fr q ->
+  exists s, p_spans p = [s] /\ render_quote K s = Some q /\
+            f_anchor fr = s /\ f_voices fr <> [].
+Admitted.  (* Схема: разбор случаев release; ветвь KNaql; span_eqb ⇒ равенство. *)
+
+Theorem fahm_has_basis :
+  forall K A p rv ct c t b st, release K A p rv ct = IFahm c t b st -> b <> [].
+Admitted.  (* Схема: ветвь KFahm требует непустого ss; all_some сохраняет длину. *)
+
+Theorem formal_requires_cert :
+  forall K A p rv ct c qs, release K A p rv ct = IFormal c qs ->
+  exists cert, ct = Some cert /\ check_cert K (p_spans p) cert = true.
+Admitted.  (* Схема: только ветвь KFormal строит IFormal. Рецензия не участвует. *)
+
+Theorem reviewed_requires_bound_report :
+  forall K A p rv ct c t b, release K A p rv ct = IFahm c t b SReviewed ->
+  exists r, rv = Some r /\ review_ok K (p_id p) (p_text p) KFahm r = true.
 Admitted.
 
-(* T5: статус Verified получают только цитаты, восстановимые из K. *)
-Theorem verified_only_quotes :
-  forall K p r k s, In (ILabel k Verified s) (release K p r) ->
-  k = Quote /\ exists q, render_quote K s = Some q.
-Admitted.
+(* T7: невмешательство. Для факт-типов выход не зависит от текста генератора. *)
+Theorem fact_noninterference :
+  forall K A p1 p2 rv ct,
+    p_id p1 = p_id p2 -> p_kind p1 = p_kind p2 -> p_spans p1 = p_spans p2 ->
+    p_frame p1 = p_frame p2 ->
+    (p_kind p1 = KQuote \/ p_kind p1 = KNaql \/ p_kind p1 = KFormal) ->
+    release K A p1 rv ct = release K A p2 rv ct.
+Admitted.  (* Схема: ветви KQuote, KNaql, KFormal не читают p_text. *)
 
-(* T4 для рецензируемых типов: Reviewed только при принятом отчёте. *)
-Theorem reviewed_requires_report :
-  forall K p r k s, In (ILabel k Reviewed s) (release K p r) ->
-  exists rv, r = Some rv /\ review_ok K p rv = true.
+(* ---------- 7. Уровень ответа: замыкание по обязательным квалификаторам ---------- *)
+(* D: пары (a, q) — q обязательный квалификатор (исключение, условие) атома a.
+   Построение D — внешняя экспертная разметка (P5, F2-06). *)
+Definition QualGraph := list (ClaimId * ClaimId).
+
+Definition item_id (it : Item) : ClaimId :=
+  match it with
+  | IQuote c _ | INaql c _ _ | IFormal c _ | IFahm c _ _ _ | ITrans c _ _ _ | IWithheld c _ => c
+  end.
+
+Definition is_released (it : Item) : bool :=
+  match it with IWithheld _ _ => false | _ => true end.
+
+Definition step (D : QualGraph) (items : list Item) : list Item :=
+  map (fun it =>
+         if is_released it &&
+            existsb (fun aq => Nat.eqb (fst aq) (item_id it) &&
+                       negb (existsb (fun it' => is_released it' && Nat.eqb (item_id it') (snd aq))
+                                     items)) D
+         then IWithheld (item_id it) 6 else it) items.
+
+Fixpoint iter (n : nat) (D : QualGraph) (items : list Item) : list Item :=
+  match n with 0 => items | S m => iter m D (step D items) end.
+
+Definition close_quals (D : QualGraph) (items : list Item) : list Item :=
+  iter (length items) D items.
+
+(* Замыкание: выпущенный атом не остаётся без своего обязательного квалификатора.
+   Метка «неполный» не используется: атом либо выпускается вместе с квалификатором,
+   либо удерживается. *)
+Theorem qualifier_closure :
+  forall D items a q it,
+    In (a, q) D -> In it (close_quals D items) -> is_released it = true -> item_id it = a ->
+    exists it', In it' (close_quals D items) /\ is_released it' = true /\ item_id it' = q.
 Admitted.
+(* Схема: step только удерживает и никогда не выпускает; число выпущенных элементов
+   не возрастает; если шаг не неподвижен, оно строго убывает; поэтому за length
+   шагов достигается неподвижная точка; в неподвижной точке условие выполнено
+   по определению step. Уникальность item_id для этого свойства не нужна,
+   но нужна для однозначного отображения ответа. *)
+
+Definition gate (K : Snapshot) (A : Annot) (D : QualGraph)
+                (ps : list (Proposal * option Review * option Cert)) : list Item :=
+  close_quals D (map (fun x => match x with (p, r, c) => release K A p r c end) ps).
 ```
 
-[Математически доказуемое свойство] `quote_noninterference` выполняется по определению: в ветви `Quote` функция `release` не читает `p_text` и `r`. Это формальная запись утверждения «модель не пишет цитаты». Канал выбора остаётся открытым: генератор выбирает `s`. Это объявленный канал рассекречивания (declassification), а не утечка. Он и является источником ошибки E3: верная цитата, выбранная неуместно.
+[Математически доказуемое свойство] После механизации из эскиза следуют: T1′ в усиленной форме (диапазон допустим, ID уникален, ревизия, снимок и политика зафиксированы в выходе), T4, T5 (`naql_from_K`, `fahm_has_basis`, `formal_requires_cert`), привязка рецензии к тексту, снимку и политике, T7 для факт-канала и замыкание по квалификаторам относительно D. Доказательства перечисленных утверждений — разбор случаев, кроме `qualifier_closure`, где нужен аргумент о неподвижной точке.
 
-[Авторская гипотеза] T3 в такой модели выражается абстракцией модуля. Тип `Item` экспортируется без конструкторов, и единственная функция, возвращающая `list Item`, — `release`. Тогда любой код вне модуля может получить `Item` только через шлюз. Перенос этого свойства на развёртывание требует, чтобы в Rust-реализации тип выпущенного элемента тоже не имел публичного конструктора и чтобы клиент рендерил только этот тип.
+[Авторская гипотеза] T3 (посредничество) выражается абстракцией модуля: `Item` экспортируется без конструкторов, единственная экспортируемая функция, возвращающая `list Item`, — `gate`. Тогда любой код вне модуля получает выпущенный элемент только через шлюз. Перенос на развёртывание требует, чтобы в Rust тип выпущенного элемента не имел публичного конструктора, чтобы ключ подписи решения был только у процесса шлюза (A3), а клиент рендерил только подписанные элементы.
 
-### 5.1 Решётка статусов
+Канал выбора остаётся открытым: генератор выбирает диапазоны и рамки. Это объявленный канал рассекречивания (declassification), источник ошибки E3. Невмешательство его не закрывает, а только локализует.
 
-[Авторская гипотеза] Статусы спецификации R6 отображаются на пару (информационное состояние по Белнапу, уровень проверки). Информационное состояние ∈ {N (нет сведений), T (поддержано), F (опровергнуто), B (противоречие)} упорядочено по информации: N ≤ T, N ≤ F, T ≤ B, F ≤ B. Уровень проверки ∈ {none, structural, reviewed, formal}. [Математически доказуемое свойство] Если обновление статуса — объединение (join) с вкладом нового подписанного свидетельства, а вклад генератора равен нижнему элементу, то статус монотонен по информационному порядку и не повышается без нового свидетельства. Это T8. `conflicting` соответствует B и не может быть «понижен» до T удалением одного свидетельства без явной операции отзыва с основанием.
+Остаются вне эскиза и требуют следующей версии: правило раскрытия конфликта (R8 в [ARCHITECTURE_AUDIT](ARCHITECTURE_AUDIT.md#93-формальная-модель-доказательной-передачи-знания)), запрет приписывания автору мнения, которое он в контексте отвергает (R4), события журнала и проекция в интерфейс, время и отзыв политики.
+
+### 5.1 Статусы: произведение независимых проверок
+
+> Переработано на этапе III (замечание F2-04). Прежняя редакция отображала статусы на информационный порядок Белнапа с уровнем проверки structural < reviewed < formal. Порядок Белнапа выражает наличие сведений «за» и «против», а не качество знания. Структурная проверка, семантическая рецензия и проверка сертификата — независимые процедуры. Общего порядка между ними нет: формальный вывод может опираться на неотрецензированную разметку, а рецензия не заменяет структурной проверки.
+
+[Авторская гипотеза] Эпистемическое состояние утверждения в снимке K — кортеж независимых компонент, а решение о допуске хранится отдельно:
+
+| Компонента | Значения | Источник |
+|---|---|---|
+| σ — структурная проверка | pass, fail, n/a | Структурное ядро |
+| ρ_J — рецензия по протоколу J | none, supported, not_supported, contested; может быть несколько протоколов | Подписанные отчёты |
+| φ — сертификат | none, valid, invalid | Проверяющий сертификатов |
+| β — свидетельства в снимке | N, T, F, B по Белнапу: поддерживающие и поражающие рамки в пределах K и контекста | Разметка рамок и retrieval |
+| admission — решение шлюза | Allowed(представление) или Withheld(причина) | Политика как функция (σ, ρ, φ, β, тип, права) |
+
+Причины отказа — отдельный перечень, а не часть эпистемического состояния.
+
+[Математически доказуемое свойство] Пусть K фиксирован, а вклад новой проверки — объединение (join) в своей компоненте: для β — информационный join Белнапа, для ρ_J — добавление отчёта во множество. Тогда компоненты монотонны относительно добавления сведений: новый отчёт не удаляет прежний. Это T8 в уточнённой форме. Монотонность не распространяется на отзыв прав, исправление метаданных и смену ревизии. Эти операции порождают новый снимок K′, где все решения вычисляются заново. Прежние решения сохраняются только как исторические записи с привязкой к K (T2b). Допуск не обязан быть монотонным даже внутри K: новое поражающее свидетельство переводит β из T в B и отзывает прежний допуск утверждения как факта.
 
 ## 6. Как сформулировать невмешательство полностью
 
@@ -239,7 +424,9 @@ Admitted.
 
 ## 7. Связь модели с Rust-реализацией
 
-[Установленный факт] Rocq 9.0 выпущен 12 марта 2025 года и завершил переименование Coq в The Rocq Prover. Сохранена совместимость командной строки с Coq 8.20. MetaCoq переименован в MetaRocq. [FV1]
+[Установленный факт] Rocq 9.0 выпущен 12 марта 2025 года и завершил переименование Coq в The Rocq Prover. Сохранена совместимость командной строки с Coq 8.20. MetaCoq переименован в MetaRocq. [FV1] На странице выпусков 2026-11-30 перечислены версии до 9.3.0 включительно; выбор версии для A2 фиксируется при установке.
+
+[Установленный факт] Проверено 2026-11-30 (F2-09). Репозиторий Aeneas содержит каталоги бэкендов `coq`, `fstar`, `hol4`, `lean`; пользовательская документация описывает трансляцию «into theorem provers such as Coq or Lean», а раздел руководства по доказательствам посвящён Lean. Лицензия Aeneas и Charon — Apache-2.0. Пригодность бэкенда Coq/Rocq для кода Idris остаётся задачей испытания. [FV3] rocq-of-rust (прежнее имя coq-of-rust, адрес перенаправляется) имеет двойную лицензию: библиотеки Rocq — MIT, транслятор — AGPL-3.0. [FV4] Проверенное извлечение Forster, Sozeau, Tabareau доказывает корректность и безопасное взаимодействие извлечённых программ с данными первого порядка, а для программ высшего порядка уже простые взаимодействия с непроверенным кодом могут вести к неверному поведению. [FV2] Отсюда требование: граница FFI между проверенным ядром и остальным кодом — только данные первого порядка.
 
 | Путь | Что даёт | Ограничения | Источник |
 |---|---|---|---|
@@ -261,6 +448,8 @@ Admitted.
 
 Последний пункт уменьшает зависимость от корректности сервера. Это прямое применение принципа сертифицирующих алгоритмов [FV7] и архитектуры CeTA [FV8].
 
+[Авторская гипотеза] План A2 в рекомендациях этапа III ([RECOMMENDATIONS](RECOMMENDATIONS.md)) предусматривает пилот: перевести через Aeneas малое Rust-ядро (срез, поиск записи, проверка диапазона) в бэкенд Coq и доказать уточнение спецификации §5. Если бэкенд Coq окажется непригодным, альтернатива — вести доказательства уточнения в Lean, сохранив модель §5 как спецификацию. Решение принимается по результату пилота, а не заранее.
+
 [Существующий научный результат] Опыт CompCert и seL4 показывает, что сквозная верификация реалистичной системы — многолетняя работа коллектива. [FV9] [Авторская гипотеза] Поэтому для этапа A2 реалистичен только узкий фрагмент: T1′, T2a, T4, T5 и T7 в модели раздела 5, без претензии на сквозную верификацию.
 
 ## 8. Методы проверки остальных свойств
@@ -280,9 +469,11 @@ Admitted.
 
 [Авторская гипотеза] Расчёт долей наследства — область, где T6 содержателен. Правила дискретны, различаются по школам параметрически, а инварианты формулируются точно: сумма долей с учётом ʿawl и radd, правила исключения наследников. QIAS 2025 показывает, что задача востребована, но там она оценивается выбором ответа. [FV13] Fanar-Sadiq реализует детерминированный калькулятор с параллельными распределениями для разных школ. [FV14] [Открытая проблема] Механизированная в доказателе спецификация правил наследства с доказанными инвариантами в этом этапе не найдена. Это не доказательство отсутствия. Формализация правил по школам требует экспертов, и без них доказательство будет доказательством о неверной модели (A12).
 
+[Авторская гипотеза] Уточнение этапа III (F2-09): фараиз — факультативный пример ограниченной формальной области для T6. Он не меняет целей продукта, не входит в минимальный объём P0–P3 и не является выдачей фетвы. Результат расчёта по формализованным правилам остаётся утверждением «по правилам школы M в формализации F», а не правовым заключением.
+
 ## 10. Открытые проблемы
 
-- [Открытая проблема] Rocq не установлен. Эскиз не проверен даже на синтаксис. Первый шаг A2 — установить Rocq 9.x в CI-подобной среде и механизировать раздел 5.
+- [Открытая проблема] Rocq не установлен. Эскиз не проверен даже на синтаксис. На этапе III попытка установить Rocq в изолированное окружение сессии была отклонена политикой среды, поэтому v0.2 тоже не компилировалась. Первый шаг A2 — установить Rocq 9.x в CI-подобной среде с разрешения владельца и механизировать раздел 5.
 - [Открытая проблема] Не выбрана граница между структурным ядром и импортом. Если импорт исключён из TCB, теорема T1′ ничего не говорит о совпадении K с файлом источника.
 - [Открытая проблема] Поддержка Aeneas для нужного подмножества Rust (итераторы, срезы байтов, хэш-таблицы) не проверена на коде Idris.
 - [Открытая проблема] Свежесть отзыва для офлайн-клиента несовместима с полной гарантией ε. Нужно продуктовое решение: показывать кэшированный ответ с отметкой «статус на дату».
@@ -291,10 +482,12 @@ Admitted.
 
 ## Библиография
 
-- **FV1.** [П] The Rocq Prover, [Release 9.0](https://rocq-prover.org/releases/9.0.0) (12.03.2025), [Changelog](https://rocq-prover.org/changelog) и [Zenodo record](https://zenodo.org/records/15149629).
+Статусы проверки записей этой библиографии сведены и обновлены на этапе III в [BIBLIOGRAPHY](BIBLIOGRAPHY.md). Маркеры [П]/[А]/[Н] ниже сохранены как исторические отметки этапа II.
+
+- **FV1.** [П] The Rocq Prover, [Release 9.0](https://rocq-prover.org/releases/9.0.0) (12.03.2025), [Changelog](https://rocq-prover.org/changelog), [список выпусков](https://rocq-prover.org/releases) (просмотрен 2026-11-30, до 9.3.0) и [Zenodo record](https://zenodo.org/records/15149629).
 - **FV2.** [А] Yannick Forster, Matthieu Sozeau, Nicolas Tabareau (2024), [Verified Extraction from Coq to OCaml](https://rocq-prover.org/papers/verified-extraction-from-coq-to-ocaml), PLDI 2024, PACMPL 8, doi:10.1145/3656379. Состояние реализации — по README репозитория. [Н] Matthieu Sozeau et al. (2020), The MetaCoq Project, Journal of Automated Reasoning 64; Coq Coq Correct! Verification of Type Checking and Erasure for Coq, in Coq, POPL 2020.
-- **FV3.** [А] Son Ho, Jonathan Protzenko (2022), [Aeneas: Rust Verification by Functional Translation](https://arxiv.org/abs/2206.07185), ICFP 2022. Сведения о целевых системах и ограничениях — по вторичным источникам 2026 года.
-- **FV4.** [А] Formal Land, [coq-of-rust / rocq-of-rust](https://github.com/formal-land/coq-of-rust). Лицензии и состояние — по агрегаторам репозиториев, страница проекта целиком не читалась.
+- **FV3.** [А] Son Ho, Jonathan Protzenko (2022), [Aeneas: Rust Verification by Functional Translation](https://arxiv.org/abs/2206.07185), PACMPL 6(ICFP):711–741, doi:10.1145/3547647. Этап III: [документация Aeneas](https://aeneasverif.github.io/aeneas/) и [репозиторий](https://github.com/AeneasVerif/aeneas) (каталог `backends`, лицензия Apache-2.0), просмотрены 2026-11-30.
+- **FV4.** [А] Formal Land, [rocq-of-rust](https://github.com/formal-land/rocq-of-rust) (прежний адрес coq-of-rust перенаправляется). Этап III: раздел License README — MIT для библиотек Rocq, AGPL-3.0 для транслятора; последний push 2026-11-25. Просмотрено 2026-11-30.
 - **FV5.** [Н] Andrea Lattuada et al. (2023), Verus: Verifying Rust Programs using Linear Ghost Types, OOPSLA; Xavier Denis, Jacques-Henri Jourdan, Claude Marché (2022), Creusot: a Foundry for the Deductive Verification of Rust Programs, ICFEM; Vytautas Astrauskas et al. (2019), Leveraging Rust Types for Modular Specification and Verification, OOPSLA (Prusti); Alexa VanHattum et al. (2022), Verifying Dynamic Trait Objects in Rust, ICSE-SEIP (Kani). Также Ralf Jung et al. (2018), RustBelt, POPL; Lennard Gäher et al. (2024), RefinedRust, PLDI.
 - **FV6.** [Н] Leonidas Lampropoulos, Benjamin C. Pierce, QuickChick: Property-Based Testing in Coq, Software Foundations vol. 4.
 - **FV7.** [А] Ross M. McConnell et al. (2011), Certifying algorithms, Computer Science Review 5(2):119–161, doi:10.1016/j.cosrev.2010.09.009. [Н] George C. Necula (1997), Proof-Carrying Code, POPL.
@@ -306,3 +499,4 @@ Admitted.
 - **FV13.** [А] См. EG53 в [EVIDENCE_GROUNDED_AI](EVIDENCE_GROUNDED_AI.md) (QIAS 2025).
 - **FV14.** [П] См. RW24 в [RELATED_WORK](RELATED_WORK.md) (Fanar-Sadiq), раздел 3.3.
 - **FV15.** [Н] Henk Barendregt, Freek Wiedijk (2005), The challenge of computer mathematics, Philosophical Transactions of the Royal Society A 363. Критерий де Брёйна: малое доверенное ядро проверки.
+- **FV16.** Stanford Encyclopedia of Philosophy, [Recursive Functions](https://plato.stanford.edu/archives/sum2020/entries/recursive-functions/), Summer 2020 Edition, раздел о теореме Райса. Добавлено на этапе III по рецензии этапа II.

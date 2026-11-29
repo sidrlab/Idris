@@ -185,6 +185,8 @@ PageV01P012
 
 ## Черновая библиография
 
+Статусы проверки записей сведены на этапе III в [BIBLIOGRAPHY](BIBLIOGRAPHY.md).
+
 - **AL1.** OpenITI, [Documentation](https://openiti.org/documentation/) и [release repository](https://github.com/OpenITI/RELEASE). Lorenz Nigst et al., [v2025.1.9](https://doi.org/10.5281/zenodo.17767721) и [Primary Version](https://doi.org/10.5281/zenodo.18613982).
 - **AL2.** KITAB, [Download our data](https://kitab-project.org/data/download).
 - **AL3.** Shamela, [каталог](https://shamela.ws/) и [официальная страница загрузки прежней версии](https://old.shamela.ws/index.php/page/download-shamela).
@@ -202,7 +204,7 @@ PageV01P012
 - **AL15.** Creative Commons, [Attribution-NonCommercial-ShareAlike 4.0 International, legal code](https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode), разделы 1–4.
 - **AL16.** OpenITI, [mARkdown scheme](https://github.com/OpenITI/mARkdown_scheme) и [OpenITI TEI documentation](https://openiti.org/tei_openiti/tei_openiti.html).
 - **AL17.** TEI Consortium, [TEI P5, Representation of Primary Sources](https://www.tei-c.org/release/doc/tei-p5-doc/en/html/PH.html) и [Critical Apparatus](https://www.tei-c.org/release/doc/tei-p5-doc/en/html/TC.html).
-- **AL18.** Library of Congress, [ALTO standard](https://www.loc.gov/standards/alto/). OCR-D, [PAGE XML conventions](https://ocr-d.de/en/gt-guidelines/pagexml/pagecontent.html).
+- **AL18.** Library of Congress, [ALTO standard](https://www.loc.gov/standards/alto/). PRImA Research Lab, [PAGE XML](https://github.com/PRImA-Research-Lab/PAGE-XML). Исправлено на этапе III: прежняя страница OCR-D 2026-11-30 возвращала 404.
 - **AL19.** Сторонние клиенты: [ragaeeb/shamela](https://github.com/ragaeeb/shamela) (README: «requires an API key to access Shamela's APIs», лицензия MIT) и [ragaeeb/turath-sdk](https://github.com/ragaeeb/turath-sdk) (лицензия MIT). Просмотрено 2026-11-29. Статус официального API не подтверждён.
 - **AL20.** New York University, [Arabic Collections Online: About](https://aco.dlib.nyu.edu/about). Просмотрено 2026-11-29.
 - **AL21.** [جامع الكتب الإسلامية, главная страница](https://ketabonline.com/). Просмотрено 2026-11-29, страница условий не открывалась.

@@ -137,6 +137,8 @@ W3C `TextQuoteSelector` использует точную выдержку и д
 
 ## Черновая библиография
 
+Статусы проверки записей сведены на этапе III в [BIBLIOGRAPHY](BIBLIOGRAPHY.md).
+
 - **DA1.** Khaled El-Rouayheb (2015), [Islamic Intellectual History in the Seventeenth Century: Scholarly Currents in the Ottoman Empire and the Maghreb](https://khaledelrouayheb.scholars.harvard.edu/publications/islamic-intellectual-history-seventeenth-century-scholarly-currents), Cambridge University Press.
 - **DA2.** TEI Consortium, [TEI P5, Representation of Primary Sources](https://www.tei-c.org/release/doc/tei-p5-doc/en/html/PH.html).
 - **DA3.** TEI Consortium, [TEI P5, Critical Apparatus](https://www.tei-c.org/release/doc/tei-p5-doc/en/html/TC.html).

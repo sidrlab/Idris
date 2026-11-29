@@ -107,14 +107,16 @@ Hybrid может повысить тематический recall без улу
 
 ## Черновая библиография
 
+Статусы проверки записей сведены на этапе III в [BIBLIOGRAPHY](BIBLIOGRAPHY.md).
+
 - **AR1.** Unicode Consortium, [UAX #15: Unicode Normalization Forms](https://www.unicode.org/reports/tr15/) и [UAX #29: Unicode Text Segmentation](https://www.unicode.org/reports/tr29/).
 - **AR2.** Ossama Obeid et al. (2020), [CAMeL Tools: An Open Source Python Toolkit for Arabic Natural Language Processing](https://aclanthology.org/2020.lrec-1.868/), LREC.
-- **AR3.** CAMeL Tools, [Morphology Database documentation](https://docs.camel-tools.readthedocs.io/en/latest/reference/camel_morphology_db.html).
+- **AR3.** CAMeL Tools, [документация](https://camel-tools.readthedocs.io/en/latest/). Исправлено на этапе III: прежний адрес страницы Morphology Database (хост docs.camel-tools.readthedocs.io) 2026-11-30 не разрешался, а тот же путь на camel-tools.readthedocs.io возвращал 404.
 - **AR4.** University of Leeds, [Quranic Arabic Corpus](https://corpus.quran.com/).
 - **AR5.** Stephen Robertson, Hugo Zaragoza (2009), [The Probabilistic Relevance Framework: BM25 and Beyond](https://doi.org/10.1561/1500000019).
 - **AR6.** Leah S. Larkey, Lisa Ballesteros, Margaret E. Connell (2002), [Improving Stemming for Arabic Information Retrieval: Light Stemming and Co-occurrence Analysis](https://ciir.cs.umass.edu/pubfiles/ir-249.pdf), SIGIR.
 - **AR7.** Xinyu Zhang, Xueguang Ma, Peng Shi, Jimmy Lin (2021), [Mr. TyDi: A Multi-lingual Benchmark for Dense Retrieval](https://aclanthology.org/2021.mrl-1.12/), MRL, табл. 2.
-- **AR8.** Jianlv Chen et al. (2024), [BGE M3-Embedding: Multi-Linguality, Multi-Functionality, Multi-Granularity Text Embeddings Through Self-Knowledge Distillation](https://arxiv.org/abs/2402.03216), авторский препринт.
+- **AR8.** Jianlv Chen et al. (2024), [M3-Embedding: Multi-Linguality, Multi-Functionality, Multi-Granularity Text Embeddings Through Self-Knowledge Distillation](https://aclanthology.org/2024.findings-acl.137/), Findings of ACL 2024, pp. 2318–2335; [arXiv:2402.03216](https://arxiv.org/abs/2402.03216). Исправлено на этапе III: ранние версии препринта назывались «BGE M3-Embedding», текущее название и опубликованная версия — без «BGE».
 - **AR9.** Xinyu Zhang et al. (2023), [MIRACL: A Multilingual Retrieval Dataset Covering 18 Diverse Languages](https://aclanthology.org/2023.tacl-1.63/), TACL.
 - **AR10.** Gordon V. Cormack, Charles L. A. Clarke, Stefan Büttcher (2009), [Reciprocal Rank Fusion outperforms Condorcet and individual Rank Learning Methods](https://cormack.uwaterloo.ca/cormack/cormacksigir09-rrf.pdf), SIGIR.
 - **AR11.** Rodrigo Nogueira, Kyunghyun Cho (2019), [Passage Re-ranking with BERT](https://arxiv.org/abs/1901.04085), авторский препринт.

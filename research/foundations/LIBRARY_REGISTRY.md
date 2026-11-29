@@ -123,6 +123,8 @@
 
 ## Черновая библиография
 
+Статусы проверки записей сведены на этапе III в [BIBLIOGRAPHY](BIBLIOGRAPHY.md).
+
 - **LR1.** [Shamela, официальный каталог](https://shamela.ws/) и [страница архивного пакета](https://old.shamela.ws/index.php/page/download-shamela). Peter Verkinderen (2020), [Al-Maktaba al-Shamila: a short history](https://kitab-project.org/Al-Maktaba-al-Sh%C4%81mila-a-short-history/), KITAB.
 - **LR2.** Lorenz Nigst, Maxim Romanov, Sarah Bowen Savant, Masoumeh Seydi, Peter Verkinderen (2025), [OpenITI: a Machine-Readable Corpus of Islamicate Texts, v2025.1.9](https://doi.org/10.5281/zenodo.17767721) и [Primary Version](https://doi.org/10.5281/zenodo.18613982). Masoumeh Seydi, [описание релиза KITAB](https://kitab-project.org/OpenITI-Release-version-2025-1-9/).
 - **LR3.** OpenITI, [документация корпуса](https://openiti.org/documentation/). KITAB, [About the corpus](https://kitab-project.org/corpus/about).
@@ -140,5 +142,5 @@
 - **LR15.** University of Leeds, [Quranic Arabic Corpus](https://corpus.quran.com/).
 - **LR16.** Sunnah.com, [Developers](https://sunnah.com/developers).
 - **LR17.** KITAB, [Bias in the OpenITI corpus](https://kitab-project.org/Bias-in-the-OpenITI-corpus/).
-- **LR18.** Benjamin Kiessling, Gennady Kurin, Matthew Thomas Miller, Kader Smail, [Advances and Limitations in Open Source Arabic-Script OCR: A Case Study](https://doi.org/10.16995/dscn.8094), Digital Studies / Le champ numérique.
+- **LR18.** Benjamin Kiessling, Gennady Kurin, Matthew Thomas Miller, Kader Smail (2021), [Advances and Limitations in Open Source Arabic-Script OCR: A Case Study](https://doi.org/10.16995/dscn.8094), Digital Studies / Le champ numérique.
 - **LR19.** Jonathan Parkes Allen et al. (2026), [OpenITI MAKHZAN: An Open Annotated Dataset of Arabic, Persian, Ottoman Turkish, and Urdu Print and Manuscript Data](https://doi.org/10.5334/johd.465), Journal of Open Humanities Data.

@@ -4,6 +4,8 @@
 
 Письменная исламская традиция плохо укладывается в граф фактов. Большая часть её содержания — высказывания о высказываниях: автор шарха передаёт слова матна, тот приводит мнение третьего лица, а автор шарха затем это мнение отвергает. Иснад описывает заявленную историю передачи, а не наблюдаемое происхождение файла. Мнение школы существует внутри иерархии предпочтений, которую устанавливают сами её представители. Обзор оценивает CIDOC CRM, LRMoo, CRMinf, PROV-O, RDF, OWL, SHACL, микропубликации, факторную просопографию и темпоральные графы знаний как средства для такого материала. Проверка доменной модели Idris выявила противоречие в понятии Manifestation: под одним именем объединены факсимиле экземпляра и перенабранная транскрипция, то есть новое выражение текста. Предлагается пятислойная модель с двумя видами происхождения (наблюдаемым и заявленным), рамками косвенной речи с голосом и модальностью, а также генеалогией свидетельств для оценки их независимости. Модель имеет статус гипотезы. Реализация и экспертная проверка не проводились.
 
+**Изменения этапа III.** В §4.4 уточнено определение генеалогической независимости (предки вместе с самой вершиной, исключение вершины-произведения), показана нетранзитивность отношения и исправлен статус сложностного результата (F2-05). В §2.1 и §2.4 обновлены версии LRMoo 1.1.1 и RDF 1.2. Статусы источников сведены в [BIBLIOGRAPHY](BIBLIOGRAPHY.md).
+
 ## Методология и границы
 
 Этап II выполнен 2026-11-29. Использовались веб-поиск Claude Code (стандартный и расширенный режимы) и прямое получение первичных страниц. Спецификация LRMoo 1.0 извлечена из официального PDF утилитой `pdftotext` и прочитана в части классов F2, F3, F5 и F33 и таблицы устаревших классов. Основные запросы: `LRMoo version 1.0 IFLA object-oriented Library Reference Model 2024 FRBRoo successor`, `ISO 21127:2023 CIDOC CRM version 7.1 official`, `CRMinf argumentation model CIDOC CRM extension`, `Micropublications semantic model claims evidence arguments`, `Factoid-based prosopography and computer ontologies`, `RDF 1.2 Concepts triple terms reification`, `hadith isnad narrator knowledge graph ontology narrator disambiguation dataset`, `Sanadset 650K`, `computational ontology Islamic jurisprudence fiqh madhhab`, `formal argumentation logic Islamic law qiyas defeasible`, `Temporal Knowledge Graph Completion survey`, а также запросы о методе isnad-cum-matn, теории common link и компьютерной стемматике.
@@ -34,7 +36,7 @@
 
 ### 2.1 Библиографическая идентичность: LRMoo и CIDOC CRM
 
-[Установленный факт] LRMoo 1.0 утверждена CIDOC CRM SIG в апреле 2024 года и сменила FRBRoo 2.4. Модель выровнена с CIDOC CRM 7.1.3. [KR1] [Установленный факт] ISO 21127:2023 по содержанию соответствует CIDOC CRM 7.1.3, хотя ISO-версия оформлена как отдельный продукт. [KR2] В репозитории IFLA упоминается версия LRMoo 1.1.1 (2026), в этом этапе она не проверялась.
+[Установленный факт] LRMoo 1.0 утверждена CIDOC CRM SIG в апреле 2024 года и сменила FRBRoo 2.4. Модель выровнена с CIDOC CRM 7.1.3. [KR1] [Установленный факт] ISO 21127:2023 по содержанию соответствует CIDOC CRM 7.1.3, хотя ISO-версия оформлена как отдельный продукт. [KR2] В репозитории IFLA упоминается версия LRMoo 1.1.1. Уточнение этапа III: по странице объявлений классов LRMoo 1.1.1 эта версия выпущена в ноябре 2025 года; содержательные отличия от 1.0 для классов F2, F3, F5, F33 не сверялись. [KR1a]
 
 [Установленный факт] Ключевые положения LRMoo 1.0, существенные для Idris [KR1]:
 
@@ -64,7 +66,7 @@
 
 ### 2.4 Логические языки: RDF, OWL, SHACL, SKOS
 
-[Установленный факт] Рабочий черновик RDF 1.2 Concepts от 20.11.2025 вводит triple term — тройку как терм в позиции объекта — и предикат `rdf:reifies`. Triple term утверждается, только если та же тройка присутствует в графе как утверждённая. Статус W3C Recommendation на 2026-11-29 не подтверждён. [KR13] [Существующий научный результат] RDF* Hartig — формальная основа этого направления. [KR14]
+[Установленный факт] Рабочий черновик RDF 1.2 Concepts от 20.11.2025 вводит triple term — тройку как терм в позиции объекта — и предикат `rdf:reifies`. Triple term утверждается, только если та же тройка присутствует в графе как утверждённая. Уточнение этапа III: на 2026-11-30 текущая версия документа — W3C Candidate Recommendation Draft от 16 ноября 2026 года; статуса Recommendation нет. [KR13] [Существующий научный результат] RDF* Hartig — формальная основа этого направления. [KR14]
 
 [Авторская гипотеза] Неутверждённый triple term — естественное представление косвенной речи: «A сказал, что ⟨C считает P⟩» без утверждения «C считает P». Это ключевое свойство для Idris. Обычная тройка «C считает P» в графе равна утверждению системы.
 
@@ -92,6 +94,8 @@
 | KITAB text reuse | Попарные выравнивания с локаторами | Сходство не устанавливает направления заимствования | RW3 в RELATED_WORK |
 
 ### 2.7 Историко-критические методы как ограничения модели
+
+Уточнение этапа III (F2-08): у KR31–KR34 сверены только метаданные, тексты не перечитаны. Поэтому пересказы этого абзаца имеют статус рабочего пересказа источника, а не проверенного результата; архитектурные выводы на них не опираются.
 
 [Существующий научный результат] Метод isnad-cum-matn датирует традиции по совместному анализу цепочек и вариантов текста. Motzki критикует отождествление «общего звена» (common link) с автором предания. [KR31] [Существующий научный результат] Cook проверил теорию общего звена на трёх эсхатологических преданиях и пришёл к выводу, что она работает плохо. [KR32] Исходная теория связана с Schacht и Juynboll. [KR33, KR34]
 
@@ -179,11 +183,15 @@
 - `Reuse(span_a, span_b, method, score)` — наблюдение выравнивания (например, по данным KITAB). Утверждением об истории не является.
 - `Explanation ∈ {A→B, B→A, CommonSource(S), SharedFormula, Coincidence, Unknown}` — гипотеза L5 с основаниями. Для A→B требуется как минимум совместимость времени утверждения (раздел 2.5) и отсутствие лучшего объяснения через общий источник. Это абдукция, а не дедукция.
 
-**Генеалогия свидетельств.** Пусть G — ориентированный ациклический граф, вершины которого — выражения и экземпляры, а ребро u→v означает «v произведено с использованием u» (копирование, перенабор, OCR, воспроизведение). Два свидетельства независимы относительно G, если множества их предков не пересекаются ниже уровня произведения. Совпадение текстов зависимых свидетельств не даёт двух подтверждений.
+**Генеалогия свидетельств.** (Уточнено на этапе III, замечание F2-05.) Пусть G — конечный ориентированный ациклический граф, вершины которого — выражения и экземпляры, а ребро u→v означает «v произведено с использованием u» (копирование, перенабор, OCR, воспроизведение). Корневая вершина-произведение W исключается из рассмотрения. Пусть `anc*(x)` — множество предков x **вместе с самой x**, без W. Два свидетельства x и y генеалогически независимы относительно G, если `anc*(x) ∩ anc*(y) = ∅`. Включение самой вершины необходимо: без него предок и потомок (x — предок y) оказались бы «независимыми», хотя y скопировано с x. Совпадение текстов зависимых свидетельств не даёт двух подтверждений.
 
-[Математически доказуемое свойство] Если G — корневое дерево (стемма без контаминации), максимальное число попарно независимых свидетельств равно числу ветвей корня, содержащих хотя бы одно свидетельство. Оно вычисляется за линейное время. Доказательство: два свидетельства из одной ветви корня имеют общего предка, корень этой ветви; свидетельства из разных ветвей имеют общим только корень-произведение.
+[Авторская гипотеза] Генеалогическая независимость — свойство графа, а не статистическая или историческая независимость. Неизвестные рёбра делают её оценкой сверху: два свидетельства, «независимые» по известному G, могут иметь неучтённого общего предка.
 
-[Математически доказуемое свойство] Для произвольного DAG (контаминация, многократный перенабор) задача о максимальном множестве попарно независимых свидетельств NP-трудна. Сведение от задачи о независимом множестве: для графа H создать свидетельство для каждой вершины, а для каждого ребра (u, v) — общего предка a_uv с рёбрами к u и v. Свидетельства независимы тогда и только тогда, когда соответствующие вершины H не смежны. Практическое значение ограничено: реальные генеалогии малы, и точный перебор допустим. Важно другое: «эффективное число подтверждений» не является простой суммой и требует явной генеалогии.
+[Математически доказуемое свойство] Отношение генеалогической независимости не транзитивно и не является отношением эквивалентности. Контрпример: A наследует U, B наследует U и V, C наследует V. Тогда A и C независимы, но A зависимо от B (общий предок U) и C зависимо от B (общий предок V). Поэтому «классы независимости», на которые в этапе II опирался кандидат N3, нельзя строить из одного этого отношения без отдельно заданной эквивалентности, например «одинаковый ближайший документированный источник».
+
+[Математически доказуемое свойство] Если G — корневое дерево (стемма без контаминации) и свидетельства лежат в разных вершинах, максимальное число попарно независимых свидетельств равно числу поддеревьев детей корня, содержащих хотя бы одно свидетельство. Оно вычисляется за линейное время. Доказательство: два свидетельства из поддерева одного ребёнка корня имеют общего предка — этого ребёнка; у свидетельств из разных поддеревьев множества `anc*` не пересекаются, так как W исключён.
+
+[Математически доказуемое свойство] Для явно заданного конечного DAG и множества вершин-кандидатов задача решения «существуют ли k попарно независимых кандидатов» NP-полна. Принадлежность NP: по предъявленному множеству попарная проверка пересечения `anc*` полиномиальна через достижимость. NP-трудность — сведением от задачи о независимом множестве: для графа H создать кандидата для каждой вершины, а для каждого ребра (u, v) — общего предка a_uv с рёбрами к u и v; кандидаты независимы тогда и только тогда, когда соответствующие вершины H не смежны. Сведение элементарно и самостоятельной научной новизной не является. Практическое значение ограничено: реальные генеалогии малы, точный перебор допустим. Важно другое: «эффективное число подтверждений» не является простой суммой и требует явной генеалогии.
 
 [Авторская гипотеза] При неизвестной генеалогии для выпуска правильно консервативное правило: свидетельства зависимы, пока не показано иное. Посредники (Qaf, Shamela MCP, Shamela Link) и прямое чтение Shamela относятся к одному классу происхождения. [RELATED_WORK, LIBRARY_REGISTRY] Рецензия требует: «Не считать независимыми копии одной транскрипции». Правило реализует это требование.
 
@@ -241,11 +249,14 @@
 - [Открытая проблема] Генеалогия цифровых транскрипций почти не документирована. Если её нельзя восстановить, правило «зависимы, пока не показано иное» сведёт число независимых подтверждений к единице для большинства текстов. Это честный, но малополезный результат.
 - [Открытая проблема] Граница между Expression-ревизией и новым Expression — конвенция. Её выбор влияет на I9: ссылка на «тот же текст» после исправления опечатки.
 - [Открытая проблема] Ранжирование внутри школы зависит от эпохи и автора. Представление «мутамад по чьему мнению и на какое время» не проверено на реальных разногласиях.
-- [Открытая проблема] RDF 1.2 ещё не рекомендация. Синтаксис triple terms может измениться, поэтому модель Idris не должна зависеть от конкретной сериализации.
+- [Открытая проблема] RDF 1.2 ещё не рекомендация (Candidate Recommendation Draft на 2026-11-30). Синтаксис triple terms может измениться, поэтому модель Idris не должна зависеть от конкретной сериализации.
 - [Открытая проблема] Не найдено работ, где иснад представлен именно как заявленное происхождение в противопоставлении PROV. Это не доказательство их отсутствия: поиск ограничен английскими и частично арабскими запросами.
 
 ## Библиография
 
+Статусы проверки записей сведены и обновлены на этапе III в [BIBLIOGRAPHY](BIBLIOGRAPHY.md); маркеры [П]/[А]/[Н] ниже сохранены как исторические отметки этапа II.
+
+- **KR1a.** CIDOC CRM SIG, [Classes & Properties Declarations of LRMoo version 1.1.1](https://cidoc-crm.org/extensions/lrmoo/html/LRMoo_v1.1.1.html), выпуск ноября 2025 года. Просмотрено 2026-11-30, добавлено на этапе III.
 - **KR1.** [П] IFLA LRMoo Working Group, CIDOC CRM SIG (2024), [LRMoo: object-oriented definition and mapping from the IFLA Library Reference Model, Version 1.0](https://cidoc-crm.org/sites/default/files/LRMoo_V1.0.pdf), April 2024; [запись в репозитории IFLA](https://repository.ifla.org/items/94aedb49-2d6e-4a6d-9974-f33abb7e3c0e/full). Прочитаны классы F2, F3, F5, F33 и таблица устаревших классов.
 - **KR2.** [А] CIDOC CRM SIG, [ISO 21127:2023 publication announcement](https://cidoc-crm.org/node/8920); ISO 21127:2023 соответствует CIDOC CRM 7.1.3.
 - **KR3.** [Н] W3C (2013), [PROV-O: The PROV Ontology](https://www.w3.org/TR/prov-o/). Также RW13 в RELATED_WORK.
@@ -258,7 +269,7 @@
 - **KR10.** [Н] Phan Minh Dung (1995), On the acceptability of arguments and its fundamental role in nonmonotonic reasoning, logic programming and n-person games, Artificial Intelligence 77(2):321–357.
 - **KR11.** [Н] Carlos Chesñevar et al. (2006), Towards an argument interchange format, Knowledge Engineering Review 21(4):293–316.
 - **KR12.** [Н] Denny Vrandečić, Markus Krötzsch (2014), Wikidata: a free collaborative knowledgebase, Communications of the ACM 57(10):78–85.
-- **KR13.** [А] W3C (2025), [RDF 1.2 Concepts and Abstract Data Model, Working Draft 20 November 2025](https://www.w3.org/TR/2025/WD-rdf12-concepts-20251120/).
+- **KR13.** [А] W3C (2025), [RDF 1.2 Concepts and Abstract Data Model, Working Draft 20 November 2025](https://www.w3.org/TR/2025/WD-rdf12-concepts-20251120/). Текущая версия на 2026-11-30: [Candidate Recommendation Draft, 16 November 2026](https://www.w3.org/TR/rdf12-concepts/).
 - **KR14.** [Н] Olaf Hartig (2017), Foundations of RDF* and SPARQL*, AMW 2017, CEUR-WS 1912.
 - **KR15.** [Н] W3C (2012), [OWL 2 Web Ontology Language Document Overview (Second Edition)](https://www.w3.org/TR/owl2-overview/).
 - **KR16.** [Н] W3C (2017), [Shapes Constraint Language (SHACL)](https://www.w3.org/TR/shacl/).
@@ -271,13 +282,13 @@
 - **KR23.** [Н] Amna Binte Kamran, Bushra Abro, Amna Basharat (2023), [SemanticHadith: An ontology-driven knowledge graph for the hadith corpus](https://doi.org/10.1016/j.websem.2023.100797), Journal of Web Semantics 78:100797. Также RW9 в RELATED_WORK.
 - **KR24.** [А] Mahmoud, Saif, Nabil, Abdeen, ElNainay, Torki (2022), [AR-Sanad 280K: A Novel 280K Artificial Sanads Dataset for Hadith Narrator Disambiguation](https://www.mdpi.com/2078-2489/13/2/55), Information 13(2):55.
 - **KR25.** [П] Mohammed Mghari, Omar Bouras, Abdelaaziz El Hibaoui (2022), [Sanadset 650K: Data on Hadith Narrators](https://data.mendeley.com/datasets/5xth87zwb5/5), Mendeley Data v5, и [статья в Data in Brief](https://pmc.ncbi.nlm.nih.gov/articles/PMC9440281).
-- **KR26.** [А] Mabrouk (2017), [A Model-based Semantic Network for Smart Representation and the Inference of Islamic Law](https://ajis.org/index.php/ajiss/article/view/249), American Journal of Islam and Society. Bendjamaa, Taleb (2018), [Computational Ontologies for a Semantic Representation of the Islamic Knowledge](https://dl.ifip.org/IFIP-AICT-522/hal-01913891), IFIP CIIA 2018.
+- **KR26.** [А] Mabrouk (2017), [A Model-based Semantic Network for Smart Representation and the Inference of Islamic Law](https://ajis.org/index.php/ajiss/article/view/249), American Journal of Islam and Society. Bendjamaa, Taleb (2018), [Computational Ontologies for a Semantic Representation of the Islamic Knowledge](https://doi.org/10.1007/978-3-319-89743-1_4), IFIP CIIA 2018, IFIP AICT 522; [HAL hal-01913891](https://hal.science/hal-01913891); [страница IFIP](https://dl.ifip.org/IFIP-AICT-522/hal-01913891). DOI добавлен на этапе III.
 - **KR27.** [А] Ahmed El Shamsy (2020), [Rediscovering the Islamic Classics: How Editors and Print Culture Transformed an Intellectual Tradition](https://press.princeton.edu/node/56121), Princeton University Press.
 - **KR28.** [Н] Jonathan A. C. Brown (2009), Hadith: Muhammad's Legacy in the Medieval and Modern World, Oneworld. Раздел о «Муватта» и её передачах.
 - **KR29.** [А] Shahid Rahman, Muhammad Iqbal, Youcef Soufi (2019), [Inferences by Parallel Reasoning in Islamic Jurisprudence: Al-Shīrāzī's Insights into the Dialectical Constitution of Meaning and Knowledge](https://doi.org/10.1007/978-3-030-22382-3), Springer, Logic, Argumentation & Reasoning 19.
 - **KR30.** [А] Komath (2024), [Defeasible Reasoning in Islamic Legal Theory](https://erudit.org/fr/revues/informallogic/2024-v44-n3-informallogic09629/1113983ar), Informal Logic 44(3).
 - **KR31.** [А] Harald Motzki (2005), Dating Muslim Traditions: A Survey, Arabica 52(2):204–253, [doi:10.1163/1570058053640349](https://doi.org/10.1163/1570058053640349).
-- **KR32.** [А] Michael Cook (1992), [Eschatology and the Dating of Traditions](https://relbib.de/Record/391373307), Princeton Papers in Near Eastern Studies 1:23–47.
+- **KR32.** [А] Michael Cook (1992), [Eschatology and the Dating of Traditions](https://relbib.de/Record/391373307), Princeton Papers in Near Eastern Studies 1:23–47. Переиздание: в сборнике «Hadith», Routledge, 2016, pp. 217–242, [doi:10.4324/9781315253695-11](https://doi.org/10.4324/9781315253695-11). Этап III: содержательный вывод о слабости теории общего звена по тексту не перепроверен.
 - **KR33.** [Н] Joseph Schacht (1950), The Origins of Muhammadan Jurisprudence, Oxford: Clarendon Press.
 - **KR34.** [Н] G. H. A. Juynboll (1983), Muslim Tradition: Studies in Chronology, Provenance and Authorship of Early Ḥadīth, Cambridge University Press.
 - **KR35.** [А] Teemu Roos, Tuomas Heikkilä (2009), Evaluating methods for computer-assisted stemmatology using artificial benchmark data sets, Literary and Linguistic Computing 24(4):417–433.
