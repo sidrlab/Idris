@@ -132,6 +132,57 @@ PageV01P012
 - Сложные пограничные случаи включают коммерческий доступ, производные индексы, перевод редакторского материала, вызов внешних моделей и трансграничный доступ.
 - Публично наблюдаемый формат и документированная поверхность пока не проверены на лимиты, частичные ответы и повторяемость. Контрактные испытания относятся к будущему этапу.
 
+## Дополнение этапа II: единый реестр доступа (замечание F1-02)
+
+Наблюдение выполнено 2026-11-29: прямое получение официальных страниц, README сторонних клиентов и страниц наборов данных. API не вызывались, ключи не запрашивались, файлы корпусов не скачивались. Три сайта отказали автоматическому получению с HTTP 403: Sunnah.com, Dorar, QDL. Для них колонка `status` фиксирует непроверенность, а не отсутствие интерфейса. В колонке `accessed_at` строки с пометкой «этап I» унаследованы и в этом проходе не перепроверялись. Посредник — сервис, который даёт доступ к чужому корпусу. Его выдача не служит независимым свидетельством относительно этого корпуса.
+
+Словарь `status`: `candidate` — кандидат с частично документированными условиями; `unofficial` — сторонний маршрут без подтверждения оператором корпуса; `unverified` — первичная страница недоступна или не прочитана; `excluded` — исключено с указанным основанием. Ни одна строка не имеет статуса `terms_verified` из [спецификации библиотек](../../docs/specs/libraries.md).
+
+| id | provider | role | version | endpoint | auth | limits | operations | rights | status | source | accessed_at |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `acc:openiti` | OpenITI / KITAB | Версионный корпус транскрипций | 2025.1.9, DOI 10.5281/zenodo.17767721 | Zenodo, GitHub RELEASE | — | — | Скачивание релиза, локальный индекс | CC BY-NC-SA 4.0 по документации. Права на исходные издания не оценены | `candidate` | AL1, AL2 | этап I, подтверждено рецензией 2026-11-29 |
+| `acc:kitab-reuse` | KITAB | Производные данные text reuse | По релизу | Страница загрузки KITAB | — | — | Скачивание попарных выравниваний | Не перепроверены | `candidate` | AL2 | этап I |
+| `acc:shamela-site` | المكتبة الشاملة | Первичная цифровая библиотека | Текущий сайт, архивный пакет 1443 г. х. | shamela.ws, дистрибутив | — | н/у | Просмотр, локальная программа | Права на тексты и программу для серверного импорта не установлены | `candidate` | AL3 | этап I |
+| `acc:shamela-v4-api` | Shamela v4 APIs, со слов стороннего SDK | Маршрут загрузки книг | н/у | Задаётся пользователем: `…/api/books`, `…/api/master_patch` | Ключ, запрос по mail@shamela.ws по README | н/у | Метаданные, загрузка баз книг по README | Лицензия MIT у SDK не даёт прав на контент | `unofficial` | AL19 | 2026-11-29 |
+| `acc:shamela-mcp` | Shamela MCP | Посредник на официальном домене | Условия от 19.09.2026 | `https://mcp.shamela.ws` | Не требуется | Не опубликованы числом. Запрет обхода лимитов и реконструкции индекса | Поиск, открытие страниц, оглавления, печатные ссылки, механическая проверка цитаты (4 инструмента) | «read-only research service». Лицензии на повторное использование и кэш нет | `candidate` | RW22 | 2026-11-29 |
+| `acc:shamela-link` | Shamela Link | Неофициальный посредник над «a copy of the Shamela library» | Условия от 29.08.2026 | `https://shamela.link/mcp` | Учётная запись | Лимит на учётную запись и суточный, числа не опубликованы | Поиск по фразе, корню, булев и по названию, навигация, Коран и тафсир, хадисы, цитирование и проверка цитаты | «do not mirror the whole library». Происхождение копии не раскрыто | `excluded` как источник данных: неофициальная копия неизвестного происхождения. Допустим как comparator | RW21 | 2026-11-29 |
+| `acc:turath` | Turath / Nuqayah | Библиотека, чтец, OCR-коллекция Waqfeya | Текущий | app.turath.io, turath.io | н/у | н/у | Просмотр, ссылки `print_page` | Не установлены | `candidate` | AL4 | этап I |
+| `acc:turath-sdk` | turath-sdk, сторонний | Клиент API turath.io | — | Функции getBookInfo, getPage, search, адреса не указаны | Не указано | Не указаны | Метаданные, страница, поиск | MIT у SDK. Права на контент н/у | `unofficial` | AL19 | 2026-11-29 |
+| `acc:qaf-api` | Qaf | Посредник: поиск по библиотеке Shamela, чтение и печатная страница через Turath | API v1.0.0, changelog 2026-11-14 | `https://api.qaf.ai/v1`: `POST /search`, `GET /passages/{id}`, `GET /catalog/lookup`, MCP `https://api.qaf.ai/mcp` | Bearer `qaf_sk_…`, до 10 ключей | 60 запросов/мин на учётную запись; 2 500 поисков/нед, общий с MCP | Поиск, чтение отрывка (`radius` ≤ 5), поиск в каталоге | Условия переработки, перепубликации, коммерческого использования и кэша не найдены. Совет кэшировать прочитанное — рекомендация, не лицензия | `candidate` как интеграция и сильный comparator | RW23 | 2026-11-29 |
+| `acc:waqfeya` | Waqfeya | Каталог сканов | — | waqfeya.com | — | н/у | Просмотр и загрузка в интерфейсе | Не установлены | `candidate` | AL5 | этап I |
+| `acc:ksu` | KSU Makhtota | Портал рукописей | — | makhtota.ksu.edu.sa | н/у | н/у | Каталог, просмотр | Не установлены | `candidate` | AL6 | этап I |
+| `acc:noor` | Noor Book | Агрегатор с пользовательскими загрузками | — | noor-book.com | — | н/у | Просмотр | Полномочия загрузивших не проверяемы | `excluded` для импорта, только обнаружение | AL7 | этап I |
+| `acc:aco` | Arabic Collections Online, NYU | Факсимиле и метаданные из отобранного public domain | 17 698 томов на странице About | aco.dlib.nyu.edu, MARC в GitHub NYULibraries/aco-karms (не открывался) | — | Не документированы | Просмотр | NYU «believes the materials … are all in the public domain», есть takedown policy. Явной лицензии на повторное использование изображений и описания IIIF на странице About нет | `candidate` для факсимиле-fixture | AL8, AL20 | 2026-11-29 |
+| `acc:ia` | Internet Archive | Metadata API и Search API | — | `GET https://archive.org/metadata/{identifier}` | Для чтения не требуется | Не перепроверены | Метаданные, файлы | По каждому объекту | `candidate` | AL9 | этап I |
+| `acc:sunnah` | Sunnah.com | API хадисов | н/у | sunnah.com/developers (HTTP 403) | н/у | н/у | н/у | н/у | `unverified` | AL10 | 2026-11-29, страница недоступна |
+| `acc:alfurqan` | Al-Furqan | Каталог рукописей | — | digitallibrary.al-furqan.com | — | — | Обнаружение | Не проверялись | `candidate`, только обнаружение | AL11 | этап I |
+| `acc:fihrist` | Fihrist | Сводный каталог, TEI в GitHub | — | github.com/fihristorg/fihrist-mss | — | — | Каталожные данные | Не перепроверены | `candidate` | AL11 | этап I |
+| `acc:ketabonline` | جامع الكتب الإسلامية (KetabOnline) | Цифровая библиотека | Счётчики на главной: 29 365 книг, 2 637 авторов, 15 076 177 страниц | ketabonline.com | — | н/у | Просмотр | В подвале «جميع الحقوق محفوظة». Страница условий не прочитана. API не найден | `candidate` для обнаружения, `excluded` для импорта до чтения условий | AL21 | 2026-11-29 |
+| `acc:dorar` | الدرر السنية | Предметные энциклопедии, хадисы | н/у | dorar.net (HTTP 403) | н/у | н/у | н/у | н/у | `unverified`, наличие API в этом этапе не установлено | AL22 | 2026-11-29, страница недоступна |
+| `acc:qdl` | Qatar Digital Library | Архив факсимиле | н/у | qdl.qa (HTTP 403) | н/у | н/у | н/у | Условия не прочитаны | `unverified` | AL23 | 2026-11-29, страница недоступна |
+| `acc:qac` | Quranic Arabic Corpus | Морфологическая разметка Корана | Файл v0.4 (2011) | corpus.quran.com/download | — | — | Загрузка размеченного файла | Страница лицензии — GNU GPL v3. Условия на странице загрузки: «CHANGING IT IS NOT ALLOWED», атрибуция и ссылка. Условия противоречат друг другу | `candidate` для fixture, нужна юридическая оценка | AL24 | 2026-11-29 |
+| `acc:tanzil` | Tanzil Project | Проверенный текст Корана | © 2007–2021 | tanzil.net/download | — | — | Копирование и распространение дословных копий, использование в приложении с указанием источника и ссылкой | «Creative Commons Attribution 3.0» и одновременно «CHANGING IT IS NOT ALLOWED». Запрет изменений не совпадает со стандартной CC BY | `candidate` для fixture | AL24 | 2026-11-29 |
+| `acc:sanadset` | Sanadset 650K (Mghari, Bouras, El Hibaoui) | Записи хадисов с цепочками передатчиков: 650 986 записей из 926 книг | v5, 02.11.2022, DOI 10.17632/5xth87zwb5.5 | data.mendeley.com | — | — | Скачивание | Набор помечен CC BY 4.0. Подвал Mendeley резервирует права TDM и обучения ИИ «for all content» с оговоркой, что для open access действуют CC. Печатные издания-источники по записям не идентифицированы | `candidate` для экспериментов KR, не для привязки к странице | AL25 | 2026-11-29 |
+| `acc:semantichadith` | SemanticHadith | RDF-граф хадисов | V2 | GitHub A-Kamran/SemanticHadith-V2 | — | — | Скачивание | Не перепроверены | `candidate` как comparator KR | RW9 | этап I |
+| `acc:corpus-coranicum` | Corpus Coranicum | Рукописи и варианты чтения Корана | — | — | — | — | — | Не проверялись | `excluded` из этой итерации: вне первого пилота, условия не изучены | RW5 | — |
+| `acc:shamela-agent` | Shamela Agent | Клиентское приложение над локальной Shamela пользователя | 1.0.x, changelog 29.11.2026 | — | Учётная запись Claude/ChatGPT пользователя | — | — | Книги не распространяет | `excluded`: не поставщик данных, только comparator | RW20 | 2026-11-29 |
+| `acc:usul` | Usul.ai | Посредник над OpenITI и Shamela | н/у | usul.ai | н/у | н/у | н/у | Условия API не найдены | `excluded` как поставщик, только comparator | RW27 | 2026-11-29 |
+
+Ссылки RW указывают на [RELATED_WORK](RELATED_WORK.md).
+
+### Потенциально разрешённые локальные fixtures
+
+| Кандидат | Для каких проверок пригоден | Основание | Блокер |
+|---|---|---|---|
+| Синтетические тексты и изображения, созданные проектом | Все структурные тесты I1–I13, Unicode, RTL, конфликты | Права принадлежат проекту | Не заменяют реальные OCR-ошибки и издательские особенности |
+| Tanzil | Точное извлечение, Unicode-нормализация, локатор сура:аят | Текст условий Tanzil | Нет печатной страницы и факсимиле. Запрет изменений ограничивает производные слои — уточнить, считается ли изменением отдельный индекс |
+| Quranic Arabic Corpus | Морфология, многослойная аннотация одного текста | GPL v3 и условия на странице загрузки | Противоречие условий. Локатор не страничный |
+| Sanadset 650K | Модель иснада, разрешение имён, независимость цепочек в [KNOWLEDGE_REPRESENTATION](KNOWLEDGE_REPRESENTATION.md) | CC BY 4.0 на странице набора | Неизвестны издания-источники, нет страниц. Оговорка Mendeley о TDM требует оценки |
+| Один текст OpenITI | Retrieval, выравнивание версий, text reuse | CC BY-NC-SA 4.0 | NonCommercial и ShareAlike при неопределённой коммерческой модели Idris |
+| Скан ACO и транскрипция OpenITI одного и того же издания | Пара текст–факсимиле для R2 и I2 | Заявление NYU о public domain и лицензия OpenITI | Существование совпадающей пары не установлено. Лицензия на изображения не явная |
+
+[Установленный факт] Ни одна реальная пара «текст + факсимиле одного издания» с подтверждёнными правами по каждой операции не установлена. Блокер P0 (F1-07) остаётся. Для начала этапа II этот блокер не препятствует. [Открытая проблема] Условия Tanzil и QAC содержат внутренние противоречия: модельная лицензия совмещена с запретом изменений. Их следует вынести на юридическую оценку и не разрешать на уровне инженерного решения.
+
 ## Черновая библиография
 
 - **AL1.** OpenITI, [Documentation](https://openiti.org/documentation/) и [release repository](https://github.com/OpenITI/RELEASE). Lorenz Nigst et al., [v2025.1.9](https://doi.org/10.5281/zenodo.17767721) и [Primary Version](https://doi.org/10.5281/zenodo.18613982).
@@ -152,3 +203,10 @@ PageV01P012
 - **AL16.** OpenITI, [mARkdown scheme](https://github.com/OpenITI/mARkdown_scheme) и [OpenITI TEI documentation](https://openiti.org/tei_openiti/tei_openiti.html).
 - **AL17.** TEI Consortium, [TEI P5, Representation of Primary Sources](https://www.tei-c.org/release/doc/tei-p5-doc/en/html/PH.html) и [Critical Apparatus](https://www.tei-c.org/release/doc/tei-p5-doc/en/html/TC.html).
 - **AL18.** Library of Congress, [ALTO standard](https://www.loc.gov/standards/alto/). OCR-D, [PAGE XML conventions](https://ocr-d.de/en/gt-guidelines/pagexml/pagecontent.html).
+- **AL19.** Сторонние клиенты: [ragaeeb/shamela](https://github.com/ragaeeb/shamela) (README: «requires an API key to access Shamela's APIs», лицензия MIT) и [ragaeeb/turath-sdk](https://github.com/ragaeeb/turath-sdk) (лицензия MIT). Просмотрено 2026-11-29. Статус официального API не подтверждён.
+- **AL20.** New York University, [Arabic Collections Online: About](https://aco.dlib.nyu.edu/about). Просмотрено 2026-11-29.
+- **AL21.** [جامع الكتب الإسلامية, главная страница](https://ketabonline.com/). Просмотрено 2026-11-29, страница условий не открывалась.
+- **AL22.** [Dorar](https://dorar.net/). 2026-11-29 автоматическое получение отклонено (HTTP 403).
+- **AL23.** [Qatar Digital Library](https://www.qdl.qa/en/about). 2026-11-29 автоматическое получение отклонено (HTTP 403).
+- **AL24.** Tanzil Project, [Quran text license](https://tanzil.net/docs/text_license). Kais Dukes, Quranic Arabic Corpus, [License](https://corpus.quran.com/license.jsp) и [Download](https://corpus.quran.com/download/). Просмотрено 2026-11-29.
+- **AL25.** Mohammed Mghari, Omar Bouras, Abdelaaziz El Hibaoui (2022), [Sanadset 650K: Data on Hadith Narrators](https://data.mendeley.com/datasets/5xth87zwb5/5), Mendeley Data v5, DOI 10.17632/5xth87zwb5.5. Описание набора: [Data in Brief](https://pmc.ncbi.nlm.nih.gov/articles/PMC9440281). Просмотрено 2026-11-29.
