@@ -1,12 +1,25 @@
-# Доменная модель
-Work: id, canonical_title_ar, aliases, authors, disciplines, school_assertions[] (с evidence/status).
-Edition: id, work_id, publisher, editor, year, volumes, catalog_refs. Не объединять автоматически при несовпадениях.
-Manifestation: id, edition_id, provider_id, external_id, format, version, hash, access_policy_id. PDF, скан, HTML или электронный текст.
-Page: manifestation_id, index (0-based), printed_label (строка), volume, image_uri; index не равен печатной странице.
-Passage: id, manifestation_id, raw_text, offsets (Unicode code points), context_hash, locator, extraction_method, review_status. Нормализованный индекс отдельно, с обратной картой смещений.
-Anchor: passage_id, page_id, polygon/rect в нормализованных координатах оригинала, confidence, alignment_method, state=verified|candidate|unavailable.
-Evidence: provider, external_id, edition, locator, retrieval_time, hash, exact_excerpt, access_policy; immutable revision.
-Translation: id, passage_revision, source_lang, target_lang, segments, model_version, glossary_version, status.
-Annotation: uuid, owner, anchor, kind, content, revision, timestamps, tombstone; независимо от файла.
-Relation: subject, predicate, object, evidence[], reviewer, status.
-Идентификаторы стабильны внутри версии; изменения содержимого создают новую ревизию. Межизданческие соответствия — гипотезы до проверки. Состояния доступности: scan_verified, text_only, candidate, unavailable. 
+# Доменная модель v0.2 (proposed)
+
+Нормативные типы-кандидаты; конкретная схема БД после ADR-0003. Все идентификаторы opaque, стабильны в пределах указанной ревизии; никакого автоматического слияния по заглавию.
+
+| Тип | Смысл / обязательная связь |
+|---|---|
+| Work | Интеллектуальный труд, арабское название, варианты; атрибуция и школа как утверждения с provenance |
+| TextExpression | Текстовое выражение Work; ответственные лица, язык, метод, происхождение |
+| EditorialExpression | Редакторское выражение с собственным аппаратом; specialization TextExpression |
+| TextRevision | Неизменяемая ревизия Expression: exact bytes, encoding, scalar sequence, hash, source mapping |
+| Manifestation | Издательский выпуск, печатный/цифровой формат; embodies Expression; publisher/year/volume/edition statement |
+| Item | Конкретный экземпляр Manifestation: holding, shelfmark, экземплярный аппарат; физический или цифровой экземпляр с явным kind |
+| DigitalObjectRevision | Неизменяемый цифровой артефакт (PDF/image/text container), format, bytes/hash, provider/version; не тождествен Item |
+| FacsimileRevision | Воспроизведение конкретного Item, связь с DigitalObjectRevision и происхождением съемки |
+| Page | FacsimileRevision + volume/file index (0-based), printed_label, folio/side, dimensions, Canvas при наличии; label не уникальный ключ |
+| Passage | TextRevision + half-open Unicode scalar span [start,end), context locator; текст — срез, не редактируемый дубликат |
+| Anchor | Passage ↔ Page/Zone, polygon в исходной системе координат, метод, статус verified/candidate/unavailable, provenance и reviewer; many-to-many |
+| EvidenceEntry | EvId внутри Snapshot, TextRevision, locator, exact range, manifest binding, origin; права проверяются отдельно |
+| Frame | Утверждение с путем голосов, содержанием, modality, stance, conditions, context, anchor и ревизией разметки |
+| Annotation | UUID, owner, селекторы точных ревизий, kind/content, base revision/tombstone; не часть оригинала |
+| Translation | Исходный диапазон и digest, target language, segments, provider/version/glossary, review state; отдельный слой |
+
+Witness — роль экземпляра/выражения в текстологическом аргументе. Кодекс может включать несколько Works, область листов и слоев. Для OCR создается TextRevision/Expression с документированным происхождением; скан не считается доказательством правильности OCR. Репринт может сохранять Expression, но изменять Manifestation и Page. Правило идентичности Expression документируется и проверяется, не вычисляется только по смене ответственного.
+
+Независимые поля: rights decision по операции, доступность артефакта (remote/local/missing), статус alignment. Не подменять их единым scan_verified. Оригинальные байты сохраняются при разрешении; нормализованный индекс отдельно, с картой к исходным scalar offsets; UTF-8 bytes и Unicode scalars не смешиваются. Доменный слой не делает сетевых вызовов. См. [evidence-agent](evidence-agent.md).

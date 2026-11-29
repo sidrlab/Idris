@@ -1,7 +1,11 @@
-# Библиотечный шлюз
-Порты: capabilities(), search(query, filters, cursor), get_work(id), get_edition(id), get_passage(locator), get_page(locator), get_download(id). Все возвращают типизированные DTO с provider, version, rights, citation и явными ошибками Unsupported, Forbidden, RateLimited, NotFound, Unavailable, Ambiguous. Cursor непрозрачен, повторы ограничены, timeout/circuit breaker. Политика доступа различает просмотр, цитирование, индексирование, хранение, скачивание и перераспространение.
+# Библиотечный шлюз v0.2 (proposed)
 
-## Кандидаты, не подтвержденные интеграции
-Shamela (shamela.ws), Turath (app.turath.io), Waqfeya (waqfeya.com), KetabOnline (ketabonline.com), OpenITI (openiti.org), Dorar (dorar.net), Internet Archive (archive.org), Qaf (qaf.ai), Al-Furqan. Проверить официальную документацию, API-ключи, права на конкретные издания, территорию, коммерческое использование, лимиты и стабильность локаторов. Не считать публичный сайт разрешением на массовое копирование. API и объемы источников еще не проверены на практике.
+Три разных режима: discovery (поиск/метаданные), read-through (разрешенный удаленный просмотр), evidence acquisition (фиксация разрешенного минимального артефакта). Не требовать копирования всех книг для первых двух; не считать результат провайдера доказательным снимком.
 
-Статусы: candidate → terms_verified → contract_tested → enabled. Сначала один источник + легальный локальный fixture. Альтернативные источники только через адаптер, без жестких ссылок на провайдера в core. Сбой одного источника не скрывает результаты других.
+Порты: capabilities(), discover(query,filters,cursor), get_work(id), get_manifestation(id), resolve_item(id), read_text(locator), read_page(locator), acquire_evidence(locator,operation), request_download(id). Каждая capability описывает формат, версию, auth, лимит, права, локаторы, происхождение; DTO с явными unknown. Ошибки Unsupported/Forbidden/RateLimited/NotFound/Unavailable/Ambiguous/IntegrityMismatch. Cursor непрозрачный, bounded retries, timeout/circuit breaker; сбой одного источника не скрывает остальные.
+
+Правовая матрица на уровне объекта/операции: discovery, remote view, citation, import/storage, index, OCR, external model, translation, offline download, export, redistribution. Unknown/expired/revoked → запрет соответствующей операции. Политика не означает корректность текста. Условия сайта и права издания раздельны.
+
+Состояния candidate → terms_verified → contract_tested → enabled для разрешенных capabilities, не всего сайта без исключений. Отзыв и изменение условий могут отключить capability. Документировать контракт и тесты пагинации, ошибок, лимитов, версий, подмены и ревокации. Адаптеры не подписывают выпуск R6.
+
+Реестр кандидатов и ограничения: [LIBRARY_REGISTRY](../../research/foundations/LIBRARY_REGISTRY.md), [API_AND_LICENSING](../../research/foundations/API_AND_LICENSING.md). Shamela, официальный MCP, Turath, OpenITI, Qaf (посредник), ACO, Waqfeya и другие не считаются автоматически лицензированными. Ни одна интеграция или правовая пара пока не прошла допуск. P0-source требует конкретное разрешенное издание/факсимиле, а не весь корпус.
