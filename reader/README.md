@@ -1,2 +1,2 @@
 # Reader
-Page rendering, manifests, download policy, passage alignment. Platform-specific PDF adapter behind interface. См. docs/specs/reader.md.
+Оригинальная книга, безопасный PDF/текст, remote/local, revision anchors, доступные RTL/LTR метки. Alignment принадлежит отдельному модулю. Отображение только разрешенных release units для доказательного диалога. [Контракт](../docs/specs/reader.md). Код отсутствует.

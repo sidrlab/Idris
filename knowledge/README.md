@@ -1,2 +1,2 @@
 # Knowledge
-Evidence-backed typed relations, work/commentary navigation, research features. См. docs/specs/knowledge.md.
+Рамки голосов, условий и контекста, observed/asserted provenance, typed relations, qualification dependencies, матн–шарх–хашия. Не считать статус связи богословской истиной. PostgreSQL baseline, графовый стек отложен. [Контракт](../docs/specs/knowledge.md). Код отсутствует.

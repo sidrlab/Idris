@@ -1,2 +1,2 @@
 # Client
-Flutter/Dart. Адаптивный UI, состояние чтения, локальный кэш, annotation editor, API client. Android/Linux сначала, остальные целевые платформы после проверок. Код еще не создан.
+Flutter/Dart, утвержденные три режима, reader, local annotations/cache, API. Проверка формы, полномочий и подписей release units, доступные Q/T и последующие N/F/I метки; никаких raw tokens. Ранний Android/Linux PDF/RTL/FFI spike до P1; остальные целевые платформы сохраняются. Код отсутствует.

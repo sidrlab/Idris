@@ -1,2 +1,2 @@
 # Library gateway
-Provider adapters, capability registry, provenance and access policy. Один адаптер на провайдера, контрактные тесты. См. docs/specs/libraries.md.
+Capability adapters: разрешенный discovery/read-through и отдельное приобретение evidence snapshot. Права по операции, contract tests, provenance, policy. Не обязательное зеркалирование корпусов. [Контракт](../docs/specs/libraries.md). Код отсутствует.

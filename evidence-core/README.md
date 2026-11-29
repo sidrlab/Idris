@@ -1,0 +1,2 @@
+# Evidence Core
+Предлагаемый малый детерминированный Rust-модуль. E0: валидируемый снимок, lookup, scalar slice, policy, typed Q/T/Withheld. Нет сети, поиска и LLM. E1–E4 — только после приемки. Gate и signer имеют узкую доверенную границу; права подписи отдельно от логики. [Контракт](../docs/specs/evidence-agent.md) · [формальная модель](../research/evidence-agent/FORMAL_MODEL.md). Код отсутствует, гарантии не доказаны.
