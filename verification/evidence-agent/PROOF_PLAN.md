@@ -2,7 +2,7 @@
 
 Этот документ — план, не proof artifact. Код Rocq не создавался, компиляция не запускалась, ни одна теорема не механизирована.
 
-Нормативная постановка-кандидат — [A1_SPECIFICATION](../../research/evidence-agent/A1_SPECIFICATION.md) ревизии A1-r2 (ожидает контрольной рецензии затронутых пунктов). Анализ, контрпримеры, каталог тестов, ответ на [рецензию A1-r0](../../research/reviews/A1_REVIEW.md) (§10) и ревизия A1-r2 по рецензии R1–R5 и экспертизе M01–M10 (§11) — в [A1_ANALYSIS](../../research/evidence-agent/A1_ANALYSIS.md). План синхронизирован с A1-r2. Исходная постановка — [FORMAL_MODEL](../../research/evidence-agent/FORMAL_MODEL.md).
+Нормативная постановка-кандидат — [A1_SPECIFICATION](../../research/evidence-agent/A1_SPECIFICATION.md) A1-r3 (proposed, ожидает независимой приемки). История A1-r0/r1/r2, реестр F01–F07, каталог и фактические ограниченные проверки — [A1_ANALYSIS §7, §10–12](../../research/evidence-agent/A1_ANALYSIS.md#12-ревизия-a1-r3). План синхронизирован с A1-r3; чистая модель и граница D10 не изменены. O-3 открыт, решение требуется для окончательной фиксации E0b. Исходная постановка — [FORMAL_MODEL](../../research/evidence-agent/FORMAL_MODEL.md).
 
 Механизация начинается только после трех событий: независимой рецензии формулировок A1 (условие C5), фиксации (freeze) ревизии A1 владельцем и отдельного разрешения на A2.
 
@@ -45,10 +45,11 @@
 | `Types.v` | носители, записи, перечисления Op и Reason, QuoteOut, PageSt, Seg, TransOut, Decision, Kind, Item, Unit (§2, §5.1, §7, §9) |
 | `GenericSpec.v` / `GenericAlg.v` / `GenericRefl.v` | count, compress, min, NoDup, порядок `<`, StrictlySorted, CanonSet; LG.2 / sort, sort_uniq / LG.1 (A1 §1.4; разделение — A1-r2, M10) |
 | `TextSpec.v` / `TextAlg.v` / `TextRefl.v` | valid, разложение / slice / L2.2 (§2) |
-| `ManifestSpec.v` | win, sot, eot, lo, hi, at; WF_K (K1–K8); Live, PageAt, Covered, PgCoh, UsedSet, PagesRel; L3.4 — якорь окна (§3) |
-| `ManifestAlg.v` / `ManifestRefl.v` | wf_K, lookup, cover, used / L3.1–L3.3, L3.5, L10.2 (без гипотез), L10.3 |
+| `ManifestSpec.v` | win, sot, eot, lo, hi, at; WF_K (K1–K8); L3.4 — якорь окна (§3) |
+| `ManifestAlg.v` / `ManifestRefl.v` | wf_K, lookup / L3.1, L3.2, L3.5, L10.3 |
 | `BoundarySpec.v` / `BoundaryAlg.v` / `BoundaryRefl.v` | BoundaryOK, inline_safe, bidi_ctrl / bstat / L4.1 (для всех i), L3.8 (при i ≤ \|e.txt\|; перенесена из ManifestRefl, A1-r2) (§3–§4) |
 | `PolicySpec.v` / `PolicyAlg.v` / `PolicyRefl.v` | m, matches, active, RevB, RevO, RevE, RevA, Permitted, Fresh, Chg, ChgK (по предикату Anchor), LeaseOK, LeaseQOK, WF_Π / eval, fresh, lease, leaseQ, wf_Π / L5.1–L5.4, L5.6, L5.7 (§5) |
+| `PageSpec.v` / `PageAlg.v` / `PageRefl.v` | Live, PageAt, Covered, PgCoh, UsedSet, PagesRel / cover, used / L3.3, L10.2 (без K1). После Policy*: Live использует RevA; разделение устраняет прежнюю неявную обратную зависимость Manifest → Policy (A1-r3) |
 | `SegSpec.v` / `SegAlg.v` / `SegRefl.v` | Partition / part / L10.1 (A1-r2, M10: в A1-r1 L10.1 лежала в GateA.v, а Partition — в AdmissibleA.v) |
 | `InputSpec.v` / `InputAlg.v` / `InputRefl.v` | kind, pid, WF_unit, WF_c / wf_unit, wf_c, фильтры TS2/TS4 / L6.1, L7.1, L10.4 (§6, §7) |
 | `PepSpec.v` / `PepAlg.v` / `PepRefl.v` | RecBind, RecPol / проверки TS5 / L8.1 (§8) |
@@ -57,9 +58,10 @@
 | `View.v` | hiQ, Block, Group, blk, lab, view, view_t, flat (§12) |
 | `TheoremsA.v` | Лемма 11.2, T1′, T4 и следствия N-*, T5 (включая f0, f6), T7, T7-view, Лемма 13.4.1; T4c факультативно (§13); импортирует все слои |
 | `NonVacuityA.v` | NV_a(i)–(iv), NV_sat с явными свидетелями и 𝒫₀ ([A1_ANALYSIS §4.5](../../research/evidence-agent/A1_ANALYSIS.md#45-non-vacuity-свидетели)) |
-| `ExamplesA.v` | исполняемые примеры каталога тестов на синтетических данных (`Example … := eq_refl`) |
+| `ExamplesA.v` | исполняемые модельные примеры E0a на синтетических данных (`Example … := eq_refl`), без E0b |
 | `E0b/ReviewSpec.v` / `ReviewAlg.v` / `ReviewRefl.v` | ReportCore, auth, AuthOK, AuthAmb, ValidAcc, ValidNeg, AmbNeg, VSet, StatusOK, Fut, Exp / authOK, validAcc, st_b, fut, exp / L14.1, L14.3 (слой Refl — A1-r2, M10) |
 | `E0b/GateB.v`, `AdmissibleB.v`, `TheoremsB.v`, `NonVacuityB.v` | gate_b; AdmT_b (явные кванторы, False вне ST), Admissible_b; T1′_b, T4_b, T5_b, T7_b, STAB_b, CONS, BIND, L14.2, L14.4; NV_b (§14) |
+| `E0b/ExamplesB.v` | исполняемые модельные примеры E0b, в частности R-21, R-22, R-27/R-28 с действующей формулой st_b; не утверждать выбранность O-3 до решения владельца |
 | `Audit.v` | `Print Assumptions` по каждой теореме |
 | `Codec/*.v` (факультативно) | Enc, C1–C5, Лемма ENC (§15) |
 
@@ -75,13 +77,13 @@
 
 | Задача | Содержание | Ключевые леммы и стратегия | Критерий выхода |
 |---|---|---|---|
-| W0 | Types, Generic*, Text*, Manifest* | LG.1, LG.2 (строгий линейный порядок, единственность CanonSet); L2.2: `firstn`/`skipn`, `forallb` на срезе; L3.4 — якорь окна; L3.1 из `NoDup`; L3.2 из K4 (позиции at); L3.3 из PgCoh; L3.5 рефлексия | леммы без Admitted |
+| W0 | Types, Generic*, Text*, Manifest* | LG.1, LG.2 (строгий линейный порядок, единственность CanonSet); L2.2: `firstn`/`skipn`, `forallb` на срезе; L3.4 — якорь окна; L3.1 из `NoDup`; L3.2 из K4 (позиции at); L3.5 рефлексия | леммы без Admitted |
 | W1 | Boundary*, Policy* | L4.1 разбором gbw для всех i; L3.8 при i ≤ \|e.txt\| из K7(b), K7(c) (A1-r2: посылка области, M04); L5.1 разбором веток eval против кванторов Permitted; L5.2 — ступенчатость active/RevB/RevO и отсутствие точек Chg на [t, lease); L5.3, L5.4, L5.6, L5.7 (в A1-r1 L5.7 в задаче отсутствовала, R5/M10) | леммы без Admitted |
-| W2 | Input*, Pep*, Seg*, GateA | L6.1; L7.1; L8.1; L10.3, L10.4; L10.1 в `SegRefl.v` — цепочка ⟺ точное упорядоченное покрытие (индукция по сегментам); L10.2 без гипотез — cover ⟺ Covered ∧ PgCoh ∧ PagesRel ∧ CanonSet(as, UsedSet) (с L3.3, LG.1; пример P-12 при M.A = ⟨a, a⟩, A1-r2, R2); тотальность gate_a по построению | gate_a вычисляется (`Compute`) на синтетике |
+| W2 | Page*, Input*, Pep*, Seg*, GateA | L6.1; L7.1; L8.1; L10.3, L10.4; L10.1 в `SegRefl.v` — цепочка ⟺ точное упорядоченное покрытие (индукция по сегментам); L3.3 из PgCoh; L10.2 без гипотез — cover ⟺ Covered ∧ PgCoh ∧ PagesRel ∧ CanonSet(as, UsedSet) (с L3.3, LG.1; пример P-12 при M.A = ⟨a, a⟩, A1-r2, R2); тотальность gate_a по построению | gate_a вычисляется (`Compute`) на синтетике |
 | W3 | AdmissibleA, T4 | AdmQ и AdmT_a доопределены как False вне SQ/ST (A1R-03); индукция по `sk.items`, разбор G1–G9, QS1–QS7, TS1–TS9 с леммами рефлексии; Лемма 11.2 без гипотезы WF_K, для AdmT_a — при NoDup pid (в A1-r1 план ошибочно указывал «при WF_K»; посылка NoDup — A1-r2); следствия N-* контрапозицией, включая derived_display (O-2 = C) | T4 и N-* без Admitted; в графе зависимостей нет пути AdmissibleA → `*Alg.v`/`GateA.v` (A1R-02); рецензия списка определений `*Spec.v` |
-| W4 | T1′ | из T4 (AdmQ) и L2.2; пункт (h) из L3.2/L3.3 | T1′(a)–(h) |
+| W4 | T1′, кроме ссылки (f) на STAB_a | из T4 (AdmQ) и L2.2; пункт (h) из L3.2/L3.3; пункт (f) о стабильности завершается после W6, чтобы не возникла циклическая зависимость | T1′(a)–(h) с окончательным (f) после W6 |
 | W5 | View, T5 | (c) из TS1 и WF_unit; (d) из L10.1; (e) из TS2–TS6, с разметкой, какие поля τ взяты из q, r, skeleton, а какие зависят от Π, c, t (A1-r2); (f0) — перестановка flat(view) и map blk items: индукция по items с NoDup pid и ссылками на более ранние SQ; (f1), (f3), (f4) — следствия (f0); (f6) из определения view_t и (c) | T5(b)–(f6) |
-| W6 | T7, STAB_a | Лемма 13.4.1; G2–G6 не читают pay/O/H; hi стирает решения T; STAB_a — L5.2 для rq, rqT и rqD и построение ChgK (L5.7) | T7, T7-view для произвольных O, H, payload; STAB_a — обязательна для P3 (A1-r2, R5) |
+| W6 | T7, STAB_a | Лемма 13.4.1; G2–G6 не читают pay/O/H; hi стирает решения T; STAB_a — L5.2 для rq, rqT и rqD и построение ChgK (L5.7) | T7, T7-view для произвольных O, H, payload; STAB_a — обязательна для P3 (A1-r2, R5); после нее закрыть T1′(f), без зависимости STAB_a от полной T1′ |
 | W7 | NV_a, NV_sat | явные свидетели (i) целая ревизия с T, (ii) одна страница, (iii) фрагмент base > 0 с границей через att, (iv) две страницы; правила свидетеля с полем prv и правилом ρ_d для derived_display, label как Text (A1-r2, M10, O-2); NV-GB (на допустимых окнах), NV-FR, NV-DEC и N_max ≥ 2 — посылки; NV_sat — инстанциация 𝒫₀ (A1-r1, A1R-06) | NV_a(i)–(iv) и NV_sat без Admitted; подстановка 𝒫₀ дает вычислимый пример (`Compute`) |
 | W8 | Аудит E0a | `Print Assumptions`; отсутствие Admitted в замыкании; трассировка «теорема → пункт A1 → контракт/инвариант» (A1_ANALYSIS §4.7); прогон `ExamplesA.v` | отчет о фактическом результате с логом компиляции |
 | W9 | E0b | ReportCore без repid и sig, sig_ok над ядром; st_b с AuthOK по (reviewer, proto, key) и AmbNeg; gate_b с Fut и Exp; AdmT_b с явными кванторами и False вне ST; StatusOK с CanonSet(V); L14.1–L14.4; T1′_b, T4_b, T5_b, T7_b, STAB_b; NV_b (NV-SIG над ядром); ι на Reason/Decision/Item/Unit; CONS (1)–(4); BIND; аудит как W8 (A1-r1: A1R-12, 13, 18, 21; A1-r2: R1, M01, M05) | после W8; не вход P3 |
@@ -97,7 +99,7 @@
 
 ## 4. Отрицательные примеры
 
-Примеры не заменяют доказательства. Они исполняются в `ExamplesA.v` и в тестах реализации. Перечень v0.2 полностью перенесен в каталог [A1_ANALYSIS §7](../../research/evidence-agent/A1_ANALYSIS.md#7-каталог-отрицательных-и-конфликтных-тестов):
+Примеры не заменяют доказательства. Модельные примеры E0a исполняются в `ExamplesA.v`, E0b — в `E0b/ExamplesB.v`; системные и кодековые проверяются отдельно, не считать их примерами чистой модели. Перечень v0.2 полностью перенесен в каталог [A1_ANALYSIS §7](../../research/evidence-agent/A1_ANALYSIS.md#7-каталог-отрицательных-и-конфликтных-тестов):
 
 | Пример v0.2 | ID каталога A1 |
 |---|---|
@@ -140,8 +142,10 @@ A1 добавляет примеры:
 - R-01–R-12 — рецензии E0b.
 
 A1-r1 добавила E-04′, E-12–E-14, B-05′, B-05″, P-06, P-10, P-11, Π-11–Π-13, S-08′, S-11, U-09′, C-05′, R-13–R-18. A1-r2 добавляет:
-- модельные примеры (`ExamplesA.v`): P-12 (L10.2 без K1), B-17 (область L3.8), Π-14–Π-17 (derived_display), C-09 (некодируемый выход при некодируемом O), R-21 (порядок V);
+- модельные примеры (`ExamplesA.v`): P-12 (L10.2 без K1), B-17 (область L3.8), Π-14–Π-17 (derived_display), C-09 (некодируемый выход при некодируемом O); E0b: R-21 (порядок V) в ExamplesB;
 - системные и кодековые тесты: C-07, C-08, C-10, E-15–E-18 (восстановление после ошибочной записи), S-12–S-18 (PEP и снимок подписи), V-01–V-07 (выдача по O-1 и показ клиентом), R-19, R-20, R-22–R-26 (жизненный цикл отчетов E0b).
+
+A1-r3 добавляет [§7.1 A1_ANALYSIS](../../research/evidence-agent/A1_ANALYSIS.md#71-дополнения-a1-r3-f01f07): R-27/R-28 — модельные E0b; E-19…E-21, V-08…V-17, S-19…S-26 — системные. R-22 уточнен отсутствием других действительных Accept. В E0b результаты тестов описывают фактическую формулу st_b; окончательная семантика после O-3. Минимальная транскрипция §12.4 — не запуск ExamplesA/B или системного каталога.
 
 ## 5. Приемка
 
@@ -177,7 +181,7 @@ A1-r1 добавила E-04′, E-12–E-14, B-05′, B-05″, P-06, P-10, P-11,
 
 Пока freeze не зафиксирован, механизация не начинается.
 
-Зафиксированная ревизия A1: **не зафиксирована** (A1-r2, ожидает контрольной рецензии затронутых пунктов; список — [A1_ANALYSIS §11.8](../../research/evidence-agent/A1_ANALYSIS.md#118-объем-повторной-рецензии); O-1 и O-2 решены владельцем 2026-12-01 и реализованы; открыт вопрос O-3 о жизненном цикле отчетов E0b, не блокирующий E0a; freeze объявляет только владелец).
+Зафиксированная ревизия A1: **не зафиксирована**. A1-r3 ожидает независимой приемки по [A1_ANALYSIS §12](../../research/evidence-agent/A1_ANALYSIS.md#12-ревизия-a1-r3). O-1/O-2 сохранены; O-3 открыт, не блокирует E0a, но должен быть решен до окончательной фиксации E0b. O-4 не меняет W10. Только владелец объявляет freeze и отдельно разрешает A2.
 
 ## 7. Связь с продуктом
 
@@ -194,6 +198,6 @@ A1-r1 добавила E-04′, E-12–E-14, B-05′, B-05″, P-06, P-10, P-11,
 - независимость от порядка вычисления;
 - однократное чтение t и согласованный снимок хранилищ.
 
-Системные обязательства §16.2–§16.4 и §16.6 (снимок и обязательства подписи, выдача V1–V4 по O-1, PEP-1…PEP-4, S1–S11) проверяются threat model, тестами и red team, а не механизацией.
+Системные обязательства §16.1–§16.4 и §16.6 (атомарные S5/S9/S11, сохраняемый watermark, общий Meta для UnitOk/UnitW и dreq полного ReqAPI, снимок и X, повтор V1 перед необратимой передачей, авторизованная проекция V4, PEP-1…PEP-4, S1–S11) проверяются threat model, тестами и red team, а не механизацией. Проверять F02–F07 по A1_ANALYSIS §7.1, в том числе гонки, restart/rollback часов, отказ авторизации Q/T, Deny/Unknown известной новой Π, сохранность X и полноту связывания запроса. W11 и T3 не становятся обязательными задачами P3, однако применяемые системные свойства кодека/PEP обязательны для реализации. NV-SIG — символическая гипотеза; реальная подпись требует Enc конкретного ядра, не сюръективности на символический универсум.
 
 Подписи, каноническое кодирование, часы, импорт, UI, API, изоляция и аудит TCB — самостоятельные контракты и испытания. P3 не выпускает факты до приемки E0a.
