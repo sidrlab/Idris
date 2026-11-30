@@ -1,6 +1,6 @@
 # A1 — математическая спецификация доказательного ядра E0a/E0b
 
-Статус: **proposed**, ревизия **A1-r1** от 2026-11-30 — ответ на [независимую рецензию](../reviews/A1_REVIEW.md) (коммит `29f7f07`). Исходная ревизия A1-r0 — коммиты `a3c90d6`, `5cbd6dd`; она не переписывается, история изменений — в git и в [A1_ANALYSIS §10](A1_ANALYSIS.md#10-ответ-на-рецензию-a1-r1). Кандидат на фиксацию (freeze) формулировок. Документ не механизирован: код Rocq не создавался и не компилировался, ни одна теорема не доказана механически. Неформальные схемы доказательств ниже — аргументы для рецензента, не результаты. Механизация (A2) начинается только после независимой рецензии формулировок (условие C5) и отдельного разрешения владельца.
+Статус: **proposed**, ревизия **A1-r1** от 2026-11-30 — ответ на [независимую рецензию](../reviews/A1_REVIEW.md) (коммит `29f7f07`). Исходная ревизия A1-r0 — коммиты `a3c90d6`, `5cbd6dd`; она не переписывается, история изменений — в git и в [A1_ANALYSIS §10](A1_ANALYSIS.md#10-ответ-на-рецензию-a1-r1). Кандидат на фиксацию (freeze) формулировок. Документ не механизирован: код Rocq не создавался и не компилировался, ни одна теорема не доказана механически. Неформальные схемы доказательств ниже — аргументы для рецензента, не результаты. Механизация (AQ2) начинается только после независимой рецензии формулировок (условие C5) и отдельного разрешения владельца.
 
 Документ уточняет [формальную постановку v0.2](FORMAL_MODEL.md) и предлагает решения всех пунктов ее [§8](FORMAL_MODEL.md#8-решения-a1-обязательные-до-механизации). Обоснования, отвергнутые альтернативы, анализ нетривиальности, контрпримеры и каталог отрицательных тестов вынесены в [A1_ANALYSIS](A1_ANALYSIS.md). План механизации — [PROOF_PLAN](../../verification/evidence-agent/PROOF_PLAN.md).
 
@@ -177,6 +177,14 @@ PagesRel(M,rev,fac,s,n,gs) :⇔ ∃ ⟨g_s,…,g_{s+n−1}⟩. (∀ p. PageAt(M,
 - **L3.1, единственность:** для любого ev в M.E не больше одной записи с id = ev.
 - **L3.2, функциональность локатора:** если e₁, e₂ ∈ M.E, e₁.rev = e₂.rev и [s, s+n) ⊆ [e_k.base, e_k.base+|e_k.txt|) для k = 1, 2, то slice(e₁.txt, s−e₁.base, n) = slice(e₂.txt, s−e₂.base, n).
 - **L3.3, функциональность страницы:** PageAt(p, g₁) ∧ PageAt(p, g₂) → g₁ = g₂; следовательно, PagesRel функционально.
+
+[Лемма 3.7, L3.4 — якорь определения окна; A1-r1, A1R-03] Для любой e с |e.cl| ≤ e.base (K3), независимо от WF_K и от gate:
+- |win(e)| = |e.cl| + |e.txt| + |e.cr| и hi(e) − lo(e) = |win(e)|;
+- ∀ i < |e.cl|. win(e)[i] = e.cl[i];  ∀ i < |e.txt|. win(e)[|e.cl| + i] = e.txt[i];  ∀ i < |e.cr|. win(e)[|e.cl| + |e.txt| + i] = e.cr[i];
+- ∀ i < |e.txt|. at(e, e.base + i) = Some e.txt[i];
+- sot(e) ⟺ lo(e) = 0.
+
+Лемма закрепляет смысл win, at, sot и тем самым позицию, в которой BoundaryOK опрашивает оракул. Мутант рецензента win(e) := e.txt ++ e.cr сохраняет T4 и T1′(e), но нарушает L3.4.
 
 ## 4. Границы графем и направление текста
 
@@ -479,27 +487,29 @@ gate_a(𝒫; Env; u) :=
 
 **[A1-5; AV-12]** Правило независимости. Предикаты этого раздела используют только:
 - проекции данных;
-- общие функции над списками (`take`, `drop`, `++`, `length`, `count`, `In`, `sort`, `compress`);
+- общие функции над списками и числами: `take`, `drop`, `++`, `length`, `count`, `In`, `map`, индексация, `sort`, `sort_uniq`, `compress`, `min`, арифметика ℕ;
+- общие вспомогательные определения спецификации, которые использует и gate: kind, pid (§7); win, sot, eot, lo, hi, at (§3); m (§5); в E0b — canonT (§14). Они входят в спецификационный TCB (§17.3). Их ошибка одинаково попадает в gate и в предикат, поэтому они закреплены отдельными леммами-якорями, не зависящими от gate (L3.4, BIND, явные конструкторы в T1′ и T5(c); A1R-03);
 - параметры 𝒫;
 - декларативные предикаты: WF_K, WF_Π, WF_c, WF_unit, Fresh, Permitted, LeaseOK, BoundaryOK, PageAt, Covered, PagesRel, Used, Partition, RecBind, RecPol.
 
-Они **не используют** lookup, bstat, eval, cover, part, lease, slice, admitQ, admitT, gate_a и булевы wf_*. Связь с gate проходит только через леммы рефлексии (§13.5). Содержательная работа доказательства T4 находится в этих леммах. Без этого правила T4 вырождается в тавтологию ([A1_ANALYSIS §4.2](A1_ANALYSIS.md#42-t4)).
+Они **не используют** lookup, bstat, eval, cover, part, lease, slice, admitQ, admitT, gate_a и булевы wf_*. Связь с gate проходит только через леммы рефлексии (§13.5). Содержательная работа доказательства T4 находится в тех из них, где предикат отличен от алгоритма: L5.1 (Permitted и eval), L10.1 (Partition и part), L10.2 (Covered, PagesRel, Used и cover), L5.3 (LeaseOK и lease), разложение AQ3 и slice. Леммы L4.1 и L8.1 определительны: BoundaryOK и bstat = Yes — одна формула. Различающая сила T4 для границ держится на определениях §3–§4 (закрепленных L3.4) и на FV-A17. Без этого правила T4 вырождается в тавтологию ([A1_ANALYSIS §4.2](A1_ANALYSIS.md#42-t4)).
 
 [Опр. 11.1]
 ```text
 AdmUnit(M,Π,c,t,sk) :⇔ WF_K(M) ∧ WF_Π(Π) ∧ Fresh(Π,t) ∧ WF_c(c) ∧ WF_unit(sk)
 
+AdmQ(M,Π,c,t, s, q) := False, если s не имеет вида SQ…          -- A1-r1, A1R-03
 AdmQ(M,Π,c,t, SQ⟨pid,ev,off,len,preq⟩, q) :⇔ ∃ e.
- (A1) e ∈ M.E ∧ e.id = ev ∧ ∀ e′ ∈ M.E. e′.id = ev → e′ = e
- (A2) 1 ≤ len ∧ off + len ≤ |e.txt|
- (A3) ∃ y z. e.txt = y ++ q.txt ++ z ∧ |y| = off ∧ |q.txt| = len
- (A4) BoundaryOK(e,off) ∧ BoundaryOK(e,off+len)
- (A5) c.sel = None ∨ c.sel = Some e.rev
- (A6) Permitted(Π, rq),  rq := ⟨c.subj, e.rev, citation, c.ter, c.pur, t⟩
- (A7) q.pid = pid ∧ q.ev = ev ∧ q.off = off ∧ q.len = len ∧ q.rev = e.rev ∧ q.obj = e.obj
+ (AQ1) e ∈ M.E ∧ e.id = ev ∧ ∀ e′ ∈ M.E. e′.id = ev → e′ = e
+ (AQ2) 1 ≤ len ∧ off + len ≤ |e.txt|
+ (AQ3) ∃ y z. e.txt = y ++ q.txt ++ z ∧ |y| = off ∧ |q.txt| = len
+ (AQ4) BoundaryOK(e,off) ∧ BoundaryOK(e,off+len)
+ (AQ5) c.sel = None ∨ c.sel = Some e.rev
+ (AQ6) Permitted(Π, rq),  rq := ⟨c.subj, e.rev, citation, c.ter, c.pur, t⟩
+ (AQ7) q.pid = pid ∧ q.ev = ev ∧ q.off = off ∧ q.len = len ∧ q.rev = e.rev ∧ q.obj = e.obj
       ∧ q.orig = e.orig ∧ q.aoff = e.base + off ∧ q.kid = 𝒫.kid(M) ∧ q.ppid = Π.pid
- (A8) PageOK(M, preq, e.rev, q.aoff, len, q.page)
- (A9) LeaseOK(Π, rq, q.vu)
+ (AQ8) PageOK(M, preq, e.rev, q.aoff, len, q.page)
+ (AQ9) LeaseOK(Π, rq, q.vu)
 
 PageOK(M, None, rev, s, n, pg)              :⇔ pg = NoClaim
 PageOK(M, Some⟨fac,fb⟩, rev, s, n, pg)      :⇔
@@ -510,16 +520,17 @@ Partition(gs,n) :⇔ (∀ g ∈ gs. g.len ≥ 1 ∧ g.off + g.len ≤ n)
                  ∧ (∀ p < n. ∃! k < |gs|. p ∈ [gs[k].off, gs[k].off + gs[k].len))
                  ∧ (∀ k < |gs|−1. gs[k].off < gs[k+1].off) ∧ gs ≠ ⟨⟩
 
+AdmT_a(Env, pay, items, i, s, τ) := False, если s не имеет вида ST…   -- A1-r1, A1R-03
 AdmT_a(Env, pay, items, i, ST⟨pid,qref⟩, τ) :⇔ ∃ j q b p r e vT.
- (B1) j < i ∧ items[j] = ⟨qref, KQ, DQ q⟩
- (B2) count(pay, pid) = 1 ∧ (pid,b) ∈ pay ∧ 𝒫.dec_tp(b) = Some p
- (B3) count(O, p.proc) = 1 ∧ r ∈ O ∧ r.rid = p.proc
- (B4) RecOK(H,r,c,q,t) ∧ r.tlang = p.tlang
- (B5) 𝒫.parseT(r.resp) = Some τ.segs
- (B6) Partition(τ.segs, q.len) ∧ e ∈ M.E ∧ e.id = q.ev
+ (AT1) j < i ∧ items[j] = ⟨qref, KQ, DQ q⟩
+ (AT2) count(pay, pid) = 1 ∧ (pid,b) ∈ pay ∧ 𝒫.dec_tp(b) = Some p
+ (AT3) count(O, p.proc) = 1 ∧ r ∈ O ∧ r.rid = p.proc
+ (AT4) RecOK(H,r,c,q,t) ∧ r.tlang = p.tlang
+ (AT5) 𝒫.parseT(r.resp) = Some τ.segs
+ (AT6) Partition(τ.segs, q.len) ∧ e ∈ M.E ∧ e.id = q.ev
       ∧ ∀ g ∈ τ.segs. BoundaryOK(e, q.off + g.off) ∧ g.tgt ≠ ⟨⟩ ∧ valid(g.tgt) ∧ ¬bidi_ctrl(g.tgt)
- (B7) Permitted(Π, rqT) ∧ LeaseOK(Π, rqT, vT),  rqT := ⟨c.subj, q.rev, translation, c.ter, c.pur, t⟩
- (B8) τ = ⟨pid, qref, q.rev, q.aoff, q.len, r.tlang, τ.segs, Unreviewed, r.rid, r.prov, r.mver, r.gl, min(vT, q.vu)⟩
+ (AT7) Permitted(Π, rqT) ∧ LeaseOK(Π, rqT, vT),  rqT := ⟨c.subj, q.rev, translation, c.ter, c.pur, t⟩
+ (AT8) τ = ⟨pid, qref, q.rev, q.aoff, q.len, r.tlang, τ.segs, Unreviewed, r.rid, r.prov, r.mver, r.gl, min(vT, q.vu)⟩
 
 Admissible_a(𝒫; Env; u; U) :⇔ ∀ h items. U = UnitOk⟨h,items⟩ → ∃ sk.
    𝒫.dec_sk(u.sb) = Some sk ∧ AdmUnit(M,Π,c,t,sk) ∧ h = ⟨sk.uid, 𝒫.kid(M), Π.pid, c, t⟩
@@ -530,7 +541,7 @@ Admissible_a(𝒫; Env; u; U) :⇔ ∀ h items. U = UnitOk⟨h,items⟩ → ∃ 
    ∧ (sk.items[i] = SX… → items[i].d = DW unsupported_type)
 ```
 
-[Лемма 11.2, функциональность] AdmQ(…, s, q₁) ∧ AdmQ(…, s, q₂) → q₁ = q₂. Аналогично для AdmT_a при одинаковых входах. Опирается на L3.1, L3.3, L5.3 и единственность разложения в A3.
+[Лемма 11.2, функциональность] Пусть WF_K(M). Тогда AdmQ(…, s, q₁) ∧ AdmQ(…, s, q₂) → q₁ = q₂. Аналогично для AdmT_a при одинаковых входах. Опирается на L3.1, L3.3, L5.3 и единственность разложения в AQ3. Гипотеза WF_K нужна для L3.3 (A1R-17).
 
 Следствие: вместе с T4 это значит, что выход gate для каждого Q- и T-элемента — единственный допустимый объект. Предикат не слабее самого выхода.
 
@@ -670,7 +681,7 @@ Q-основа каждого T — Q-элемент той же единицы 
   - Partition(τ.segs, τ.len): исходные сегменты образуют разбиение диапазона своего Q (AV-06);
   - каждая граница сегмента удовлетворяет BoundaryOK относительно записи q;
   - каждый tgt непуст, допустим и не содержит управляющих символов направления.
-- (e) Наблюдаемое происхождение. Существует единственная r ∈ O с r.rid = τ.rid; для нее 𝒫.parseT(r.resp) = Some τ.segs и (τ.prov, τ.mver, τ.gl, τ.tlang) = (r.prov, r.mver, r.gl, r.tlang). Текст T не взят из u.
+- (e) Наблюдаемое происхождение (формализовано в A1-r1, A1R-17). Существуют b, tp и r такие, что count(u.pay, pid) = 1, (pid, b) ∈ u.pay, 𝒫.dec_tp(b) = Some tp, count(O, tp.proc) = 1, r ∈ O, r.rid = tp.proc = τ.rid, 𝒫.parseT(r.resp) = Some τ.segs и (τ.prov, τ.mver, τ.gl, τ.tlang) = (r.prov, r.mver, r.gl, r.tlang). Payload лишь выбирает запись r; все поля τ, кроме pid и qref, — функции r и q. Не следует: какую из нескольких законных записей для того же диапазона выберет планировщик — это канал выбора, как и сам skeleton.
 - (f) Для ⟨Some h, G⟩ = view(U):
   - (f0) Верность (A1-r1, A1R-01). flat(view(U)) — перестановка списка ⟨blk(items[0]), …, blk(items[|items|−1])⟩. Каждый элемент показан ровно одним блоком, и этот блок — образ его решения:
     - DQ q ↦ QB(q);
@@ -727,12 +738,15 @@ Q-основа каждого T — Q-элемент той же единицы 
 Явные свидетели — в [A1_ANALYSIS §4.5](A1_ANALYSIS.md#45-non-vacuity-свидетели). Теорема исключает «доказательства» о пустом выпуске (A1-5). Гипотезы входят посылками, а не аксиомами.
 
 [Леммы рефлексии и свойства — обязательная часть механизации]
-- L2.2 (срез), L3.1–L3.3, L5.1–L5.4;
+- L2.2 (срез), L3.1–L3.3, L3.4 (якорь окна), L5.1–L5.4;
 - L3.5: wf_K = true ⟺ WF_K;
+- L5.6: fresh(Π,t) = true ⟺ Fresh(Π,t);  L6.1: wf_c(c) = true ⟺ WF_c(c)  (A1R-17);
 - L4.1: bstat(e,i) = Yes ⟺ BoundaryOK(e,i);
 - L7.1: wf_unit = true ⟺ WF_unit;
 - L10.1: part(gs,n) = true ⟺ Partition(gs,n) — цепочка равносильна точному упорядоченному покрытию;
-- L10.2: cover = Some⟨gs, as⟩ ⟺ Covered ∧ PagesRel(…, gs) ∧ as = Used, и cover = None ⟺ ¬Covered;
+- L10.2: при WF_K: cover = Some⟨gs, as⟩ ⟺ Covered ∧ PagesRel(…, gs) ∧ as = Used, и cover = None ⟺ ¬Covered (направление ⇐ требует K6, A1R-17);
+- L10.3: при K1: lookup(M,ev) = Some e ⟺ e ∈ M.E ∧ e.id = ev ∧ ∀ e′ ∈ M.E. e′.id = ev → e′ = e  (A1R-17);
+- L10.4: фильтры TS2 и TS4 дают одноэлементный список ⟨x⟩ ⟺ count = 1 и x — этот элемент  (A1R-17);
 - L8.1: булевы проверки TS5 ⟺ RecBind, RecPol;
 - Лемма 11.2, Лемма 13.4.1.
 
@@ -806,9 +820,9 @@ TS9b  cc := canonT(q, r, gs);
 
 ### 14.5. Предикат допустимости E0b
 
-[Опр. 14.4] AdmT_b := (B1)–(B7) из AdmT_a ∧ (B8b) ∧ StatusOK, где cc := canonT(q, r, τ.segs):
+[Опр. 14.4] AdmT_b := (AT1)–(AT7) из AdmT_a ∧ (AT8b) ∧ StatusOK, где cc := canonT(q, r, τ.segs):
 ```text
-(B8b) τ совпадает с B8, кроме st и vu;
+(AT8b) τ совпадает с AT8, кроме st и vu;
       τ.st = Unreviewed → τ.vu = min(vT, q.vu);
       τ.st = Reviewed V → τ.vu = min({vT, q.vu} ∪ {ρ.exp | ρ ∈ Rv, ValidAcc(Π,ρ,cc,t), (ρ.proto, ρ.repid) ∈ V}
                                      ∪ {τ′ | ρ как выше, ae ∈ Π.auth запись ρ, ae.revoked = Some τ′, τ′ > t})
