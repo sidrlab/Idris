@@ -2,7 +2,7 @@
 
 Этот документ — план, не proof artifact. Код Rocq не создавался, компиляция не запускалась, ни одна теорема не механизирована.
 
-Нормативная постановка-кандидат — [A1_SPECIFICATION](../../research/evidence-agent/A1_SPECIFICATION.md) ревизии A1-r1 (ожидает повторной рецензии затронутых пунктов). Анализ, контрпримеры, каталог тестов и ответ на [рецензию A1-r0](../../research/reviews/A1_REVIEW.md) — в [A1_ANALYSIS](../../research/evidence-agent/A1_ANALYSIS.md). Исходная постановка — [FORMAL_MODEL](../../research/evidence-agent/FORMAL_MODEL.md).
+Нормативная постановка-кандидат — [A1_SPECIFICATION](../../research/evidence-agent/A1_SPECIFICATION.md) ревизии A1-r2 (ожидает контрольной рецензии затронутых пунктов). Анализ, контрпримеры, каталог тестов, ответ на [рецензию A1-r0](../../research/reviews/A1_REVIEW.md) (§10) и ревизия A1-r2 по рецензии R1–R5 и экспертизе M01–M10 (§11) — в [A1_ANALYSIS](../../research/evidence-agent/A1_ANALYSIS.md). План синхронизирован с A1-r2. Исходная постановка — [FORMAL_MODEL](../../research/evidence-agent/FORMAL_MODEL.md).
 
 Механизация начинается только после трех событий: независимой рецензии формулировок A1 (условие C5), фиксации (freeze) ревизии A1 владельцем и отдельного разрешения на A2.
 
@@ -22,20 +22,20 @@
   - `Section Variable` в пределах одного файла.
 
   Глобальные `Axiom` и `Parameter` запрещены. Функтор модуля допустим только вместе с конкретной инстанциацией, иначе `Print Assumptions` не проверить.
-- **Гипотезы.** NV-GB, NV-FR, NV-DEC, NV-SIG и условие схемы N_max ≥ 2 (A1-r1 §13.5) входят посылками только в теоремы non-vacuity. В теоремах безопасности гипотез нет. Их совместная выполнимость — теорема NV_sat с конкретной инстанциацией 𝒫₀, а не допущение.
+- **Гипотезы.** NV-GB (на допустимых окнах, A1-r2), NV-FR, NV-DEC, NV-SIG и условие схемы N_max ≥ 2 (A1 §13.5) входят посылками только в теоремы non-vacuity. EncParams входят посылками только в Лемму ENC (W11). В теоремах безопасности гипотез нет. Их совместная выполнимость — теорема NV_sat с конкретной инстанциацией 𝒫₀, а не допущение.
 - **Запреты:**
   - `Admitted` в цепочке зависимостей заявленных теорем;
   - импорт `Classical`, `FunctionalExtensionality`, `ProofIrrelevance`;
   - заглушки и аксиома корректности checker.
 
   `Program Fixpoint` и `Function` по мере могут вносить аксиомы (например, в уравнениях развертки), поэтому их следует избегать: рекурсия только структурная.
-- **Ожидаемый вывод.** Для T1′, T4, T5, T7, NV_a, NV_sat, а в E0b для T*_b, NV_b, CONS и BIND, `Print Assumptions` должен выдать «Closed under the global context».
+- **Ожидаемый вывод.** Для T1′, T4, T5, T7, STAB_a, NV_a, NV_sat и лемм границы P3, а в E0b для T*_b, STAB_b, NV_b, CONS, BIND и L14.1–L14.4, `Print Assumptions` должен выдать «Closed under the global context».
 
 ## 2. Структура файлов
 
 Структура планируемая; файлов не существует.
 
-Разделение модулей изменено в A1-r1 (A1R-02). В A1-r0 запрещенные для Admissible функции (eval, lease, bstat, wf_K, wf_unit, slice) лежали в тех же модулях, что и разрешенные декларативные предикаты. Поэтому проверка «AdmissibleA.v не импортирует GateA.v» пропускала тавтологический Admissible через eval. Теперь каждый раздел A1 делится на три слоя:
+Разделение модулей изменено в A1-r1 (A1R-02). В A1-r0 запрещенные для Admissible функции (eval, lease, bstat, wf_K, wf_unit, slice) лежали в тех же модулях, что и разрешенные декларативные предикаты. Поэтому проверка «AdmissibleA.v не импортирует GateA.v» пропускала тавтологический Admissible через eval. В A1-r2 устранены циклы зависимостей, найденные экспертизой M10: L10.1 лежала в GateA.v, а Partition — в AdmissibleA.v; L3.8 лежала в ManifestRefl.v до определения BoundaryOK; для E0b не было слоя Refl; sort и sort_uniq из общего модуля попадали в декларативный слой. Теперь каждый раздел A1 делится на три слоя:
 - `*Spec.v` — декларативные предикаты и общие вспомогательные определения (A1 §11);
 - `*Alg.v` — разрешители и функции gate;
 - `*Refl.v` — леммы рефлексии, связывающие два первых слоя.
@@ -43,47 +43,55 @@
 | Файл | Содержание (раздел A1) |
 |---|---|
 | `Types.v` | носители, записи, перечисления Op и Reason, QuoteOut, PageSt, Seg, TransOut, Decision, Kind, Item, Unit (§2, §5.1, §7, §9) |
-| `Generic.v` | count, compress, sort, sort_uniq, min, NoDup — общие функции, разрешенные в Admissible |
+| `GenericSpec.v` / `GenericAlg.v` / `GenericRefl.v` | count, compress, min, NoDup, порядок `<`, StrictlySorted, CanonSet; LG.2 / sort, sort_uniq / LG.1 (A1 §1.4; разделение — A1-r2, M10) |
 | `TextSpec.v` / `TextAlg.v` / `TextRefl.v` | valid, разложение / slice / L2.2 (§2) |
-| `ManifestSpec.v` | win, sot, eot, lo, hi, at; WF_K (K1–K8); Live, PageAt, Covered, PgCoh, Used, PagesRel; L3.4 — якорь окна (§3) |
-| `ManifestAlg.v` / `ManifestRefl.v` | wf_K, lookup, cover / L3.1–L3.3, L3.5, L3.8, L10.2, L10.3 |
-| `BoundarySpec.v` / `BoundaryAlg.v` / `BoundaryRefl.v` | BoundaryOK, inline_safe, bidi_ctrl / bstat / L4.1 (§4) |
-| `PolicySpec.v` / `PolicyAlg.v` / `PolicyRefl.v` | m, matches, active, RevB, RevO, RevE, RevA, Permitted, Fresh, Chg, ChgK, LeaseOK, LeaseQOK, WF_Π / eval, fresh, lease, leaseQ, wf_Π / L5.1–L5.4, L5.6, L5.7 (§5) |
+| `ManifestSpec.v` | win, sot, eot, lo, hi, at; WF_K (K1–K8); Live, PageAt, Covered, PgCoh, UsedSet, PagesRel; L3.4 — якорь окна (§3) |
+| `ManifestAlg.v` / `ManifestRefl.v` | wf_K, lookup, cover, used / L3.1–L3.3, L3.5, L10.2 (без гипотез), L10.3 |
+| `BoundarySpec.v` / `BoundaryAlg.v` / `BoundaryRefl.v` | BoundaryOK, inline_safe, bidi_ctrl / bstat / L4.1 (для всех i), L3.8 (при i ≤ \|e.txt\|; перенесена из ManifestRefl, A1-r2) (§3–§4) |
+| `PolicySpec.v` / `PolicyAlg.v` / `PolicyRefl.v` | m, matches, active, RevB, RevO, RevE, RevA, Permitted, Fresh, Chg, ChgK (по предикату Anchor), LeaseOK, LeaseQOK, WF_Π / eval, fresh, lease, leaseQ, wf_Π / L5.1–L5.4, L5.6, L5.7 (§5) |
+| `SegSpec.v` / `SegAlg.v` / `SegRefl.v` | Partition / part / L10.1 (A1-r2, M10: в A1-r1 L10.1 лежала в GateA.v, а Partition — в AdmissibleA.v) |
 | `InputSpec.v` / `InputAlg.v` / `InputRefl.v` | kind, pid, WF_unit, WF_c / wf_unit, wf_c, фильтры TS2/TS4 / L6.1, L7.1, L10.4 (§6, §7) |
 | `PepSpec.v` / `PepAlg.v` / `PepRefl.v` | RecBind, RecPol / проверки TS5 / L8.1 (§8) |
-| `GateA.v` | admitQ, part, admitT, gate_a; L10.1 (§10); импортирует только `*Alg.v` и общие модули |
-| `AdmissibleA.v` | AdmUnit, AdmQ, PageOK, Partition, AdmT_a, Admissible_a (§11); импортирует только `Types.v`, `Generic.v` и `*Spec.v` |
+| `GateA.v` | admitQ, admitT, gate_a (§10); импортирует только `Types.v` и `*Alg.v` |
+| `AdmissibleA.v` | AdmUnit, AdmQ, PageOK, AdmT_a, Admissible_a (§11); импортирует только `Types.v` и `*Spec.v` |
 | `View.v` | hiQ, Block, Group, blk, lab, view, view_t, flat (§12) |
 | `TheoremsA.v` | Лемма 11.2, T1′, T4 и следствия N-*, T5 (включая f0, f6), T7, T7-view, Лемма 13.4.1; T4c факультативно (§13); импортирует все слои |
 | `NonVacuityA.v` | NV_a(i)–(iv), NV_sat с явными свидетелями и 𝒫₀ ([A1_ANALYSIS §4.5](../../research/evidence-agent/A1_ANALYSIS.md#45-non-vacuity-свидетели)) |
 | `ExamplesA.v` | исполняемые примеры каталога тестов на синтетических данных (`Example … := eq_refl`) |
-| `E0b/ReviewSpec.v`, `ReviewAlg.v`, `GateB.v`, `AdmissibleB.v`, `TheoremsB.v`, `NonVacuityB.v` | §14, с тем же разделением слоев |
+| `E0b/ReviewSpec.v` / `ReviewAlg.v` / `ReviewRefl.v` | ReportCore, auth, AuthOK, AuthAmb, ValidAcc, ValidNeg, AmbNeg, VSet, StatusOK, Fut, Exp / authOK, validAcc, st_b, fut, exp / L14.1, L14.3 (слой Refl — A1-r2, M10) |
+| `E0b/GateB.v`, `AdmissibleB.v`, `TheoremsB.v`, `NonVacuityB.v` | gate_b; AdmT_b (явные кванторы, False вне ST), Admissible_b; T1′_b, T4_b, T5_b, T7_b, STAB_b, CONS, BIND, L14.2, L14.4; NV_b (§14) |
 | `Audit.v` | `Print Assumptions` по каждой теореме |
-| `Codec/*.v` (факультативно) | C1–C4 (§15) |
+| `Codec/*.v` (факультативно) | Enc, C1–C5, Лемма ENC (§15) |
 
-Правило независимости (A1 §11) проверяется по графу зависимостей, а не только рецензией. **Критерий:** в графе, построенном штатным средством зависимостей Rocq, нет пути из `AdmissibleA.v` (и `AdmissibleB.v`) ни в один `*Alg.v` и ни в `GateA.v`/`GateB.v`. Помещение функции gate в `*Spec.v` запрещено правилом A1 §11 и проверяется рецензией списка определений `*Spec.v`. Это вторая часть проверки: граф не отличает функцию от предиката внутри одного файла.
+Правило независимости (A1 §11) проверяется по графу зависимостей, а не только рецензией. **Критерий:** в графе, построенном штатным средством зависимостей Rocq, нет пути из `AdmissibleA.v` (и `AdmissibleB.v`) ни в один `*Alg.v`, включая `GenericAlg.v`, и ни в `GateA.v`/`GateB.v`. Помещение функции gate в `*Spec.v` запрещено правилом A1 §11 и проверяется рецензией списка определений `*Spec.v`. Это вторая часть проверки: граф не отличает функцию от предиката внутри одного файла.
+
+Дополнительные критерии A1-r2 (M10):
+- граф зависимостей ацикличен; `*Refl.v` импортирует только `*Spec.v` и `*Alg.v` своего и предшествующих разделов, а леммы, связывающие два раздела (L3.8), лежат в `Refl`-файле позднего из них;
+- каждый булев разрешитель определен структурной рекурсией по конечному списку или конечному диапазону, например позиций [s, s+n) или окна [lo(e), hi(e)];
+- кванторы декларативных предикатов по позициям ограничены диапазоном (PagesRel, Covered, PgCoh, K7) либо равносильность с ограниченной формой доказывается в лемме рефлексии (K4: позиции вне окна дают at = None);
+- глобальных `Axiom`, `Parameter` и `Admitted` нет, а `Print Assumptions` закрыт.
 
 ## 3. Задачи
 
 | Задача | Содержание | Ключевые леммы и стратегия | Критерий выхода |
 |---|---|---|---|
-| W0 | Types, Generic, Text*, Manifest* | L2.2: `firstn`/`skipn`, `forallb` на срезе; L3.4 — якорь окна; L3.1 из `NoDup`; L3.2 из K4 (позиции at); L3.3 из PgCoh; L3.8 из K7(b), K7(c); L3.5 рефлексия | леммы без Admitted |
-| W1 | Boundary*, Policy* | L4.1 разбором gbw; L5.1 разбором веток eval против кванторов Permitted; L5.2 — ступенчатость active/RevB/RevO и отсутствие точек Chg на [t, lease); L5.3, L5.4, L5.6 | леммы без Admitted |
-| W2 | Input*, Pep*, GateA | L6.1; L7.1; L8.1; L10.3, L10.4; L10.1 — цепочка ⟺ точное упорядоченное покрытие (индукция по сегментам); L10.2 — cover ⟺ Covered ∧ PagesRel ∧ Used (с L3.3); тотальность gate_a по построению | gate_a вычисляется (`Compute`) на синтетике |
-| W3 | AdmissibleA, T4 | AdmQ и AdmT_a доопределены как False вне SQ/ST (A1R-03); индукция по `sk.items`, разбор G1–G9, QS1–QS7, TS1–TS9 с леммами рефлексии; Лемма 11.2 (при WF_K); следствия N-* контрапозицией | T4 и N-* без Admitted; в графе зависимостей нет пути AdmissibleA → `*Alg.v`/`GateA.v` (A1R-02); рецензия списка определений `*Spec.v` |
+| W0 | Types, Generic*, Text*, Manifest* | LG.1, LG.2 (строгий линейный порядок, единственность CanonSet); L2.2: `firstn`/`skipn`, `forallb` на срезе; L3.4 — якорь окна; L3.1 из `NoDup`; L3.2 из K4 (позиции at); L3.3 из PgCoh; L3.5 рефлексия | леммы без Admitted |
+| W1 | Boundary*, Policy* | L4.1 разбором gbw для всех i; L3.8 при i ≤ \|e.txt\| из K7(b), K7(c) (A1-r2: посылка области, M04); L5.1 разбором веток eval против кванторов Permitted; L5.2 — ступенчатость active/RevB/RevO и отсутствие точек Chg на [t, lease); L5.3, L5.4, L5.6, L5.7 (в A1-r1 L5.7 в задаче отсутствовала, R5/M10) | леммы без Admitted |
+| W2 | Input*, Pep*, Seg*, GateA | L6.1; L7.1; L8.1; L10.3, L10.4; L10.1 в `SegRefl.v` — цепочка ⟺ точное упорядоченное покрытие (индукция по сегментам); L10.2 без гипотез — cover ⟺ Covered ∧ PgCoh ∧ PagesRel ∧ CanonSet(as, UsedSet) (с L3.3, LG.1; пример P-12 при M.A = ⟨a, a⟩, A1-r2, R2); тотальность gate_a по построению | gate_a вычисляется (`Compute`) на синтетике |
+| W3 | AdmissibleA, T4 | AdmQ и AdmT_a доопределены как False вне SQ/ST (A1R-03); индукция по `sk.items`, разбор G1–G9, QS1–QS7, TS1–TS9 с леммами рефлексии; Лемма 11.2 без гипотезы WF_K, для AdmT_a — при NoDup pid (в A1-r1 план ошибочно указывал «при WF_K»; посылка NoDup — A1-r2); следствия N-* контрапозицией, включая derived_display (O-2 = C) | T4 и N-* без Admitted; в графе зависимостей нет пути AdmissibleA → `*Alg.v`/`GateA.v` (A1R-02); рецензия списка определений `*Spec.v` |
 | W4 | T1′ | из T4 (AdmQ) и L2.2; пункт (h) из L3.2/L3.3 | T1′(a)–(h) |
-| W5 | View, T5 | (c) из TS1 и WF_unit; (d) из L10.1; (e) из TS2–TS6; (f0) — перестановка flat(view) и map blk items: индукция по items с NoDup pid и ссылками на более ранние SQ; (f1), (f3), (f4) — следствия (f0); (f6) из определения view_t и (c) | T5(b)–(f6) |
-| W6 | T7, STAB_a | Лемма 13.4.1; G2–G6 не читают pay/O/H; hi стирает решения T; STAB_a — L5.2 и построение ChgK | T7, T7-view для произвольных O, H, payload; STAB_a |
-| W7 | NV_a, NV_sat | явные свидетели (i) целая ревизия с T, (ii) одна страница, (iii) фрагмент base > 0 с границей через att, (iv) две страницы; NV-GB, NV-FR, NV-DEC и N_max ≥ 2 — посылки; NV_sat — инстанциация 𝒫₀ (A1-r1, A1R-06) | NV_a(i)–(iv) и NV_sat без Admitted; подстановка 𝒫₀ дает вычислимый пример (`Compute`) |
+| W5 | View, T5 | (c) из TS1 и WF_unit; (d) из L10.1; (e) из TS2–TS6, с разметкой, какие поля τ взяты из q, r, skeleton, а какие зависят от Π, c, t (A1-r2); (f0) — перестановка flat(view) и map blk items: индукция по items с NoDup pid и ссылками на более ранние SQ; (f1), (f3), (f4) — следствия (f0); (f6) из определения view_t и (c) | T5(b)–(f6) |
+| W6 | T7, STAB_a | Лемма 13.4.1; G2–G6 не читают pay/O/H; hi стирает решения T; STAB_a — L5.2 для rq, rqT и rqD и построение ChgK (L5.7) | T7, T7-view для произвольных O, H, payload; STAB_a — обязательна для P3 (A1-r2, R5) |
+| W7 | NV_a, NV_sat | явные свидетели (i) целая ревизия с T, (ii) одна страница, (iii) фрагмент base > 0 с границей через att, (iv) две страницы; правила свидетеля с полем prv и правилом ρ_d для derived_display, label как Text (A1-r2, M10, O-2); NV-GB (на допустимых окнах), NV-FR, NV-DEC и N_max ≥ 2 — посылки; NV_sat — инстанциация 𝒫₀ (A1-r1, A1R-06) | NV_a(i)–(iv) и NV_sat без Admitted; подстановка 𝒫₀ дает вычислимый пример (`Compute`) |
 | W8 | Аудит E0a | `Print Assumptions`; отсутствие Admitted в замыкании; трассировка «теорема → пункт A1 → контракт/инвариант» (A1_ANALYSIS §4.7); прогон `ExamplesA.v` | отчет о фактическом результате с логом компиляции |
-| W9 | E0b | st_b с AuthOK по (reviewer, proto, key) и AmbNeg; gate_b с Fut и Exp; AdmT_b; T1′_b, T4_b, T5_b, T7_b, STAB_b; NV_b (NV-SIG); ι на Reason/Decision/Item/Unit; CONS (1)–(4); BIND; аудит как W8 (A1-r1: A1R-12, 13, 18, 21) | после W8; не вход P3 |
+| W9 | E0b | ReportCore без repid и sig, sig_ok над ядром; st_b с AuthOK по (reviewer, proto, key) и AmbNeg; gate_b с Fut и Exp; AdmT_b с явными кванторами и False вне ST; StatusOK с CanonSet(V); L14.1–L14.4; T1′_b, T4_b, T5_b, T7_b, STAB_b; NV_b (NV-SIG над ядром); ι на Reason/Decision/Item/Unit; CONS (1)–(4); BIND; аудит как W8 (A1-r1: A1R-12, 13, 18, 21; A1-r2: R1, M01, M05) | после W8; не вход P3 |
 | W10 (факульт.) | T4c | полнота относительно Admissible_a | общий аргумент полезности |
-| W11 (факульт.) | Кодек | C1–C4 индукцией по типу | для refinement и threat model |
+| W11 (факульт.) | Кодек | область Enc; C1–C4 на Enc индукцией по типу; C5 — мостик порядка; Лемма ENC при EncParams (A1-r2, R4, M02) | для refinement и threat model |
 | W12 | Пилот refinement | Aeneas/Charon для lookup, проверки границ и среза (§6 ниже) | по ADR-0009; не вход P3 |
 
 **Граница P3 (D10):** W0–W8, все без `Admitted`, с ожидаемым выводом `Print Assumptions`, плюс приемка реализации E0a. W9–W12 в эту границу не входят.
 
-Для связывания отчетов сначала используется структурное равенство (BIND). Криптография не моделируется как доказанная. Доказанные свойства символической модели и внешние предпосылки FV-A1…FV-A17 (A1 §17.2) разделяются в отчете.
+Для связывания отчетов сначала используется структурное равенство (BIND). Криптография не моделируется как доказанная. Доказанные свойства символической модели и внешние предпосылки FV-A1…FV-A19 (A1 §17.2) разделяются в отчете (в A1-r1 здесь стояло FV-A17, M10). Системные обязательства S1–S11, R1–R8, PEP-1…PEP-4 и V1–V4 (A1 §16) в Rocq не доказываются.
 
 В минимальный E0 не включаются I/F/N, граф D и будущие теоремы. T2, T3 и T8–T13 формализуются отдельными задачами. T3 требует модели наблюдаемых событий и границы модуля и не следует из синтаксиса Item; контракт PEP (A1 §16.4) — материал для этой будущей модели.
 
@@ -131,6 +139,10 @@ A1 добавляет примеры:
 - C-01–C-06 — кодирование;
 - R-01–R-12 — рецензии E0b.
 
+A1-r1 добавила E-04′, E-12–E-14, B-05′, B-05″, P-06, P-10, P-11, Π-11–Π-13, S-08′, S-11, U-09′, C-05′, R-13–R-18. A1-r2 добавляет:
+- модельные примеры (`ExamplesA.v`): P-12 (L10.2 без K1), B-17 (область L3.8), Π-14–Π-17 (derived_display), C-09 (некодируемый выход при некодируемом O), R-21 (порядок V);
+- системные и кодековые тесты: C-07, C-08, C-10, E-15–E-18 (восстановление после ошибочной записи), S-12–S-18 (PEP и снимок подписи), V-01–V-07 (выдача по O-1 и показ клиентом), R-19, R-20, R-22–R-26 (жизненный цикл отчетов E0b).
+
 ## 5. Приемка
 
 Для каждой теоремы фиксируются:
@@ -165,7 +177,7 @@ A1 добавляет примеры:
 
 Пока freeze не зафиксирован, механизация не начинается.
 
-Зафиксированная ревизия A1: **не зафиксирована** (A1-r1, ожидает повторной рецензии затронутых пунктов; список — [A1_ANALYSIS §10.4](../../research/evidence-agent/A1_ANALYSIS.md#104-итог-и-пункты-для-повторной-рецензии); вопросы владельцу O-1 и O-2 открыты).
+Зафиксированная ревизия A1: **не зафиксирована** (A1-r2, ожидает контрольной рецензии затронутых пунктов; список — [A1_ANALYSIS §11.8](../../research/evidence-agent/A1_ANALYSIS.md#118-объем-повторной-рецензии); O-1 и O-2 решены владельцем 2026-12-01 и реализованы; открыт вопрос O-3 о жизненном цикле отчетов E0b, не блокирующий E0a; freeze объявляет только владелец).
 
 ## 7. Связь с продуктом
 
@@ -173,12 +185,15 @@ A1 добавляет примеры:
 
 При пути через Lean нормативная модель остается одна. Либо E0 переносится в Lean, либо соответствие формулировок Rocq и Lean явно рецензируется. Две несвязанные спецификации не допускаются. Неуспех пилота не блокирует P3, но тогда связь называется тестовым соответствием, а не верификацией (ADR-0009). Дифференциальные тесты — не доказательство.
 
-Обязательства реализации из A1 §16.5 (R1–R7) входят в приемку реализации E0a:
-- поэлементные лимиты и изоляция ошибок T;
+Обязательства реализации из A1 §16.5 (R1–R8; в A1-r1 здесь стояло R1–R7, R5) входят в приемку реализации E0a:
+- поэлементные лимиты, бюджет времени и изоляция ошибок T;
 - идентичность Q из skeleton;
 - assemble только по skeleton;
-- арифметика с проверкой;
+- арифметика с проверкой и посылки Леммы ENC;
 - канонические декодеры;
-- независимость от порядка вычисления.
+- независимость от порядка вычисления;
+- однократное чтение t и согласованный снимок хранилищ.
+
+Системные обязательства §16.2–§16.4 и §16.6 (снимок и обязательства подписи, выдача V1–V4 по O-1, PEP-1…PEP-4, S1–S11) проверяются threat model, тестами и red team, а не механизацией.
 
 Подписи, каноническое кодирование, часы, импорт, UI, API, изоляция и аудит TCB — самостоятельные контракты и испытания. P3 не выпускает факты до приемки E0a.
