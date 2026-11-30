@@ -67,7 +67,10 @@
 - `Option`: None / Some v. Логические значения 𝔹 = {true, false}.
 - Записи ⟨f₁ := …, …⟩, доступ к полю — через точку.
 - `count(l, P)` — число элементов списка l, удовлетворяющих предикату P. Запись count(l, k) — сокращение для count(l, λ x. key(x) = k), где key — ключевое поле из контекста (pid для pay, rid для O, pid для H; A1R-25).
-- `sort` — сортировка по каноническому порядку §15; `sort_uniq` — сортировка с удалением повторов (множественная семантика; A1-r1, A1R-07).
+- Порядок `<` (A1-r2, M10): на ℕ и на всех идентификаторах, включая дайджесты, — обычный порядок ℕ; на парах — лексикографический. Порядок символический и от кодека не зависит. Совпадение с байтовым порядком множеств §15 — свойство кодека C5.
+- `StrictlySorted(l) :⇔ ∀ i. i + 1 < |l| → l[i] < l[i+1]`.
+- `CanonSet(l, P) :⇔ StrictlySorted(l) ∧ ∀ x. x ∈ l ⟺ P x` — каноническое представление конечного множества {x | P x} списком (A1-r2, M01). По Лемме LG.2 такой список единствен.
+- `sort` и `sort_uniq` (сортировка по `<`; с удалением повторов — множественная семантика, A1-r1, A1R-07) — функции алгоритмического слоя и системных определений (cover, st_b, assemble). Декларативные предикаты §11 их не используют (A1-r2): там множества задаются через CanonSet.
 - `compress` — удаление подряд идущих повторов.
 - min по пустому множеству не определен; где он встречается, множество заведомо непусто.
 
@@ -86,6 +89,9 @@
 | ps | список страниц | gs — список сегментов T |
 | tp | декодированный T payload | p — позиция в тексте |
 | bs, be | флаги начала и конца текста у gbw | s — начало диапазона, t — время |
+| < , CanonSet, StrictlySorted (A1-r2) | символический порядок и каноническое множество (§1.4) | порядок enc в кодеке (§15, C5) |
+| Enc, w(τ), ℓ_H (A1-r2) | кодируемость, ширина типа, длина дайджеста (§2, §15) | bounded — только ширины и длины |
+| ReportCore, core (A1-r2) | ядро отчета без repid и sig (§14.1) | CC — каноническое утверждение |
 
 **1.5. Метки.** [Решение §8.k] — решение пункта k FORMAL_MODEL §8. [Опр.] — определение. [Теорема], [Лемма] — утверждения для механизации. [Гипотеза NV] — гипотеза о параметре только для non-vacuity. [Внешняя] — предпосылка вне модели. [Система] — обязательство компонента вне чистой функции. [Открыто] — нерешенный вопрос.
 
@@ -197,10 +203,12 @@ Live(M,Π,t,rev,fac,a) :⇔ a ∈ M.A ∧ a.st = verified ∧ ¬RevA(Π, a.aid, 
 PageAt(M,Π,t,rev,fac,p,g) :⇔ ∃ a. Live(M,Π,t,rev,fac,a) ∧ p ∈ [a.off, a.off+a.len) ∧ a.page = g
 Covered(M,Π,t,rev,fac,s,n) :⇔ ∀ p ∈ [s, s+n). ∃ g. PageAt(M,Π,t,rev,fac,p,g)
 PgCoh(M,Π,t,rev,fac,s,n)   :⇔ ∀ p ∈ [s, s+n). ∀ g₁ g₂. PageAt(…,p,g₁) ∧ PageAt(…,p,g₂) → g₁ = g₂
-Used(M,Π,t,rev,fac,s,n)    := sort_uniq ⟨ a.aid | Live(M,Π,t,rev,fac,a), [a.off, a.off+a.len) ∩ [s, s+n) ≠ ∅ ⟩
-PagesRel(M,Π,t,rev,fac,s,n,ps) :⇔ ∃ ⟨g_s,…,g_{s+n−1}⟩. (∀ p. PageAt(M,Π,t,rev,fac,p,g_p))
-                                   ∧ ps = compress⟨g_s,…,g_{s+n−1}⟩
+UsedSet(M,Π,t,rev,fac,s,n)(x) :⇔ ∃ a ∈ M.A. Live(M,Π,t,rev,fac,a) ∧ a.aid = x
+                                   ∧ [a.off, a.off+a.len) ∩ [s, s+n) ≠ ∅
+PagesRel(M,Π,t,rev,fac,s,n,ps) :⇔ ∃ g : list PageIdx. |g| = n ∧ (∀ k < n. PageAt(M,Π,t,rev,fac,s+k,g[k]))
+                                   ∧ ps = compress(g)
 ```
+Список as использованных Anchor задается декларативно: CanonSet(as, UsedSet(…)), то есть as — строго возрастающий список ровно тех aid, которые принадлежат не отозванным verified Anchor пары (rev, fac), пересекающим диапазон (A1-r2). В A1-r1 Used определялся через sort_uniq и совпадал с ним; функция used с тем же значением осталась в алгоритмическом слое (§10.2). Квантор PagesRel ограничен позициями диапазона (A1-r2, M10; в A1-r1 «∀ p» не был ограничен).
 Заявление о странице — упорядоченный по тексту список индексов страниц ps без подряд идущих повторов. Если между страницами текста лежит вклейка, список это честно показывает. Свертка в «диапазон min–max» запрещена.
 
 Конфликт verified Anchor (¬PgCoh) удерживает только заявление о странице этой цитаты: TextOnly при fb, иначе unverified_page. Остальные элементы единицы не затрагиваются. Ошибочный Anchor исправляется отзывом в Π (rva), после чего конфликт исчезает. В A1-r0 такой конфликт нарушал K6 и бессрочно удерживал всю единицу, хотя Anchor выбирает не генератор (A1R-10).
@@ -218,7 +226,7 @@ PagesRel(M,Π,t,rev,fac,s,n,ps) :⇔ ∃ ⟨g_s,…,g_{s+n−1}⟩. (∀ p. Page
 
 Лемма закрепляет смысл win, at, sot и тем самым позицию, в которой BoundaryOK опрашивает оракул.
 
-[Лемма 3.8, согласие границ; A1-r1, A1R-08] Пусть WF_K(M), e, e′ ∈ M.E, e.rev = e′.rev, p = e.base + i и lo(e′) ≤ p ≤ hi(e′). Тогда BoundaryOK(e, i) → 𝒫.gbw(win(e′), sot(e′), eot(e′), p − lo(e′)) ≠ Some false. Схема: если граница установлена оракулом (Some true), применяется K7(c); если подтверждением, применяется K7(b). Решение о границе в абсолютной позиции не зависит от того, какую запись манифеста выбрал планировщик: окно, опровергающее границу, удерживает всю единицу. Мутант рецензента win(e) := e.txt ++ e.cr сохраняет T4 и T1′(e), но нарушает L3.4.
+[Лемма 3.8, согласие границ; A1-r1, A1R-08; область i — A1-r2, M04] Пусть WF_K(M), e, e′ ∈ M.E, e.rev = e′.rev, i ≤ |e.txt|, p = e.base + i и lo(e′) ≤ p ≤ hi(e′). Тогда BoundaryOK(e, i) → 𝒫.gbw(win(e′), sot(e′), eot(e′), p − lo(e′)) ≠ Some false. Схема: если граница установлена оракулом (Some true), применяется K7(c), так как p ∈ [e.base, e.base + |e.txt|] ⊆ [lo(e), hi(e)]; если подтверждением, применяется K7(b). Посылка i ≤ |e.txt| необходима: при i > |e.txt| + |e.cr| позиция p лежит вне [lo(e), hi(e)], K7(c) неприменимо, а произвольный оракул может ответить Some true за пределами окна e и Some false в окне e′ (контрпример M04: e = ⟨base 0, txt ⟨x⟩⟩, e′ — целая ревизия ⟨x, y, z, w⟩, i = 3). Все применения леммы удовлетворяют посылке: off, off + len ≤ |e.txt| по QS2/AQ2, а q.off + g.off < q.off + q.len по Partition. Решение о границе в абсолютной позиции не зависит от того, какую запись манифеста выбрал планировщик: окно, опровергающее границу, удерживает всю единицу. Мутант рецензента win(e) := e.txt ++ e.cr сохраняет T4 и T1′(e), но нарушает L3.4.
 
 ## 4. Границы графем и направление текста
 
@@ -235,7 +243,7 @@ bstat(e,i) для i ∈ [0, |e.txt|]:  пусть j := |e.cl| + i, p := e.base +
 BoundaryOK(e,i) :⇔ gbw(win(e),sot(e),eot(e),|e.cl|+i) = Some true
                  ∨ (gbw(win(e),sot(e),eot(e),|e.cl|+i) = None ∧ e.base + i ∈ e.att)
 ```
-Решение оракула имеет приоритет над подтверждением. Подтверждение используется, только когда окно не решает вопрос. По K7 подтверждение не противоречит оракулу ни в одном окне той же ревизии в M, а решения разных окон согласованы (A1-r1). Исход No дает причину bad_span, исход Unk — unverified_boundary.
+Формулы bstat и BoundaryOK определены для всех i ∈ ℕ одной и той же записью (A1-r2, M04); L4.1 верна для всех i. Gate и Admissible используют их только при i ≤ |e.txt|, а Лемма 3.8 требует этой посылки явно. Решение оракула имеет приоритет над подтверждением. Подтверждение используется, только когда окно не решает вопрос. По K7 подтверждение не противоречит оракулу ни в одном окне той же ревизии в M, а решения разных окон согласованы (A1-r1). Исход No дает причину bad_span, исход Unk — unverified_boundary.
 
 **[Решение §8.8, версия Unicode]** Версия U закрепляется в схеме манифеста вместе с реализацией gbw. Выбор делается в spike P0-design (C6) по фактически используемой библиотеке. Смена U — новая версия схемы. Прежние единицы проверяются со своей U. Правила UAX #29 меняются между версиями (например, в Unicode 15.1 добавлено правило GB9c), поэтому решения о границах воспроизводимы только при закрепленной версии.
 
@@ -324,10 +332,11 @@ Chg(Π,rq) := { ρ.from, ρ.until | ρ ∈ Π.rules, matches(ρ,rq) }
           ∪ { θ | (b,θ) ∈ Π.rvb, ∃ ρ ∈ Π.rules. matches(ρ,rq) ∧ ρ.basis = b }
           ∪ { θ | (rq.obj,θ) ∈ Π.rvo }
 lease(Π,rq) := min( {Π.iss + Π.Δ} ∪ { b ∈ Chg(Π,rq) | b > rq.t } )
-ChgK(Π,ev,as) := { θ | (ev,θ) ∈ Π.rve } ∪ { θ | (a,θ) ∈ Π.rva, a ∈ as }       -- A1-r1, A1R-10
+ChgK(Π,ev,P) := { θ | (ev,θ) ∈ Π.rve } ∪ { θ | (a,θ) ∈ Π.rva, P a }   -- P — множество Anchor (A1-r1, A1R-10)
+ChgK(Π,ev,as) := ChgK(Π,ev, λ a. a ∈ as)                               -- для списка as (алгоритмический слой)
 leaseQ(Π,rq,ev,as) := min( {lease(Π,rq)} ∪ { b ∈ ChgK(Π,ev,as) | b > rq.t } )
-LeaseQOK(Π,rq,ev,as,v) :⇔ ∃ v₀. LeaseOK(Π,rq,v₀) ∧ v ≤ v₀ ∧ (∀ b ∈ ChgK(Π,ev,as). b > rq.t → v ≤ b)
-                        ∧ (v = v₀ ∨ (v ∈ ChgK(Π,ev,as) ∧ v > rq.t))
+LeaseQOK(Π,rq,ev,P,v) :⇔ ∃ v₀. LeaseOK(Π,rq,v₀) ∧ v ≤ v₀ ∧ (∀ b ∈ ChgK(Π,ev,P). b > rq.t → v ≤ b)
+                       ∧ (v = v₀ ∨ (v ∈ ChgK(Π,ev,P) ∧ v > rq.t))     -- A1-r2: P вместо списка
 LeaseOK(Π,rq,v) :⇔ v ≤ Π.iss + Π.Δ ∧ (∀ b ∈ Chg(Π,rq). b > rq.t → v ≤ b)
                 ∧ (v = Π.iss + Π.Δ ∨ (v ∈ Chg(Π,rq) ∧ v > rq.t))
 WF_Π(Π) :⇔ NoDup(map rid Π.rules) ∧ Π.Δ ≥ 1 ∧ (∀ ρ ∈ Π.rules. ρ.from < ρ.until) ∧ bounded ∧ bounded(Π.iss + Π.Δ)   -- последнее: A1-r1, A1R-16
@@ -494,9 +503,9 @@ QS6  pg := NoClaim, если preq = None;  при preq = Some⟨fac,fb⟩:
        cover(…) = None ∧ fb ⇒ pg := TextOnly⟨fac⟩ ;   cover(…) = None ∧ ¬fb ⇒ DW unverified_page
 QS7  DQ ⟨pid, slice(e.txt,off,len), ev, off, len, e.rev, e.obj, e.orig, e.base+off,
          𝒫.kid(M), Π.pid, pg, leaseQ(Π, rq, e.id, as_Q)⟩
-     as_Q := Used(M,Π,t,e.rev,fac,e.base+off,len) при preq = Some⟨fac,_⟩;  as_Q := ⟨⟩ при preq = None
+     as_Q := used(M,Π,t,e.rev,fac,e.base+off,len) при preq = Some⟨fac,_⟩;  as_Q := ⟨⟩ при preq = None
 ```
-`cover(M,Π,t,rev,fac,s,n)` берет As — verified и не отозванные к t Anchor из M.A для (rev, fac), пересекающие [s, s+n). Если As покрывает каждую позицию диапазона и согласован (PgCoh), cover возвращает Some⟨compress⟨страница первого покрывающего a ∈ As для p⟩_{p∈[s,s+n)}, sort(map aid As)⟩, иначе None. Реализация может вычислять это сортировкой As; спецификация экстенсиональна.
+`cover(M,Π,t,rev,fac,s,n)` берет As — verified и не отозванные к t Anchor из M.A для (rev, fac), пересекающие [s, s+n). Если As покрывает каждую позицию диапазона и согласован (PgCoh), cover возвращает Some⟨compress⟨страница первого покрывающего a ∈ As для p⟩_{p∈[s,s+n)}, used(…)⟩, иначе None. Здесь used(M,Π,t,rev,fac,s,n) := sort_uniq(map aid As) — множественная семантика (A1-r2, R2). В A1-r1 cover возвращал sort(map aid As): при M.A = ⟨a, a⟩ он давал ⟨aid, aid⟩, а Used — ⟨aid⟩, и L10.2 без K1 была ложна. При K1 обе формы совпадают, поэтому поведение gate после G2 не меняется. Реализация может вычислять это сортировкой As; спецификация экстенсиональна.
 
 [Опр. 10.3, admitT] Для s = ST⟨pid, qref⟩. QR — список решений Q-элементов единицы.
 ```text
@@ -535,12 +544,12 @@ gate_a(𝒫; Env; u) :=
 
 **[A1-5; AV-12]** Правило независимости. Предикаты этого раздела используют только:
 - проекции данных;
-- общие функции над списками и числами: `take`, `drop`, `++`, `length`, `count`, `In`, `map`, индексация, `sort`, `sort_uniq`, `compress`, `min`, арифметика ℕ;
-- общие вспомогательные определения спецификации, которые использует и gate: kind, pid (§7); win, sot, eot, lo, hi, at (§3); m (§5); в E0b — canonT (§14). Они входят в спецификационный TCB (§17.3). Их ошибка одинаково попадает в gate и в предикат, поэтому они закреплены отдельными леммами-якорями, не зависящими от gate (L3.4, BIND, явные конструкторы в T1′ и T5(c); A1R-03);
+- общие функции над списками и числами: `take`, `drop`, `++`, `length`, `count`, `In`, `map`, индексация, `compress`, `min`, арифметика ℕ, порядок `<`, StrictlySorted, CanonSet (§1.4). Функции `sort` и `sort_uniq` из этого списка исключены в A1-r2 (M01, M10): множества в предикатах задаются через CanonSet, а соответствие sort_uniq доказывается Леммой LG.1;
+- общие вспомогательные определения спецификации, которые использует и gate: kind, pid (§7); win, sot, eot, lo, hi, at (§3); m (§5); в E0b — canonT и auth (§14). Они входят в спецификационный TCB (§17.3). Их ошибка одинаково попадает в gate и в предикат, поэтому они закреплены отдельными леммами-якорями, не зависящими от gate (L3.4, BIND, явные конструкторы в T1′ и T5(c); A1R-03);
 - параметры 𝒫;
-- декларативные предикаты: WF_K, WF_Π, WF_c, WF_unit, Fresh, Permitted, LeaseOK, BoundaryOK, PageAt, Covered, PagesRel, Used, Partition, RecBind, RecPol.
+- декларативные предикаты: WF_K, WF_Π, WF_c, WF_unit, Fresh, Permitted, LeaseOK, LeaseQOK, BoundaryOK, PageAt, Covered, PgCoh, PagesRel, UsedSet, Partition, RecBind, RecPol; в E0b — AuthOK, AuthAmb, ValidAcc, ValidNeg, AmbNeg, VSet, StatusOK, Fut, Exp.
 
-Они **не используют** lookup, bstat, eval, cover, part, lease, slice, admitQ, admitT, gate_a и булевы wf_*. Связь с gate проходит только через леммы рефлексии (§13.5). Содержательная работа доказательства T4 находится в тех из них, где предикат отличен от алгоритма: L5.1 (Permitted и eval), L10.1 (Partition и part), L10.2 (Covered, PagesRel, Used и cover), L5.3 (LeaseOK и lease), разложение AQ3 и slice. Леммы L4.1 и L8.1 определительны: BoundaryOK и bstat = Yes — одна формула. Различающая сила T4 для границ держится на определениях §3–§4 (закрепленных L3.4) и на FV-A17. Без этого правила T4 вырождается в тавтологию ([A1_ANALYSIS §4.2](A1_ANALYSIS.md#42-t4)).
+Они **не используют** lookup, bstat, eval, cover, used, part, lease, leaseQ, slice, sort, sort_uniq, admitQ, admitT, st_b, gate_a, gate_b и булевы wf_*. Связь с gate проходит только через леммы рефлексии (§13.5). Содержательная работа доказательства T4 находится в тех из них, где предикат отличен от алгоритма: L5.1 (Permitted и eval), L10.1 (Partition и part), L10.2 (Covered, PagesRel, UsedSet и cover), LG.1 и L14.1 (CanonSet и sort_uniq), L5.3 (LeaseOK и lease), разложение AQ3 и slice. Леммы L4.1 и L8.1 определительны: BoundaryOK и bstat = Yes — одна формула. Различающая сила T4 для границ держится на определениях §3–§4 (закрепленных L3.4) и на FV-A17. Без этого правила T4 вырождается в тавтологию ([A1_ANALYSIS §4.2](A1_ANALYSIS.md#42-t4)).
 
 [Опр. 11.1]
 ```text
@@ -557,11 +566,12 @@ AdmQ(M,Π,c,t, SQ⟨pid,ev,off,len,preq⟩, q) :⇔ ∃ e.
  (AQ7) q.pid = pid ∧ q.ev = ev ∧ q.off = off ∧ q.len = len ∧ q.rev = e.rev ∧ q.obj = e.obj
       ∧ q.orig = e.orig ∧ q.aoff = e.base + off ∧ q.kid = 𝒫.kid(M) ∧ q.ppid = Π.pid
  (AQ8) PageOK(M, Π, t, preq, e.rev, q.aoff, len, q.page)
- (AQ9) LeaseQOK(Π, rq, ev, asQ, q.vu),  asQ := Used(M,Π,t,e.rev,fac,q.aoff,len) при preq = Some⟨fac,_⟩, иначе ⟨⟩
+ (AQ9) LeaseQOK(Π, rq, ev, P_Q, q.vu),  P_Q := UsedSet(M,Π,t,e.rev,fac,q.aoff,len) при preq = Some⟨fac,_⟩,
+       иначе P_Q := λ _. False
 
 PageOK(M, Π, t, None, rev, s, n, pg)          :⇔ pg = NoClaim
 PageOK(M, Π, t, Some⟨fac,fb⟩, rev, s, n, pg)  :⇔   пусть C :⇔ Covered(M,Π,t,rev,fac,s,n) ∧ PgCoh(M,Π,t,rev,fac,s,n)
-   (pg = Verified⟨fac,ps,as⟩ ∧ C ∧ PagesRel(M,Π,t,rev,fac,s,n,ps) ∧ as = Used(M,Π,t,rev,fac,s,n))
+   (pg = Verified⟨fac,ps,as⟩ ∧ C ∧ PagesRel(M,Π,t,rev,fac,s,n,ps) ∧ CanonSet(as, UsedSet(M,Π,t,rev,fac,s,n)))
  ∨ (pg = TextOnly⟨fac⟩ ∧ fb = true ∧ ¬C)
 
 Partition(gs,n) :⇔ (∀ g ∈ gs. g.len ≥ 1 ∧ g.off + g.len ≤ n)
@@ -589,7 +599,7 @@ Admissible_a(𝒫; Env; u; U) :⇔ ∀ h items. U = UnitOk⟨h,items⟩ → ∃ 
    ∧ (sk.items[i] = SX… → items[i].d = DW unsupported_type)
 ```
 
-[Лемма 11.2, функциональность] AdmQ(…, s, q₁) ∧ AdmQ(…, s, q₂) → q₁ = q₂. Аналогично для AdmT_a при одинаковых входах. Опирается на единственность записи в AQ1, L3.3, L5.3 и единственность разложения в AQ3. В A1-r0 нужна была гипотеза WF_K (A1R-17); в A1-r1 согласованность страниц входит в PageOK (PgCoh), и гипотеза не нужна.
+[Лемма 11.2, функциональность] AdmQ(…, s, q₁) ∧ AdmQ(…, s, q₂) → q₁ = q₂. Для AdmT_a: если NoDup(map pid items), то AdmT_a(Env, pay, items, i, s, τ₁) ∧ AdmT_a(Env, pay, items, i, s, τ₂) → τ₁ = τ₂. Опирается на единственность записи в AQ1, L3.3, единственность CanonSet (LG.2), L5.3, L5.7 и единственность разложения в AQ3; для T — на count = 1 в AT2 и AT3 и на единственность Q-основы при NoDup pid. В A1-r0 нужна была гипотеза WF_K (A1R-17); в A1-r1 согласованность страниц входит в PageOK (PgCoh), и гипотеза не нужна. Посылка NoDup для AdmT_a добавлена в A1-r2: без нее два Q-элемента с pid = qref дают два допустимых τ с разными диапазонами. В Admissible_a она следует из WF_unit и условия выравнивания pid.
 
 Следствие: вместе с T4 это значит, что выход gate для каждого Q- и T-элемента — единственный допустимый объект. Предикат не слабее самого выхода.
 
@@ -668,7 +678,7 @@ view_t(U, t_d) := view(U), в котором каждый блок QB или TB 
   - для всех t′ ∈ [t, q.vu) выполнены Fresh(Π, t′) и Permitted для того же запроса со временем t′; решение Q на этом интервале не меняется (STAB_a, §13.6).
 - (g) Страница:
   - preq = None ⟺ q.page = NoClaim;
-  - q.page = Verified⟨fac, ps, as⟩ ⇒ preq = Some⟨fac, _⟩, Covered(M, Π, t, e.rev, fac, q.aoff, len), PgCoh(…), PagesRel(…, ps) и as = Used(…); все Anchor из as — verified, не отозванные к t записи M.A для (e.rev, fac), пересекающие диапазон;
+  - q.page = Verified⟨fac, ps, as⟩ ⇒ preq = Some⟨fac, _⟩, Covered(M, Π, t, e.rev, fac, q.aoff, len), PgCoh(…), PagesRel(…, ps) и CanonSet(as, UsedSet(…)): as — строго возрастающий список ровно тех Anchor M.A, которые verified, не отозваны к t, принадлежат (e.rev, fac) и пересекают диапазон;
   - q.page = TextOnly⟨fac⟩ ⇒ preq = Some⟨fac, true⟩ и ¬(Covered(…) ∧ PgCoh(…)).
 - (h) Функциональность локатора. Возьмем любые два DQ q₁, q₂, полученные при одном M (в одной или разных единицах). Если q₁.rev = q₂.rev, q₁.aoff = q₂.aoff и q₁.len = q₂.len, то q₁.txt = q₂.txt. Если оба получены при одних Π и t и несут Verified для одного fac, их списки страниц совпадают.
 
@@ -821,14 +831,16 @@ NV_sat вместе с NV_a и NV_b дает конкретный вход с н
 Явные свидетели Env — в [A1_ANALYSIS §4.5](A1_ANALYSIS.md#45-non-vacuity-свидетели). Теорема исключает «доказательства» о пустом выпуске (A1-5) и о пустой ветви фрагмента. Гипотезы входят посылками, а не аксиомами.
 
 [Леммы рефлексии и свойства — обязательная часть механизации]
-- L2.2 (срез), L3.1–L3.3, L3.4 (якорь окна), L5.1–L5.4;
+- L2.2 (срез), L3.1–L3.3, L3.4 (якорь окна), L3.8 (при i ≤ |e.txt|; в списке A1-r1 отсутствовала), L5.1–L5.4;
 - L3.5: wf_K = true ⟺ WF_K;
 - L5.6: fresh(Π,t) = true ⟺ Fresh(Π,t);  L6.1: wf_c(c) = true ⟺ WF_c(c)  (A1R-17);
-- L4.1: bstat(e,i) = Yes ⟺ BoundaryOK(e,i);
+- L4.1: ∀ i. bstat(e,i) = Yes ⟺ BoundaryOK(e,i);
 - L7.1: wf_unit = true ⟺ WF_unit;
 - L10.1: part(gs,n) = true ⟺ Partition(gs,n) — цепочка равносильна точному упорядоченному покрытию;
-- L10.2: cover(M,Π,t,…) = Some⟨ps, as⟩ ⟺ Covered ∧ PgCoh ∧ PagesRel(…, ps) ∧ as = Used, и cover = None ⟺ ¬(Covered ∧ PgCoh). В A1-r0 направление ⇐ требовало K6 (A1R-17); в A1-r1 PgCoh входит в условие;
-- L5.7: leaseQOK ⟺ leaseQ (как L5.3);
+- L10.2 (без гипотез): cover(M,Π,t,…) = Some⟨ps, as⟩ ⟺ Covered ∧ PgCoh ∧ PagesRel(…, ps) ∧ CanonSet(as, UsedSet(…)), и cover = None ⟺ ¬(Covered ∧ PgCoh). В A1-r0 направление ⇐ требовало K6 (A1R-17); в A1-r1 PgCoh вошло в условие, но вторая компонента cover бралась через sort и без K1 расходилась с Used (R2, M04). В A1-r2 cover использует sort_uniq, и лемма верна без K1; тест P-12;
+- L5.7: (∀ x. x ∈ as ⟺ P x) → (LeaseQOK(Π, rq, ev, P, v) ⟺ v = leaseQ(Π, rq, ev, as)) (как L5.3; формулировка уточнена в A1-r2);
+- LG.1: CanonSet(sort_uniq l, λ x. x ∈ l) (A1-r2);
+- LG.2: CanonSet(l₁, P) ∧ CanonSet(l₂, P) → l₁ = l₂. Верна для любого строгого линейного порядка, в частности для `<` §1.4 (A1-r2);
 - L10.3: при K1: lookup(M,ev) = Some e ⟺ e ∈ M.E ∧ e.id = ev ∧ ∀ e′ ∈ M.E. e′.id = ev → e′ = e  (A1R-17);
 - L10.4: фильтры TS2 и TS4 дают одноэлементный список ⟨x⟩ ⟺ count = 1 и x — этот элемент  (A1R-17);
 - L8.1: булевы проверки TS5 ⟺ RecBind, RecPol;
@@ -933,21 +945,31 @@ Exp(Π,Rv,cc,t,Unreviewed) := ∅
 Exp(Π,Rv,cc,t,Reviewed V) := { rp.exp | rp ∈ Rv, ValidAcc(Π,rp,cc,t), (rp.proto, rp.repid) ∈ V }
                            ∪ { θ | такие rp, ae ∈ auth(Π,rp), ae.revoked = Some θ, θ > t }
 ```
-В A1-r0 срок не учитывал отчеты, которые вступают в силу после t. До vu показывался статус, который gate_b в тот же момент уже не выдал бы (A1R-13). Fut закрывает это для всех вердиктов и для unreviewed T.
+Fut и Exp — декларативные множества над конечным Rv, общие для TS9b и AT8b. В алгоритмическом слое они вычисляются фильтрами Rv с булевыми разрешителями authOK и validAcc; соответствие — Лемма L14.3 (A1-r2). В A1-r0 срок не учитывал отчеты, которые вступают в силу после t. До vu показывался статус, который gate_b в тот же момент уже не выдал бы (A1R-13). Fut закрывает это для всех вердиктов и для unreviewed T.
 
 ### 14.5. Предикат допустимости E0b
 
-[Опр. 14.4] AdmT_b := (AT1)–(AT7) из AdmT_a ∧ (AT8b) ∧ StatusOK, где cc := canonT(q, r, τ.segs):
+[Опр. 14.4; переписано в A1-r2, M01] Env_b := ⟨M, Π, H, O, Rv, c, t⟩. Экзистенциальные переменные AT1–AT7 связаны явно и общие для всех условий:
 ```text
-(AT8b) τ совпадает с AT8, кроме st и vu;  τ.vu = min( {vT, q.vu} ∪ Fut(Rv,cc,t) ∪ Exp(Π,Rv,cc,t,τ.st) )
-       (Fut и Exp — множества по определению выше; ValidAcc — декларативный предикат)
-StatusOK :⇔ ¬∃ rp ∈ Rv. ValidNeg(Π,rp,cc,t) ∧ ¬∃ rp ∈ Rv. AmbNeg(Π,rp,cc,t)
-          ∧ ( τ.st = Unreviewed → ¬∃ rp ∈ Rv. ValidAcc(Π,rp,cc,t) )
-          ∧ ( τ.st = Reviewed V → V ≠ ⟨⟩ ∧ NoDup(V)
-                ∧ (∀ (pr,id) ∈ V. ∃ rp ∈ Rv. rp.repid = id ∧ rp.proto = pr ∧ ValidAcc(Π,rp,cc,t))
-                ∧ (∀ rp ∈ Rv. ValidAcc(Π,rp,cc,t) → (rp.proto, rp.repid) ∈ V) )
+AdmT_b(Env_b, pay, items, i, s, τ) := False, если s не имеет вида ST…
+AdmT_b(Env_b, pay, items, i, ST⟨pid,qref⟩, τ) :⇔ ∃ j q b tp r e vT.
+   (AT1)–(AT7) из Опр. 11.1 с этими j q b tp r e vT
+ ∧ (AT8b) пусть cc := canonT(q, r, τ.segs):
+          τ = ⟨pid, qref, q.rev, q.aoff, q.len, r.tlang, τ.segs, τ.st, r.rid, r.prov, r.mver, r.gl, τ.vu⟩
+        ∧ StatusOK(Π, Rv, cc, t, τ.st)
+        ∧ τ.vu = min( {vT, q.vu} ∪ Fut(Rv,cc,t) ∪ Exp(Π,Rv,cc,t,τ.st) )
+
+VSet(Π,Rv,cc,t)(pr, id) :⇔ ∃ rp ∈ Rv. ValidAcc(Π,rp,cc,t) ∧ rp.proto = pr ∧ rp.repid = id
+StatusOK(Π,Rv,cc,t,st) :⇔ ¬(∃ rp ∈ Rv. ValidNeg(Π,rp,cc,t)) ∧ ¬(∃ rp ∈ Rv. AmbNeg(Π,rp,cc,t))
+   ∧ (  (st = Unreviewed ∧ ¬∃ rp ∈ Rv. ValidAcc(Π,rp,cc,t))
+      ∨ (∃ V. st = Reviewed V ∧ V ≠ ⟨⟩ ∧ CanonSet(V, VSet(Π,Rv,cc,t))) )
 ```
-Admissible_b получается из Admissible_a заменой AdmT_a на AdmT_b.
+StatusOK определен декларативно, не через st_b. В A1-r1 условие Reviewed V требовало только NoDup и равенства множеств. При двух действительных Accept с парами (1,10) и (2,20) ему удовлетворяли оба списка ⟨(1,10),(2,20)⟩ и ⟨(2,20),(1,10)⟩, поэтому предикат не определял выход однозначно, а T4_b не ловил мутанта с неканоническим порядком V (M01). Порядок V теперь закреплен через CanonSet, то есть строгим возрастанием в порядке `<` §1.4. Кроме того, AdmT_b в A1-r1 ссылался на q и r вне кванторов AdmT_a и не был задан вне ST. Это исправлено явным связыванием и значением False. Admissible_b получается из Admissible_a заменой AdmT_a на AdmT_b.
+
+[Леммы E0b; A1-r2]
+- **L14.1, рефлексия статуса:** st_b(Π,Rv,cc,t) = Withheld review_negative ⟺ ∃ rp ∈ Rv. ValidNeg(Π,rp,cc,t); st_b = Withheld review_ambiguous_authority ⟺ ¬∃ ValidNeg ∧ ∃ rp ∈ Rv. AmbNeg(Π,rp,cc,t); иначе st_b(Π,Rv,cc,t) = s ⟺ StatusOK(Π,Rv,cc,t,s). Опирается на LG.1.
+- **L14.2, функциональность статуса:** StatusOK(…, s₁) ∧ StatusOK(…, s₂) → s₁ = s₂. Опирается на LG.2. Отсюда функциональность AdmT_b при NoDup(map pid items), как в Лемме 11.2.
+- **L14.3, рефлексия срока:** значения fut, exp и min в TS9b, вычисленные фильтрами по Rv, совпадают с декларативными Fut, Exp и минимумом в AT8b.
 
 ### 14.6. Теоремы E0b
 

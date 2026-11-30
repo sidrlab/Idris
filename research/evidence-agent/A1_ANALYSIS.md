@@ -121,7 +121,7 @@ M1.5 показывает, что пункт (h) нужен и не следуе
 
 **Схема доказательства.** Индукция по элементам skeleton с разбором шагов G и QS/TS. На каждом шаге, где проверка булева, применяется лемма рефлексии:
 - wf_K ↔ WF_K, wf_Π ↔ WF_Π, wf_unit ↔ WF_unit;
-- eval ↔ Permitted, bstat ↔ BoundaryOK, cover ↔ Covered/PagesRel/Used;
+- eval ↔ Permitted, bstat ↔ BoundaryOK, cover ↔ Covered/PgCoh/PagesRel/UsedSet (без K1, A1-r2), sort_uniq ↔ CanonSet (LG.1);
 - part ↔ Partition, lease ↔ LeaseOK, проверки TS5 ↔ RecBind/RecPol.
 
 Содержательная часть доказательства сосредоточена в этих леммах. Например:
@@ -352,6 +352,7 @@ QS5 проходит по ρ_c. Итог — DQ с aoff = base + off = 1 ≠ off
 | B-14 + | Граница рядом с управляющим символом направления | Yes | §4 (класс Control) |
 | B-15 − | Региональные индикаторы или ZWJ-эмодзи без достаточного контекста | unverified_boundary | A1-F03 |
 | B-16 ± | NFC и NFD одного слова в разных ревизиях | Q возвращает точную форму исходника; нормализации нет | §2 |
+| B-17 − | Лемма 3.8 вне области: e = ⟨base 0, txt ⟨x⟩⟩, e′ — целая ревизия ⟨x, y, z, w⟩, i = 3, оракул с Some true в позиции 3 окна e и Some false в окне e′ (контрпример M04) | WF_K выполнено, заключение L3.8 ложно; лемма требует i ≤ \|e.txt\| | L3.8, A1-r2 |
 | P-01 + | Один verified Anchor покрывает | Verified ⟨g⟩ | QS6 |
 | P-02 + | Цитата через границу страниц, два Anchor без разрыва | Verified ⟨g₁, g₂⟩ | QS6 |
 | P-03 −/± | Частичное покрытие, fb = false / fb = true | unverified_page / TextOnly | QS6 |
@@ -359,6 +360,7 @@ QS5 проходит по ρ_c. Итог — DQ с aoff = base + off = 1 ≠ off
 | P-05 − | Anchor candidate или unavailable | не используется | §3 |
 | P-06 ± | Конфликтующие verified Anchor | только у этой цитаты TextOnly (fb) или unverified_page; остальные элементы выпущены | PgCoh, A1-r1 (в A1-r0 — invalid_snapshot по K6) |
 | P-10 − | Отозванный Anchor (RevA) | не используется в покрытии | §3.5, A1-r1 |
+| P-12 + | Лемма L10.2 вне gate: M.A = ⟨a, a⟩ (K1 нарушено), a verified, покрывает диапазон (контрпример R2) | cover = Some⟨⟨g⟩, ⟨aid⟩⟩, CanonSet(⟨aid⟩, UsedSet); в gate тот же M дает UnitW invalid_snapshot по K1 | L10.2, A1-r2 |
 | P-11 ± | Контрпример A1R-10: a₁ (ошибка, стр. 3) и a₂ (исправление, стр. 4) на [0,10); затем отзыв a₁ | до отзыва — TextOnly/unverified_page только для цитат на [0,10); после — Verified ⟨4⟩ | PgCoh, rva, A1-r1 |
 | E-14 − | Отозванная запись свидетельства (RevE) | DW evidence_revoked | QS1, A1-r1 |
 | Π-11 ± | Отзыв записи, запланированный на t + 3 | vu ≤ t + 3; при t + 3 решение меняется | leaseQ, STAB_a, A1-r1 |
@@ -443,6 +445,7 @@ QS5 проходит по ρ_c. Итог — DQ с aoff = base + off = 1 ≠ off
 | R-16 ± | Accept (iss 1, exp 100) и Reject (iss 50) при t = 10 (контрпример A1R-13) | Reviewed с vu ≤ 50; при t′ = 60 — review_negative | Fut, STAB_b, A1-r1 |
 | R-17 ± | Два отчета с одним repid | V без повторов | sort_uniq, S8, A1-r1 (A1R-21) |
 | R-18 + | CONS(4): случайные Rv при фиксированном Env | DT в gate_b ⇒ DT в gate_a с совпадением вне st, vu и vu_b ≤ vu_a | CONS(4), A1-r1 |
+| R-21 − | Мутант st_b с V в порядке поступления; два действительных Accept (1,10) и (2,20) в Rv в обратном порядке (контрпример M01) | T4_b нарушена: StatusOK требует CanonSet, то есть ⟨(1,10),(2,20)⟩ | StatusOK, L14.2, A1-r2 |
 | R-19 ± | Два отчета с одним ядром и разными действительными подписями | оба хранятся (S8); в V один элемент | §14.1, S8, A1-r2 (R1) |
 | R-20 − | Отчет, у которого repid не равен адресу ядра | отклонен хранилищем при записи; signer отбрасывает при чтении | S2, S8, §16.2, A1-r2 (R1) |
 
