@@ -1,6 +1,6 @@
 # ADR-0009: Rocq и связь модели с исполняемым Rust
 
-Статус: **proposed**. 2026-11-30.
+Статус: **accepted**, 2026-11-30 ([решение владельца](../architecture-v0.2/DECISION.md)); предложено 2026-11-30. Принятие направления не разрешает начинать механизацию.
 
 ## Контекст
 Исследовательский ADR-P7, F3-03/05; [аудит](../../research/foundations/ARCHITECTURE_AUDIT.md), [рецензия III](../../research/reviews/FOUNDATIONS_III_REVIEW.md).

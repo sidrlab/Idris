@@ -1,6 +1,6 @@
 # ADR-0003: Идентичность источника
 
-Статус: **proposed**. 2026-11-30.
+Статус: **accepted**, 2026-11-30 ([решение владельца](../architecture-v0.2/DECISION.md)); предложено 2026-11-30.
 
 ## Контекст
 Исследовательский ADR-P1, F3-04, F1-04; [аудит](../../research/foundations/ARCHITECTURE_AUDIT.md), [рецензия III](../../research/reviews/FOUNDATIONS_III_REVIEW.md).

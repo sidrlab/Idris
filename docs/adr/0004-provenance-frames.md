@@ -1,6 +1,6 @@
 # ADR-0004: Происхождение и рамки высказываний
 
-Статус: **proposed**. 2026-11-30.
+Статус: **accepted**, 2026-11-30 ([решение владельца](../architecture-v0.2/DECISION.md)); предложено 2026-11-30.
 
 ## Контекст
 Исследовательский ADR-P2, F3-01/04; [аудит](../../research/foundations/ARCHITECTURE_AUDIT.md), [рецензия III](../../research/reviews/FOUNDATIONS_III_REVIEW.md).

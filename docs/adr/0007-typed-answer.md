@@ -1,6 +1,6 @@
 # ADR-0007: Накль, фахм, перевод и типизированный ответ
 
-Статус: **proposed**. 2026-11-30.
+Статус: **accepted**, 2026-11-30 ([решение владельца](../architecture-v0.2/DECISION.md)); предложено 2026-11-30.
 
 ## Контекст
 Исследовательский ADR-P5, F3-01/03/04; [аудит](../../research/foundations/ARCHITECTURE_AUDIT.md), [рецензия III](../../research/reviews/FOUNDATIONS_III_REVIEW.md).
