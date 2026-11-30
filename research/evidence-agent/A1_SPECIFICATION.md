@@ -92,6 +92,8 @@
 | < , CanonSet, StrictlySorted (A1-r2) | символический порядок и каноническое множество (§1.4) | порядок enc в кодеке (§15, C5) |
 | Enc, w(τ), ℓ_H (A1-r2) | кодируемость, ширина типа, длина дайджеста (§2, §15) | bounded — только ширины и длины |
 | ReportCore, core (A1-r2) | ядро отчета без repid и sig (§14.1) | CC — каноническое утверждение |
+| RelOp, Prot (A1-r2) | операции выпуска, проверяемые gate, и защищенные операции PEP (§5.1) | Release — событие трассы (§16.4) |
+| rqD, vD (A1-r2) | запрос derived_display и его срок (TS8, AT7) | rqT, vT — translation |
 
 **1.5. Метки.** [Решение §8.k] — решение пункта k FORMAL_MODEL §8. [Опр.] — определение. [Теорема], [Лемма] — утверждения для механизации. [Гипотеза NV] — гипотеза о параметре только для non-vacuity. [Внешняя] — предпосылка вне модели. [Система] — обязательство компонента вне чистой функции. [Открыто] — нерешенный вопрос.
 
@@ -295,13 +297,18 @@ Policy Π := ⟨ pid : PolicyId, iss : Time, Δ : ℕ, rules : list Rule       -
 Rule ρ := ⟨ rid, eff ∈ {Allow, Deny}, subj obj ter pur : Pat, op : Op, prv : Pat, basis : BasisId
           , from until : Time ⟩                    -- prv — получатель-провайдер (A1-r1, A1R-27 п. 5)
 Pat := Any | OneOf(list ℕ);   m(Any,v) := true;  m(OneOf l, v) := v ∈ l
-Op  := citation | translation | external_model | ocr | acquisition | storage | index
+Op  := citation | translation | derived_display | external_model | ocr | acquisition | storage | index
      | discovery | remote_view | export | log | debug | cache | offline | redistribution   -- закрытое перечисление
-     -- redistribution добавлено в A1-r1 по security.md (A1R-26)
+     -- redistribution добавлено в A1-r1 по security.md (A1R-26); derived_display — в A1-r2 (O-2 = C)
+Op = RelOp ⊎ Prot   (A1-r2, R3, M03)
+RelOp := {citation, translation, derived_display}  -- решения выпуска: проверяет gate при t (QS5, TS8)
+Prot  := Op ∖ RelOp                                 -- защищенные операции: посредничает PEP (§16.4)
 Req rq := ⟨ subj, obj : RevId, op : Op, ter, pur, prv : Option ProvId, t : Time ⟩
 mo(Any, x) := true;  mo(OneOf l, Some v) := v ∈ l;  mo(OneOf l, None) := false
 ```
-Объект операции в E0 — TextRevision. Запросы citation и translation имеют prv = None; запрос external_model в RecPol — prv = Some r.prov. Поэтому правило «external_model только у провайдера P» выразимо, а правила с prv = Any ведут себя как в A1-r0 (A1-r1, A1R-27 п. 5; юридический выбор провайдеров — D05). Юридический смысл территорий и назначений не определяется (D05 открыто). Достоверность заявленных ter и pur — внешняя предпосылка (FV-A7).
+Объект операции в E0 — TextRevision. Запросы citation и translation имеют prv = None. Запросы external_model (RecPol) и derived_display (TS8) имеют prv = Some r.prov. Поэтому правила «external_model только у провайдера P» и «показ результатов провайдера P запрещен» выразимы, а правила с prv = Any ведут себя как в A1-r0 (A1-r1, A1R-27 п. 5; юридический выбор провайдеров — D05). В A1-r1 запросы QS5, TS8, AQ6, AT7 и T1′(f) записывались шестерками без поля prv; в A1-r2 поле prv = None указано явно (M10).
+
+derived_display (A1-r2; решение владельца O-2 = C, 2026-12-01) — выпуск и показ результата внешней обработки конкретного провайдера для объекта. Право провайдер-специфично, Deny и Unknown запрещают выпуск. Оно не тождественно ни праву translation (право на перевод объекта), ни праву external_model (право передать текст провайдеру). Запрет новой передачи провайдеру не запрещает показ ранее законно полученного результата, а запрет показа результата — независимое правило. Юридический смысл территорий и назначений не определяется (D05 открыто). Достоверность заявленных ter и pur — внешняя предпосылка (FV-A7).
 
 [Опр. 5.2, декларативная семантика]
 ```text
@@ -425,7 +432,7 @@ Gate заново проверяет решение PEP по ревизии по
 - запись с истекшим решением: ¬Fresh(Πo, top);
 - запись «из будущего»: top > t.
 
-Право показать перевод проверяется отдельно, по текущей Π в момент t. [Открыто O-2; A1R-27 п. 4; решение владельца] RecPol допускает T, даже если текущая Π уже запрещает external_model для объекта: раскрытие уже состоялось законно. Варианты — в [A1_ANALYSIS §10.3](A1_ANALYSIS.md#103-открытые-вопросы-для-владельца). До решения действует текущая формулировка. Равенство субъекта — консервативный выбор: в E0 запись обработки не используется повторно между субъектами. Межпользовательский кэш перевода требует будущего явного правила.
+Право показать перевод проверяется отдельно, по текущей Π в момент t, двумя решениями выпуска (TS8): translation — право на перевод объекта, derived_display — право выпустить и показать результат именно провайдера r.prov (provider-scoped; Deny и Unknown запрещают). [Решено: O-2 = C, решение владельца 2026-12-01; A1R-27 п. 4] Историческое разрешение external_model проверяется по Πo (RecPol) и от текущего запрета external_model не зависит: раскрытие уже состоялось законно, а показ его результата регулируется отдельным правом derived_display. Варианты A1-r1 — в [A1_ANALYSIS §10.3](A1_ANALYSIS.md#103-открытые-вопросы-для-владельца). Правила конкретных лицензий и провайдеров — D05/D06. Равенство субъекта — консервативный выбор: в E0 запись обработки не используется повторно между субъектами. Межпользовательский кэш перевода требует будущего явного правила.
 
 Аутентичность и полнота записей, а также посредничество PEP для всех защищенных операций — обязательство системы (§16.4, FV-A14).
 
@@ -495,7 +502,7 @@ QS2  len = 0 ∨ off + len > |e.txt|            ⇒ DW bad_span
 QS3  No ∈ {bstat(e,off), bstat(e,off+len)}    ⇒ DW bad_span
      Unk ∈ {bstat(e,off), bstat(e,off+len)}   ⇒ DW unverified_boundary
 QS4  c.sel = Some rv ∧ rv ≠ e.rev             ⇒ DW context_mismatch
-QS5  rq := ⟨c.subj, e.rev, citation, c.ter, c.pur, t⟩
+QS5  rq := ⟨c.subj, e.rev, citation, c.ter, c.pur, None, t⟩
      eval(Π,rq) = Deny(revoked) ⇒ DW permission_revoked ; Deny(rule) ⇒ DW permission_denied
      eval(Π,rq) = Unknown ⇒ DW permission_unknown
 QS6  pg := NoClaim, если preq = None;  при preq = Some⟨fac,fb⟩:
@@ -518,9 +525,11 @@ TS5  ¬RecBind(r,c,q,t) ∨ r.tlang ≠ tp.tlang                 ⇒ DW record_m
 TS6  𝒫.parseT(r.resp) = Some gs, иначе                      DW malformed_response
 TS7  e := lookup(M,q.ev);  ¬part(gs,q.len) ∨ ∃ g ∈ gs. (bstat(e,q.off+g.off) ≠ Yes ∨ g.tgt = ⟨⟩ ∨ ¬valid(g.tgt) ∨ bidi_ctrl(g.tgt))
                                                             ⇒ DW bad_segmentation
-TS8  rqT := ⟨c.subj, q.rev, translation, c.ter, c.pur, t⟩;  eval(Π,rqT) ≠ Allow ⇒ DW permission_* (как QS5)
+TS8  rqT := ⟨c.subj, q.rev, translation, c.ter, c.pur, None, t⟩;  eval(Π,rqT) ≠ Allow ⇒ DW permission_* (как QS5)
+     rqD := ⟨c.subj, q.rev, derived_display, c.ter, c.pur, Some r.prov, t⟩;               -- A1-r2, O-2 = C
+            eval(Π,rqD) ≠ Allow ⇒ DW permission_* (как QS5)
 TS9  DT ⟨pid, qref, q.rev, q.aoff, q.len, r.tlang, gs, Unreviewed, r.rid, r.prov, r.mver, r.gl,
-         min(lease(Π,rqT), q.vu)⟩
+         min(lease(Π,rqT), lease(Π,rqD), q.vu)⟩
 part(gs,n) := gs ≠ ⟨⟩ ∧ gs[0].off = 0 ∧ (∀ k < |gs|−1. gs[k].off + gs[k].len = gs[k+1].off)
             ∧ (∀ g ∈ gs. g.len ≥ 1) ∧ last(gs).off + last(gs).len = n
 ```
@@ -562,7 +571,7 @@ AdmQ(M,Π,c,t, SQ⟨pid,ev,off,len,preq⟩, q) :⇔ ∃ e.
  (AQ3) ∃ y z. e.txt = y ++ q.txt ++ z ∧ |y| = off ∧ |q.txt| = len
  (AQ4) BoundaryOK(e,off) ∧ BoundaryOK(e,off+len)
  (AQ5) c.sel = None ∨ c.sel = Some e.rev
- (AQ6) Permitted(Π, rq),  rq := ⟨c.subj, e.rev, citation, c.ter, c.pur, t⟩
+ (AQ6) Permitted(Π, rq),  rq := ⟨c.subj, e.rev, citation, c.ter, c.pur, None, t⟩
  (AQ7) q.pid = pid ∧ q.ev = ev ∧ q.off = off ∧ q.len = len ∧ q.rev = e.rev ∧ q.obj = e.obj
       ∧ q.orig = e.orig ∧ q.aoff = e.base + off ∧ q.kid = 𝒫.kid(M) ∧ q.ppid = Π.pid
  (AQ8) PageOK(M, Π, t, preq, e.rev, q.aoff, len, q.page)
@@ -579,7 +588,7 @@ Partition(gs,n) :⇔ (∀ g ∈ gs. g.len ≥ 1 ∧ g.off + g.len ≤ n)
                  ∧ (∀ k < |gs|−1. gs[k].off < gs[k+1].off) ∧ gs ≠ ⟨⟩
 
 AdmT_a(Env, pay, items, i, s, τ) := False, если s не имеет вида ST…   -- A1-r1, A1R-03
-AdmT_a(Env, pay, items, i, ST⟨pid,qref⟩, τ) :⇔ ∃ j q b tp r e vT.
+AdmT_a(Env, pay, items, i, ST⟨pid,qref⟩, τ) :⇔ ∃ j q b tp r e vT vD.
  (AT1) j < i ∧ items[j] = ⟨qref, KQ, DQ q⟩
  (AT2) count(pay, λ x. fst x = pid) = 1 ∧ (pid,b) ∈ pay ∧ 𝒫.dec_tp(b) = Some tp
  (AT3) count(O, λ x. x.rid = tp.proc) = 1 ∧ r ∈ O ∧ r.rid = tp.proc
@@ -587,8 +596,9 @@ AdmT_a(Env, pay, items, i, ST⟨pid,qref⟩, τ) :⇔ ∃ j q b tp r e vT.
  (AT5) 𝒫.parseT(r.resp) = Some τ.segs
  (AT6) Partition(τ.segs, q.len) ∧ e ∈ M.E ∧ e.id = q.ev
       ∧ ∀ g ∈ τ.segs. BoundaryOK(e, q.off + g.off) ∧ g.tgt ≠ ⟨⟩ ∧ valid(g.tgt) ∧ ¬bidi_ctrl(g.tgt)
- (AT7) Permitted(Π, rqT) ∧ LeaseOK(Π, rqT, vT),  rqT := ⟨c.subj, q.rev, translation, c.ter, c.pur, t⟩
- (AT8) τ = ⟨pid, qref, q.rev, q.aoff, q.len, r.tlang, τ.segs, Unreviewed, r.rid, r.prov, r.mver, r.gl, min(vT, q.vu)⟩
+ (AT7) Permitted(Π, rqT) ∧ LeaseOK(Π, rqT, vT),  rqT := ⟨c.subj, q.rev, translation, c.ter, c.pur, None, t⟩
+      ∧ Permitted(Π, rqD) ∧ LeaseOK(Π, rqD, vD),  rqD := ⟨c.subj, q.rev, derived_display, c.ter, c.pur, Some r.prov, t⟩
+ (AT8) τ = ⟨pid, qref, q.rev, q.aoff, q.len, r.tlang, τ.segs, Unreviewed, r.rid, r.prov, r.mver, r.gl, min(vT, vD, q.vu)⟩
 
 Admissible_a(𝒫; Env; u; U) :⇔ ∀ h items. U = UnitOk⟨h,items⟩ → ∃ sk.
    𝒫.dec_sk(u.sb) = Some sk ∧ AdmUnit(M,Π,c,t,sk) ∧ h = ⟨sk.uid, 𝒫.kid(M), Π.pid, c, t⟩
@@ -673,7 +683,7 @@ view_t(U, t_d) := view(U), в котором каждый блок QB или TB 
   - h = ⟨sk.uid, 𝒫.kid(M), Π.pid, c, t⟩.
 - (e) Границы графем: BoundaryOK(e, off) ∧ BoundaryOK(e, off + len), относительно исходной ревизии через окно win(e) или подтверждение (A1-4). Кроме того, ни одно окно записи M той же ревизии, содержащее позицию q.aoff или q.aoff + len, не дает оракулу Some false (Лемма 3.8; A1-r1, A1R-08).
 - (f) Права и свежесть:
-  - выполнены WF_K(M), Fresh(Π, t) и Permitted(Π, ⟨c.subj, e.rev, citation, c.ter, c.pur, t⟩);
+  - выполнены WF_K(M), Fresh(Π, t) и Permitted(Π, ⟨c.subj, e.rev, citation, c.ter, c.pur, None, t⟩);
   - t < q.vu;
   - для всех t′ ∈ [t, q.vu) выполнены Fresh(Π, t′) и Permitted для того же запроса со временем t′; решение Q на этом интервале не меняется (STAB_a, §13.6).
 - (g) Страница:
@@ -720,7 +730,8 @@ Q-основа каждого T — Q-элемент той же единицы 
   - несовпадении языка;
   - неразбираемом ответе;
   - разрыве, пересечении, выходе за Q, пустом или неупорядоченном сегменте, пустом или недопустимом целевом тексте, границе сегмента не на границе графемы;
-  - ¬Permitted(translation).
+  - ¬Permitted(translation);
+  - ¬Permitted(derived_display) для провайдера записи r.prov, в том числе Unknown при отсутствии правила (A1-r2, O-2 = C).
 
 [Теорема T4c, полнота; факультативна, AV-12] Пусть 𝒫.dec_sk(u.sb) = Some sk и AdmUnit(M,Π,c,t,sk). Тогда U = UnitOk⟨h, items⟩, и для каждого i:
 - если sk.items[i] = SQ… и существует q с AdmQ(…, sk.items[i], q), то items[i].d = DQ q;
@@ -745,7 +756,7 @@ Q-основа каждого T — Q-элемент той же единицы 
   - Partition(τ.segs, τ.len): исходные сегменты образуют разбиение диапазона своего Q (AV-06);
   - каждая граница сегмента удовлетворяет BoundaryOK относительно записи q;
   - каждый tgt непуст, допустим и не содержит управляющих символов направления.
-- (e) Наблюдаемое происхождение (формализовано в A1-r1, A1R-17). Существуют b, tp и r такие, что count(u.pay, pid) = 1, (pid, b) ∈ u.pay, 𝒫.dec_tp(b) = Some tp, count(O, tp.proc) = 1, r ∈ O, r.rid = tp.proc = τ.rid, 𝒫.parseT(r.resp) = Some τ.segs и (τ.prov, τ.mver, τ.gl, τ.tlang) = (r.prov, r.mver, r.gl, r.tlang). Payload лишь выбирает запись r; все поля τ, кроме pid и qref, — функции r и q. Не следует: какую из нескольких законных записей для того же диапазона выберет планировщик — это канал выбора, как и сам skeleton.
+- (e) Наблюдаемое происхождение (формализовано в A1-r1, A1R-17). Существуют b, tp и r такие, что count(u.pay, pid) = 1, (pid, b) ∈ u.pay, 𝒫.dec_tp(b) = Some tp, count(O, tp.proc) = 1, r ∈ O, r.rid = tp.proc = τ.rid, 𝒫.parseT(r.resp) = Some τ.segs и (τ.prov, τ.mver, τ.gl, τ.tlang) = (r.prov, r.mver, r.gl, r.tlang). Payload лишь выбирает запись r. Поля τ.rev, τ.aoff, τ.len — из q; τ.tlang, τ.segs, τ.rid, τ.prov, τ.mver, τ.gl — из r; τ.pid и τ.qref — из skeleton; τ.st и τ.vu зависят также от Π, c и t (lease для rqT и rqD, q.vu), а в E0b — от Rv (st_b, Fut, Exp). В A1-r1 здесь ошибочно утверждалось, что все поля, кроме pid и qref, — функции r и q (R5, M10). (e) доказывает связь сегментов с r.resp; что r.resp — ответ на фактически разрешенное раскрытие, следует только при FV-A14 (M03). Не следует: какую из нескольких законных записей для того же диапазона выберет планировщик — это канал выбора, как и сам skeleton.
 - (f) Для ⟨Some h, G⟩ = view(U):
   - (f0) Верность (A1-r1, A1R-01). flat(view(U)) — перестановка списка ⟨blk(items[0]), …, blk(items[|items|−1])⟩. Каждый элемент показан ровно одним блоком, и этот блок — образ его решения:
     - DQ q ↦ QB(q);
@@ -855,7 +866,7 @@ NV_sat вместе с NV_a и NV_b дает конкретный вход с н
 Схема.
 - Уровень единицы: Fresh(Π, t′), так как t′ < vu ≤ Π.iss + Π.Δ; остальные проверки G от времени не зависят.
 - Q: eval стабилен на [t, lease) по L5.2; RevE для e.id и RevA для Anchor из as_Q не меняются до leaseQ по построению ChgK. Anchor, не пересекающие диапазон, на cover не влияют. Значит, cover, leaseQ и DQ совпадают.
-- T: основа q совпадает, так как τ.vu ≤ q.vu. RecBind выполнено, потому что top ≤ t ≤ t′; RecPol от t не зависит; Permitted(translation) стабилен до lease(Π, rqT) ≥ τ.vu.
+- T: основа q совпадает, так как τ.vu ≤ q.vu. RecBind выполнено, потому что top ≤ t ≤ t′; RecPol от t не зависит; Permitted(translation) стабилен до lease(Π, rqT) ≥ τ.vu, Permitted(derived_display) — до lease(Π, rqD) ≥ τ.vu (A1-r2).
 
 Для удержанных элементов теорема не утверждается: правило, вступающее в силу позже, может разрешить элемент.
 
@@ -939,7 +950,7 @@ CC не включает kid манифеста единицы, Π.pid, конт
 TS9b  cc := canonT(q, r, gs);  st := st_b(Π,Rv,cc,t)
       st = Withheld ω ⇒ DW ω
       иначе DT ⟨pid, qref, q.rev, q.aoff, q.len, r.tlang, gs, st, r.rid, r.prov, r.mver, r.gl, v⟩,
-      v := min( {lease(Π,rqT), q.vu} ∪ Fut(Rv,cc,t) ∪ Exp(Π,Rv,cc,t,st) )
+      v := min( {lease(Π,rqT), lease(Π,rqD), q.vu} ∪ Fut(Rv,cc,t) ∪ Exp(Π,Rv,cc,t,st) )
 Fut(Rv,cc,t)          := { rp.iss | rp ∈ Rv, rp.cc = cc, rp.iss > t }        -- A1-r1, A1R-13
 Exp(Π,Rv,cc,t,Unreviewed) := ∅
 Exp(Π,Rv,cc,t,Reviewed V) := { rp.exp | rp ∈ Rv, ValidAcc(Π,rp,cc,t), (rp.proto, rp.repid) ∈ V }
@@ -952,12 +963,12 @@ Fut и Exp — декларативные множества над конечн
 [Опр. 14.4; переписано в A1-r2, M01] Env_b := ⟨M, Π, H, O, Rv, c, t⟩. Экзистенциальные переменные AT1–AT7 связаны явно и общие для всех условий:
 ```text
 AdmT_b(Env_b, pay, items, i, s, τ) := False, если s не имеет вида ST…
-AdmT_b(Env_b, pay, items, i, ST⟨pid,qref⟩, τ) :⇔ ∃ j q b tp r e vT.
-   (AT1)–(AT7) из Опр. 11.1 с этими j q b tp r e vT
+AdmT_b(Env_b, pay, items, i, ST⟨pid,qref⟩, τ) :⇔ ∃ j q b tp r e vT vD.
+   (AT1)–(AT7) из Опр. 11.1 с этими j q b tp r e vT vD
  ∧ (AT8b) пусть cc := canonT(q, r, τ.segs):
           τ = ⟨pid, qref, q.rev, q.aoff, q.len, r.tlang, τ.segs, τ.st, r.rid, r.prov, r.mver, r.gl, τ.vu⟩
         ∧ StatusOK(Π, Rv, cc, t, τ.st)
-        ∧ τ.vu = min( {vT, q.vu} ∪ Fut(Rv,cc,t) ∪ Exp(Π,Rv,cc,t,τ.st) )
+        ∧ τ.vu = min( {vT, vD, q.vu} ∪ Fut(Rv,cc,t) ∪ Exp(Π,Rv,cc,t,τ.st) )
 
 VSet(Π,Rv,cc,t)(pr, id) :⇔ ∃ rp ∈ Rv. ValidAcc(Π,rp,cc,t) ∧ rp.proto = pr ∧ rp.repid = id
 StatusOK(Π,Rv,cc,t,st) :⇔ ¬(∃ rp ∈ Rv. ValidNeg(Π,rp,cc,t)) ∧ ¬(∃ rp ∈ Rv. AmbNeg(Π,rp,cc,t))
@@ -995,7 +1006,7 @@ StatusOK определен декларативно, не через st_b. В A
 - **[CONS, консервативность; D10]** Для всех Env и u:
   - (1) gate_b(Env, Rv := ⟨⟩) = ι(gate_a(Env));
   - (2) для любого Rv: hiQ(gate_b(Env, Rv)) = hiQ(ι(gate_a(Env)));
-  - (3) каждый DT τ из gate_b с τ.st = Unreviewed удовлетворяет AT1–AT7 из AdmT_a и AT8, где равенство τ.vu = min(vT, q.vu) заменено неравенством τ.vu ≤ min(vT, q.vu). Равенство выполнено, если в Rv нет отчетов на его CC с iss > t. В A1-r0 пункт (3) требовал равенства и в A1-r1 с границей Fut был бы ложен; уточнено автором;
+  - (3) каждый DT τ из gate_b с τ.st = Unreviewed удовлетворяет AT1–AT7 из AdmT_a и AT8, где равенство τ.vu = min(vT, vD, q.vu) заменено неравенством τ.vu ≤ min(vT, vD, q.vu). Равенство выполнено, если в Rv нет отчетов на его CC с iss > t. В A1-r0 пункт (3) требовал равенства и в A1-r1 с границей Fut был бы ложен; уточнено автором;
   - (4) (A1-r1, A1R-18) для любого Rv:
     - gate_b = UnitW ω ⟺ gate_a = UnitW ω;
     - если элемент i в gate_b — DT τ_b, то в gate_a он DT τ_a, где τ_b совпадает с ι(τ_a) вне st и vu и τ_b.vu ≤ τ_a.vu;
@@ -1225,6 +1236,7 @@ FV-A1…FV-A13 сохраняются из [FORMAL_VERIFICATION §3](../foundati
 | T payload | ⟨proc, tlang⟩ | без изменений |
 | Доверенные входы | M, Π (без чтения auth), H, O, c, t | + Rv, Π.auth |
 | Параметры | gbw, dec_sk, dec_tp, parseT, kid | + sig_ok |
+| Решения выпуска (RelOp) | citation, translation, derived_display (A1-r2, O-2 = C) | без изменений |
 | Выход | DQ, DT со st = Unreviewed, DW, UnitW | + st = Reviewed V; + review_negative, review_ambiguous_authority |
 | view | QB, TB (MachineUnreviewed), WB | + ReviewedBy |
 | Теоремы | T1′, T4 (Admissible_a, следствия), T5, T7, STAB_a, NV_a(i)–(iv), NV_sat; факультативно T4c | T1′_b, T4_b, T5_b, T7_b, STAB_b, NV_b, CONS (1)–(4), BIND |
@@ -1246,7 +1258,7 @@ FV-A1…FV-A13 сохраняются из [FORMAL_VERIFICATION §3](../foundati
 | 2. Фрагментные Entry | base, rlen, контекст cl/cr, att; абсолютный локатор base + off; когерентность K4, согласие окон K7; отзыв записей | §3.2, §3.4 | E-05, E-06, E-10, E-14, B-03…B-05″ |
 | 3. Anchor | поля, статус, основание; покрытие набором verified, не отозванных Anchor; поэлементная согласованность PgCoh; отзыв Anchor и записей в Π; список страниц; text fallback только по fb | §3.3, §3.5, §5, QS6 | P-01…P-11, E-14 |
 | 4. Кодирование | (offset, length) в скалярах; enc, DS-метки, None, порядок множеств, версия схемы, C1–C4; алгоритмы и ключи — предложение для threat model | §2, §15 | C-01…C-06 |
-| 5. Политика | данные первого порядка, deny-overrides, Unknown → Deny, Fresh, lease и leaseQ, отзыв оснований, объектов, записей и Anchor в Π, провайдер в правилах, t от доверенных часов | §5 | Π-01…Π-11 |
+| 5. Политика | данные первого порядка, deny-overrides, Unknown → Deny, Fresh, lease и leaseQ, отзыв оснований, объектов, записей и Anchor в Π, провайдер в правилах, t от доверенных часов; Op = RelOp ⊎ Prot, провайдер-специфичное право derived_display (O-2 = C) | §5, TS8 | Π-01…Π-17 |
 | 6. Gate+signer, PEP | verify-then-sign с текущей Π при подписи; поэлементный vu; записи PEP; проверка решения по историческому Π; контракт PEP-1…PEP-4 | §8, §16.2–§16.4 | S-01…S-08 |
 | 7. Повторное использование рецензий | содержательное связывание CC без kid и Π.pid; права при каждом выпуске; отрицательные отчеты блокируют; полномочие по (reviewer, proto, key); срок с Fut | §14.2–§14.4, §16.6 | R-01…R-18 |
 | 8. view, Unicode, контекст, bidi | view с группами; закрепленная U; достаточность = решение оракула; блочная изоляция Q и T; управляющие символы исходника в Q сохраняются, в целевом тексте T запрещены | §4, §12 | B-01…B-16, T-14 |

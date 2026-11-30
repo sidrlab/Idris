@@ -205,7 +205,7 @@ M1.5 показывает, что пункт (h) нужен и не следуе
 **NV_a(i).** Берем:
 - e = ⟨id 1, rev 10, rlen Some 1, obj 20, base 0, txt ⟨U+0628⟩, cl ⟨⟩, cr ⟨⟩, att ⟨⟩, orig 30⟩; тогда sot(e) и eot(e) выполнены;
 - M = ⟨1, ⟨e⟩, ⟨⟩⟩: K1–K8 очевидны, K7 пусто;
-- Π = ⟨pid 1, iss 0, Δ 100, rules ⟨ρ_c, ρ_t, ρ_x⟩, rvb ⟨⟩, rvo ⟨⟩, rve ⟨⟩, rva ⟨⟩, auth ⟨⟩⟩. Здесь ρ_op = ⟨rid op, Allow, Any, Any, Any, Any, op, basis 1, from 0, until 100⟩ для op ∈ {citation, translation, external_model};
+- Π = ⟨pid 1, iss 0, Δ 100, rules ⟨ρ_c, ρ_t, ρ_x, ρ_d⟩, rvb ⟨⟩, rvo ⟨⟩, rve ⟨⟩, rva ⟨⟩, auth ⟨⟩⟩. Здесь ρ_op = ⟨rid k_op, Allow, subj Any, obj Any, ter Any, pur Any, op, prv Any, basis 1, from 0, until 100⟩ для op ∈ {citation, translation, external_model, derived_display} с k_citation = 1, k_translation = 2, k_external_model = 3, k_derived_display = 4. Арность правил с полем prv и правило ρ_d исправлены в A1-r2 (M10; O-2 = C): в A1-r1 у свидетеля не было prv, а без ρ_d запрос derived_display дает Unknown, и T удерживается;
 - t = 1, c = ⟨subj 5, ter 6, pur 7, loc 0, sel None⟩, H = ⟨Π⟩;
 - r = ⟨rid 9, external_model, 5, 10, 6, 7, aoff 0, len 1, tlang 2, gl None, prov 3, mver 4, reqd 0, resp b_r, top 1, ppid 1⟩, где 𝒫.parseT(b_r) = Some gs₀ по NV-DEC; O = ⟨r⟩;
 - sk = sk₁ = ⟨uid 1, ⟨SQ⟨1, 1, 0, 1, None⟩, ST⟨2, 1⟩⟩⟩, sb с dec_sk(sb) = Some sk₁ и b_p с dec_tp(b_p) = Some tp₀ по NV-DEC; u = ⟨sb, ⟨(2, b_p)⟩⟩. Элементов два, поэтому нужно N_max ≥ 2.
@@ -216,11 +216,11 @@ M1.5 показывает, что пункт (h) нужен и не следуе
 - RecPol выполнено: Π ∈ H, Fresh(Π, 1), подходит ρ_x;
 - TS6 дает gs = ⟨⟨0, 1, «b»⟩⟩;
 - TS7: part верно, bstat(e, 0) = Yes, tgt непуст;
-- TS8: подходит ρ_t.
+- TS8: для rqT = ⟨5, 10, translation, 6, 7, None, 1⟩ подходит ρ_t, для rqD = ⟨5, 10, derived_display, 6, 7, Some 3, 1⟩ — ρ_d (mo(Any, Some 3)); lease обоих равен 100.
 
-Итог — DT со st = Unreviewed. ∎ (неформально)
+Итог — DT со st = Unreviewed и vu = min(100, 100, 100) = 100. ∎ (неформально)
 
-**NV_a(ii).** К свидетелю (i) добавляется a = ⟨aid 1, rev 10, off 0, len 1, fac 40, page 0, label 1, verified, basis⟩, skeleton — sk₂ (preq = Some⟨40, false⟩). K5 выполнено, Covered и PgCoh выполнены, поэтому page = Verified⟨40, ⟨0⟩, ⟨1⟩⟩.
+**NV_a(ii).** К свидетелю (i) добавляется a = ⟨aid 1, rev 10, off 0, len 1, fac 40, page 0, label ⟨U+0031⟩, verified, basis⟩ (label — Text, A1R-24; в A1-r1 у свидетеля было число, M10), skeleton — sk₂ (preq = Some⟨40, false⟩). K5 выполнено, Covered и PgCoh выполнены, поэтому page = Verified⟨40, ⟨0⟩, ⟨1⟩⟩.
 
 **NV_a(iii), фрагмент с подтверждением (A1-r1, A1R-06).** Пусть 𝒫 дополнительно удовлетворяет NV-FR. Берем:
 - e₃ = ⟨id 3, rev 11, rlen Some 2, obj 21, base 1, txt ⟨U+0628⟩, cl ⟨⟩, cr ⟨⟩, att ⟨1⟩, orig 31⟩. Тогда lo = 1, hi = 2, sot(e₃) ложно (0 ≠ 1), eot(e₃) истинно (rlen = Some 2 = Some hi);
@@ -259,7 +259,7 @@ QS5 проходит по ρ_c. Итог — DQ с aoff = base + off = 1 ≠ off
 - (1): при Rv = ⟨⟩ ни ValidAcc, ни ValidNeg невозможны, поэтому st_b = Unreviewed, а vu вычисляется по тому же правилу. Шаги G1–G6 совпадают, так как Π.auth на уровне единицы не читается.
 - (2) следует из того, что шаги Q не меняются.
 - (3) в A1-r1: (AT1)–(AT7) общие; для unreviewed (AT8b) дает τ.vu ≤ min(vT, q.vu) с равенством при пустом Fut. В редакции A1-r0 «(AT8b) совпадает с (AT8)» после введения Fut (A1R-13) было бы неверно; автор уточнил формулировку CONS(3).
-- (4) (A1-r1, A1R-18) gate_b отличается от gate_a только шагом TS9b. Если TS1–TS8 удерживают T, оба gate дают один и тот же DW ω. Если проходят, gate_a дает DT τ_a с vu = min(lease, q.vu); gate_b дает либо DW review_negative / review_ambiguous_authority, либо DT с теми же полями, кроме st, и vu = min({lease, q.vu} ∪ Fut ∪ Exp) ≤ vu_a. Уровень единицы и шаги Q общие. ∎
+- (4) (A1-r1, A1R-18) gate_b отличается от gate_a только шагом TS9b. Если TS1–TS8 удерживают T, оба gate дают один и тот же DW ω. Если проходят, gate_a дает DT τ_a с vu = min(lease(Π, rqT), lease(Π, rqD), q.vu) (rqD — A1-r2); gate_b дает либо DW review_negative / review_ambiguous_authority, либо DT с теми же полями, кроме st, и vu = min({lease, q.vu} ∪ Fut ∪ Exp) ≤ vu_a. Уровень единицы и шаги Q общие. ∎
 
 Мутант M-b4 проверяет WF(Π.auth) на уровне единицы и нарушает (1) (A1-F15).
 
@@ -366,6 +366,10 @@ QS5 проходит по ρ_c. Итог — DQ с aoff = base + off = 1 ≠ off
 | Π-11 ± | Отзыв записи, запланированный на t + 3 | vu ≤ t + 3; при t + 3 решение меняется | leaseQ, STAB_a, A1-r1 |
 | Π-12 ± | Правило external_model только для провайдера P; запись PEP от провайдера P′ | invalid_record (RecPol ложно) | prv в Rule и Req, A1-r1 (A1R-27 п. 5) |
 | Π-13 − | Операция redistribution без правила | permission_unknown на PEP | Op, A1-r1 (A1R-26) |
+| Π-14 − | Правило Deny derived_display для провайдера P; translation разрешен; запись PEP от P | Q выпущен, T — DW permission_denied | TS8, AT7, A1-r2 (O-2 = C) |
+| Π-15 ± | Текущая Π запрещает external_model для объекта, но разрешает translation и derived_display; запись PEP законна по Πo | T выпущен: запрет новой передачи не запрещает показ законного результата | RecPol, TS8, A1-r2 (O-2 = C) |
+| Π-16 − | Нет правила derived_display (Unknown) | DW permission_unknown для T; Q не затронут | TS8, Unknown → Deny, A1-r2 |
+| Π-17 ± | Allow derived_display до t + 4 при translation до t + 9 | τ.vu = t + 4 | AT8, STAB_a, A1-r2 |
 | P-07 + | Коллизия печатных меток двух страниц | заявление по PageIdx не затронуто | §3.3 |
 | P-08 − | Anchor другого fac | не используется | QS6 |
 | P-09 + | Вклейка: страницы 10 и 12 без 11 | Verified ⟨10, 12⟩ | PagesRel |
