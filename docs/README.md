@@ -14,5 +14,5 @@
 - [Реестр ADR](adr/README.md)
 - [Утвержденная визуальная концепция](design/README.md)
 - [Формальная модель](../research/evidence-agent/FORMAL_MODEL.md)
-- [Спецификация A1 E0a/E0b (кандидат A1-r3)](../research/evidence-agent/A1_SPECIFICATION.md) · [анализ, ответ на рецензию и ревизии A1-r2/r3](../research/evidence-agent/A1_ANALYSIS.md) · [рецензия A1-r0](../research/reviews/A1_REVIEW.md)
+- [Спецификация A1 E0a/E0b (кандидат A1-r4)](../research/evidence-agent/A1_SPECIFICATION.md) · [анализ, ответ на рецензию и ревизии A1-r2/r3/r4](../research/evidence-agent/A1_ANALYSIS.md) · [рецензия A1-r0](../research/reviews/A1_REVIEW.md)
 - [План механизации](../verification/evidence-agent/PROOF_PLAN.md)
