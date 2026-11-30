@@ -573,9 +573,10 @@ hi⟨pid, KX g, d⟩   := ⟨pid, KX g, Some d⟩
 
 [Опр. 12.2, наблюдаемая семантика view; Решение §8.8; AV-11]
 ```text
-Block := QB⟨pid, txt, rev, obj, aoff, len, page, vu, label := FoundFragment, iso := Block, inl : 𝔹⟩
-       | TB⟨pid, qref, tlang, segs, label : TLabel, prov, mver, vu, iso := Block⟩
+Block := QB⟨pid, txt, rev, obj, orig, aoff, len, page, vu, label := FoundFragment, iso := Block, inl : 𝔹⟩
+       | TB⟨pid, qref, tlang, segs, label : TLabel, prov, mver, gl, vu, iso := Block⟩
        | WB⟨pid : Option PropId, κ : Option Kind, ω⟩
+       | XB⟨pid : PropId, κ : Kind⟩                                  -- «срок истек» (view_t; A1-r1, A1R-11)
 TLabel := MachineUnreviewed | ReviewedBy⟨list ProtoId⟩          -- второй — только E0b
 Group  := ⟨ head : Block, tail : list Block ⟩
 
@@ -584,17 +585,20 @@ view(UnitOk⟨h,items⟩) := ⟨Some h, ⟨ ⟨blk(i), ⟨blk(j) | j ∈ items, 
 blk(i) := QB(q),                       если i.d = DQ q
         | TB(τ),                       если i.d = DT τ
         | WB⟨Some i.pid, Some i.κ, ω⟩,  если i.d = DW ω          -- тотальна на Decision (A1R-17)
-QB(q)  := ⟨q.pid, q.txt, q.rev, q.obj, q.aoff, q.len, q.page, q.vu, FoundFragment, Block, inline_safe(q.txt)⟩
-TB(τ)  := ⟨τ.pid, τ.qref, τ.tlang, τ.segs, lab(τ.st), τ.prov, τ.mver, τ.vu, Block⟩
+QB(q)  := ⟨q.pid, q.txt, q.rev, q.obj, q.orig, q.aoff, q.len, q.page, q.vu, FoundFragment, Block, inline_safe(q.txt)⟩
+TB(τ)  := ⟨τ.pid, τ.qref, τ.tlang, τ.segs, lab(τ.st), τ.prov, τ.mver, τ.gl, τ.vu, Block⟩
 lab(Unreviewed) := MachineUnreviewed ;   lab(Reviewed V) := ReviewedBy(map fst V)
 flat(⟨_, G⟩) := concat ⟨ g.head :: g.tail | g ∈ G ⟩
+
+view_t(U, t_d) := view(U), в котором каждый блок QB или TB с vu ≤ t_d заменен на XB⟨pid, κ⟩ своего элемента
+                  -- отображение в момент показа t_d по часам клиента (FV-A8; A1-r1, A1R-11)
 ```
 Требования к отображению — тесты, а не теоремы (FV-A10):
 - тип блока озвучивается экранным диктором до содержания;
 - скаляры QB показываются без нормализации, каждый QB — отдельным bidi-блоком;
 - TB показывается только внутри своей группы, после ее головы;
 - WB показывается локализованной меткой ω;
-- элемент показывается, пока время показа меньше его vu (§16.3).
+- в момент t_d показывается view_t(U, t_d): элемент с истекшим сроком заменяется блоком «срок истек» и не исчезает молча (§16.3). Поля orig (QB) и gl (TB) дают наблюдаемое происхождение записи и глоссария (I6, I11; A1-r1, A1R-11).
 
 Метка FoundFragment означает «найденный фрагмент». Утверждения о релевантности или поддержке она не содержит (AV-07).
 
@@ -702,6 +706,7 @@ Q-основа каждого T — Q-элемент той же единицы 
   - (f3) Следствие (f0) и определений QB, TB. Каждый QB имеет label = FoundFragment и iso = Block. Каждый TB имеет iso = Block и в E0a — label = MachineUnreviewed.
   - (f4) Следствие (f0). QB.txt = q.txt соответствующего элемента: в QB нет иного текста.
   - (f5) Головы групп идут в порядке Q- и X-элементов U.
+  - (f6) Истечение (A1-r1, A1R-11). Для любого t_d список pid и форма групп view_t(U, t_d) совпадают с view(U). Блок элемента i в view_t равен blk(i), если элемент удержан или t_d < vu, и XB⟨pid, κ⟩ иначе. Поскольку τ.vu ≤ q.vu (c), T-блок не переживает свой Q-блок.
 
 Без (f0) пункты (f1)–(f5) выполнялись бы для view, который отбрасывает блоки или подменяет блок допущенного элемента блоком WB с тем же pid ([A1_ANALYSIS §5](A1_ANALYSIS.md#5-ловушки-пустоты), A1R-01).
 
