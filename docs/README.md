@@ -1,5 +1,5 @@
 # Документация Idris
-Статус: v0.2 proposed; [решения и условия приемки](architecture-v0.2/ACCEPTANCE.md).
+Статус: v0.2 proposed; [решения и условия приемки](architecture-v0.2/ACCEPTANCE.md) · [независимая архитектурная рецензия](architecture-v0.2/ARCHITECTURE_REVIEW.md).
 - [Модель данных](specs/domain.md)
 - [Библиотеки и права](specs/libraries.md)
 - [Поиск и привязка](specs/retrieval.md)

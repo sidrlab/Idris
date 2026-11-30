@@ -14,8 +14,8 @@
 | FacsimileRevision | Воспроизведение конкретного Item, связь с DigitalObjectRevision и происхождением съемки |
 | Page | FacsimileRevision + volume/file index (0-based), printed_label, folio/side, dimensions, Canvas при наличии; label не уникальный ключ |
 | Passage | TextRevision + half-open Unicode scalar span [start,end), context locator; текст — срез, не редактируемый дубликат |
-| Anchor | Passage ↔ Page/Zone, polygon в исходной системе координат, метод, статус verified/candidate/unavailable, provenance и reviewer; many-to-many |
-| EvidenceEntry | EvId внутри Snapshot, TextRevision, locator, exact range, manifest binding, origin; права проверяются отдельно |
+| Anchor | Passage ↔ Page/Zone, polygon в исходной системе координат, метод, статус verified/candidate/unavailable, provenance и reviewer; many-to-many; для доказательного выпуска — только verified Anchor из манифеста, покрывающий диапазон цитаты |
+| EvidenceEntry | EvId внутри манифеста выпуска, TextRevision, base_offset при фрагменте, locator, exact range, manifest binding, origin; права проверяются отдельно |
 | Frame | Утверждение с путем голосов, содержанием, modality, stance, conditions, context, anchor и ревизией разметки |
 | Annotation | UUID, owner, селекторы точных ревизий, kind/content, base revision/tombstone; не часть оригинала |
 | Translation | Исходный диапазон и digest, target language, segments, provider/version/glossary, review state; отдельный слой |
