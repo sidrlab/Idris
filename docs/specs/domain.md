@@ -13,7 +13,7 @@
 | DigitalObjectRevision | Неизменяемый цифровой артефакт (PDF/image/text container), format, bytes/hash, provider/version; не тождествен Item |
 | FacsimileRevision | Воспроизведение конкретного Item, связь с DigitalObjectRevision и происхождением съемки |
 | Page | FacsimileRevision + volume/file index (0-based), printed_label, folio/side, dimensions, Canvas при наличии; label не уникальный ключ |
-| Passage | TextRevision + half-open Unicode scalar span [start,end), context locator; текст — срез, не редактируемый дубликат |
+| Passage | TextRevision + half-open Unicode scalar span [start,end), context locator; текст — срез, не редактируемый дубликат. Каноническое кодирование диапазона — (offset, length) в скалярах, [start,end) — производное обозначение (A1 §2, proposed, AV-15) |
 | Anchor | Passage ↔ Page/Zone, polygon в исходной системе координат, метод, статус verified/candidate/unavailable, provenance и reviewer; many-to-many; для доказательного выпуска — только verified Anchor из манифеста, покрывающий диапазон цитаты |
 | EvidenceEntry | EvId внутри манифеста выпуска, TextRevision, base_offset при фрагменте, locator, exact range, manifest binding, origin; права проверяются отдельно |
 | Frame | Утверждение с путем голосов, содержанием, modality, stance, conditions, context, anchor и ревизией разметки |
