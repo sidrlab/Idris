@@ -60,7 +60,7 @@
 
 | Задача | Содержание | Ключевые леммы и стратегия | Критерий выхода |
 |---|---|---|---|
-| W0 | Base, Manifest | L2.2: `firstn`/`skipn`, `forallb` на срезе; L3.1 из `NoDup`; L3.2 из W4 (позиции at); L3.3 из W6; L3.5 рефлексия | леммы без Admitted |
+| W0 | Base, Manifest | L2.2: `firstn`/`skipn`, `forallb` на срезе; L3.1 из `NoDup`; L3.2 из K4 (позиции at); L3.3 из K6; L3.5 рефлексия | леммы без Admitted |
 | W1 | Boundary, Policy | L4.1 разбором gbw; L5.1 разбором веток eval против кванторов Permitted; L5.2 — ступенчатость active/RevB/RevO и отсутствие точек Chg на [t, lease); L5.3, L5.4 | леммы без Admitted |
 | W2 | Input, Pep, Output, GateA | L7.1; L8.1; L10.1 — цепочка ⟺ точное упорядоченное покрытие (индукция по сегментам); L10.2 — cover ⟺ Covered ∧ PagesRel ∧ Used (с L3.3); тотальность gate_a по построению | gate_a вычисляется (`Compute`) на синтетике |
 | W3 | AdmissibleA, T4 | индукция по `sk.items`, разбор G1–G9, QS1–QS7, TS1–TS9 с леммами рефлексии; Лемма 11.2; следствия N-* контрапозицией | T4 и N-* без Admitted; граф зависимостей подтверждает независимость |
