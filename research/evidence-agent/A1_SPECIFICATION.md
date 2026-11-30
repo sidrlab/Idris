@@ -153,9 +153,9 @@ WF_K(M) :⇔ K1 ∧ … ∧ K8, где          -- в A1-r0 условия на�
       ∧ ∀ p x₁ x₂. at(e₁,p) = Some x₁ → at(e₂,p) = Some x₂ → x₁ = x₂
  K5  ∀ a ∈ M.A. a.len ≥ 1 ∧ bounded(a.off + a.len) ∧ (∃ e ∈ M.E. e.rev = a.rev)
         ∧ ∀ e ∈ M.E. e.rev = a.rev → e.rlen = Some L → a.off + a.len ≤ L              -- ∀ по записям: A1-r1, A1R-27 п. 6
- K6  (когерентность Anchor) ∀ a₁ a₂ ∈ M.A. a₁.st = a₂.st = verified ∧ a₁.rev = a₂.rev
-        ∧ a₁.fac = a₂.fac ∧ [a₁.off, a₁.off+a₁.len) ∩ [a₂.off, a₂.off+a₂.len) ≠ ∅
-        → a₁.page = a₂.page
+ K6  снято с уровня манифеста в A1-r1 (A1R-10): когерентность verified Anchor проверяется
+     поэлементно для диапазона цитаты — PgCoh, §3.5. Условие K6 считается тождественно истинным,
+     номер сохранен для устойчивости ссылок
  K7  (подтверждения и согласие окон; A1-r1, A1R-08)
      (a) ∀ e ∈ M.E. ∀ p ∈ e.att. e.base ≤ p ≤ e.base + |e.txt|
      (b) ∀ e e′ ∈ M.E. e.rev = e′.rev → ∀ p ∈ e.att. lo(e′) ≤ p ≤ hi(e′) →
@@ -165,24 +165,27 @@ WF_K(M) :⇔ K1 ∧ … ∧ K8, где          -- в A1-r0 условия на�
             𝒫.gbw(win(e′), sot(e′), eot(e′), p − lo(e′)) = Some v′ → v = v′
  K8  bounded для всех числовых полей и длин списков
 ```
-wf_K — булев разрешитель WF_K (лемма рефлексии L3.5). K4, K6 и K7(b), K7(c) — новые условия A1. В A1-r0 условие K7 сверяло подтверждение только с окном своей записи. Тогда подтверждение одного фрагмента могло противоречить окну другого фрагмента той же ревизии, и решение о границе в одной абсолютной позиции зависело от выбранной записи (A1R-08). Без K4 два фрагмента одной ревизии в одном манифесте могут предъявить разные скаляры для одной абсолютной позиции, и локатор перестает быть функцией (I9). Без K6 одна позиция может быть «подтверждена» на двух разных страницах ([A1_ANALYSIS §3](A1_ANALYSIS.md#3-найденные-разрывы-и-расхождения-с-v02), A1-F01, A1-F02).
+wf_K — булев разрешитель WF_K (лемма рефлексии L3.5). K4 и K7(b), K7(c) — новые условия A1; согласованность страниц PgCoh (бывшее K6) проверяется поэлементно. В A1-r0 условие K7 сверяло подтверждение только с окном своей записи. Тогда подтверждение одного фрагмента могло противоречить окну другого фрагмента той же ревизии, и решение о границе в одной абсолютной позиции зависело от выбранной записи (A1R-08). Без K4 два фрагмента одной ревизии в одном манифесте могут предъявить разные скаляры для одной абсолютной позиции, и локатор перестает быть функцией (I9). Без K6 одна позиция может быть «подтверждена» на двух разных страницах ([A1_ANALYSIS §3](A1_ANALYSIS.md#3-найденные-разрывы-и-расхождения-с-v02), A1-F01, A1-F02).
 
 [Опр. 3.5, покрытие страницами]
 ```text
-PageAt(M,rev,fac,p,g) :⇔ ∃ a ∈ M.A. a.st = verified ∧ a.rev = rev ∧ a.fac = fac
-                           ∧ p ∈ [a.off, a.off+a.len) ∧ a.page = g
-Covered(M,rev,fac,s,n) :⇔ ∀ p ∈ [s, s+n). ∃ g. PageAt(M,rev,fac,p,g)
-Used(M,rev,fac,s,n)    := sort ⟨ a.aid | a ∈ M.A, a.st = verified, a.rev = rev, a.fac = fac,
-                                 [a.off, a.off+a.len) ∩ [s, s+n) ≠ ∅ ⟩
-PagesRel(M,rev,fac,s,n,gs) :⇔ ∃ ⟨g_s,…,g_{s+n−1}⟩. (∀ p. PageAt(M,rev,fac,p,g_p))
-                               ∧ gs = compress⟨g_s,…,g_{s+n−1}⟩
+-- A1-r1 (A1R-10): учитываются только Anchor, не отозванные в Π к моменту t (RevA, §5.2)
+Live(M,Π,t,rev,fac,a) :⇔ a ∈ M.A ∧ a.st = verified ∧ ¬RevA(Π, a.aid, t) ∧ a.rev = rev ∧ a.fac = fac
+PageAt(M,Π,t,rev,fac,p,g) :⇔ ∃ a. Live(M,Π,t,rev,fac,a) ∧ p ∈ [a.off, a.off+a.len) ∧ a.page = g
+Covered(M,Π,t,rev,fac,s,n) :⇔ ∀ p ∈ [s, s+n). ∃ g. PageAt(M,Π,t,rev,fac,p,g)
+PgCoh(M,Π,t,rev,fac,s,n)   :⇔ ∀ p ∈ [s, s+n). ∀ g₁ g₂. PageAt(…,p,g₁) ∧ PageAt(…,p,g₂) → g₁ = g₂
+Used(M,Π,t,rev,fac,s,n)    := sort_uniq ⟨ a.aid | Live(M,Π,t,rev,fac,a), [a.off, a.off+a.len) ∩ [s, s+n) ≠ ∅ ⟩
+PagesRel(M,Π,t,rev,fac,s,n,gs) :⇔ ∃ ⟨g_s,…,g_{s+n−1}⟩. (∀ p. PageAt(M,Π,t,rev,fac,p,g_p))
+                                   ∧ gs = compress⟨g_s,…,g_{s+n−1}⟩
 ```
 Заявление о странице — упорядоченный по тексту список индексов страниц gs без подряд идущих повторов. Если между страницами текста лежит вклейка, список это честно показывает. Свертка в «диапазон min–max» запрещена.
+
+Конфликт verified Anchor (¬PgCoh) удерживает только заявление о странице этой цитаты: TextOnly при fb, иначе unverified_page. Остальные элементы единицы не затрагиваются. Ошибочный Anchor исправляется отзывом в Π (rva), после чего конфликт исчезает. В A1-r0 такой конфликт нарушал K6 и бессрочно удерживал всю единицу, хотя Anchor выбирает не генератор (A1R-10).
 
 [Лемма 3.6] Пусть WF_K(M). Тогда:
 - **L3.1, единственность:** для любого ev в M.E не больше одной записи с id = ev.
 - **L3.2, функциональность локатора:** если e₁, e₂ ∈ M.E, e₁.rev = e₂.rev и [s, s+n) ⊆ [e_k.base, e_k.base+|e_k.txt|) для k = 1, 2, то slice(e₁.txt, s−e₁.base, n) = slice(e₂.txt, s−e₂.base, n).
-- **L3.3, функциональность страницы:** PageAt(p, g₁) ∧ PageAt(p, g₂) → g₁ = g₂; следовательно, PagesRel функционально.
+- **L3.3, функциональность страницы (A1-r1: без WF_K):** PgCoh(M,Π,t,rev,fac,s,n) ∧ PagesRel(…, gs₁) ∧ PagesRel(…, gs₂) → gs₁ = gs₂.
 
 [Лемма 3.7, L3.4 — якорь определения окна; A1-r1, A1R-03] Для любой e с |e.cl| ≤ e.base (K3), независимо от WF_K и от gate:
 - |win(e)| = |e.cl| + |e.txt| + |e.cr| и hi(e) − lo(e) = |win(e)|;
@@ -255,6 +258,8 @@ bidi_ctrl(x) :⇔ ∃ i. x[i] ∈ [U+202A, U+202E] ∪ [U+2066, U+2069]
 Policy Π := ⟨ pid : PolicyId, iss : Time, Δ : ℕ, rules : list Rule
             , rvb : list (BasisId × Time)      -- отзыв основания с момента
             , rvo : list (RevId × Time)        -- отзыв объекта с момента
+            , rve : list (EvId × Time)         -- отзыв записи свидетельства с момента (A1-r1, A1R-10)
+            , rva : list (AnchorId × Time)     -- отзыв Anchor с момента (A1-r1, A1R-10)
             , auth : list AuthEntry ⟩          -- реестр рецензентов (E0b, §14); E0a не читает
 Rule ρ := ⟨ rid, eff ∈ {Allow, Deny}, subj obj ter pur : Pat, op : Op, basis : BasisId
           , from until : Time ⟩
@@ -271,6 +276,7 @@ matches(ρ,q)   :⇔ m(ρ.subj,q.subj) ∧ m(ρ.obj,q.obj) ∧ ρ.op = q.op ∧ 
 active(ρ,t)    :⇔ ρ.from ≤ t < ρ.until
 RevB(Π,b,t)    :⇔ ∃ τ. (b,τ) ∈ Π.rvb ∧ τ ≤ t
 RevO(Π,o,t)    :⇔ ∃ τ. (o,τ) ∈ Π.rvo ∧ τ ≤ t
+RevE(Π,ev,t)   :⇔ ∃ τ. (ev,τ) ∈ Π.rve ∧ τ ≤ t        RevA(Π,aid,t) :⇔ ∃ τ. (aid,τ) ∈ Π.rva ∧ τ ≤ t
 LiveAllow(Π,ρ,q) :⇔ ρ ∈ Π.rules ∧ ρ.eff = Allow ∧ matches(ρ,q) ∧ active(ρ,q.t) ∧ ¬RevB(Π,ρ.basis,q.t)
 LiveDeny(Π,ρ,q)  :⇔ ρ ∈ Π.rules ∧ ρ.eff = Deny  ∧ matches(ρ,q) ∧ active(ρ,q.t)
 Permitted(Π,q) :⇔ ¬RevO(Π,q.obj,q.t) ∧ (∃ ρ. LiveAllow(Π,ρ,q)) ∧ ¬(∃ ρ. LiveDeny(Π,ρ,q))
@@ -293,6 +299,10 @@ Chg(Π,q) := { ρ.from, ρ.until | ρ ∈ Π.rules, matches(ρ,q) }
           ∪ { τ | (b,τ) ∈ Π.rvb, ∃ ρ ∈ Π.rules. matches(ρ,q) ∧ ρ.basis = b }
           ∪ { τ | (q.obj,τ) ∈ Π.rvo }
 lease(Π,q) := min( {Π.iss + Π.Δ} ∪ { b ∈ Chg(Π,q) | b > q.t } )
+ChgK(Π,ev,as) := { τ | (ev,τ) ∈ Π.rve } ∪ { τ | (a,τ) ∈ Π.rva, a ∈ as }       -- A1-r1, A1R-10
+leaseQ(Π,q,ev,as) := min( {lease(Π,q)} ∪ { b ∈ ChgK(Π,ev,as) | b > q.t } )
+LeaseQOK(Π,q,ev,as,v) :⇔ ∃ v₀. LeaseOK(Π,q,v₀) ∧ v ≤ v₀ ∧ (∀ b ∈ ChgK(Π,ev,as). b > q.t → v ≤ b)
+                        ∧ (v = v₀ ∨ (v ∈ ChgK(Π,ev,as) ∧ v > q.t))
 LeaseOK(Π,q,v) :⇔ v ≤ Π.iss + Π.Δ ∧ (∀ b ∈ Chg(Π,q). b > q.t → v ≤ b)
                 ∧ (v = Π.iss + Π.Δ ∨ (v ∈ Chg(Π,q) ∧ v > q.t))
 WF_Π(Π) :⇔ NoDup(map rid Π.rules) ∧ Π.Δ ≥ 1 ∧ (∀ ρ ∈ Π.rules. ρ.from < ρ.until) ∧ bounded ∧ bounded(Π.iss + Π.Δ)   -- последнее: A1-r1, A1R-16
@@ -421,6 +431,7 @@ Allowed(d) :⇔ d = DQ _ ∨ d = DT _ ;   is_fact(d) :⇔ d = DQ _
 | единица | invalid_context | missing_context |
 | единица | invalid_unit | malformed / ambiguous |
 | Q | missing_entry | missing |
+| Q | evidence_revoked (A1-r1) | revoked |
 | Q | bad_span (пустой, выход за границу, разрез кластера) | bad_span |
 | Q | unverified_boundary (недостаточный контекст) | bad_span |
 | Q | context_mismatch | missing_context |
@@ -444,6 +455,7 @@ Allowed(d) :⇔ d = DQ _ ∨ d = DT _ ;   is_fact(d) :⇔ d = DQ _
 [Опр. 10.2, admitQ] Для s = SQ⟨pid, ev, off, len, preq⟩ шаги выполняются строго по порядку. Порядок определяет причину отказа, но не безопасность.
 ```text
 QS1  e ← lookup(M,ev);                         None ⇒ DW missing_entry
+     RevE(Π, e.id, t)                          ⇒ DW evidence_revoked        -- A1-r1, A1R-10
 QS2  len = 0 ∨ off + len > |e.txt|            ⇒ DW bad_span
 QS3  No ∈ {bstat(e,off), bstat(e,off+len)}    ⇒ DW bad_span
      Unk ∈ {bstat(e,off), bstat(e,off+len)}   ⇒ DW unverified_boundary
@@ -452,12 +464,13 @@ QS5  rq := ⟨c.subj, e.rev, citation, c.ter, c.pur, t⟩
      eval(Π,rq) = Deny(revoked) ⇒ DW permission_revoked ; Deny(rule) ⇒ DW permission_denied
      eval(Π,rq) = Unknown ⇒ DW permission_unknown
 QS6  pg := NoClaim, если preq = None;  при preq = Some⟨fac,fb⟩:
-       cover(M,e.rev,fac,e.base+off,len) = Some⟨gs,as⟩ ⇒ pg := Verified⟨fac,gs,as⟩
+       cover(M,Π,t,e.rev,fac,e.base+off,len) = Some⟨gs,as⟩ ⇒ pg := Verified⟨fac,gs,as⟩
        cover(…) = None ∧ fb ⇒ pg := TextOnly⟨fac⟩ ;   cover(…) = None ∧ ¬fb ⇒ DW unverified_page
 QS7  DQ ⟨pid, slice(e.txt,off,len), ev, off, len, e.rev, e.obj, e.orig, e.base+off,
-         𝒫.kid(M), Π.pid, pg, lease(Π,rq)⟩
+         𝒫.kid(M), Π.pid, pg, leaseQ(Π, rq, e.id, as_Q)⟩
+     as_Q := Used(M,Π,t,e.rev,fac,e.base+off,len) при preq = Some⟨fac,_⟩;  as_Q := ⟨⟩ при preq = None
 ```
-`cover(M,rev,fac,s,n)` берет As — verified Anchor из M.A для (rev, fac), пересекающие [s, s+n). Если As покрывает каждую позицию диапазона, cover возвращает Some⟨compress⟨страница первого покрывающего a ∈ As для p⟩_{p∈[s,s+n)}, sort(map aid As)⟩, иначе None. Реализация может вычислять это сортировкой As; спецификация экстенсиональна.
+`cover(M,Π,t,rev,fac,s,n)` берет As — verified и не отозванные к t Anchor из M.A для (rev, fac), пересекающие [s, s+n). Если As покрывает каждую позицию диапазона и согласован (PgCoh), cover возвращает Some⟨compress⟨страница первого покрывающего a ∈ As для p⟩_{p∈[s,s+n)}, sort(map aid As)⟩, иначе None. Реализация может вычислять это сортировкой As; спецификация экстенсиональна.
 
 [Опр. 10.3, admitT] Для s = ST⟨pid, qref⟩. QR — список решений Q-элементов единицы.
 ```text
@@ -509,7 +522,7 @@ AdmUnit(M,Π,c,t,sk) :⇔ WF_K(M) ∧ WF_Π(Π) ∧ Fresh(Π,t) ∧ WF_c(c) ∧ 
 
 AdmQ(M,Π,c,t, s, q) := False, если s не имеет вида SQ…          -- A1-r1, A1R-03
 AdmQ(M,Π,c,t, SQ⟨pid,ev,off,len,preq⟩, q) :⇔ ∃ e.
- (AQ1) e ∈ M.E ∧ e.id = ev ∧ ∀ e′ ∈ M.E. e′.id = ev → e′ = e
+ (AQ1) e ∈ M.E ∧ e.id = ev ∧ (∀ e′ ∈ M.E. e′.id = ev → e′ = e) ∧ ¬RevE(Π, ev, t)
  (AQ2) 1 ≤ len ∧ off + len ≤ |e.txt|
  (AQ3) ∃ y z. e.txt = y ++ q.txt ++ z ∧ |y| = off ∧ |q.txt| = len
  (AQ4) BoundaryOK(e,off) ∧ BoundaryOK(e,off+len)
@@ -517,13 +530,13 @@ AdmQ(M,Π,c,t, SQ⟨pid,ev,off,len,preq⟩, q) :⇔ ∃ e.
  (AQ6) Permitted(Π, rq),  rq := ⟨c.subj, e.rev, citation, c.ter, c.pur, t⟩
  (AQ7) q.pid = pid ∧ q.ev = ev ∧ q.off = off ∧ q.len = len ∧ q.rev = e.rev ∧ q.obj = e.obj
       ∧ q.orig = e.orig ∧ q.aoff = e.base + off ∧ q.kid = 𝒫.kid(M) ∧ q.ppid = Π.pid
- (AQ8) PageOK(M, preq, e.rev, q.aoff, len, q.page)
- (AQ9) LeaseOK(Π, rq, q.vu)
+ (AQ8) PageOK(M, Π, t, preq, e.rev, q.aoff, len, q.page)
+ (AQ9) LeaseQOK(Π, rq, ev, asQ, q.vu),  asQ := Used(M,Π,t,e.rev,fac,q.aoff,len) при preq = Some⟨fac,_⟩, иначе ⟨⟩
 
-PageOK(M, None, rev, s, n, pg)              :⇔ pg = NoClaim
-PageOK(M, Some⟨fac,fb⟩, rev, s, n, pg)      :⇔
-   (pg = Verified⟨fac,gs,as⟩ ∧ Covered(M,rev,fac,s,n) ∧ PagesRel(M,rev,fac,s,n,gs) ∧ as = Used(M,rev,fac,s,n))
- ∨ (pg = TextOnly⟨fac⟩ ∧ fb = true ∧ ¬Covered(M,rev,fac,s,n))
+PageOK(M, Π, t, None, rev, s, n, pg)          :⇔ pg = NoClaim
+PageOK(M, Π, t, Some⟨fac,fb⟩, rev, s, n, pg)  :⇔   пусть C :⇔ Covered(M,Π,t,rev,fac,s,n) ∧ PgCoh(M,Π,t,rev,fac,s,n)
+   (pg = Verified⟨fac,gs,as⟩ ∧ C ∧ PagesRel(M,Π,t,rev,fac,s,n,gs) ∧ as = Used(M,Π,t,rev,fac,s,n))
+ ∨ (pg = TextOnly⟨fac⟩ ∧ fb = true ∧ ¬C)
 
 Partition(gs,n) :⇔ (∀ g ∈ gs. g.len ≥ 1 ∧ g.off + g.len ≤ n)
                  ∧ (∀ p < n. ∃! k < |gs|. p ∈ [gs[k].off, gs[k].off + gs[k].len))
@@ -550,7 +563,7 @@ Admissible_a(𝒫; Env; u; U) :⇔ ∀ h items. U = UnitOk⟨h,items⟩ → ∃ 
    ∧ (sk.items[i] = SX… → items[i].d = DW unsupported_type)
 ```
 
-[Лемма 11.2, функциональность] Пусть WF_K(M). Тогда AdmQ(…, s, q₁) ∧ AdmQ(…, s, q₂) → q₁ = q₂. Аналогично для AdmT_a при одинаковых входах. Опирается на L3.1, L3.3, L5.3 и единственность разложения в AQ3. Гипотеза WF_K нужна для L3.3 (A1R-17).
+[Лемма 11.2, функциональность] AdmQ(…, s, q₁) ∧ AdmQ(…, s, q₂) → q₁ = q₂. Аналогично для AdmT_a при одинаковых входах. Опирается на единственность записи в AQ1, L3.3, L5.3 и единственность разложения в AQ3. В A1-r0 нужна была гипотеза WF_K (A1R-17); в A1-r1 согласованность страниц входит в PageOK (PgCoh), и гипотеза не нужна.
 
 Следствие: вместе с T4 это значит, что выход gate для каждого Q- и T-элемента — единственный допустимый объект. Предикат не слабее самого выхода.
 
@@ -610,7 +623,7 @@ view_t(U, t_d) := view(U), в котором каждый блок QB или TB 
 ### 13.1. T1′ — целостность цитаты
 
 [Теорема T1′] Пусть U = UnitOk⟨h, items⟩ и items[i] = ⟨pid, κ, DQ q⟩. Тогда κ = KQ, существует sk с 𝒫.dec_sk(u.sb) = Some sk и sk.items[i] = SQ⟨pid, ev, off, len, preq⟩, и существует e ∈ M.E, для которой выполнены (a)–(h).
-- (a) e.id = ev, и e — единственная запись M.E с этим id.
+- (a) e.id = ev, e — единственная запись M.E с этим id, и запись не отозвана: ¬RevE(Π, ev, t) (A1-r1).
 - (b) Диапазон:
   - 1 ≤ len и off + len ≤ |e.txt|;
   - абсолютный диапазон лежит внутри записи: e.base ≤ q.aoff и q.aoff + len ≤ e.base + |e.txt|;
@@ -626,14 +639,14 @@ view_t(U, t_d) := view(U), в котором каждый блок QB или TB 
 - (f) Права и свежесть:
   - выполнены WF_K(M), Fresh(Π, t) и Permitted(Π, ⟨c.subj, e.rev, citation, c.ter, c.pur, t⟩);
   - t < q.vu;
-  - для всех t′ ∈ [t, q.vu) выполнены Fresh(Π, t′) и Permitted для того же запроса со временем t′.
+  - для всех t′ ∈ [t, q.vu) выполнены Fresh(Π, t′) и Permitted для того же запроса со временем t′; решение Q на этом интервале не меняется (STAB_a, §13.6).
 - (g) Страница:
-  - preq = None ⇒ q.page = NoClaim;
-  - q.page = Verified⟨fac, gs, as⟩ ⇒ preq = Some⟨fac, _⟩, Covered(M, e.rev, fac, q.aoff, len), PagesRel(…, gs) и as = Used(…); все Anchor из as — verified записи M.A для (e.rev, fac), пересекающие диапазон;
-  - q.page = TextOnly⟨fac⟩ ⇒ preq = Some⟨fac, true⟩ и ¬Covered(…).
-- (h) Функциональность локатора. Возьмем любые два DQ q₁, q₂, полученные при одном M (в одной или разных единицах). Если q₁.rev = q₂.rev, q₁.aoff = q₂.aoff и q₁.len = q₂.len, то q₁.txt = q₂.txt. Если оба несут Verified для одного fac, их списки страниц совпадают.
+  - preq = None ⟺ q.page = NoClaim;
+  - q.page = Verified⟨fac, gs, as⟩ ⇒ preq = Some⟨fac, _⟩, Covered(M, Π, t, e.rev, fac, q.aoff, len), PgCoh(…), PagesRel(…, gs) и as = Used(…); все Anchor из as — verified, не отозванные к t записи M.A для (e.rev, fac), пересекающие диапазон;
+  - q.page = TextOnly⟨fac⟩ ⇒ preq = Some⟨fac, true⟩ и ¬(Covered(…) ∧ PgCoh(…)).
+- (h) Функциональность локатора. Возьмем любые два DQ q₁, q₂, полученные при одном M (в одной или разных единицах). Если q₁.rev = q₂.rev, q₁.aoff = q₂.aoff и q₁.len = q₂.len, то q₁.txt = q₂.txt. Если оба получены при одних Π и t и несут Verified для одного fac, их списки страниц совпадают.
 
-Q-основа каждого T — Q-элемент той же единицы (T5(c)), поэтому T1′ покрывает и основу T. Пункт (h) опирается на K4/K6 (L3.2, L3.3) и не выводится из одного среза.
+Q-основа каждого T — Q-элемент той же единицы (T5(c)), поэтому T1′ покрывает и основу T. Пункт (h) опирается на K4 и PgCoh (L3.2, L3.3) и не выводится из одного среза.
 
 [Следствие T1′(h′), между манифестами; A1-r1, A1R-09] Пусть q₁ получен при M₁, q₂ — при M₂, и K4 выполнено для объединения M₁.E ++ M₂.E. Тогда из q₁.rev = q₂.rev, q₁.aoff = q₂.aoff и q₁.len = q₂.len следует q₁.txt = q₂.txt. Посылку обеспечивает обязательство системы S5 (§16.1). Без S5 межединичное прочтение I9 держится только на FV-A4.
 
@@ -644,7 +657,7 @@ Q-основа каждого T — Q-элемент той же единицы 
 Следствия (каталог отрицательных случаев). Каждое выводится из T4 контрапозицией и механизируется отдельной леммой. Перечень служит тестовым набором и может быть неполным. Полна сама T4.
 - **N-U, уровень единицы:**
   - skeleton не декодируется;
-  - ¬WF_K (дубликат EvId, недопустимый скаляр или суррогат, несогласованные фрагменты, конфликт verified Anchor, Anchor вне ревизий манифеста);
+  - ¬WF_K (дубликат EvId, недопустимый скаляр или суррогат, несогласованные фрагменты, опровергнутое подтверждение границы, несогласованные окна, Anchor вне ревизий манифеста или за известным концом ревизии);
   - ¬WF_Π;
   - ¬Fresh, включая t < iss и t ≥ iss + Δ;
   - ¬WF_c;
@@ -652,7 +665,7 @@ Q-основа каждого T — Q-элемент той же единицы 
 
   В каждом из этих случаев Allowed-элементов нет.
 - **N-Q, нет DQ при:**
-  - отсутствии записи;
+  - отсутствии записи или ее отзыве (RevE; A1-r1);
   - len = 0 или выходе за границу;
   - разрезе графемного кластера;
   - недостаточном контексте без подтверждения;
@@ -660,7 +673,7 @@ Q-основа каждого T — Q-элемент той же единицы 
   - Deny, Unknown, отзыве объекта или основания, неактивном правиле;
   - заявлении страницы без покрытия при fb = false.
 
-  Verified невозможен без покрытия. Anchor не из M.A, не verified или другого fac в as не попадает.
+  Verified невозможен без покрытия и без согласованности страниц (PgCoh). Anchor не из M.A, не verified, отозванный к t или другого fac в as не попадает. Конфликт verified Anchor удерживает только заявление о странице этой цитаты (A1-r1, A1R-10).
 - **N-X:** элемент SX получает DW unsupported_type.
 - **N-T, нет DT при:**
   - удержанной Q-основе;
@@ -788,11 +801,25 @@ NV_sat вместе с NV_a и NV_b дает конкретный вход с н
 - L4.1: bstat(e,i) = Yes ⟺ BoundaryOK(e,i);
 - L7.1: wf_unit = true ⟺ WF_unit;
 - L10.1: part(gs,n) = true ⟺ Partition(gs,n) — цепочка равносильна точному упорядоченному покрытию;
-- L10.2: при WF_K: cover = Some⟨gs, as⟩ ⟺ Covered ∧ PagesRel(…, gs) ∧ as = Used, и cover = None ⟺ ¬Covered (направление ⇐ требует K6, A1R-17);
+- L10.2: cover(M,Π,t,…) = Some⟨gs, as⟩ ⟺ Covered ∧ PgCoh ∧ PagesRel(…, gs) ∧ as = Used, и cover = None ⟺ ¬(Covered ∧ PgCoh). В A1-r0 направление ⇐ требовало K6 (A1R-17); в A1-r1 PgCoh входит в условие;
+- L5.7: leaseQOK ⟺ leaseQ (как L5.3);
 - L10.3: при K1: lookup(M,ev) = Some e ⟺ e ∈ M.E ∧ e.id = ev ∧ ∀ e′ ∈ M.E. e′.id = ev → e′ = e  (A1R-17);
 - L10.4: фильтры TS2 и TS4 дают одноэлементный список ⟨x⟩ ⟺ count = 1 и x — этот элемент  (A1R-17);
 - L8.1: булевы проверки TS5 ⟺ RecBind, RecPol;
 - Лемма 11.2, Лемма 13.4.1.
+
+### 13.6. Устойчивость решения на сроке
+
+[Теорема STAB_a; A1-r1, по A1R-13 и A1R-10] Пусть gate_a(𝒫; ⟨M,Π,H,O,c,t⟩; u) = UnitOk⟨h, items⟩ и items[i].d — DQ q или DT τ со сроком vu. Тогда для всех t′ ∈ [t, vu) выполнено gate_a(𝒫; ⟨M,Π,H,O,c,t′⟩; u) = UnitOk⟨h′, items′⟩, где h′ отличается от h только временем, и items′[i] = items[i].
+
+Срок vu — это интервал, на котором то же вычисление дает то же решение элемента при той же ревизии Π. Отзыв, опубликованный в новой ревизии Π′, вступает в силу не позже свежести Π (FV-A8).
+
+Схема.
+- Уровень единицы: Fresh(Π, t′), так как t′ < vu ≤ Π.iss + Π.Δ; остальные проверки G от времени не зависят.
+- Q: eval стабилен на [t, lease) по L5.2; RevE для e.id и RevA для Anchor из as_Q не меняются до leaseQ по построению ChgK. Anchor, не пересекающие диапазон, на cover не влияют. Значит, cover, leaseQ и DQ совпадают.
+- T: основа q совпадает, так как τ.vu ≤ q.vu. RecBind выполнено, потому что top ≤ t ≤ t′; RecPol от t не зависит; Permitted(translation) стабилен до lease(Π, rqT) ≥ τ.vu.
+
+Для удержанных элементов теорема не утверждается: правило, вступающее в силу позже, может разрешить элемент.
 
 ## 14. E0b: рецензированный перевод
 
@@ -1095,7 +1122,7 @@ FV-A1…FV-A13 сохраняются из [FORMAL_VERIFICATION §3](../foundati
 |---|---|---|---|
 | 1. Гранулярность K | K = манифест выпуска M, assemble по skeleton из S только для добавления; CorpusSnapshot вне E0 | §3, §16.1 | E-01…E-04 |
 | 2. Фрагментные Entry | base, rlen, контекст cl/cr, att; абсолютный локатор base + off; когерентность K4 | §3.2, §3.4 | E-05…E-09 |
-| 3. Anchor | поля, статус, основание; покрытие набором verified Anchor; когерентность K6; список страниц; text fallback только по fb | §3.3, §3.5, QS6 | P-01…P-07 |
+| 3. Anchor | поля, статус, основание; покрытие набором verified, не отозванных Anchor; поэлементная согласованность PgCoh; отзыв Anchor и записей в Π; список страниц; text fallback только по fb | §3.3, §3.5, §5, QS6 | P-01…P-11, E-14 |
 | 4. Кодирование | (offset, length) в скалярах; enc, DS-метки, None, порядок множеств, версия схемы, C1–C4; алгоритмы и ключи — предложение для threat model | §2, §15 | C-01…C-06 |
 | 5. Политика | данные первого порядка, deny-overrides, Unknown → Deny, Fresh, lease, отзыв в Π, t от доверенных часов | §5 | Π-01…Π-09 |
 | 6. Gate+signer, PEP | verify-then-sign с текущей Π при подписи; поэлементный vu; записи PEP; проверка решения по историческому Π; контракт PEP-1…PEP-4 | §8, §16.2–§16.4 | S-01…S-08 |

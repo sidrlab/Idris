@@ -45,10 +45,10 @@
 | `Types.v` | носители, записи, перечисления Op и Reason, QuoteOut, PageSt, Seg, TransOut, Decision, Kind, Item, Unit (§2, §5.1, §7, §9) |
 | `Generic.v` | count, compress, sort, sort_uniq, min, NoDup — общие функции, разрешенные в Admissible |
 | `TextSpec.v` / `TextAlg.v` / `TextRefl.v` | valid, разложение / slice / L2.2 (§2) |
-| `ManifestSpec.v` | win, sot, eot, lo, hi, at; WF_K (K1–K8); PageAt, Covered, Used, PagesRel; L3.4 — якорь окна (§3) |
+| `ManifestSpec.v` | win, sot, eot, lo, hi, at; WF_K (K1–K8); Live, PageAt, Covered, PgCoh, Used, PagesRel; L3.4 — якорь окна (§3) |
 | `ManifestAlg.v` / `ManifestRefl.v` | wf_K, lookup, cover / L3.1–L3.3, L3.5, L3.8, L10.2, L10.3 |
 | `BoundarySpec.v` / `BoundaryAlg.v` / `BoundaryRefl.v` | BoundaryOK, inline_safe, bidi_ctrl / bstat / L4.1 (§4) |
-| `PolicySpec.v` / `PolicyAlg.v` / `PolicyRefl.v` | m, matches, active, RevB, RevO, Permitted, Fresh, Chg, LeaseOK, WF_Π / eval, fresh, lease, wf_Π / L5.1–L5.4, L5.6 (§5) |
+| `PolicySpec.v` / `PolicyAlg.v` / `PolicyRefl.v` | m, matches, active, RevB, RevO, RevE, RevA, Permitted, Fresh, Chg, ChgK, LeaseOK, LeaseQOK, WF_Π / eval, fresh, lease, leaseQ, wf_Π / L5.1–L5.4, L5.6, L5.7 (§5) |
 | `InputSpec.v` / `InputAlg.v` / `InputRefl.v` | kind, pid, WF_unit, WF_c / wf_unit, wf_c, фильтры TS2/TS4 / L6.1, L7.1, L10.4 (§6, §7) |
 | `PepSpec.v` / `PepAlg.v` / `PepRefl.v` | RecBind, RecPol / проверки TS5 / L8.1 (§8) |
 | `GateA.v` | admitQ, part, admitT, gate_a; L10.1 (§10); импортирует только `*Alg.v` и общие модули |
@@ -67,13 +67,13 @@
 
 | Задача | Содержание | Ключевые леммы и стратегия | Критерий выхода |
 |---|---|---|---|
-| W0 | Types, Generic, Text*, Manifest* | L2.2: `firstn`/`skipn`, `forallb` на срезе; L3.4 — якорь окна; L3.1 из `NoDup`; L3.2 из K4 (позиции at); L3.3 из K6; L3.8 из K7(b), K7(c); L3.5 рефлексия | леммы без Admitted |
+| W0 | Types, Generic, Text*, Manifest* | L2.2: `firstn`/`skipn`, `forallb` на срезе; L3.4 — якорь окна; L3.1 из `NoDup`; L3.2 из K4 (позиции at); L3.3 из PgCoh; L3.8 из K7(b), K7(c); L3.5 рефлексия | леммы без Admitted |
 | W1 | Boundary*, Policy* | L4.1 разбором gbw; L5.1 разбором веток eval против кванторов Permitted; L5.2 — ступенчатость active/RevB/RevO и отсутствие точек Chg на [t, lease); L5.3, L5.4, L5.6 | леммы без Admitted |
 | W2 | Input*, Pep*, GateA | L6.1; L7.1; L8.1; L10.3, L10.4; L10.1 — цепочка ⟺ точное упорядоченное покрытие (индукция по сегментам); L10.2 — cover ⟺ Covered ∧ PagesRel ∧ Used (с L3.3); тотальность gate_a по построению | gate_a вычисляется (`Compute`) на синтетике |
 | W3 | AdmissibleA, T4 | AdmQ и AdmT_a доопределены как False вне SQ/ST (A1R-03); индукция по `sk.items`, разбор G1–G9, QS1–QS7, TS1–TS9 с леммами рефлексии; Лемма 11.2 (при WF_K); следствия N-* контрапозицией | T4 и N-* без Admitted; в графе зависимостей нет пути AdmissibleA → `*Alg.v`/`GateA.v` (A1R-02); рецензия списка определений `*Spec.v` |
 | W4 | T1′ | из T4 (AdmQ) и L2.2; пункт (h) из L3.2/L3.3 | T1′(a)–(h) |
 | W5 | View, T5 | (c) из TS1 и WF_unit; (d) из L10.1; (e) из TS2–TS6; (f0) — перестановка flat(view) и map blk items: индукция по items с NoDup pid и ссылками на более ранние SQ; (f1), (f3), (f4) — следствия (f0); (f6) из определения view_t и (c) | T5(b)–(f6) |
-| W6 | T7 | Лемма 13.4.1; G2–G6 не читают pay/O/H; hi стирает решения T | T7, T7-view для произвольных O, H, payload |
+| W6 | T7, STAB_a | Лемма 13.4.1; G2–G6 не читают pay/O/H; hi стирает решения T; STAB_a — L5.2 и построение ChgK | T7, T7-view для произвольных O, H, payload; STAB_a |
 | W7 | NV_a, NV_sat | явные свидетели (i) целая ревизия с T, (ii) одна страница, (iii) фрагмент base > 0 с границей через att, (iv) две страницы; NV-GB, NV-FR, NV-DEC и N_max ≥ 2 — посылки; NV_sat — инстанциация 𝒫₀ (A1-r1, A1R-06) | NV_a(i)–(iv) и NV_sat без Admitted; подстановка 𝒫₀ дает вычислимый пример (`Compute`) |
 | W8 | Аудит E0a | `Print Assumptions`; отсутствие Admitted в замыкании; трассировка «теорема → пункт A1 → контракт/инвариант» (A1_ANALYSIS §4.7); прогон `ExamplesA.v` | отчет о фактическом результате с логом компиляции |
 | W9 | E0b | st_b; gate_b; AdmT_b; T1′_b, T4_b, T5_b, T7_b; NV_b (NV-SIG); CONS (1)–(3); BIND; аудит как W8 | после W8; не вход P3 |
