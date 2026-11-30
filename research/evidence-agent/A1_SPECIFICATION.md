@@ -445,6 +445,7 @@ Allowed(d) :⇔ d = DQ _ ∨ d = DT _ ;   is_fact(d) :⇔ d = DQ _
 | T | record_mismatch | integrity |
 | T | invalid_record | permission / expired |
 | T (E0b) | review_negative | новое |
+| T (E0b) | review_ambiguous_authority (A1-r1, A1R-12) | новое |
 
 Класс invalid_review в E0b не возникает. Отчеты получает сам gate из доверенного хранилища (§14), а недействительные отчеты не учитываются: они не могут дать статус reviewed. Подробнее — §14.2.
 
@@ -827,35 +828,44 @@ E0b добавляет рецензированный T. Изменяются т
 
 ### 14.1. Данные
 
-[Опр. 14.1]
+[Опр. 14.1] В A1-r1 отчет обозначается rp, а не ρ: ρ — правило политики (A1R-25).
 ```text
 AuthEntry ae := ⟨ reviewer, key : KeyId, proto : ProtoId, tl : Pat, from, until : Time
                 , revoked : Option Time ⟩                         -- в Π.auth
+                -- ключ полномочия — тройка (reviewer, proto, key) (A1-r1, A1R-12)
 CC := ⟨ schema, kind := T, rev, aoff, len, src : Text, tlang, segs, prov, mver, gl
       , ctx := None, frames := None, deps := None, A := None, D := None ⟩
 canonT(q, r, gs) := ⟨schema, T, q.rev, q.aoff, q.len, q.txt, r.tlang, gs, r.prov, r.mver, r.gl,
                      None, None, None, None, None⟩
-Report ρ := ⟨ repid, cc : CC, reviewer, proto, verdict ∈ {Accept, Reject, Contested}
-            , iss, exp : Time, sig ⟩ ;   body(ρ) := ρ без sig
+Report rp := ⟨ repid, cc : CC, reviewer, proto, key : KeyId, verdict ∈ {Accept, Reject, Contested}
+             , iss, exp : Time, sig ⟩ ;   body(rp) := rp без sig      -- key в body (A1R-12)
 Rv : list Report                       -- доверенный вход: все отчеты хранилища для digest(CC) каждого T единицы
 𝒫_b := 𝒫 + sig_ok : KeyId → Body → Sig → 𝔹
 ```
-Поля CC, которые в E0b отсутствуют, кодируются явным None (FORMAL_MODEL §4). Отчеты получает сам gate из доверенного хранилища, только для добавления, по дайджесту CC, который вычисляет сам (§16.2). Планировщик отчетов не предъявляет. Поэтому скрыть отрицательную рецензию, просто не передав ее, нельзя (A1-F09). Полнота выдачи хранилища — внешняя предпосылка FV-A16.
+Поля CC, которые в E0b отсутствуют, кодируются явным None (FORMAL_MODEL §4). Отчеты получает сам gate из доверенного хранилища по дайджесту CC, который вычисляет сам (§16.2). Хранилище только для добавления (S8, §16.6). Планировщик отчетов не предъявляет. Поэтому скрыть отрицательную рецензию, просто не передав ее, нельзя (A1-F09). Полнота выдачи хранилища — внешняя предпосылка FV-A16. Идентификатор отчета — дайджест его тела (repid := digest(obj(report, body(rp))), §15). Поэтому два отчета с одним repid совпадают (FV-A2), а V строится с удалением повторов (A1R-21).
 
 ### 14.2. Правило статуса
 
 [Опр. 14.2]
 ```text
-AuthOK(Π,ρ,t)  :⇔ count(Π.auth, (ρ.reviewer, ρ.proto)) = 1 ∧ ae — эта запись ∧ m(ae.tl, ρ.cc.tlang)
-                 ∧ ae.from ≤ ρ.iss < ae.until ∧ (ae.revoked = None ∨ t < ae.revoked)
-                 ∧ 𝒫.sig_ok(ae.key, body(ρ), ρ.sig)
-ValidAcc(Π,ρ,cc,t) :⇔ ρ.cc = cc ∧ ρ.verdict = Accept ∧ AuthOK(Π,ρ,t) ∧ ρ.iss ≤ t < ρ.exp
-ValidNeg(Π,ρ,cc,t) :⇔ ρ.cc = cc ∧ ρ.verdict ∈ {Reject, Contested} ∧ AuthOK(Π,ρ,t) ∧ ρ.iss ≤ t
-st_b(Π,Rv,cc,t) := Withheld review_negative,  если ∃ ρ ∈ Rv. ValidNeg(Π,ρ,cc,t)
-                 | Reviewed V,  иначе если V := sort⟨(ρ.proto, ρ.repid) | ρ ∈ Rv, ValidAcc(Π,ρ,cc,t)⟩ ≠ ⟨⟩
+auth(Π,rp)     := ⟨ ae ∈ Π.auth | (ae.reviewer, ae.proto, ae.key) = (rp.reviewer, rp.proto, rp.key) ⟩
+AuthOK(Π,rp,t) :⇔ auth(Π,rp) = ⟨ae⟩ ∧ m(ae.tl, rp.cc.tlang) ∧ ae.from ≤ rp.iss < ae.until
+                 ∧ (ae.revoked = None ∨ t < ae.revoked) ∧ 𝒫.sig_ok(rp.key, body(rp), rp.sig)
+AuthAmb(Π,rp)  :⇔ |auth(Π,rp)| ≥ 2 ∧ 𝒫.sig_ok(rp.key, body(rp), rp.sig)
+ValidAcc(Π,rp,cc,t) :⇔ rp.cc = cc ∧ rp.verdict = Accept ∧ AuthOK(Π,rp,t) ∧ rp.iss ≤ t < rp.exp
+ValidNeg(Π,rp,cc,t) :⇔ rp.cc = cc ∧ rp.verdict ∈ {Reject, Contested} ∧ AuthOK(Π,rp,t) ∧ rp.iss ≤ t
+AmbNeg(Π,rp,cc,t)   :⇔ rp.cc = cc ∧ rp.verdict ∈ {Reject, Contested} ∧ AuthAmb(Π,rp) ∧ rp.iss ≤ t
+st_b(Π,Rv,cc,t) := Withheld review_negative,             если ∃ rp ∈ Rv. ValidNeg(Π,rp,cc,t)
+                 | Withheld review_ambiguous_authority,  иначе если ∃ rp ∈ Rv. AmbNeg(Π,rp,cc,t)
+                 | Reviewed V,  иначе если V := sort_uniq⟨(rp.proto, rp.repid) | rp ∈ Rv, ValidAcc(Π,rp,cc,t)⟩ ≠ ⟨⟩
                  | Unreviewed,  иначе
 ```
-Асимметрия сделана намеренно и безопасна. Положительный отчет требует действующего срока. Отрицательный блокирует и после своего срока, но только пока полномочие рецензента не отозвано. Так машинный перевод, ранее признанный неверным, не возвращается как непроверенный, когда истек срок отрицательного отчета.
+Асимметрия сделана намеренно и безопасна:
+- Положительный отчет требует действующего срока. Отрицательный блокирует и после своего срока, но только пока полномочие рецензента не отозвано. Так машинный перевод, ранее признанный неверным, не возвращается как непроверенный, когда истек срок отрицательного отчета.
+- Неоднозначное полномочие (две и более записи с той же тройкой) для принимающего отчета делает отчет недействительным, а для отрицательного удерживает T с причиной review_ambiguous_authority. Это fail-closed для отрицательных отчетов (A1-r1, A1R-12).
+- Отчет рецензента, которого нет в реестре (auth пуст), не учитывается ни в каком направлении. Иначе любой, кто способен записать отчет в хранилище, мог бы удерживать переводы. Поэтому предложение рецензента «count ≠ 1 удерживает» принято только для count ≥ 2.
+
+Ротация ключа рецензента — новая запись с новым ключом. У прежней записи по S7 может уменьшиться только until, и не раньше момента изменения. Удаление записей запрещено. Поэтому отрицательные отчеты, подписанные прежним ключом в его окне, продолжают учитываться: контрпример A1R-12 устранен. Отзыв полномочия по причине (revoked) прекращает учет всех отчетов этой записи — это намеренно.
 
 Недействительный отчет (подпись, полномочие, срок, другой CC) не учитывается. Статуса reviewed он не дает, а T остается unreviewed или удерживается по общим правилам. Это реализует FORMAL_MODEL §3.3: предъявленная, но невалидная или истекшая рецензия не дает reviewed.
 
@@ -881,52 +891,66 @@ CC не включает kid манифеста единицы, Π.pid, конт
 
 [Опр. 14.3] Env_b := ⟨M, Π, H, O, Rv, c, t⟩. gate_b совпадает с gate_a, кроме шага TS9, который заменяется на TS9b:
 ```text
-TS9b  cc := canonT(q, r, gs);
-      st_b(Π,Rv,cc,t) = Withheld ω ⇒ DW ω ;  иначе st :=  st_b(Π,Rv,cc,t)
-      DT ⟨pid, qref, q.rev, q.aoff, q.len, r.tlang, gs, st, r.rid, r.prov, r.mver, r.gl, v⟩,
-      v := min(lease(Π,rqT), q.vu)  при st = Unreviewed;
-      v := min(lease(Π,rqT), q.vu, min{ρ.exp | ρ использован в V},
-               min{ae.revoked | ae для ρ из V, ae.revoked = Some τ, τ > t})  при st = Reviewed V
+TS9b  cc := canonT(q, r, gs);  st := st_b(Π,Rv,cc,t)
+      st = Withheld ω ⇒ DW ω
+      иначе DT ⟨pid, qref, q.rev, q.aoff, q.len, r.tlang, gs, st, r.rid, r.prov, r.mver, r.gl, v⟩,
+      v := min( {lease(Π,rqT), q.vu} ∪ Fut(Rv,cc,t) ∪ Exp(Π,Rv,cc,t,st) )
+Fut(Rv,cc,t)          := { rp.iss | rp ∈ Rv, rp.cc = cc, rp.iss > t }        -- A1-r1, A1R-13
+Exp(Π,Rv,cc,t,Unreviewed) := ∅
+Exp(Π,Rv,cc,t,Reviewed V) := { rp.exp | rp ∈ Rv, ValidAcc(Π,rp,cc,t), (rp.proto, rp.repid) ∈ V }
+                           ∪ { θ | такие rp, ae ∈ auth(Π,rp), ae.revoked = Some θ, θ > t }
 ```
+В A1-r0 срок не учитывал отчеты, которые вступают в силу после t. До vu показывался статус, который gate_b в тот же момент уже не выдал бы (A1R-13). Fut закрывает это для всех вердиктов и для unreviewed T.
 
 ### 14.5. Предикат допустимости E0b
 
 [Опр. 14.4] AdmT_b := (AT1)–(AT7) из AdmT_a ∧ (AT8b) ∧ StatusOK, где cc := canonT(q, r, τ.segs):
 ```text
-(AT8b) τ совпадает с AT8, кроме st и vu;
-      τ.st = Unreviewed → τ.vu = min(vT, q.vu);
-      τ.st = Reviewed V → τ.vu = min({vT, q.vu} ∪ {ρ.exp | ρ ∈ Rv, ValidAcc(Π,ρ,cc,t), (ρ.proto, ρ.repid) ∈ V}
-                                     ∪ {τ′ | ρ как выше, ae ∈ Π.auth запись ρ, ae.revoked = Some τ′, τ′ > t})
-StatusOK :⇔ ¬∃ ρ ∈ Rv. ValidNeg(Π,ρ,cc,t)
-          ∧ ( τ.st = Unreviewed → ¬∃ ρ ∈ Rv. ValidAcc(Π,ρ,cc,t) )
-          ∧ ( τ.st = Reviewed V → V ≠ ⟨⟩ ∧ (∀ (pr,id) ∈ V. ∃ ρ ∈ Rv. ρ.repid = id ∧ ρ.proto = pr ∧ ValidAcc(Π,ρ,cc,t))
-                                   ∧ (∀ ρ ∈ Rv. ValidAcc(Π,ρ,cc,t) → (ρ.proto, ρ.repid) ∈ V) )
+(AT8b) τ совпадает с AT8, кроме st и vu;  τ.vu = min( {vT, q.vu} ∪ Fut(Rv,cc,t) ∪ Exp(Π,Rv,cc,t,τ.st) )
+       (Fut и Exp — множества по определению выше; ValidAcc — декларативный предикат)
+StatusOK :⇔ ¬∃ rp ∈ Rv. ValidNeg(Π,rp,cc,t) ∧ ¬∃ rp ∈ Rv. AmbNeg(Π,rp,cc,t)
+          ∧ ( τ.st = Unreviewed → ¬∃ rp ∈ Rv. ValidAcc(Π,rp,cc,t) )
+          ∧ ( τ.st = Reviewed V → V ≠ ⟨⟩ ∧ NoDup(V)
+                ∧ (∀ (pr,id) ∈ V. ∃ rp ∈ Rv. rp.repid = id ∧ rp.proto = pr ∧ ValidAcc(Π,rp,cc,t))
+                ∧ (∀ rp ∈ Rv. ValidAcc(Π,rp,cc,t) → (rp.proto, rp.repid) ∈ V) )
 ```
 Admissible_b получается из Admissible_a заменой AdmT_a на AdmT_b.
 
 ### 14.6. Теоремы E0b
 
+[Опр. 14.5, вложение ι; A1-r1, A1R-18] Reason_a ⊂ Reason_b, причем Reason_b ∖ Reason_a = {review_negative, review_ambiguous_authority}. ι — тождество на Reason и QuoteOut, ι(Unreviewed_a) := Unreviewed_b; на TransOut, Decision, Item и Unit ι продолжается поэлементно.
+
 - **[T1′_b]** Формулировка T1′ для gate_b.
 - **[T4_b]** Admissible_b(𝒫_b; Env_b; u; gate_b(…)). Следствия:
   - reviewed невозможен без действительного принимающего отчета на тот же CC;
   - отчет на другой источник, диапазон, скаляры, язык, сегменты, модель, глоссарий, вид или схему не дает reviewed;
-  - истекший, неуполномоченный, отозванный или неверно подписанный принимающий отчет не дает reviewed;
-  - любой действительный отрицательный отчет исключает DT, и такой T не показывается как unreviewed.
+  - истекший, неуполномоченный, отозванный, неверно подписанный или с неоднозначным полномочием принимающий отчет не дает reviewed;
+  - любой действительный отрицательный отчет и любой отрицательный отчет с неоднозначным полномочием исключают DT, и такой T не показывается как unreviewed;
+  - ротация ключа рецензента не снимает учет прежних отрицательных отчетов (при S7).
 - **[T5_b]** T5 с заменами:
   - в (c): τ.st ∈ TSt_b;
   - в (f3): label TB = lab(τ.st), то есть ReviewedBy(протоколы V) тогда и только тогда, когда τ.st = Reviewed V, и MachineUnreviewed тогда и только тогда, когда τ.st = Unreviewed.
 - **[T7_b]** T7 для gate_b с дополнительным квантором по Rv₁, Rv₂.
-- **[NV_b]** При NV-GB, NV-DEC, NV-SIG и N_max ≥ 2 существует вход с DT τ, τ.st = Reviewed _. Ключ рецензента в свидетеле — ключ k из NV-SIG.
+- **[STAB_b; A1-r1, A1R-13]** STAB_a для gate_b: если DT τ выпущен при t, то для всех t′ ∈ [t, τ.vu) gate_b при t′ (с теми же Env_b, кроме t) выпускает тот же элемент, включая st и vu. Схема:
+  - отрицательные отчеты с iss ≤ t, недействительные при t, недействительны и при t′: AuthOK со временем может только перестать выполняться;
+  - отчеты с iss ∈ (t, t′] исключены, так как t′ < min Fut;
+  - принимающие отчеты из V действуют до min Exp > t′;
+  - остальное — как в STAB_a.
+- **[NV_b]** При NV-GB, NV-DEC, NV-SIG и N_max ≥ 2 существует вход с DT τ, τ.st = Reviewed _. Ключ рецензента в свидетеле — ключ k из NV-SIG, он же поле key отчета.
 - **[CONS, консервативность; D10]** Для всех Env и u:
-  - (1) gate_b(Env, Rv := ⟨⟩) = ι(gate_a(Env)), где ι — вложение TSt_a ↪ TSt_b;
+  - (1) gate_b(Env, Rv := ⟨⟩) = ι(gate_a(Env));
   - (2) для любого Rv: hiQ(gate_b(Env, Rv)) = hiQ(ι(gate_a(Env)));
-  - (3) каждый DT τ из gate_b с τ.st = Unreviewed удовлетворяет AdmT_a.
+  - (3) каждый DT τ из gate_b с τ.st = Unreviewed удовлетворяет AT1–AT7 из AdmT_a и AT8, где равенство τ.vu = min(vT, q.vu) заменено неравенством τ.vu ≤ min(vT, q.vu). Равенство выполнено, если в Rv нет отчетов на его CC с iss > t. В A1-r0 пункт (3) требовал равенства и в A1-r1 с границей Fut был бы ложен; уточнено автором;
+  - (4) (A1-r1, A1R-18) для любого Rv:
+    - gate_b = UnitW ω ⟺ gate_a = UnitW ω;
+    - если элемент i в gate_b — DT τ_b, то в gate_a он DT τ_a, где τ_b совпадает с ι(τ_a) вне st и vu и τ_b.vu ≤ τ_a.vu;
+    - если элемент i в gate_b — DW ω, то в gate_a он DW ω, либо ω ∈ {review_negative, review_ambiguous_authority} и в gate_a он DT.
 
-  Формулировки, доказанные для E0a, при переходе к E0b не ослабляются.
+  E0b не выпускает T, который E0a удерживает, и меняет у допущенного T только статус и срок (в сторону уменьшения). Формулировки, доказанные для E0a, при переходе к E0b не ослабляются.
 - **[BIND, полнота связывания; FORMAL_MODEL §4]** canonT(q₁, r₁, g₁) = canonT(q₂, r₂, g₂) → (q₁.rev, q₁.aoff, q₁.len, q₁.txt) = (q₂.rev, q₂.aoff, q₂.len, q₂.txt) ∧ (r₁.tlang, r₁.prov, r₁.mver, r₁.gl) = (r₂.tlang, r₂.prov, r₂.mver, r₂.gl) ∧ g₁ = g₂.
 
-  Лемма тривиальна в символической модели. Ее ценность в проверке спецификации: мутант canonT, опускающий любое поле, ее нарушает. Остальные подменяемые поля:
-  - роль и полномочия проверяются через AuthOK;
+  Лемма тривиальна в символической модели. Ее ценность в проверке спецификации: мутант canonT, опускающий любое поле, ее нарушает. Мутант, добавляющий лишнее поле (например, kid), BIND не ловит; он ломает переиспользование, а не безопасность (§14.3). Остальные подменяемые поля:
+  - роль, ключ и полномочия проверяются через AuthOK;
   - вид и схема входят в CC;
   - формула, рамки, контекст и зависимости равны None;
   - срок отчета проверяется через iss/exp.
@@ -1055,6 +1079,10 @@ PEP-4 (отсутствие обхода) у процесса генератор
 - R6. Декодеры отклоняют неканонические кодировки (C2), поэтому равенство skeleton по значению равносильно равенству байт. SX хранит body, поэтому enc(SX⟨pid, tag, body⟩) восстанавливает исходные байты, и C2 выполняется и для неизвестных видов (A1-r1, A1R-14: в A1-r0 SX⟨pid, tag⟩ отбрасывал тело, и разные байты декодировались в одно значение).
 - R7. Результат не зависит от порядка вычисления элементов: функция чистая.
 
+**16.6. Обязательства хранилищ E0b [Система; A1-r1, A1R-12, A1R-13, A1R-21].**
+- (S7) Реестр полномочий Π.auth в последовательных ревизиях Π только дополняется. Записи не удаляются. У записи может уменьшиться until (не раньше момента изменения) и revoked может перейти из None в Some θ (θ не раньше момента изменения). Ротация ключа — новая запись.
+- (S8) Хранилище отчетов только для добавления, repid — дайджест тела отчета. Отчет с iss позже момента записи (с допуском расхождения часов из FV-A15) отклоняется при записи. Поэтому в нормальной работе Fut пусто, а граница vu по Fut — защита на случай нарушения S8.
+
 ## 17. Предпосылки и границы доверия
 
 ### 17.1. Параметры модели и гипотезы
@@ -1116,9 +1144,9 @@ FV-A1…FV-A13 сохраняются из [FORMAL_VERIFICATION §3](../foundati
 | T payload | ⟨proc, tlang⟩ | без изменений |
 | Доверенные входы | M, Π (без чтения auth), H, O, c, t | + Rv, Π.auth |
 | Параметры | gbw, dec_sk, dec_tp, parseT, kid | + sig_ok |
-| Выход | DQ, DT со st = Unreviewed, DW, UnitW | + st = Reviewed V; + review_negative |
+| Выход | DQ, DT со st = Unreviewed, DW, UnitW | + st = Reviewed V; + review_negative, review_ambiguous_authority |
 | view | QB, TB (MachineUnreviewed), WB | + ReviewedBy |
-| Теоремы | T1′, T4 (Admissible_a, следствия), T5, T7, NV_a(i)–(iv), NV_sat; факультативно T4c | T1′_b, T4_b, T5_b, T7_b, NV_b, CONS, BIND |
+| Теоремы | T1′, T4 (Admissible_a, следствия), T5, T7, STAB_a, NV_a(i)–(iv), NV_sat; факультативно T4c | T1′_b, T4_b, T5_b, T7_b, STAB_b, NV_b, CONS (1)–(4), BIND |
 
 **Граница приемки E0a как входа P3 (D10)** — механизированы в Rocq, без `Admitted` в цепочке зависимостей и с ожидаемым выводом `Print Assumptions`:
 - T1′, T4 с Admissible_a, T5, T7, NV_a(i)–(iv) и NV_sat для gate_a;
