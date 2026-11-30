@@ -22,14 +22,14 @@
   - `Section Variable` в пределах одного файла.
 
   Глобальные `Axiom` и `Parameter` запрещены. Функтор модуля допустим только вместе с конкретной инстанциацией, иначе `Print Assumptions` не проверить.
-- **Гипотезы.** H-GB, H-DEC и H-SIG входят посылками только в теоремы non-vacuity. В теоремах безопасности гипотез нет.
+- **Гипотезы.** NV-GB, NV-FR, NV-DEC, NV-SIG и условие схемы N_max ≥ 2 (A1-r1 §13.5) входят посылками только в теоремы non-vacuity. В теоремах безопасности гипотез нет. Их совместная выполнимость — теорема NV_sat с конкретной инстанциацией 𝒫₀, а не допущение.
 - **Запреты:**
   - `Admitted` в цепочке зависимостей заявленных теорем;
   - импорт `Classical`, `FunctionalExtensionality`, `ProofIrrelevance`;
   - заглушки и аксиома корректности checker.
 
   `Program Fixpoint` и `Function` по мере могут вносить аксиомы (например, в уравнениях развертки), поэтому их следует избегать: рекурсия только структурная.
-- **Ожидаемый вывод.** Для T1′, T4, T5, T7, NV_a, а в E0b для T*_b, NV_b, CONS и BIND, `Print Assumptions` должен выдать «Closed under the global context».
+- **Ожидаемый вывод.** Для T1′, T4, T5, T7, NV_a, NV_sat, а в E0b для T*_b, NV_b, CONS и BIND, `Print Assumptions` должен выдать «Closed under the global context».
 
 ## 2. Структура файлов
 
@@ -48,7 +48,7 @@
 | `AdmissibleA.v` | AdmUnit, AdmQ, PageOK, Partition, AdmT_a, Admissible_a; Лемма 11.2 (§11) |
 | `View.v` | hiQ, Block, Group, view (§12) |
 | `TheoremsA.v` | T1′, T4 и следствия N-*, T5, T7, T7-view, Лемма 13.4.1; T4c факультативно (§13) |
-| `NonVacuityA.v` | NV_a(i), NV_a(ii) с явными свидетелями ([A1_ANALYSIS §4.5](../../research/evidence-agent/A1_ANALYSIS.md#45-non-vacuity-свидетели)) |
+| `NonVacuityA.v` | NV_a(i)–(iv), NV_sat с явными свидетелями и 𝒫₀ ([A1_ANALYSIS §4.5](../../research/evidence-agent/A1_ANALYSIS.md#45-non-vacuity-свидетели)) |
 | `ExamplesA.v` | исполняемые примеры каталога тестов на синтетических данных (`Example … := eq_refl`) |
 | `E0b/ReviewB.v`, `GateB.v`, `AdmissibleB.v`, `TheoremsB.v`, `NonVacuityB.v` | §14 |
 | `Audit.v` | `Print Assumptions` по каждой теореме |
@@ -67,9 +67,9 @@
 | W4 | T1′ | из T4 (AdmQ) и L2.2; пункт (h) из L3.2/L3.3 | T1′(a)–(h) |
 | W5 | View, T5 | (c) из TS1 и WF_unit; (d) из L10.1; (e) из TS4/TS6; (f1) — индукция по items с NoDup pid и ссылками на более ранние SQ | T5(b)–(f) |
 | W6 | T7 | Лемма 13.4.1; G2–G6 не читают pay/O/H; hi стирает решения T | T7, T7-view для произвольных O, H, payload |
-| W7 | NV_a | явные свидетели; H-GB и H-DEC — посылки | NV_a(i), NV_a(ii) |
+| W7 | NV_a, NV_sat | явные свидетели (i) целая ревизия с T, (ii) одна страница, (iii) фрагмент base > 0 с границей через att, (iv) две страницы; NV-GB, NV-FR, NV-DEC и N_max ≥ 2 — посылки; NV_sat — инстанциация 𝒫₀ (A1-r1, A1R-06) | NV_a(i)–(iv) и NV_sat без Admitted; подстановка 𝒫₀ дает вычислимый пример (`Compute`) |
 | W8 | Аудит E0a | `Print Assumptions`; отсутствие Admitted в замыкании; трассировка «теорема → пункт A1 → контракт/инвариант» (A1_ANALYSIS §4.7); прогон `ExamplesA.v` | отчет о фактическом результате с логом компиляции |
-| W9 | E0b | st_b; gate_b; AdmT_b; T1′_b, T4_b, T5_b, T7_b; NV_b (H-SIG); CONS (1)–(3); BIND; аудит как W8 | после W8; не вход P3 |
+| W9 | E0b | st_b; gate_b; AdmT_b; T1′_b, T4_b, T5_b, T7_b; NV_b (NV-SIG); CONS (1)–(3); BIND; аудит как W8 | после W8; не вход P3 |
 | W10 (факульт.) | T4c | полнота относительно Admissible_a | общий аргумент полезности |
 | W11 (факульт.) | Кодек | C1–C4 индукцией по типу | для refinement и threat model |
 | W12 | Пилот refinement | Aeneas/Charon для lookup, проверки границ и среза (§6 ниже) | по ADR-0009; не вход P3 |
@@ -134,7 +134,7 @@ A1 добавляет примеры:
 - вывод `Print Assumptions`;
 - фактический лог компиляции.
 
-Не допускаются `Admitted`, скрытые аксиомы и «доказательства» о пустом выпуске. Non-vacuity доказывается теоремой (NV_a): существует синтетический вход с Allowed Q и Allowed unreviewed T, а также вход с проверенной страницей (A1-5). Запрет обязан давать Withheld. Отрицательные примеры обязательны.
+Не допускаются `Admitted`, скрытые аксиомы и «доказательства» о пустом выпуске. Non-vacuity доказывается теоремами NV_a(i)–(iv) и NV_sat: существует синтетический вход с Allowed Q и Allowed unreviewed T, вход из фрагмента с подтвержденной границей, вход с двумя страницами, а также вход с проверенной страницей (A1-5). Запрет обязан давать Withheld. Отрицательные примеры обязательны.
 
 По факту механизации модели не заявляются:
 - математическая достоверность перевода или источника;
