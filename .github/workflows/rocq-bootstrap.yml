@@ -1,0 +1,52 @@
+name: Rocq toolchain bootstrap
+
+on:
+  push:
+    branches: [ci/rocq-bootstrap]
+  pull_request:
+    branches: [formal-foundations-a1]
+    paths: ['.github/workflows/rocq-bootstrap.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Resolve official Rocq image and check toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Initial discovery only: pin the observed digest before A2.
+          docker pull rocq/rocq-prover:9.1
+          image="$(docker image inspect --format '{{index .RepoDigests 0}}' rocq/rocq-prover:9.1)"
+          printf 'Resolved image: %s\n' "$image"
+          docker run --rm -i --entrypoint bash "$image" -se <<'ROCQ'
+          set -eo pipefail
+          eval "$(opam env)"
+          rocq --version
+          opam list --installed
+          work="$(mktemp -d)"
+          cd "$work"
+          cat > Smoke.v <<'COQ'
+          From Stdlib Require Import List Arith Bool Lia.
+          Theorem smoke : forall n : nat, n + 0 = n.
+          Proof. intros n. lia. Qed.
+          Print Assumptions smoke.
+          COQ
+          rocq compile -q Smoke.v 2>&1 | tee compile.log
+          grep -Fx 'Closed under the global context' compile.log
+          rocq check Smoke
+          cat > Invalid.v <<'COQ'
+          Theorem invalid : False.
+          Proof. exact I. Qed.
+          COQ
+          if rocq compile -q Invalid.v; then
+            echo 'ERROR: invalid proof accepted' >&2
+            exit 1
+          fi
+          echo 'Toolchain smoke test passed; no Idris theorem has been mechanized.'
+          ROCQ
