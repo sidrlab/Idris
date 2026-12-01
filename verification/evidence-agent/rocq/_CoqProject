@@ -17,3 +17,14 @@ ManifestRefl.v
 ExamplesW0.v
 RegressionW0.v
 Audit.v
+BoundarySpec.v
+BoundaryAlg.v
+BoundaryRefl.v
+ExamplesW1Boundary.v
+AuditW1Boundary.v
+PolicyTypes.v
+PolicySpec.v
+PolicyAlg.v
+PolicyRefl.v
+ExamplesW1Policy.v
+AuditW1Policy.v
