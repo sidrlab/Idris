@@ -1,0 +1,97 @@
+Selected verbatim lines from GitHub Actions run 46590155391, job 142445737053, success. Full log: https://github.com/sidrlab/Idris/actions/runs/46590155391/job/142445737053
+2026-12-01T06:24:27.4220324Z 5519bdf4da1654f1a6c6a016253ad6b416ef7273
+2026-12-01T06:24:27.4600282Z 5519bdf4da1654f1a6c6a016253ad6b416ef7273
+2026-12-01T06:25:15.4430424Z The Rocq Prover, version 9.1.1
+2026-12-01T06:25:15.4790389Z CONTROL compiling Types.v
+2026-12-01T06:25:15.6777281Z CONTROL compiling GenericSpec.v
+2026-12-01T06:25:15.8694576Z CONTROL compiling GenericAlg.v
+2026-12-01T06:25:16.0605872Z CONTROL compiling GenericRefl.v
+2026-12-01T06:25:16.4589809Z CONTROL compiling OrderInstances.v
+2026-12-01T06:25:16.7295382Z CONTROL compiling AuditGeneric.v
+2026-12-01T06:25:16.9440297Z Closed under the global context
+2026-12-01T06:25:16.9448667Z Closed under the global context
+2026-12-01T06:25:17.1624160Z Closed under the global context
+2026-12-01T06:25:17.1671539Z Closed under the global context
+2026-12-01T06:25:17.2889638Z Closed under the global context
+2026-12-01T06:25:17.2897370Z Closed under the global context
+2026-12-01T06:25:17.3028486Z CONTROL compiling TextSpec.v
+2026-12-01T06:25:17.5085373Z CONTROL compiling TextAlg.v
+2026-12-01T06:25:17.6929034Z CONTROL compiling TextRefl.v
+2026-12-01T06:25:18.0170055Z CONTROL compiling AuditText.v
+2026-12-01T06:25:18.4413941Z Closed under the global context
+2026-12-01T06:25:18.6428706Z Closed under the global context
+2026-12-01T06:25:18.6434072Z Closed under the global context
+2026-12-01T06:25:18.6572127Z CONTROL compiling ByteAlg.v
+2026-12-01T06:25:18.8480197Z CONTROL compiling ByteRefl.v
+2026-12-01T06:25:19.1113481Z CONTROL compiling ManifestSpec.v
+2026-12-01T06:25:19.3132272Z CONTROL compiling ManifestAlg.v
+2026-12-01T06:25:19.5140853Z CONTROL compiling ManifestRefl.v
+2026-12-01T06:25:19.9169986Z Closed under the global context
+2026-12-01T06:25:20.0612487Z Closed under the global context
+2026-12-01T06:25:20.1886729Z Closed under the global context
+2026-12-01T06:25:20.7842682Z CONTROL compiling ExamplesW0.v
+2026-12-01T06:25:22.0983952Z CONTROL compiling RegressionW0.v
+2026-12-01T06:25:22.4346177Z CONTROL compiling Audit.v
+2026-12-01T06:25:22.6403650Z Closed under the global context
+2026-12-01T06:25:22.6411170Z Closed under the global context
+2026-12-01T06:25:22.8615907Z Closed under the global context
+2026-12-01T06:25:22.8631814Z Closed under the global context
+2026-12-01T06:25:22.9862560Z Closed under the global context
+2026-12-01T06:25:23.1206265Z Closed under the global context
+2026-12-01T06:25:23.3045797Z Closed under the global context
+2026-12-01T06:25:23.3051680Z Closed under the global context
+2026-12-01T06:25:23.5511760Z Closed under the global context
+2026-12-01T06:25:23.7381805Z Closed under the global context
+2026-12-01T06:25:23.7444321Z Closed under the global context
+2026-12-01T06:25:23.9098022Z Closed under the global context
+2026-12-01T06:25:23.9113172Z Closed under the global context
+2026-12-01T06:25:23.9131648Z Closed under the global context
+2026-12-01T06:25:23.9163451Z Closed under the global context
+2026-12-01T06:25:23.9171260Z Closed under the global context
+2026-12-01T06:25:23.9189739Z Closed under the global context
+2026-12-01T06:25:23.9211167Z Closed under the global context
+2026-12-01T06:25:23.9229752Z Closed under the global context
+2026-12-01T06:25:23.9241044Z Closed under the global context
+2026-12-01T06:25:23.9421988Z CONTROL compiling BoundarySpec.v
+2026-12-01T06:25:24.3072673Z CONTROL compiling BoundaryAlg.v
+2026-12-01T06:25:24.5755879Z CONTROL compiling BoundaryRefl.v
+2026-12-01T06:25:25.1013000Z CONTROL compiling ExamplesW1Boundary.v
+2026-12-01T06:25:25.6341339Z CONTROL compiling AuditW1Boundary.v
+2026-12-01T06:25:25.7296435Z Closed under the global context
+2026-12-01T06:25:25.9893172Z Closed under the global context
+2026-12-01T06:25:26.1074739Z Closed under the global context
+2026-12-01T06:25:26.1086901Z Closed under the global context
+2026-12-01T06:25:26.1229486Z CONTROL compiling PolicyTypes.v
+2026-12-01T06:25:26.3165841Z CONTROL compiling PolicySpec.v
+2026-12-01T06:25:26.5158504Z CONTROL compiling PolicyAlg.v
+2026-12-01T06:25:26.7260132Z CONTROL compiling PolicyRefl.v
+2026-12-01T06:25:27.9776528Z CONTROL compiling ExamplesW1Policy.v
+2026-12-01T06:25:28.2443867Z CONTROL compiling AuditW1Policy.v
+2026-12-01T06:25:28.4549531Z Closed under the global context
+2026-12-01T06:25:28.6742327Z Closed under the global context
+2026-12-01T06:25:28.8670745Z Closed under the global context
+2026-12-01T06:25:28.8674917Z Closed under the global context
+2026-12-01T06:25:28.9936850Z Closed under the global context
+2026-12-01T06:25:29.1159395Z Closed under the global context
+2026-12-01T06:25:29.1205833Z Closed under the global context
+2026-12-01T06:25:29.1251907Z Closed under the global context
+2026-12-01T06:25:29.1297256Z Closed under the global context
+2026-12-01T06:25:29.1783963Z Closed under the global context
+2026-12-01T06:25:29.1830004Z Closed under the global context
+2026-12-01T06:25:30.0393381Z Closed under the global context
+2026-12-01T06:25:30.2685186Z Closed under the global context
+2026-12-01T06:25:30.4779910Z Closed under the global context
+2026-12-01T06:25:30.9489863Z Closed under the global context
+2026-12-01T06:25:30.9550693Z Closed under the global context
+2026-12-01T06:25:30.9551457Z Closed under the global context
+2026-12-01T06:25:52.1721656Z Modules were successfully checked
+2026-12-01T06:25:52.1835242Z CONTROL baseline PASS
+2026-12-01T06:25:53.6815400Z File "./PolicyRefl.v", line 423, characters 11-33:
+2026-12-01T06:25:53.6815773Z Error: No primitive equality found.
+2026-12-01T06:25:53.6855114Z CONTROL rejected reason in expected theorem
+2026-12-01T06:25:54.4947239Z File "./PolicyRefl.v", line 132, characters 2-48:
+2026-12-01T06:25:54.4949112Z Error: Found no subterm matching "In ?y (?l ++ ?l0)" in the current goal.
+2026-12-01T06:25:54.4987418Z CONTROL rejected chg in expected theorem
+2026-12-01T06:25:55.2492934Z File "./PolicyRefl.v", line 100, characters 13-35:
+2026-12-01T06:25:55.2495608Z Error: No primitive equality found.
+2026-12-01T06:25:55.2534144Z CONTROL rejected priority in expected theorem
