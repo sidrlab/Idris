@@ -173,18 +173,35 @@ for file in "${all[@]}" FullAudit.v; do roots+=("Idris.${file%.v}"); done
 rocq check -silent -Q . Idris "${roots[@]}"
 printf 'rocq check: %d roots, exit 0\n' "${#roots[@]}"
 
-expect_reject() {
+verify_rejection() {
   local file=$1 target=$2 log=$3 line start end
+  line=$(awk '
+    /^File .*line [0-9]+,/ {
+      line = $0
+      sub(/^.*line /, "", line)
+      sub(/,.*/, "", line)
+    }
+    /^Error:/ { print line; exit }
+  ' "$log")
+  start=$(rg -n "^(Example|Theorem) $target " "$file" | cut -d: -f1)
+  end=$(awk -v n="$start" 'NR >= n && /(^|[[:space:]])Qed\.[[:space:]]*$/ { print NR; exit }' "$file")
+  if [[ ! "$line" =~ ^[0-9]+$ || ! "$start" =~ ^[0-9]+$ || ! "$end" =~ ^[0-9]+$ ]] ||
+     (( line < start || line > end )); then
+    printf 'Unexpected rejection in %s at line %s (expected %s at %s–%s)\n' \
+      "$file" "$line" "$target" "$start" "$end" >&2
+    return 1
+  fi
+  printf 'Mutation rejected in %s:%s (%s)\n' "$file" "$line" "$target"
+}
+
+expect_reject() {
+  local file=$1 target=$2 log=$3
   if compile "$file" > "$log" 2>&1; then
     printf 'Mutation escaped: %s (%s)\n' "$log" "$target"
     exit 1
   fi
   cat "$log"
-  line=$(sed -n 's/^File .*line \([0-9]*\),.*/\1/p' "$log" | head -1)
-  start=$(rg -n "^(Example|Theorem) $target " "$file" | cut -d: -f1)
-  end=$(awk -v n="$start" 'NR >= n && /(^|[[:space:]])Qed\.[[:space:]]*$/ { print NR; exit }' "$file")
-  test "$line" -ge "$start" && test "$line" -le "$end"
-  printf 'Mutation rejected in %s:%s (%s)\n' "$file" "$line" "$target"
+  verify_rejection "$file" "$target" "$log"
 }
 
 cp GateA.v GateA.original
