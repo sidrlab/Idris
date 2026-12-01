@@ -262,3 +262,46 @@ Proof.
 Qed.
 
 (* T4 itself says nothing about UnitW's reason or the existence of DQ/DT. *)
+
+Lemma not_permitted_cases : forall pi rq,
+  (RevO pi (rq_obj rq) (rq_t rq) \/
+   (exists r, LiveDeny pi r rq) \/ ~ (exists r, LiveAllow pi r rq)) ->
+  ~ Permitted pi rq.
+Proof. intros pi rq H; unfold Permitted; tauto. Qed.
+
+Lemma PageOK_verified_facts : forall m pi t pr rv start len f ps ids,
+  PageOK m pi t pr rv start len (Verified f ps ids) ->
+  exists req, pr = Some req /\ f = requested_fac req /\
+    Covered m pi t rv f start len /\ PgCoh m pi t rv f start len /\
+    PagesRel m pi t rv f start len ps /\
+    CanonSet AnchorLt ids (UsedSet m pi t rv f start len).
+Proof.
+  intros m pi t [pr|] rv start len f ps ids H.
+  - cbn [PageOK] in H.
+    destruct H as [(ps' & ids' & E & (C & P) & R & S)| (E & _)].
+    + injection E as EF EP EA. subst f; subst ps'; subst ids'.
+      exists pr. exact (conj eq_refl (conj eq_refl (conj C (conj P (conj R S))))).
+    + discriminate.
+  - discriminate.
+Qed.
+
+Lemma N_Q_verified_facts : forall p e u items i id ev off len pr q f ps ids,
+  GateAt p e u items i (SQ id ev off len pr) (DQ q) ->
+  q_page q = Verified f ps ids ->
+  exists src req, In src (entries (env_m e)) /\ eid src = ev /\
+    pr = Some req /\ f = requested_fac req /\
+    Covered (env_m e) (env_policy e) (env_t e) (erev src) f (base src+off) len /\
+    PgCoh (env_m e) (env_policy e) (env_t e) (erev src) f (base src+off) len /\
+    PagesRel (env_m e) (env_policy e) (env_t e) (erev src) f (base src+off) len ps /\
+    CanonSet AnchorLt ids (UsedSet (env_m e) (env_policy e) (env_t e)
+      (erev src) f (base src+off) len).
+Proof.
+  intros p e u items i id ev off len pr q f ps ids G E.
+  pose proof (proj1 (GateAt_semantics _ _ _ _ _ _ _ G) q eq_refl) as A.
+  destruct A as (src & (I & ID & _) & _ & _ & _ & _ & _ & B & P & _).
+  unfold AQ7 in B. decompose [and] B.
+  assert (S : q_aoff q = base src+off) by assumption.
+  unfold AQ8 in P. rewrite S, E in P.
+  apply PageOK_verified_facts in P.
+  destruct P as (req & R). exists src,req. exact (conj I (conj ID R)).
+Qed.
