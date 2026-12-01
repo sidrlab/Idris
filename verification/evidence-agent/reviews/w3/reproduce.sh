@@ -115,4 +115,34 @@ reject_mutant AdmissibleA 'id_nat x < id_nat y' 'id_nat x <= id_nat y' ExamplesW
 reject_mutant AdmissibleA 'Some pr => UsedSet m pi t rv (requested_fac pr) s n' 'Some pr => fun _ => False' ExamplesW3 fallback_anchor_set_keeps_conflicting_anchor
 reject_mutant GateA 'match permission_reason (eval pi rqD) with' 'match (None : option Reason) with' ExamplesA provider_denial_and_missing_derived_display
 reject_mutant GateA 'Nat.min (Nat.min (lease pi rqT) (lease pi rqD)) (q_vu q)' 'Nat.min (lease pi rqT) (lease pi rqD)' ExamplesA quote_lease_can_bind_translation
+# Shared primitive mutation: rebuild both the algorithm and the declarative
+# relation, then require the independent series anchor and four-run example
+# to reject the truncation. A shared-error T4/iff pass is not evidence against
+# this mutation.
+sed -i 's/\bcompress\b/compress_unbounded/g' GenericSpec.v
+cat >> GenericSpec.v <<'MUTANT'
+Definition compress {A : Type} (eqb : A -> A -> bool) (l : list A) : list A :=
+  firstn 3 (compress_unbounded eqb l).
+MUTANT
+while IFS= read -r file; do
+  case "$file" in
+    *.v) rocq compile -q -Q . Idris "$file" > "shared-${file%.v}.log" 2>&1 ||
+      { cat "shared-${file%.v}.log"; exit 1; };;
+  esac
+done < _CoqProject
+rocq check -silent -Q . Idris Idris.AuditW3 Idris.ExamplesA
+echo 'Shared compress mutation: W3 bridge and legacy checks still compile; independent anchors required'
+for test in RunAnchor:compress_pages_run_starts FinalCases:four_page_runs; do
+  module=${test%:*}; witness=${test#*:}
+  if rocq compile -q -Q . Idris "$module.v" > "shared-$module.log" 2>&1; then
+    echo "Shared compress escaped $module"; exit 1
+  fi
+  cat "shared-$module.log"
+  line=$(sed -n 's/^File .*line \([0-9]*\),.*/\1/p' "shared-$module.log" | head -1)
+  begin=$(grep -nE "^(Example|Lemma|Theorem) $witness([ :]|$)" "$module.v" | cut -d: -f1)
+  end=$(awk -v b="$begin" 'NR>b && /^(Example|Lemma|Theorem|Definition) / {print NR; exit}' "$module.v")
+  end=${end:-$(($(wc -l < "$module.v")+1))}
+  test -n "$line"; test "$line" -ge "$begin"; test "$line" -lt "$end"
+  echo "Rejected shared compress mutation at $witness"
+done
 echo 'W3 MACHINE PASS (machine criteria only; semantic acceptance separate)'
