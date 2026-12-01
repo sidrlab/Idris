@@ -1,0 +1,11 @@
+-Q . Idris
+Types.v
+GenericSpec.v
+GenericAlg.v
+GenericRefl.v
+TextSpec.v
+TextAlg.v
+TextRefl.v
+ManifestSpec.v
+ManifestRefl.v
+Audit.v
