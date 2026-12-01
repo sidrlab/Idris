@@ -271,3 +271,131 @@ Proof.
   - tauto.
   - intro r; apply Nat.ltb_lt.
 Qed.
+
+(* L5.2: change-time completeness, not just stability of permission. *)
+Lemma bool_eq_of_iff : forall a b : bool, (a = true <-> b = true) -> a = b.
+Proof. intros [] []; simpl; intuition congruence. Qed.
+Lemma existsb_ext_local : forall (A : Type) (f g : A -> bool) xs,
+  (forall x, In x xs -> f x = g x) -> existsb f xs = existsb g xs.
+Proof.
+  intros A f g xs. induction xs as [|x xs IH]; intro H; simpl; [reflexivity|].
+  rewrite (H x) by (left; reflexivity).
+  rewrite IH; [reflexivity|]. intros y Hy. apply H. now right.
+Qed.
+Lemma revoked_at_stable : forall (A : Type) (xs : list (A * Time)) x t u,
+  (forall b, In (x,b) xs -> (b <= t <-> b <= u)) ->
+  (revoked_at xs x t <-> revoked_at xs x u).
+Proof.
+  intros A xs x t u H. unfold revoked_at.
+  split; intros [b [Hin Hb]]; exists b; split; [exact Hin| |exact Hin|].
+  - apply (proj1 (H b Hin)); exact Hb.
+  - apply (proj2 (H b Hin)); exact Hb.
+Qed.
+Lemma no_change_before_lease : forall p q t u,
+  t <= u -> u < lease p (at_time q t) ->
+  forall b, Chg p (at_time q t) b -> (b <= t <-> b <= u).
+Proof.
+  intros p q t u Htu Hu b Hb.
+  pose proof (lease_sound p (at_time q t)) as [_ [Hlower _]].
+  cbn [at_time rq_t] in Hlower.
+  split; [lia|]. intro Hbu.
+  destruct (le_dec b t) as [Hbt|Hbt]; [exact Hbt|].
+  assert (Htb : t < b) by lia.
+  specialize (Hlower b Hb Htb). lia.
+Qed.
+Lemma rule_active_stable : forall p q t u r,
+  (forall b, Chg p (at_time q t) b -> (b <= t <-> b <= u)) ->
+  In r (rules p) -> matches r (at_time q t) ->
+  (active r t <-> active r u).
+Proof.
+  intros p q t u r N Hr Hm.
+  assert (Hf : Chg p (at_time q t) (rule_from r)).
+  { left. exists r. repeat split; auto. }
+  assert (He : Chg p (at_time q t) (rule_until r)).
+  { left. exists r. repeat split; auto. }
+  pose proof (N _ Hf) as F. pose proof (N _ He) as E.
+  unfold active. lia.
+Qed.
+Lemma rule_basis_stable : forall p q t u r,
+  (forall b, Chg p (at_time q t) b -> (b <= t <-> b <= u)) ->
+  In r (rules p) -> matches r (at_time q t) ->
+  (RevB p (rule_basis r) t <-> RevB p (rule_basis r) u).
+Proof.
+  intros p q t u r N Hr Hm. unfold RevB. apply revoked_at_stable.
+  intros b Hb. apply N. right; left. exists (rule_basis r).
+  split; [exact Hb|]. exists r. repeat split; auto.
+Qed.
+Lemma object_revocation_stable : forall p q t u,
+  (forall b, Chg p (at_time q t) b -> (b <= t <-> b <= u)) ->
+  (RevO p (rq_obj q) t <-> RevO p (rq_obj q) u).
+Proof.
+  intros p q t u N. unfold RevO. apply revoked_at_stable.
+  intros b Hb. apply N. right; right. exact Hb.
+Qed.
+Lemma rule_flags_stable : forall p q t u r,
+  (forall b, Chg p (at_time q t) b -> (b <= t <-> b <= u)) ->
+  In r (rules p) ->
+  deny_matchb r (at_time q u) = deny_matchb r (at_time q t) /\
+  live_allowb p r (at_time q u) = live_allowb p r (at_time q t) /\
+  revoked_allowb p r (at_time q u) = revoked_allowb p r (at_time q t).
+Proof.
+  intros p q t u r N Hr.
+  destruct (matchesb r (at_time q t)) eqn:E.
+  - apply matchesb_ref in E.
+    assert (Eu : matches r (at_time q u)) by exact E.
+    pose proof (rule_active_stable p q t u r N Hr E) as A.
+    pose proof (rule_basis_stable p q t u r N Hr E) as B.
+    split; [|split]; apply bool_eq_of_iff.
+    + rewrite !deny_matchb_ref. cbn [at_time rq_t]. tauto.
+    + rewrite !live_allowb_ref. cbn [at_time rq_t]. tauto.
+    + rewrite !revoked_allowb_ref. cbn [at_time rq_t]. tauto.
+  - assert (Et : ~ matches r (at_time q t))
+      by (apply (false_ref _ _ (matchesb_ref r (at_time q t))); exact E).
+    assert (Eu : ~ matches r (at_time q u)) by exact Et.
+    split; [|split]; apply bool_eq_of_iff.
+    + rewrite !deny_matchb_ref. tauto.
+    + rewrite !live_allowb_ref. tauto.
+    + rewrite !revoked_allowb_ref. tauto.
+Qed.
+Lemma eval_stable : forall p q t u,
+  (forall b, Chg p (at_time q t) b -> (b <= t <-> b <= u)) ->
+  eval p (at_time q u) = eval p (at_time q t).
+Proof.
+  intros p q t u N.
+  assert (O : revOb p (rq_obj q) u = revOb p (rq_obj q) t).
+  { apply bool_eq_of_iff. rewrite !revOb_ref. symmetry.
+    apply (object_revocation_stable p q t u N). }
+  assert (D : existsb (fun r => deny_matchb r (at_time q u)) (rules p) =
+              existsb (fun r => deny_matchb r (at_time q t)) (rules p)).
+  { apply existsb_ext_local. intros r Hr.
+    exact (proj1 (rule_flags_stable p q t u r N Hr)). }
+  assert (A : existsb (fun r => live_allowb p r (at_time q u)) (rules p) =
+              existsb (fun r => live_allowb p r (at_time q t)) (rules p)).
+  { apply existsb_ext_local. intros r Hr.
+    exact (proj1 (proj2 (rule_flags_stable p q t u r N Hr))). }
+  assert (R : existsb (fun r => revoked_allowb p r (at_time q u)) (rules p) =
+              existsb (fun r => revoked_allowb p r (at_time q t)) (rules p)).
+  { apply existsb_ext_local. intros r Hr.
+    exact (proj2 (proj2 (rule_flags_stable p q t u r N Hr))). }
+  unfold eval. cbn [at_time rq_obj rq_t]. rewrite O.
+  rewrite D, A, R. reflexivity.
+Qed.
+Theorem L5_2 : forall p q t u,
+  Fresh p t -> t <= u -> u < lease p (at_time q t) ->
+  Fresh p u /\ eval p (at_time q u) = eval p (at_time q t) /\
+  lease p (at_time q u) = lease p (at_time q t).
+Proof.
+  intros p q t u HF Htu Hu.
+  pose proof (no_change_before_lease p q t u Htu Hu) as N.
+  pose proof (lease_sound p (at_time q t)) as [Hcap [Hlower Hmem]].
+  cbn [at_time rq_t] in Hlower, Hmem.
+  split.
+  - unfold Fresh in *. lia.
+  - split; [now apply eval_stable|].
+    symmetry. apply L5_3. unfold LeaseOK, MinOK. cbn [at_time rq_t].
+    split; [exact Hcap|]. split.
+    + intros b Hb Hbu. apply Hlower; [exact Hb|lia].
+    + destruct Hmem as [E|[Hm Ht]].
+      * now left.
+      * right. split; [exact Hm|lia].
+Qed.

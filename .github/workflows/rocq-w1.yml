@@ -39,8 +39,6 @@ jobs:
           done
           test "$(grep -c '^Closed under the global context$' Audit.log)" = 20
           test "$(grep -c '^Closed under the global context$' AuditW1Boundary.log)" = 2
-          test "$(grep -c '^Closed under the global context
-          ROCQ
- AuditW1Policy.log)" = 5
+          test "$(grep -c '^Closed under the global context$' AuditW1Policy.log)" = 6
           rocq check -Q . Idris Idris.Audit Idris.AuditW1Boundary Idris.AuditW1Policy
           ROCQ

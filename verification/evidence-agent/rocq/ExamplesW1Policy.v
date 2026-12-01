@@ -36,3 +36,14 @@ Proof. reflexivity. Qed.
 Example leaseQ_no_selected_anchor :
   leaseQ (sample_policy [] [] [] [(mkId 1,19)] [(mkId 9,12)]) (rq_example 11) (mkId 1) [] = 19.
 Proof. reflexivity. Qed.
+
+Example stable_before_expiry :
+  eval (sample_policy [allow_rule 1 1 10 30; deny_rule 2 2 15 20] [] [] [] []) (rq_example 14) = Allow /\
+  lease (sample_policy [allow_rule 1 1 10 30; deny_rule 2 2 15 20] [] [] [] []) (rq_example 14) = 15.
+Proof. split; reflexivity. Qed.
+Example change_at_expiry :
+  eval (sample_policy [allow_rule 1 1 10 30; deny_rule 2 2 15 20] [] [] [] []) (rq_example 15) = Deny RuleDenied.
+Proof. reflexivity. Qed.
+Example revoked_reason_changes_at_boundary :
+  eval (sample_policy [allow_rule 1 1 10 30] [(mkId 1,15)] [] [] []) (rq_example 15) = Deny Revoked.
+Proof. reflexivity. Qed.
