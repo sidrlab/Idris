@@ -1,4 +1,4 @@
-# W0 experimental mechanization — machine verification PASS
+# W0 experimental mechanization — review remediation candidate
 
 Owner authorized W0 in the project chat on 2026-12-01. W0 only: no P1, E0b, W1, merge or modification of frozen statements. Normative source: A1-r4 at `8bb45d626aac07efe014a749483e55f020ecd716`; PROOF_PLAN §6 at `451d44724e5af789ed3479c2a123aec78a1ac4c7`.
 
@@ -35,4 +35,4 @@ Earlier failures remain visible in Git history and Actions logs. Key failures: i
 - Constructive natural, tagged-ID and lexicographic order instances.
 - Later-stage types deferred. Independent reviewer must check exact correspondence of each theorem, every K1–K8 clause and field width, oracle/coordinate conventions, representation adequacy, module dependency boundaries, and generic helper interfaces. Any discrepancy must be corrected without silently changing the frozen specification.
 
-**Machine verification passed. Independent mathematical/semantic acceptance of W0 remains open. W1 not started.** This status update documents the verified revision; it does not change proof code or workflow.
+**Historical machine verification PASS at the revision above.** Independent review [PR #10](https://github.com/sidrlab/Idris/pull/10) blocks semantic acceptance on W0-S1-01 (byte carrier) and W0-S1-02 (LG.2 comparator). Remediation candidate generalizes LG.2 to a relation with irreflexivity and transitivity and uses an intrinsic Byte carrier with a checked bijection to valid natural lists. LG.1 retains its computational order interface. New regression tests and seven additional final audit requests are added. A new full machine build and targeted independent re-review are required. No W1 or merge.

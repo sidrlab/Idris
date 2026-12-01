@@ -4,7 +4,8 @@ From Idris Require Import Types.
 Definition scalar (n : nat) : Prop :=
   n < 1114112 /\ ~ (55296 <= n <= 57343).
 Definition valid (x : Text) : Prop := Forall scalar x.
-Definition valid_bytes (x : Bytes) : Prop := Forall (fun n => n < 256) x.
+(* Raw list predicate for the checked conversion to the intrinsic carrier. *)
+Definition valid_byte_nats (x : list nat) : Prop := Forall (fun n => n < 256) x.
 Definition u8 (c : nat) : nat :=
   if c <? 128 then 1 else if c <? 2048 then 2
   else if c <? 65536 then 3 else 4.

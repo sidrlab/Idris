@@ -19,7 +19,13 @@ Definition ReviewerId := Id ReviewerTag.
 Definition PageIdx := Id PageTag.
 Definition Text := list nat.
 Definition Time := nat.
-Definition Bytes := list nat.
+(* Intrinsic byte carrier: the boolean equality proof is constructive. *)
+Record Byte := mkByte {
+  byte_nat : nat;
+  byte_bound : (byte_nat <? 256) = true
+}.
+Definition Bytes := list Byte.
+Definition bytes_to_nats (bs : Bytes) : list nat := map byte_nat bs.
 Record Entry := mkEntry {
   eid : EvId; erev : RevId; rlen : option nat; eobj : ObjId;
   base : nat; txt : Text; cl : Text; cr : Text;

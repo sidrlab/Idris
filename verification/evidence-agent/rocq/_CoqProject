@@ -9,8 +9,11 @@ TextSpec.v
 TextAlg.v
 TextRefl.v
 AuditText.v
+ByteAlg.v
+ByteRefl.v
 ManifestSpec.v
 ManifestAlg.v
 ManifestRefl.v
 ExamplesW0.v
+RegressionW0.v
 Audit.v
