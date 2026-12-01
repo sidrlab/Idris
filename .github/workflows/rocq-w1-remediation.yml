@@ -1,0 +1,32 @@
+name: W1 remediation candidate verification
+on:
+  push:
+    branches:
+      - formal/a2-w1-remediation
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  remediation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - name: Verify frozen and W0 proof sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          w0=7550847ab4341efd8b2a69c15acb567bc766a079
+          test "$(git hash-object research/evidence-agent/A1_SPECIFICATION.md)" = f549e4266778ed9e96235ba97fa9ad2c38f915f8
+          git diff --exit-code "$w0" HEAD -- $(git ls-tree -r --name-only "$w0" verification/evidence-agent/rocq | grep '\.v$')
+          git merge-base --is-ancestor 8cf10aab74cceecfcf8d489783cdd96067ef3879 HEAD
+          test "$(git hash-object verification/evidence-agent/reviews/w1-r4/IndependentW1.v)" = 90573a03d8f03c573a4229e3f5dafb2cb8fe0a8d
+      - name: Compile candidate and run isolated mutants
+        shell: bash
+        run: |
+          set -euo pipefail
+          image=rocq/rocq-prover@sha256:9a1e969649a3cc3c6f310d5be5a842e2187384560337c6c0807aba9f8565efba
+          docker pull "$image"
+          docker run --rm -v "$PWD:/source:ro" --entrypoint bash "$image" -c 'eval "$(opam env)"; bash /source/verification/evidence-agent/reviews/w1-remediation/reproduce.sh /source'
