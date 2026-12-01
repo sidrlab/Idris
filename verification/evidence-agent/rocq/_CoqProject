@@ -28,3 +28,17 @@ PolicyAlg.v
 PolicyRefl.v
 ExamplesW1Policy.v
 AuditW1Policy.v
+W2Types.v
+PageSpec.v
+PageAlg.v
+PageRefl.v
+InputSpec.v
+InputAlg.v
+InputRefl.v
+PepSpec.v
+PepAlg.v
+PepRefl.v
+SegSpec.v
+SegAlg.v
+SegRefl.v
+LookupRefl.v
