@@ -12,11 +12,11 @@ Lemma preflight_sound : forall p m pi c t sk,
   preflight p m pi c t sk = None -> AdmUnit p m pi c t sk.
 Proof.
   intros p m pi c t sk H. unfold preflight in H.
-  destruct (wf_K (gp_scheme p) (gp_gbw p) m) eqn:K; simpl in H; try discriminate.
-  destruct (wf_policy (gp_scheme p) pi) eqn:P; simpl in H; try discriminate.
-  destruct (fresh pi t) eqn:F; simpl in H; try discriminate.
-  destruct (wf_c (gp_scheme p) c) eqn:C; simpl in H; try discriminate.
-  destruct (wf_unit (gp_scheme p) (gp_nmax p) sk) eqn:S; simpl in H; try discriminate.
+  destruct (wf_K (gp_scheme p) (gp_gbw p) m) eqn:K; cbn [negb] in H; try discriminate.
+  destruct (wf_policy (gp_scheme p) pi) eqn:P; cbn [negb] in H; try discriminate.
+  destruct (fresh pi t) eqn:F; cbn [negb] in H; try discriminate.
+  destruct (wf_c (gp_scheme p) c) eqn:C; cbn [negb] in H; try discriminate.
+  destruct (wf_unit (gp_scheme p) (gp_nmax p) sk) eqn:S; cbn [negb] in H; try discriminate.
   apply L3_5 in K. apply L5_4 in P. apply L5_6 in F.
   apply L6_1 in C. apply L7_1 in S.
   exact (conj K (conj P (conj F (conj C S)))).
@@ -197,7 +197,9 @@ Proof.
   apply L10_4_payload in PAY; cbn in PAY. destruct PAY as (NP & IP & EQ).
   subst id'.
   apply L10_4_record in REC. destruct REC as (NR & IR & ER).
-  destruct (BASIS q eq_refl) as [j J].
+  assert (B : exists j, AT1 items i j qr q).
+  { apply BASIS. first [reflexivity | exact Q]. }
+  destruct B as [j J].
   destruct (finishT_sound p e id qr q tp r tr K H) as (src & vT & vD & R4 & R5 & R6 & R7 & R8).
   cbn [AdmT_a]. exists j,q,b,tp,r,src,vT,vD.
   exact (conj J (conj (conj NP (conj IP DEC)) (conj (conj NR (conj IR ER))
@@ -275,7 +277,7 @@ Proof.
   assert (WF : WF_unit (gp_scheme p) (gp_nmax p) sk) by (exact (proj2 (proj2 (proj2 (proj2 PRE))))).
   destruct WF as (ND & _ & _ & EAR).
   exists sk.
-  split; [exact DEC|]. split; [exact PRE|]. split; [reflexivity|].
+  split; [first [exact DEC | reflexivity]|]. split; [exact PRE|]. split; [reflexivity|].
   split; [apply release_alignment|].
   intros i item s HI HS.
   rewrite !nth_error_map, HS in HI.
