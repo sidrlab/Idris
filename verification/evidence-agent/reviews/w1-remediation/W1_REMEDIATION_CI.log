@@ -1,0 +1,91 @@
+# Selected verbatim GitHub Actions log lines (not entire log)
+# Run 46587538204; job 142436989071; candidate 728d45831f35dae51e6232565ab7f8a16fd1baa3
+# Full log: https://github.com/sidrlab/Idris/actions/runs/46587538204/job/142436989071
+2026-12-01T06:04:34.9214477Z The Rocq Prover, version 9.1.1
+2026-12-01T06:04:34.9666994Z REMEDIATION compiling Types.v
+2026-12-01T06:04:35.1615479Z REMEDIATION compiling GenericSpec.v
+2026-12-01T06:04:35.3519829Z REMEDIATION compiling GenericAlg.v
+2026-12-01T06:04:35.5427104Z REMEDIATION compiling GenericRefl.v
+2026-12-01T06:04:35.9201728Z REMEDIATION compiling OrderInstances.v
+2026-12-01T06:04:36.1920557Z REMEDIATION compiling AuditGeneric.v
+2026-12-01T06:04:36.3916814Z Closed under the global context
+2026-12-01T06:04:36.3917580Z Closed under the global context
+2026-12-01T06:04:36.6030061Z Closed under the global context
+2026-12-01T06:04:36.6074357Z Closed under the global context
+2026-12-01T06:04:36.7280736Z Closed under the global context
+2026-12-01T06:04:36.7281370Z Closed under the global context
+2026-12-01T06:04:36.7424440Z REMEDIATION compiling TextSpec.v
+2026-12-01T06:04:36.9497623Z REMEDIATION compiling TextAlg.v
+2026-12-01T06:04:37.1355893Z REMEDIATION compiling TextRefl.v
+2026-12-01T06:04:37.4465257Z REMEDIATION compiling AuditText.v
+2026-12-01T06:04:37.8715199Z Closed under the global context
+2026-12-01T06:04:38.0611594Z Closed under the global context
+2026-12-01T06:04:38.0612415Z Closed under the global context
+2026-12-01T06:04:38.0776340Z REMEDIATION compiling ByteAlg.v
+2026-12-01T06:04:38.2781765Z REMEDIATION compiling ByteRefl.v
+2026-12-01T06:04:38.5465158Z REMEDIATION compiling ManifestSpec.v
+2026-12-01T06:04:38.7485020Z REMEDIATION compiling ManifestAlg.v
+2026-12-01T06:04:38.9544667Z REMEDIATION compiling ManifestRefl.v
+2026-12-01T06:04:39.3556090Z Closed under the global context
+2026-12-01T06:04:39.5011933Z Closed under the global context
+2026-12-01T06:04:39.6291344Z Closed under the global context
+2026-12-01T06:04:40.2426147Z REMEDIATION compiling ExamplesW0.v
+2026-12-01T06:04:41.5766035Z REMEDIATION compiling RegressionW0.v
+2026-12-01T06:04:41.9106792Z REMEDIATION compiling Audit.v
+2026-12-01T06:04:42.1155708Z Closed under the global context
+2026-12-01T06:04:42.1184833Z Closed under the global context
+2026-12-01T06:04:42.3397210Z Closed under the global context
+2026-12-01T06:04:42.3413522Z Closed under the global context
+2026-12-01T06:04:42.4657149Z Closed under the global context
+2026-12-01T06:04:42.5959362Z Closed under the global context
+2026-12-01T06:04:42.7787682Z Closed under the global context
+2026-12-01T06:04:42.7792397Z Closed under the global context
+2026-12-01T06:04:43.0171598Z Closed under the global context
+2026-12-01T06:04:43.1585496Z Closed under the global context
+2026-12-01T06:04:43.1632628Z Closed under the global context
+2026-12-01T06:04:43.2861342Z Closed under the global context
+2026-12-01T06:04:43.2869845Z Closed under the global context
+2026-12-01T06:04:43.2875256Z Closed under the global context
+2026-12-01T06:04:43.2888305Z Closed under the global context
+2026-12-01T06:04:43.2892229Z Closed under the global context
+2026-12-01T06:04:43.2906061Z Closed under the global context
+2026-12-01T06:04:43.2919439Z Closed under the global context
+2026-12-01T06:04:43.2930054Z Closed under the global context
+2026-12-01T06:04:43.2936692Z Closed under the global context
+2026-12-01T06:04:43.3086566Z REMEDIATION compiling BoundarySpec.v
+2026-12-01T06:04:43.5580024Z REMEDIATION compiling BoundaryAlg.v
+2026-12-01T06:04:43.7976083Z REMEDIATION compiling BoundaryRefl.v
+2026-12-01T06:04:44.2309196Z REMEDIATION compiling ExamplesW1Boundary.v
+2026-12-01T06:04:44.5176154Z REMEDIATION compiling AuditW1Boundary.v
+2026-12-01T06:04:44.7372523Z Closed under the global context
+2026-12-01T06:04:44.9542534Z Closed under the global context
+2026-12-01T06:04:45.0727230Z Closed under the global context
+2026-12-01T06:04:45.0738812Z Closed under the global context
+2026-12-01T06:04:45.0886361Z REMEDIATION compiling PolicyTypes.v
+2026-12-01T06:04:45.2853034Z REMEDIATION compiling PolicySpec.v
+2026-12-01T06:04:45.4922508Z REMEDIATION compiling PolicyAlg.v
+2026-12-01T06:04:45.6949926Z REMEDIATION compiling PolicyRefl.v
+2026-12-01T06:04:46.9275059Z REMEDIATION compiling ExamplesW1Policy.v
+2026-12-01T06:04:47.1935439Z REMEDIATION compiling AuditW1Policy.v
+2026-12-01T06:04:47.4009507Z Closed under the global context
+2026-12-01T06:04:47.6136951Z Closed under the global context
+2026-12-01T06:04:47.8055924Z Closed under the global context
+2026-12-01T06:04:47.8058177Z Closed under the global context
+2026-12-01T06:04:47.9306519Z Closed under the global context
+2026-12-01T06:04:48.0528808Z Closed under the global context
+2026-12-01T06:04:48.0575076Z Closed under the global context
+2026-12-01T06:04:48.0621615Z Closed under the global context
+2026-12-01T06:04:48.0666721Z Closed under the global context
+2026-12-01T06:04:48.1142607Z Closed under the global context
+2026-12-01T06:04:48.1188419Z Closed under the global context
+2026-12-01T06:04:48.9768041Z Closed under the global context
+2026-12-01T06:04:49.2108236Z Closed under the global context
+2026-12-01T06:04:49.4191383Z Closed under the global context
+2026-12-01T06:05:09.9274901Z Modules were successfully checked
+2026-12-01T06:05:09.9368101Z REMEDIATION baseline PASS
+2026-12-01T06:05:11.3541691Z File "./PolicyRefl.v", line 423, characters 11-33:
+2026-12-01T06:05:11.3544569Z Error: No primitive equality found.
+2026-12-01T06:05:11.3593062Z REMEDIATION reason mutant: full reflection rejects
+2026-12-01T06:05:12.1269386Z File "./PolicyRefl.v", line 132, characters 2-48:
+2026-12-01T06:05:12.1272215Z Error: Found no subterm matching "In ?y (?l ++ ?l0)" in the current goal.
+2026-12-01T06:05:12.1310556Z REMEDIATION Chg mutant: reflection rejects
