@@ -10,7 +10,10 @@ Definition ProvId := Id ProvTag.
 Definition PolicyId := Id PolicyTag.
 Definition KeyId := Id KeyTag.
 Definition ProtoId := Id ProtoTag.
-Inductive Pat := Any | OneOf (values : list nat).
+Definition Lang := Id LangTag.
+Inductive Pat (A : Type) := Any | OneOf (values : list A).
+Arguments Any {A}.
+Arguments OneOf {A} _.
 Inductive Op :=
 | citation | translation | derived_display | external_model | ocr
 | acquisition | storage | index | discovery | remote_view | export
@@ -19,13 +22,13 @@ Inductive Effect := AllowRule | DenyRule.
 Inductive PolicyReason := Revoked | RuleDenied.
 Inductive PolicyDecision := Allow | Deny (reason : PolicyReason) | Unknown.
 Record Rule := mkRule {
-  rid : RuleId; eff : Effect; rule_subj : Pat; rule_obj : Pat;
-  rule_ter : Pat; rule_pur : Pat; rule_op : Op; rule_prv : Pat;
+  rid : RuleId; eff : Effect; rule_subj : Pat SubjId; rule_obj : Pat RevId;
+  rule_ter : Pat TerrId; rule_pur : Pat PurpId; rule_op : Op; rule_prv : Pat ProvId;
   rule_basis : BasisId; rule_from : Time; rule_until : Time
 }.
 Record AuthEntry := mkAuthEntry {
   auth_reviewer : ReviewerId; auth_key : KeyId; auth_proto : ProtoId;
-  auth_tl : Pat; auth_from : Time; auth_until : Time;
+  auth_tl : Pat Lang; auth_from : Time; auth_until : Time;
   auth_revoked : option Time
 }.
 Record Policy := mkPolicy {

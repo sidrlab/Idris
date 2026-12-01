@@ -4,15 +4,15 @@ From Idris Require Import Types TextSpec ManifestAlg ManifestRefl PolicyTypes Po
 Lemma false_ref : forall (b : bool) (P : Prop),
   (b = true <-> P) -> (b = false <-> ~ P).
 Proof. intros [] P H; simpl in *; intuition congruence. Qed.
-Lemma mb_ref : forall p v, mb p v = true <-> m p v.
+Lemma mb_ref : forall tag (p : Pat (Id tag)) v, mb p v = true <-> m p v.
 Proof.
-  intros [|l] v; simpl; [tauto|].
-  apply exists_eq_ref. exact Nat.eqb_eq.
+  intros tag [|l] v; simpl; [tauto|].
+  apply exists_eq_ref. exact (id_eqb_spec tag).
 Qed.
 Lemma mob_ref : forall p x, mob p x = true <-> mo p x.
 Proof.
   intros [|l] [v|]; simpl; try (intuition discriminate).
-  apply exists_eq_ref. exact Nat.eqb_eq.
+  apply exists_eq_ref. exact (id_eqb_spec ProvTag).
 Qed.
 Lemma op_eqb_ref : forall x y, op_eqb x y = true <-> x = y.
 Proof. intros [] []; simpl; intuition discriminate. Qed.
@@ -226,20 +226,28 @@ Proof.
   rewrite andb_true_iff, num_b_ref, Forall_forall.
   rewrite (allb_ref A f P xs H). tauto.
 Qed.
-Lemma bounded_patb_ref : forall p, bounded_patb p = true <-> bounded_pat p.
+Lemma bounded_patb_ref : forall tag (f : nat -> bool) P (p : Pat (Id tag)),
+  (forall n, f n = true <-> P n) ->
+  (bounded_patb f p = true <-> bounded_pat P p).
 Proof.
-  intros [|l]; simpl; [tauto|].
-  apply bounded_listb_ref. exact num_b_ref.
+  intros tag f P [|l] H; simpl; [tauto|].
+  apply bounded_listb_ref. intro x. apply H.
 Qed.
-Lemma bounded_ruleb_ref : forall r, bounded_ruleb r = true <-> bounded_rule r.
+Lemma scalar_pat_ref : forall tag (p : Pat (Id tag)),
+  bounded_patb num_b p = true <-> bounded_pat bounded p.
+Proof. intros. apply bounded_patb_ref. exact num_b_ref. Qed.
+Lemma digest_pat_ref : forall s tag (p : Pat (Id tag)),
+  bounded_patb (dig_b s) p = true <-> bounded_pat (bounded_digest s) p.
+Proof. intros. apply bounded_patb_ref. exact (dig_b_ref s). Qed.
+Lemma bounded_ruleb_ref : forall s r, bounded_ruleb s r = true <-> bounded_rule s r.
 Proof.
   intros; unfold bounded_ruleb, bounded_rule.
-  rewrite !andb_true_iff, !num_b_ref, !bounded_patb_ref. tauto.
+  rewrite !andb_true_iff, !num_b_ref, !scalar_pat_ref, digest_pat_ref. tauto.
 Qed.
 Lemma bounded_authb_ref : forall s a, bounded_authb s a = true <-> bounded_auth s a.
 Proof.
   intros; unfold bounded_authb, bounded_auth.
-  rewrite !andb_true_iff, !num_b_ref, !dig_b_ref, bounded_patb_ref.
+  rewrite !andb_true_iff, !num_b_ref, !dig_b_ref, scalar_pat_ref.
   destruct (auth_revoked a); cbn [opt_b]; rewrite ?num_b_ref; tauto.
 Qed.
 Lemma bounded_revlistb_ref : forall tag (f : nat -> bool) P (xs : list (Id tag * Time)),
@@ -253,7 +261,7 @@ Lemma bounded_policyb_ref : forall s p, bounded_policyb s p = true <-> bounded_p
 Proof.
   intros; unfold bounded_policyb, bounded_policy.
   rewrite !andb_true_iff, !num_b_ref, !dig_b_ref.
-  rewrite (bounded_listb_ref Rule bounded_ruleb bounded_rule (rules p) bounded_ruleb_ref).
+  rewrite (bounded_listb_ref Rule (bounded_ruleb s) (bounded_rule s) (rules p) (bounded_ruleb_ref s)).
   rewrite (bounded_revlistb_ref BasisTag num_b bounded (rvb p) num_b_ref).
   rewrite (bounded_revlistb_ref RevTag (dig_b s) (bounded_digest s) (rvo p) (dig_b_ref s)).
   rewrite (bounded_revlistb_ref EvTag (dig_b s) (bounded_digest s) (rve p) (dig_b_ref s)).
@@ -399,3 +407,26 @@ Proof.
       * now left.
       * right. split; [exact Hm|lia].
 Qed.
+
+(* Full reflection, strictly stronger than the original Allow-only L5.1. *)
+Theorem eval_result_ref : forall p q d, eval p q = d <-> EvalResult p q d.
+Proof.
+  intros p q d. unfold eval, EvalResult.
+  destruct d as [|[|]|];
+    unfold Permitted;
+    rewrite <- ?revOb_ref, <- ?exists_live_deny_ref,
+      <- ?exists_live_allow_ref, <- ?exists_revoked_allow_ref;
+    destruct (revOb p (rq_obj q) (rq_t q));
+    destruct (existsb (fun r => deny_matchb r q) (rules p));
+    destruct (existsb (fun r => live_allowb p r q) (rules p));
+    destruct (existsb (fun r => revoked_allowb p r q) (rules p));
+    simpl; intuition discriminate.
+Qed.
+Corollary eval_allow_ref : forall p q, eval p q = Allow <-> EvalResult p q Allow.
+Proof. intros; apply eval_result_ref. Qed.
+Corollary eval_rule_denied_ref : forall p q, eval p q = Deny RuleDenied <-> EvalResult p q (Deny RuleDenied).
+Proof. intros; apply eval_result_ref. Qed.
+Corollary eval_revoked_ref : forall p q, eval p q = Deny Revoked <-> EvalResult p q (Deny Revoked).
+Proof. intros; apply eval_result_ref. Qed.
+Corollary eval_unknown_ref : forall p q, eval p q = Unknown <-> EvalResult p q Unknown.
+Proof. intros; apply eval_result_ref. Qed.

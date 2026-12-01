@@ -1,11 +1,11 @@
-(* A1-r4 §5: total finite evaluator and deadline calculation. *)
+(* Candidate A1-r5 §5: total finite evaluator and deadline calculation. *)
 From Stdlib Require Import List Arith Bool.
 From Idris Require Import Types TextSpec TextAlg ManifestAlg PolicyTypes PolicySpec.
-Definition mb (p : Pat) (v : nat) : bool :=
-  match p with Any => true | OneOf l => existsb (Nat.eqb v) l end.
-Definition mob (p : Pat) (x : option ProvId) : bool :=
+Definition mb {tag} (p : Pat (Id tag)) (v : Id tag) : bool :=
+  match p with Any => true | OneOf l => existsb (id_eqb v) l end.
+Definition mob (p : Pat ProvId) (x : option ProvId) : bool :=
   match p, x with
-  | Any, _ => true | OneOf l, Some v => existsb (Nat.eqb (id_nat v)) l
+  | Any, _ => true | OneOf l, Some v => existsb (id_eqb v) l
   | OneOf _, None => false end.
 Definition op_eqb (x y : Op) : bool :=
   match x,y with
@@ -16,9 +16,9 @@ Definition op_eqb (x y : Op) : bool :=
   | offline,offline | redistribution,redistribution => true
   | _,_ => false end.
 Definition matchesb (r : Rule) (q : Req) : bool :=
-  mb (rule_subj r) (id_nat (rq_subj q)) &&
-  (mb (rule_obj r) (id_nat (rq_obj q)) && (op_eqb (rule_op r) (rq_op q) &&
-  (mb (rule_ter r) (id_nat (rq_ter q)) && (mb (rule_pur r) (id_nat (rq_pur q)) &&
+  mb (rule_subj r) (rq_subj q) &&
+  (mb (rule_obj r) (rq_obj q) && (op_eqb (rule_op r) (rq_op q) &&
+  (mb (rule_ter r) (rq_ter q) && (mb (rule_pur r) (rq_pur q) &&
   mob (rule_prv r) (rq_prv q))))).
 Definition activeb (r : Rule) (t : Time) := (rule_from r <=? t) && (t <? rule_until r).
 Definition revokedb {tag} (xs : list (Id tag * Time)) (x : Id tag) (t : Time) :=
@@ -64,22 +64,22 @@ Definition leaseQ (p : Policy) (q : Req) (ev : EvId) (as_ids : list AnchorId) :=
   future_min (rq_t q) (lease p q) (chgk_times p ev as_ids).
 Definition bounded_listb {A : Type} (f : A -> bool) (xs : list A) :=
   num_b (length xs) && forallb f xs.
-Definition bounded_patb (p : Pat) :=
-  match p with Any => true | OneOf l => bounded_listb num_b l end.
-Definition bounded_ruleb (r : Rule) :=
-  num_b (id_nat (rid r)) && (bounded_patb (rule_subj r) &&
-  (bounded_patb (rule_obj r) && (bounded_patb (rule_ter r) &&
-  (bounded_patb (rule_pur r) && (bounded_patb (rule_prv r) &&
+Definition bounded_patb {tag} (f : nat -> bool) (p : Pat (Id tag)) :=
+  match p with Any => true | OneOf l => bounded_listb (fun x => f (id_nat x)) l end.
+Definition bounded_ruleb (s : Scheme) (r : Rule) :=
+  num_b (id_nat (rid r)) && (bounded_patb num_b (rule_subj r) &&
+  (bounded_patb (dig_b s) (rule_obj r) && (bounded_patb num_b (rule_ter r) &&
+  (bounded_patb num_b (rule_pur r) && (bounded_patb num_b (rule_prv r) &&
   (num_b (id_nat (rule_basis r)) && (num_b (rule_from r) && num_b (rule_until r)))))))).
 Definition bounded_authb (s : Scheme) (a : AuthEntry) :=
   num_b (id_nat (auth_reviewer a)) && (dig_b s (id_nat (auth_key a)) &&
-  (dig_b s (id_nat (auth_proto a)) && (bounded_patb (auth_tl a) &&
+  (dig_b s (id_nat (auth_proto a)) && (bounded_patb num_b (auth_tl a) &&
   (num_b (auth_from a) && (num_b (auth_until a) && opt_b num_b (auth_revoked a)))))).
 Definition bounded_revlistb {tag} (f : nat -> bool) (xs : list (Id tag * Time)) :=
   bounded_listb (fun kt => f (id_nat (fst kt)) && num_b (snd kt)) xs.
 Definition bounded_policyb (s : Scheme) (p : Policy) :=
   dig_b s (id_nat (policy_id p)) && (num_b (iss p) && (num_b (ttl p) &&
-  (bounded_listb bounded_ruleb (rules p) && (bounded_revlistb num_b (rvb p) &&
+  (bounded_listb (bounded_ruleb s) (rules p) && (bounded_revlistb num_b (rvb p) &&
   (bounded_revlistb (dig_b s) (rvo p) && (bounded_revlistb (dig_b s) (rve p) &&
   (bounded_revlistb (dig_b s) (rva p) && bounded_listb (bounded_authb s) (auth p)))))))).
 Definition wf_policy (s : Scheme) (p : Policy) :=

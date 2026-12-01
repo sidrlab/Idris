@@ -19,7 +19,7 @@ Example object_revocation_priority :
   eval (sample_policy [allow_rule 1 1 10 30; deny_rule 2 2 10 30] [] [(mkId 2,10)] [] []) (rq_example 11) = Deny Revoked.
 Proof. reflexivity. Qed.
 Example provider_none_not_specific :
-  mob (OneOf [1]) None = false.
+  mob (OneOf [mkId 1]) None = false.
 Proof. reflexivity. Qed.
 Example expiry_is_exclusive :
   fresh (sample_policy [] [] [] [] []) 30 = false.
