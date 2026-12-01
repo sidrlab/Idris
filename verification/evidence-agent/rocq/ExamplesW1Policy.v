@@ -47,3 +47,29 @@ Proof. reflexivity. Qed.
 Example revoked_reason_changes_at_boundary :
   eval (sample_policy [allow_rule 1 1 10 30] [(mkId 1,15)] [] [] []) (rq_example 15) = Deny Revoked.
 Proof. reflexivity. Qed.
+
+Example unknown_without_allow :
+  eval (sample_policy [] [] [] [] []) (rq_example 11) = Unknown.
+Proof. reflexivity. Qed.
+Example past_change_is_not_lease :
+  lease (sample_policy [allow_rule 1 1 10 30] [(mkId 1,11)] [] [] []) (rq_example 11) = 30.
+Proof. reflexivity. Qed.
+Example irrelevant_rule_does_not_cut_lease :
+  lease (sample_policy [mkRule (mkId 1) DenyRule Any Any Any Any translation Any (mkId 1) 12 15] [] [] [] []) (rq_example 11) = 30.
+Proof. reflexivity. Qed.
+Example duplicate_rules_rejected :
+  wf_policy (mkScheme 1) (sample_policy [allow_rule 1 1 10 30;allow_rule 1 2 10 30] [] [] [] []) = false.
+Proof. vm_compute. reflexivity. Qed.
+Example empty_rule_interval_rejected :
+  wf_policy (mkScheme 1) (sample_policy [allow_rule 1 1 10 10] [] [] [] []) = false.
+Proof. vm_compute. reflexivity. Qed.
+Example zero_ttl_rejected :
+  wf_policy (mkScheme 1) (mkPolicy (mkId 1) 10 0 [] [] [] [] [] []) = false.
+Proof. vm_compute. reflexivity. Qed.
+Example auth_semantics_not_checked_in_E0a :
+  wf_policy (mkScheme 1) (mkPolicy (mkId 1) 10 20 [] [] [] [] []
+    [mkAuthEntry (mkId 1) (mkId 1) (mkId 1) Any 20 10 None]) = true.
+Proof. vm_compute. reflexivity. Qed.
+Example digest_width_not_scalar_width :
+  wf_policy (mkScheme 1) (mkPolicy (mkId 256) 10 20 [] [] [] [] [] []) = false.
+Proof. vm_compute. reflexivity. Qed.

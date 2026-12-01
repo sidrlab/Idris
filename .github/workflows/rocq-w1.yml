@@ -38,7 +38,7 @@ jobs:
             rocq compile -q -Q . Idris "$f.v" 2>&1 | tee "$f.log"
           done
           test "$(grep -c '^Closed under the global context$' Audit.log)" = 20
-          test "$(grep -c '^Closed under the global context$' AuditW1Boundary.log)" = 2
+          test "$(grep -c '^Closed under the global context$' AuditW1Boundary.log)" = 4
           test "$(grep -c '^Closed under the global context$' AuditW1Policy.log)" = 6
           rocq check -Q . Idris Idris.Audit Idris.AuditW1Boundary Idris.AuditW1Policy
           ROCQ
