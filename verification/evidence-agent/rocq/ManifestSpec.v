@@ -9,7 +9,7 @@ Definition eot (e : Entry) : Prop := rlen e = Some (hi e).
 Definition sotb (e : Entry) := length (cl e) =? base e.
 Definition eotb (e : Entry) :=
   match rlen e with Some n => n =? hi e | None => false end.
-Definition at (e : Entry) (p : nat) : option nat :=
+Definition at_pos (e : Entry) (p : nat) : option nat :=
   if (lo e <=? p) && (p <? hi e) then nth_error (win e) (p - lo e) else None.
 Definition ask (g : gbw_type) (e : Entry) (p : nat) :=
   g (win e) (sotb e) (eotb e) (p - lo e).
@@ -25,7 +25,7 @@ Definition K4 (m : Manifest) :=
   eobj e = eobj f /\
   (forall L, rlen e = Some L -> hi f <= L /\
     (forall L', rlen f = Some L' -> L = L')) /\
-  (forall p x y, at e p = Some x -> at f p = Some y -> x = y).
+  (forall p x y, at_pos e p = Some x -> at_pos f p = Some y -> x = y).
 Definition K5 (m : Manifest) :=
   forall a, In a (anchors m) -> 1 <= alen a /\ bounded (aoff a + alen a) /\
   (exists e, In e (entries m) /\ erev e = arev a) /\

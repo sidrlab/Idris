@@ -35,6 +35,6 @@ jobs:
           for f in Types GenericSpec GenericAlg GenericRefl TextSpec TextAlg TextRefl ManifestSpec ManifestRefl Audit; do
             rocq compile -q -Q . Idris "$f.v" 2>&1 | tee "$f.log"
           done
-          test "$(grep -c '^Closed under the global context$' Audit.log)" = 5
+          test "$(grep -c '^Closed under the global context$' Audit.log)" = 8
           rocq check -Q . Idris Idris.Audit
           ROCQ
