@@ -310,9 +310,9 @@ Lemma rule_active_stable : forall p q t u r,
 Proof.
   intros p q t u r N Hr Hm.
   assert (Hf : Chg p (at_time q t) (rule_from r)).
-  { left. exists r. repeat split; auto. }
+  { left. exists r. split; [exact Hr|]. split; [exact Hm|now left]. }
   assert (He : Chg p (at_time q t) (rule_until r)).
-  { left. exists r. repeat split; auto. }
+  { left. exists r. split; [exact Hr|]. split; [exact Hm|now right]. }
   pose proof (N _ Hf) as F. pose proof (N _ He) as E.
   unfold active. lia.
 Qed.
@@ -323,7 +323,7 @@ Lemma rule_basis_stable : forall p q t u r,
 Proof.
   intros p q t u r N Hr Hm. unfold RevB. apply revoked_at_stable.
   intros b Hb. apply N. right; left. exists (rule_basis r).
-  split; [exact Hb|]. exists r. repeat split; auto.
+  split; [exact Hb|]. exists r. split; [exact Hr|]. split; [exact Hm|reflexivity].
 Qed.
 Lemma object_revocation_stable : forall p q t u,
   (forall b, Chg p (at_time q t) b -> (b <= t <-> b <= u)) ->
