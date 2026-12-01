@@ -371,12 +371,14 @@ Proof.
   intros s m. unfold k8b, K8. rewrite !andb_true_iff, !num_b_ref,
     !forallb_forall, !Forall_forall.
   split.
-  - intros [H1 [H2 [H3 [He Ha]]]]. repeat split; try assumption.
-    + intros e E. apply entry_b_ref. auto.
-    + intros a E. apply anchor_b_ref. auto.
-  - intros [H1 [H2 [H3 [He Ha]]]]. repeat split; try assumption.
-    + intros e E. apply entry_b_ref. auto.
-    + intros a E. apply anchor_b_ref. auto.
+  - intros [H1 [H2 [H3 [He Ha]]]].
+    split; [exact H1|]. split; [exact H2|]. split; [exact H3|]. split.
+    + intros e E. exact (proj1 (entry_b_ref s e) (He e E)).
+    + intros a E. exact (proj1 (anchor_b_ref s a) (Ha a E)).
+  - intros [H1 [H2 [H3 [He Ha]]]].
+    split; [exact H1|]. split; [exact H2|]. split; [exact H3|]. split.
+    + intros e E. exact (proj2 (entry_b_ref s e) (He e E)).
+    + intros a E. exact (proj2 (anchor_b_ref s a) (Ha a E)).
 Qed.
 Theorem L3_5 : forall s g m, wf_K s g m = true <-> WF_K s g m.
 Proof.
