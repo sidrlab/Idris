@@ -1,0 +1,115 @@
+# W2 E0a gate verification — selected verbatim GitHub Actions log lines
+# Revision 3c9c1904c26e510aca01e6c71b98eb10a25b1d4e
+# For each run GitHub reported completed/success. The full logs are linked below.
+# The script is fail-fast. It runs rocq check -silent before the mutant, so
+# the subsequent mutant check and MACHINE PASS establish that kernel check exited 0.
+
+# pull_request run 46740177687, job 142974867817
+# https://github.com/sidrlab/Idris/actions/runs/46740177687/job/142974867817
+2026-12-01T20:40:52.6312931Z Digest: sha256:9a1e969649a3cc3c6f310d5be5a842e2187384560337c6c0807aba9f8565efba
+2026-12-01T20:40:52.8619569Z W2 revision 3c9c1904c26e510aca01e6c71b98eb10a25b1d4e formal(w2): implement total E0a gate with executable regressions and CI
+2026-12-01T20:40:52.8955151Z W2 verified 18 accepted .v blobs at 7550847ab4341efd8b2a69c15acb567bc766a079
+2026-12-01T20:40:52.9407520Z W2 verified 30 accepted .v blobs at 728d45831f35dae51e6232565ab7f8a16fd1baa3
+2026-12-01T20:40:52.9455817Z W2 frozen A1-r5 and accepted _CoqProject prefix verified
+2026-12-01T20:40:52.9567424Z The Rocq Prover, version 9.1.1
+2026-12-01T20:40:52.9568181Z compiled with OCaml 4.14.2
+2026-12-01T20:40:53.0557205Z W2 specification dependency guard passed
+2026-12-01T20:40:53.0557864Z W2 compiling Types.v
+2026-12-01T20:40:53.3205164Z W2 compiling GenericSpec.v
+2026-12-01T20:40:53.5878711Z W2 compiling GenericAlg.v
+2026-12-01T20:40:53.8453215Z W2 compiling GenericRefl.v
+2026-12-01T20:40:54.3656901Z W2 compiling OrderInstances.v
+2026-12-01T20:40:54.7316743Z W2 compiling AuditGeneric.v
+2026-12-01T20:40:55.4683033Z W2 compiling TextSpec.v
+2026-12-01T20:40:55.7529998Z W2 compiling TextAlg.v
+2026-12-01T20:40:56.0152502Z W2 compiling TextRefl.v
+2026-12-01T20:40:56.4607841Z W2 compiling AuditText.v
+2026-12-01T20:40:57.2854872Z W2 compiling ByteAlg.v
+2026-12-01T20:40:57.5494183Z W2 compiling ByteRefl.v
+2026-12-01T20:40:57.9184619Z W2 compiling ManifestSpec.v
+2026-12-01T20:40:58.2008255Z W2 compiling ManifestAlg.v
+2026-12-01T20:40:58.4793291Z W2 compiling ManifestRefl.v
+2026-12-01T20:41:00.0822162Z W2 compiling ExamplesW0.v
+2026-12-01T20:41:01.7836298Z W2 compiling RegressionW0.v
+2026-12-01T20:41:02.2517602Z W2 compiling Audit.v
+2026-12-01T20:41:04.0367981Z W2 compiling BoundarySpec.v
+2026-12-01T20:41:04.3705986Z W2 compiling BoundaryAlg.v
+2026-12-01T20:41:04.7046199Z W2 compiling BoundaryRefl.v
+2026-12-01T20:41:05.2920005Z W2 compiling ExamplesW1Boundary.v
+2026-12-01T20:41:05.6864557Z W2 compiling AuditW1Boundary.v
+2026-12-01T20:41:06.4445259Z W2 compiling PolicyTypes.v
+2026-12-01T20:41:06.7133012Z W2 compiling PolicySpec.v
+2026-12-01T20:41:06.9925229Z W2 compiling PolicyAlg.v
+2026-12-01T20:41:07.2830078Z W2 compiling PolicyRefl.v
+2026-12-01T20:41:08.8705521Z W2 compiling ExamplesW1Policy.v
+2026-12-01T20:41:09.2439953Z W2 compiling AuditW1Policy.v
+2026-12-01T20:41:10.4913513Z W2 compiling W2Types.v
+2026-12-01T20:41:10.7749368Z W2 compiling PageSpec.v
+2026-12-01T20:41:11.0793680Z W2 compiling PageAlg.v
+2026-12-01T20:41:11.3854657Z W2 compiling PageRefl.v
+2026-12-01T20:41:12.0353459Z W2 compiling InputSpec.v
+2026-12-01T20:41:12.3098887Z W2 compiling InputAlg.v
+2026-12-01T20:41:12.5845878Z W2 compiling InputRefl.v
+2026-12-01T20:41:13.2380430Z W2 compiling PepSpec.v
+2026-12-01T20:41:13.5059136Z W2 compiling PepAlg.v
+2026-12-01T20:41:13.7754418Z W2 compiling PepRefl.v
+2026-12-01T20:41:14.3254640Z W2 compiling SegSpec.v
+2026-12-01T20:41:14.6240233Z W2 compiling SegAlg.v
+2026-12-01T20:41:14.8872739Z W2 compiling SegRefl.v
+2026-12-01T20:41:15.4453824Z W2 compiling LookupRefl.v
+2026-12-01T20:41:15.7577783Z W2 compiling GateA.v
+2026-12-01T20:41:16.1088606Z W2 compiling GateARefl.v
+2026-12-01T20:41:16.7137138Z W2 compiling ExamplesA.v
+2026-12-01T20:41:28.8562585Z W2 compiling AuditW2.v
+2026-12-01T20:41:33.2138390Z W2 Audit assumption audit: 20 closed outputs
+2026-12-01T20:41:33.2153501Z W2 AuditW1Boundary assumption audit: 4 closed outputs
+2026-12-01T20:41:33.2167854Z W2 AuditW1Policy assumption audit: 11 closed outputs
+2026-12-01T20:41:33.2182207Z W2 IndependentW1R5 assumption audit: 3 closed outputs
+2026-12-01T20:41:33.2196147Z W2 AuditW2 assumption audit: 18 closed outputs
+2026-12-01T20:42:49.4910316Z File "./PageRefl.v", line 61, characters 16-17:
+2026-12-01T20:42:49.4911331Z Error:
+2026-12-01T20:42:49.4911913Z In environment
+2026-12-01T20:42:49.4912451Z m : Manifest
+2026-12-01T20:42:49.4912988Z pi : Policy
+2026-12-01T20:42:49.4913521Z t : Time
+2026-12-01T20:42:49.4914431Z rv : RevId
+2026-12-01T20:42:49.4914940Z f : FacId
+2026-12-01T20:42:49.4915446Z s, n : nat
+2026-12-01T20:42:49.4915955Z S :
+2026-12-01T20:42:49.4917456Z   StrictlySorted (order_lt (IdOrder AnchorTag))
+2026-12-01T20:42:49.4918286Z     (GenericAlg.sort_uniq (IdOrder AnchorTag)
+2026-12-01T20:42:49.4919148Z        (map aid (intersecting m pi t rv f s n)))
+2026-12-01T20:42:49.4919887Z M :
+2026-12-01T20:42:49.4927099Z   forall x : Id AnchorTag,
+2026-12-01T20:42:49.4927675Z   In x
+2026-12-01T20:42:49.4928205Z     (GenericAlg.sort_uniq (IdOrder AnchorTag)
+2026-12-01T20:42:49.4929002Z        (map aid (intersecting m pi t rv f s n))) <->
+2026-12-01T20:42:49.4929729Z   In x (map aid (intersecting m pi t rv f s n))
+2026-12-01T20:42:49.4930384Z The term "S" has type
+2026-12-01T20:42:49.4930973Z  "StrictlySorted (order_lt (IdOrder AnchorTag))
+2026-12-01T20:42:49.4931705Z     (GenericAlg.sort_uniq (IdOrder AnchorTag)
+2026-12-01T20:42:49.4932439Z        (map aid (intersecting m pi t rv f s n)))"
+2026-12-01T20:42:49.4933221Z while it is expected to have type
+2026-12-01T20:42:49.4937345Z  "StrictlySorted (order_lt (IdOrder AnchorTag))
+2026-12-01T20:42:49.4938139Z     (GenericAlg.sort (IdOrder AnchorTag)
+2026-12-01T20:42:49.4938874Z        (map aid (intersecting m pi t rv f s n)))".
+2026-12-01T20:42:49.5025382Z W2 ordinary-sort mutant rejected in used_ref
+2026-12-01T20:42:49.5028118Z W2 MACHINE PASS
+
+# push run 46740043414, job 142974385006
+# https://github.com/sidrlab/Idris/actions/runs/46740043414/job/142974385006
+2026-12-01T20:40:19.3009529Z Digest: sha256:9a1e969649a3cc3c6f310d5be5a842e2187384560337c6c0807aba9f8565efba
+2026-12-01T20:40:19.6398846Z W2 revision 3c9c1904c26e510aca01e6c71b98eb10a25b1d4e formal(w2): implement total E0a gate with executable regressions and CI
+2026-12-01T20:40:19.6651320Z W2 verified 18 accepted .v blobs at 7550847ab4341efd8b2a69c15acb567bc766a079
+2026-12-01T20:40:19.7030699Z W2 verified 30 accepted .v blobs at 728d45831f35dae51e6232565ab7f8a16fd1baa3
+2026-12-01T20:40:19.7070727Z W2 frozen A1-r5 and accepted _CoqProject prefix verified
+2026-12-01T20:40:19.7166516Z The Rocq Prover, version 9.1.1
+2026-12-01T20:40:19.7167074Z compiled with OCaml 4.14.2
+2026-12-01T20:40:19.7898314Z W2 specification dependency guard passed
+2026-12-01T20:40:54.8134818Z W2 Audit assumption audit: 20 closed outputs
+2026-12-01T20:40:54.8146417Z W2 AuditW1Boundary assumption audit: 4 closed outputs
+2026-12-01T20:40:54.8157805Z W2 AuditW1Policy assumption audit: 11 closed outputs
+2026-12-01T20:40:54.8170517Z W2 IndependentW1R5 assumption audit: 3 closed outputs
+2026-12-01T20:40:54.8202785Z W2 AuditW2 assumption audit: 18 closed outputs
+2026-12-01T20:41:58.5706088Z W2 ordinary-sort mutant rejected in used_ref
+2026-12-01T20:41:58.5706662Z W2 MACHINE PASS
