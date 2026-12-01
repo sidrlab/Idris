@@ -1,10 +1,10 @@
-# W0 experimental mechanization — iteration 5
+# W0 experimental mechanization — iteration 6
 
 Owner authorized beginning W0 in project chat 2026-12-01. W0 only: no P1, E0b or modifications to frozen statements. Normative source A1-r4 at 8bb45d626aac07efe014a749483e55f020ecd716; PROOF_PLAN §6 at 451d44724e5af789ed3479c2a123aec78a1ac4c7.
 
 ## Toolchain and evidence
 
-Bootstrap run [46552255459](https://github.com/sidrlab/Idris/actions/runs/46552255459) passed: Rocq 9.1.1, stdlib 9.0.0, OCaml 4.14.2. W0 workflow pins the observed Docker digest and checks the frozen file blob before compiling. Initial W0 run [46553819928](https://github.com/sidrlab/Idris/actions/runs/46553819928) failed at GenericRefl.v:29 (uninferred Forall_forall placeholder). The proof was changed to explicit arguments. Run [46554331300](https://github.com/sidrlab/Idris/actions/runs/46554331300) subsequently reached TextRefl.v:71 (duplicate binder l); thus the earlier GenericRefl and first text proofs compiled on that revision. The binder has been corrected. Neither result substitutes for the complete audit on the current revision.
+Bootstrap run [46552255459](https://github.com/sidrlab/Idris/actions/runs/46552255459) passed: Rocq 9.1.1, stdlib 9.0.0, OCaml 4.14.2. W0 workflow pins the observed Docker digest and checks the frozen file blob before compiling. Initial W0 run [46553819928](https://github.com/sidrlab/Idris/actions/runs/46553819928) failed at GenericRefl.v:29 (uninferred Forall_forall placeholder). The proof was changed to explicit arguments. Run [46554331300](https://github.com/sidrlab/Idris/actions/runs/46554331300) subsequently reached TextRefl.v:71 (duplicate binder l); thus the earlier GenericRefl and first text proofs compiled on that revision. The binder has been corrected. Neither result substitutes for the complete audit on the current revision. Run 46554581598 stopped in the newly added positional bridge (uninferred Prop placeholder in change); replaced with explicit formula. Independent Generic/Text audit modules added so their assumption results remain observable even if a later module fails.
 
 | Goal | Source | Candidate artifact | Status |
 |---|---|---|---|

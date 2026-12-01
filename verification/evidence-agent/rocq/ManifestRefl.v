@@ -189,18 +189,20 @@ Proof.
   intros s e. unfold entry_b, bounded_entry.
   rewrite !andb_true_iff, !dig_b_ref, !num_b_ref, !text_b_ref,
     forallb_forall, Forall_forall.
-  destruct (rlen e); simpl; rewrite ?num_b_ref; firstorder using num_b_ref.
+  destruct (rlen e); cbn [opt_b option_bounded]; rewrite ?num_b_ref; firstorder using num_b_ref.
 Qed.
 Lemma anchor_b_ref : forall s a, anchor_b s a = true <-> bounded_anchor s a.
 Proof.
   intros s a. unfold anchor_b, bounded_anchor.
   rewrite !andb_true_iff, !dig_b_ref, !num_b_ref, !text_b_ref.
-  destruct (reviewer (basis a)); simpl; rewrite ?num_b_ref; tauto.
+  destruct (reviewer (basis a)); cbn [opt_b]; rewrite ?num_b_ref; tauto.
 Qed.
 Lemma k1b_ref : forall m, k1b m = true <-> K1 m.
 Proof.
   intro m. unfold k1b, K1. rewrite andb_true_iff.
-  rewrite !nodupb_ref; [tauto|apply id_eqb_spec|apply id_eqb_spec].
+  rewrite (nodupb_ref EvId (@id_eqb EvTag) (map eid (entries m)) (id_eqb_spec EvTag)).
+  rewrite (nodupb_ref AnchorId (@id_eqb AnchorTag) (map aid (anchors m)) (id_eqb_spec AnchorTag)).
+  tauto.
 Qed.
 Lemma k2b_ref : forall m, k2b m = true <-> K2 m.
 Proof.

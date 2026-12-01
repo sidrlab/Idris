@@ -4,9 +4,11 @@ GenericSpec.v
 GenericAlg.v
 GenericRefl.v
 OrderInstances.v
+AuditGeneric.v
 TextSpec.v
 TextAlg.v
 TextRefl.v
+AuditText.v
 ManifestSpec.v
 ManifestAlg.v
 ManifestRefl.v

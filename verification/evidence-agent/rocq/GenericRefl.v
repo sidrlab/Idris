@@ -126,7 +126,9 @@ Proof.
     + split.
       * intros _ i x y E F. assert (Hlen : S i < length (a::nil)) by (apply nth_error_Some; congruence). simpl in Hlen. lia.
       * intro _. exact I.
-    + change ((R a b /\ StrictlySorted R (b::l)) <-> _).
+    + change ((R a b /\ StrictlySorted R (b::l)) <->
+        forall i x y, nth_error (a::b::l) i = Some x ->
+          nth_error (a::b::l) (S i) = Some y -> R x y).
       rewrite IH. split.
       * intros [Hhead Htail] i x y E F. destruct i as [|i].
         { simpl in E,F. inversion E; inversion F; subst; exact Hhead. }
