@@ -8,11 +8,11 @@
 |---|---|---|
 | §2, §6–9: ID, Text, Bytes, контекст, skeleton, PEP, env, выход | W2Types.v | Phantom-tag ID, Text=list nat; Byte из W0; отдельные проверки ширины. Context, PageRequest, SItem, Payload, TP, PepRecord, Env, GateParams, PageStatus, Quote, Translation, Decision/Item/Unit соответствуют. SX хранит входное тело; выход только причина unsupported. TStA только Unreviewed. Reason не расширен. |
 | §2 и §8: одна схема | Scheme, Env, GateParams | Общий фиксированный носитель и ширина. Не моделируется динамическая миграция версии; H/O формируются доверенно. Не предъявлять универсальную межсхемную корректность. |
-| §3.3: Live, PageAt, Covered, PgCoh | PageSpec.v | Принадлежность M, verified, не RevA, тот же rev/fac, полуоткрытый интервал; полная позиционная квантификация, включая пустой диапазон. |
-| §3.3: UsedSet, PagesRel | PageSpec.v | Существование общего p, а не только нестрогое пересечение границ; множество aid без кратности. PagesRel — свидетельствующий список длины n, nth_error на каждой позиции, compress. Не использует cover/used/choose. |
+| §3.5: Live, PageAt, Covered, PgCoh | PageSpec.v | Принадлежность M, verified, не RevA, тот же rev/fac, полуоткрытый интервал; полная позиционная квантификация, включая пустой диапазон. |
+| §3.5: UsedSet, PagesRel | PageSpec.v | Существование общего p, а не только нестрогое пересечение границ; множество aid без кратности. PagesRel — свидетельствующий список длины n, nth_error на каждой позиции, compress. Не использует cover/used/choose. |
 | §6–7: WF_c, WF_unit | InputSpec.v | Четыре u64 контекстных поля плюс opt RevId ширины схемы. NoDup pid, bound count, представимость uid и полей, EarlierQ по существованию индекса j<i. Пустой skeleton не запрещен дополнительно. |
 | §8: RecBind, RecPol, RecOK | PepSpec.v | Определения с равенствами op, subject, territory, purpose, rev, абсолютного диапазона, top≤t; уникальная по ppid историческая политика, WF, Fresh и Permitted на top, запрос external_model с Some prov. Язык отдельно в TS5. |
-| §10.3: Partition | SegSpec.v | SegAt через nth_error и полуоткрытый интервал; unique index в каждой позиции, положительная длина, end≤n, строгий рост соседних starts, непустота. Не определена через part. |
+| §11: Partition | SegSpec.v | SegAt через nth_error и полуоткрытый интервал; unique index в каждой позиции, положительная длина, end≤n, строгий рост соседних starts, непустота. Не определена через part. |
 | §5.8: отображение исходов политики | GateARefl.ReleaseResult | Матч результата с независимым EvalResult, не с eval. Вспомогательный мост внутри модуля, который импортирует Alg; не импортировать этот модуль в AdmissibleA. |
 
 ## 2. Леммы и существенные вспомогательные доказательства
@@ -55,8 +55,8 @@
 
 | Стадия | Код | Проверка |
 |---|---|---|
-| QS1 | admitQ | lookup, missing_entry, затем RevE/entry_revoked до диапазона. |
-| QS2 | admitQ | len=0 либо off+len>length → invalid_range. Nat не переполняется; Rust требует отдельной арифметики. |
+| QS1 | admitQ | lookup, missing_entry, затем RevE/evidence_revoked до диапазона. |
+| QS2 | admitQ | len=0 либо off+len>length → bad_span. Nat не переполняется; Rust требует отдельной арифметики. |
 | QS3 | boundary_failure, admitQ | Две границы; BNo выше BUnk с обеих сторон. BYes при oracle true либо att при oracle None согласно W1. |
 | QS4 | admitQ | None sel не ограничивает; Some требует точного совпадения rev. |
 | QS5 | release_req, permission_reason | citation None, текущая политика/время, L5.8: deny/unknown/revoked различаются. |
