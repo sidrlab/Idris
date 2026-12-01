@@ -46,3 +46,10 @@ GateA.v
 GateARefl.v
 ExamplesA.v
 AuditW2.v
+AdmissibleA.v
+AdmissibleAUnique.v
+GateASound.v
+GateANegative.v
+ExamplesW3.v
+W3GateCases.v
+AuditW3.v
