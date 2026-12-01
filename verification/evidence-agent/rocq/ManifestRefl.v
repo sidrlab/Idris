@@ -239,9 +239,14 @@ Qed.
 Lemma agree_at_ref : forall e f p, agree_at e f p = true <->
   forall x y, at_pos e p = Some x -> at_pos f p = Some y -> x = y.
 Proof.
-  intros e f p. unfold agree_at. destruct (at_pos e p), (at_pos f p); simpl;
-    try (split; [intros H x y E F; congruence|intros; reflexivity]).
-  rewrite Nat.eqb_eq. split; intros; congruence.
+  intros e f p. unfold agree_at.
+  destruct (at_pos e p) as [a|], (at_pos f p) as [b|].
+  - rewrite Nat.eqb_eq. split.
+    + intros H x y E F. congruence.
+    + intro H. exact (H a b eq_refl eq_refl).
+  - split; [intros H x y E F; discriminate F|intros; reflexivity].
+  - split; [intros H x y E F; discriminate E|intros; reflexivity].
+  - split; [intros H x y E F; discriminate E|intros; reflexivity].
 Qed.
 Lemma k4range_ref : forall e f,
   forallb (agree_at e f) (seq (lo e) (hi e-lo e)) = true <->
@@ -262,11 +267,11 @@ Lemma k4pair_ref : forall e f, k4pair e f = true <->
 Proof.
   intros e f. unfold k4pair. apply guard_ref; [apply id_eqb_spec|].
   rewrite !andb_true_iff, id_eqb_spec, k4range_ref.
-  rewrite (opt_b_spec nat _ (fun L => hi f <= L /\
+  rewrite (opt_b_spec nat (fun L => (hi f <=? L) && opt_b (Nat.eqb L) (rlen f)) (fun L => hi f <= L /\
     forall L', rlen f = Some L' -> L = L')).
   - tauto.
   - intro L. rewrite andb_true_iff, Nat.leb_le.
-    rewrite (opt_b_spec nat _ (fun L' => L = L')); [tauto|apply Nat.eqb_eq].
+    rewrite (opt_b_spec nat (Nat.eqb L) (fun L' => L = L')); [tauto|apply Nat.eqb_eq].
 Qed.
 Lemma k4b_ref : forall m, k4b m = true <-> K4 m.
 Proof.
@@ -277,12 +282,12 @@ Proof.
   intro m. unfold k5b, K5. apply allb_ref. intro a.
   rewrite !andb_true_iff, Nat.leb_le, num_b_ref, existsb_exists, forallb_forall.
   split.
-  - intros [H1 [H2 [Hex Hall]]]. repeat split; try assumption.
+  - intros [H1 [H2 [Hex Hall]]]. split; [exact H1|]. split; [exact H2|]. split.
     + destruct Hex as [e [He E]]. exists e. split; [exact He|now apply id_eqb_spec].
     + intros e L He Hr Hl. specialize (Hall e He).
       assert (J : id_eqb (erev e) (arev a) = true) by (now apply id_eqb_spec).
       rewrite J, Hl in Hall. simpl in Hall. now apply Nat.leb_le.
-  - intros [H1 [H2 [Hex Hall]]]. repeat split; try assumption.
+  - intros [H1 [H2 [Hex Hall]]]. split; [exact H1|]. split; [exact H2|]. split.
     + destruct Hex as [e [He E]]. exists e. split; [exact He|now apply id_eqb_spec].
     + intros e He. destruct (id_eqb (erev e) (arev a)) eqn:J; [|reflexivity].
       apply id_eqb_spec in J. destruct (rlen e) eqn:Hl; simpl; [|reflexivity].
@@ -296,9 +301,13 @@ Lemma agree_answer_ref : forall g e f p, agree_answer g e f p = true <->
   forall v w, ask g e p = Some v -> ask g f p = Some w -> v = w.
 Proof.
   intros g e f p. unfold agree_answer.
-  destruct (ask g e p), (ask g f p); simpl;
-    try (split; [intros H x y E F; congruence|intros; reflexivity]).
-  rewrite Bool.eqb_true_iff. split; intros; congruence.
+  destruct (ask g e p) as [a|], (ask g f p) as [b|].
+  - rewrite Bool.eqb_true_iff. split.
+    + intros H v w E F. congruence.
+    + intro H. exact (H a b eq_refl eq_refl).
+  - split; [intros H v w E F; discriminate F|intros; reflexivity].
+  - split; [intros H v w E F; discriminate E|intros; reflexivity].
+  - split; [intros H v w E F; discriminate E|intros; reflexivity].
 Qed.
 Lemma window_order : forall e, lo e <= hi e.
 Proof. intro e. unfold lo, hi. lia. Qed.
