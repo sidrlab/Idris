@@ -71,3 +71,7 @@ Print Assumptions relative_boundary_good.
 Print Assumptions absolute_coordinate_is_not_relative.
 Print Assumptions AT7_requires_derived_display.
 Print Assumptions positive_gate_semantics.
+Print Assumptions admissible_items_nodup.
+Print Assumptions not_permitted_cases.
+Print Assumptions PageOK_verified_facts.
+Print Assumptions N_Q_verified_facts.
