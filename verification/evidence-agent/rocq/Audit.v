@@ -8,3 +8,4 @@ Print Assumptions L3_4.
 Print Assumptions L3_2.
 Print Assumptions bounded_widthb_spec.
 Print Assumptions valid_index.
+Print Assumptions L3_5.

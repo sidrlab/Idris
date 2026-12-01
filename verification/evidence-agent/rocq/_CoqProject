@@ -7,5 +7,6 @@ TextSpec.v
 TextAlg.v
 TextRefl.v
 ManifestSpec.v
+ManifestAlg.v
 ManifestRefl.v
 Audit.v

@@ -26,7 +26,7 @@ Proof.
       inversion IH as [|? ? Hy ?]; subst.
       apply Forall_forall. intros z Hz.
       apply (order_trans _ O x y z Hxy).
-      apply (Forall_forall _ _). exact Hy. exact Hz.
+      exact (proj1 (@Forall_forall A (R y) ys) Hy z Hz).
 Qed.
 Lemma insert_uniq_in : forall x l z,
   In z (insert_uniq O x l) <-> z = x \/ In z l.
@@ -49,12 +49,12 @@ Proof.
       constructor; [exact C|].
       apply Forall_forall. intros z Hz.
       apply (order_trans _ O x y z C).
-      apply (Forall_forall _ _) in Hy. auto.
+      rewrite Forall_forall in Hy. auto.
     + apply (cmp_gt _ O) in C.
       constructor; [|exact IH].
       apply Forall_forall. intros z Hz.
       apply insert_uniq_in in Hz. destruct Hz as [->|Hz]; auto.
-      apply (Forall_forall _ _) in Hy. auto.
+      rewrite Forall_forall in Hy. auto.
 Qed.
 Lemma sort_uniq_in : forall l z, In z (sort_uniq O l) <-> In z l.
 Proof.
@@ -87,17 +87,17 @@ Proof.
         simpl in Hxmem, Hymem.
         destruct Hxmem as [H|H]; [congruence|].
         destruct Hymem as [K|K]; [congruence|].
-        apply (Forall_forall _ _) in Hy.
-        apply (Forall_forall _ _) in Hx.
+        rewrite Forall_forall in Hy.
+        rewrite Forall_forall in Hx.
         exfalso. apply (order_irrefl _ O x).
         eapply (order_trans _ O); eauto. }
       subst y. f_equal. apply IH; try assumption.
       intro z. specialize (Hset z). simpl in Hset.
       assert (Hnx : ~ In x xs).
-      { intro H. apply (Forall_forall _ _) in Hx.
+      { intro H. rewrite Forall_forall in Hx.
         exact (order_irrefl _ O x (Hx x H)). }
       assert (Hny : ~ In x ys).
-      { intro H. apply (Forall_forall _ _) in Hy.
+      { intro H. rewrite Forall_forall in Hy.
         exact (order_irrefl _ O x (Hy x H)). }
       split; intro H.
       * assert (J : x = z \/ In z ys) by (apply Hset; auto).
