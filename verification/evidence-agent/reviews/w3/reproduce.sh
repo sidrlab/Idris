@@ -118,6 +118,11 @@ reject_mutant() {
   grep -Fq "$new" "$module.v"
   ! cmp -s "$module.original" "$module.v"
   rocq compile -q -Q . Idris "$module.v"
+  # GateASound imports GateARefl, so rebuild the bridge under the same mutant.
+  # An inconsistent-library error is not a successful mutation rejection.
+  if [[ "$module" == GateA && "$witness" == GateASound ]]; then
+    rocq compile -q -Q . Idris GateARefl.v
+  fi
   if rocq compile -q -Q . Idris "$witness.v" > mutant.log 2>&1; then
     echo "Escaped mutant: $module / $testname"; exit 1
   fi
@@ -130,6 +135,9 @@ reject_mutant() {
   test -n "$line"; test "$line" -ge "$begin"; test "$line" -lt "$end"
   mv "$module.original" "$module.v"
   rocq compile -q -Q . Idris "$module.v"
+  if [[ "$module" == GateA ]]; then
+    rocq compile -q -Q . Idris GateARefl.v
+  fi
   echo "Rejected mutant $module at $testname"
 }
 
