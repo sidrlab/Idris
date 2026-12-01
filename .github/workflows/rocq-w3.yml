@@ -1,0 +1,26 @@
+name: W3 E0a semantic verification
+on:
+  push:
+    branches: [formal/a2-e0a-w3]
+  pull_request:
+    branches: [formal/a2-w2-accepted]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.event_name != 'pull_request' || github.head_ref == 'formal/a2-e0a-w3'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - name: Verify W3 with pinned Rocq 9.1.1
+        shell: bash
+        run: |
+          set -euo pipefail
+          image=rocq/rocq-prover@sha256:9a1e969649a3cc3c6f310d5be5a842e2187384560337c6c0807aba9f8565efba
+          docker pull "$image"
+          docker run --rm -v "$PWD:/source:ro" --entrypoint bash "$image" -c 'eval "$(opam env)"; git config --global --add safe.directory /source; bash /source/verification/evidence-agent/reviews/w3/reproduce.sh /source'
