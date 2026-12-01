@@ -119,9 +119,13 @@ Theorem StrictlySorted_index : forall (A : Type) (R : A -> A -> Prop) l,
   forall i x y, nth_error l i = Some x -> nth_error l (S i) = Some y -> R x y.
 Proof.
   intros A R l. induction l as [|a l IH].
-  - simpl. split; [intros _ i x y E F; destruct i; discriminate|auto].
+  - split.
+    + intros _ i x y E F. assert (Hlen : S i < length (@nil A)) by (apply nth_error_Some; congruence). simpl in Hlen. lia.
+    + intro _. exact I.
   - destruct l as [|b l].
-    + simpl. split; [intros _ i x y E F; destruct i; discriminate|auto].
+    + split.
+      * intros _ i x y E F. assert (Hlen : S i < length (a::nil)) by (apply nth_error_Some; congruence). simpl in Hlen. lia.
+      * intro _. exact I.
     + change ((R a b /\ StrictlySorted R (b::l)) <-> _).
       rewrite IH. split.
       * intros [Hhead Htail] i x y E F. destruct i as [|i].

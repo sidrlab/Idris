@@ -68,7 +68,7 @@ Qed.
 Lemma firstn_index : forall (A : Type) (l : list A) n i,
   i < n -> nth_error (firstn n l) i = nth_error l i.
 Proof.
-  intros A l; revert l. induction n as [|n IH]; intros l i H; [lia|].
+  intros A l n; revert l. induction n as [|n IH]; intros l i H; [lia|].
   destruct l as [|x xs]; [destruct i; reflexivity|].
   destruct i; simpl; [reflexivity|]. apply IH. lia.
 Qed.
@@ -90,8 +90,8 @@ Proof.
   - destruct m; simpl in Hlen; [reflexivity|discriminate].
   - destruct m as [|y ys]; simpl in Hlen; [discriminate|].
     assert (E : x = y).
-    { specialize (H 0). simpl in H. assert (0 < S (length xs)) by lia.
-      specialize (H H0). congruence. }
+    { specialize (H 0). simpl in H. assert (Hpos : 0 < S (length xs)) by lia.
+      specialize (H Hpos). congruence. }
     subst y. f_equal. apply IH; [lia|].
     intros i Hi. specialize (H (S i)). simpl in H.
     apply H. lia.
