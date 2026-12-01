@@ -128,7 +128,8 @@ reject_mutant() {
   fi
   cat mutant.log
   local line begin end
-  line=$(sed -n 's/^File .*line \([0-9]*\),.*/\1/p' mutant.log | head -1)
+  line=$(awk '/^File / { location=$0 } /^Error:/ { print location; exit }' mutant.log |
+    sed -n 's/^File .*line \([0-9]*\),.*/\1/p')
   begin=$(grep -nE "^(Example|Lemma|Theorem) $testname([ :]|$)" "$witness.v" | cut -d: -f1)
   end=$(awk -v b="$begin" 'NR>b && /^(Example|Lemma|Theorem|Definition) / {print NR; exit}' "$witness.v")
   end=${end:-$(($(wc -l < "$witness.v")+1))}
@@ -180,7 +181,8 @@ for test in RunAnchor:compress_pages_run_starts FinalCases:four_page_runs; do
     echo "Shared compress escaped $module"; exit 1
   fi
   cat "shared-$module.log"
-  line=$(sed -n 's/^File .*line \([0-9]*\),.*/\1/p' "shared-$module.log" | head -1)
+  line=$(awk '/^File / { location=$0 } /^Error:/ { print location; exit }' "shared-$module.log" |
+    sed -n 's/^File .*line \([0-9]*\),.*/\1/p')
   begin=$(grep -nE "^(Example|Lemma|Theorem) $witness([ :]|$)" "$module.v" | cut -d: -f1)
   end=$(awk -v b="$begin" 'NR>b && /^(Example|Lemma|Theorem|Definition) / {print NR; exit}' "$module.v")
   end=${end:-$(($(wc -l < "$module.v")+1))}
