@@ -12,3 +12,6 @@
 | W3-R04 | OPEN | No new frozen contradiction established in this targeted audit. This is not evidence of global consistency; if proof failure exposes one, record a counterexample rather than weaken formulas. |
 
 The intended semantic scope is safety of a successful output; no statement of completeness, exact diagnostic codes, or non-vacuity is inferred. No changes to W0–W2 or frozen, no merge, no W4–W8/E0b/P1/refinement. No completed PR is opened before the requested completion gate.
+
+## Observed CI defect W3-B05
+CI 46769006094 on ce73bf5ba7d0655f77c83dd201ad72dace0de44f compiled the independent semantic and uniqueness modules, then failed at GateASound.v:45 (page_claim_sound). The destruct of fallback pr rewrote the goal to true=true; exact F had the original fallback pr=true type. Proof-only correction in cdb80b66f88c8325fbbca5ebaca433a1f70b02e0; corrected CI 46769440369 pending. This is a real Rocq tactic/elaboration failure, not a counterexample to the frozen theorem. Do not mark resolved until the correction passes CI. Actual rocq dep guard passed in that run. W3-B01/B02/B04 remain open for the comprehensive check.

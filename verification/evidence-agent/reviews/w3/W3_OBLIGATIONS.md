@@ -1,18 +1,18 @@
 # W3 — реестр обязательств
 
-Source candidate `ce73bf5ba7d0655f77c83dd201ad72dace0de44f`. Status of every proof below: **SCRIPTED / UNVERIFIED**. No Rocq result has been received. “Signature” denotes the proposed source declaration, not a verified theorem.
+Source candidate `ce73bf5ba7d0655f77c83dd201ad72dace0de44f`. Initial snapshot: SCRIPTED / UNVERIFIED. Update: actual CI 46769006094 compiled AdmissibleA and AdmissibleAUnique, then failed GateASound. All other proof goals and the comprehensive assumption audit remain unverified. The corrected source candidate is cdb80b66f88c8325fbbca5ebaca433a1f70b02e0. “Signature” denotes the proposed source declaration, not a verified theorem.
 
 ## Normative goals
 
 | Frozen obligation | Candidate signature / location | Exact premises and bridge dependencies | Result |
 |---|---|---|---|
-| §11 AdmUnit | AdmissibleA.AdmUnit p m pi c t sk : Prop | WF_K scheme gbw m /\\ WF_Policy scheme pi /\\ Fresh pi t /\\ WF_c scheme c /\\ WF_unit scheme nmax sk | STATIC ONLY |
-| §11 AQ1–AQ9, PageOK | AdmissibleA.AdmQ p m pi c t s q : Prop | Source witness; all nine clauses in named predicates; False outside SQ; no gate imports | STATIC ONLY |
-| §11 AT1–AT8 | AdmissibleA.AdmT_a p e payload items i s tr : Prop | j,q,b,tp,r,src,vT,vD witnesses; all eight clauses; False outside ST | STATIC ONLY |
-| §11 Admissible_a | AdmissibleA.Admissible_a p e u out : Prop | All successful headers/items; exact decoded skeleton; ordered map; index-wise DQ/DT implications and SX refusal | STATIC ONLY |
-| L11.2 Q | AdmissibleAUnique.L11_2_Q: forall p m pi c t s q1 q2, AdmQ p m pi c t s q1 -> AdmQ p m pi c t s q2 -> q1 = q2 | No WF_K; AQ1 uniqueness, AQ3 list indices, AQ7 fields, PageOK_unique/L3_3/LG_2, LeaseQOK_unique/MinOK_unique | OPEN |
-| L11.2 T | AdmissibleAUnique.L11_2_T: forall p e payload items i s tr1 tr2, NoDup (map item_pid items) -> AdmT_a p e payload items i s tr1 -> AdmT_a p e payload items i s tr2 -> tr1 = tr2 | Only explicit NoDup; AT1/nodup_map_unique; exact singleton counts L10_4; AT5; MinOK_unique; AT8 | OPEN |
-| L11.2 consequence | admissible_items_nodup: forall p e u h items, Admissible_a p e u (UnitOk h items) -> NoDup (map item_pid items) | AdmUnit.WF_unit and equality of ordered pid/kind maps | OPEN |
+| §11 AdmUnit | AdmissibleA.AdmUnit p m pi c t sk : Prop | WF_K scheme gbw m /\\ WF_Policy scheme pi /\\ Fresh pi t /\\ WF_c scheme c /\\ WF_unit scheme nmax sk | COMPILED at ce73bf5; final audit OPEN |
+| §11 AQ1–AQ9, PageOK | AdmissibleA.AdmQ p m pi c t s q : Prop | Source witness; all nine clauses in named predicates; False outside SQ; no gate imports | COMPILED at ce73bf5; final audit OPEN |
+| §11 AT1–AT8 | AdmissibleA.AdmT_a p e payload items i s tr : Prop | j,q,b,tp,r,src,vT,vD witnesses; all eight clauses; False outside ST | COMPILED at ce73bf5; final audit OPEN |
+| §11 Admissible_a | AdmissibleA.Admissible_a p e u out : Prop | All successful headers/items; exact decoded skeleton; ordered map; index-wise DQ/DT implications and SX refusal | COMPILED at ce73bf5; final audit OPEN |
+| L11.2 Q | AdmissibleAUnique.L11_2_Q: forall p m pi c t s q1 q2, AdmQ p m pi c t s q1 -> AdmQ p m pi c t s q2 -> q1 = q2 | No WF_K; AQ1 uniqueness, AQ3 list indices, AQ7 fields, PageOK_unique/L3_3/LG_2, LeaseQOK_unique/MinOK_unique | COMPILED; assumptions OPEN |
+| L11.2 T | AdmissibleAUnique.L11_2_T: forall p e payload items i s tr1 tr2, NoDup (map item_pid items) -> AdmT_a p e payload items i s tr1 -> AdmT_a p e payload items i s tr2 -> tr1 = tr2 | Only explicit NoDup; AT1/nodup_map_unique; exact singleton counts L10_4; AT5; MinOK_unique; AT8 | COMPILED; assumptions OPEN |
+| L11.2 consequence | admissible_items_nodup: forall p e u h items, Admissible_a p e u (UnitOk h items) -> NoDup (map item_pid items) | AdmUnit.WF_unit and equality of ordered pid/kind maps | COMPILED; assumptions OPEN |
 | T4 | GateASound.T4: forall p e u, Admissible_a p e u (gate_a p e u) | No global hypothesis; preflight_sound, admitQ_sound, admitT_sound, earlier_basis_sound, release_alignment; UnitW vacuity | OPEN |
 | N-U | GateANegative.N_U: nonexistence of decoded admissible skeleton implies forall h items, gate_a p e u <> UnitOk h items | T4; N_U_decode and N_U_invalid enumerate decode and full WF failures | OPEN |
 | N-Q | GateANegative.N_Q: not AdmQ -> not GateAt ... (DQ q) | T4 via GateAt_semantics; actual indexed successful output | OPEN |
@@ -41,15 +41,15 @@ The complete named AQ/AT mapping with normative conditions and bridges is in SEM
 | N-T segmentation | N_T_partition, N_T_segment | every basis violates Partition, or every matching source has some offending segment (boundary, empty/invalid/bidi target) |
 | N-T rights | N_T_rights | every AT1/AT2/AT3 tuple violates at least one of the two independent release permissions |
 
-All negative lemmas are scripted as consequences of T4, not exact diagnostic codes. Every helper lemma/theorem/example is listed in AuditW3.v (75 Print Assumptions requests). No output yet.
+All negative lemmas are scripted as consequences of T4, not exact diagnostic codes. Every helper lemma/theorem/example is listed in AuditW3.v (75 Print Assumptions requests). The W3 assumption module was not reached in CI 46769006094.
 
 ## Machine gates
 
 | Gate | Observation |
 |---|---|
 | protected source hashes | PASS, Git object comparison only |
-| static dependency audit | PASS, source import inspection only |
-| clean Rocq 9.1.1 compile | OPEN, CI in progress |
+| dependency audit | PASS, static inspection and actual rocq dep guard at ce73bf5; latest CI pending |
+| clean Rocq 9.1.1 compile | PARTIAL: declaration and uniqueness modules passed; GateASound failed; corrected CI in progress |
 | Print Assumptions | OPEN, 75 requests, zero verified results in this session |
 | rocq check | OPEN |
 | independent regressions | OPEN, source fixtures preserved |

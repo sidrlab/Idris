@@ -26,3 +26,15 @@ Actual rocq dep: NOT VERIFIED.
 Mutation executions and regression executions: NOT VERIFIED.
 Historical W0–W2 journals are not used as W3 results.
 Developer status: BLOCKED — pending machine evidence and correction of any resulting errors.
+
+--- Subsequent observed result (not inherited from W2) ---
+CI 46769006094, job 143077246842, exact source ce73bf5ba7d0655f77c83dd201ad72dace0de44f: COMPLETED FAILURE.
+2026-12-01T23:22:56Z Rocq Prover 9.1.1, OCaml 4.14.2.
+Frozen r4 and r5 matches; 18/31/49/69 accepted proof/review blobs match respective baselines.
+W3 transitive dependency guard passed.
+AdmissibleA.v compiled successfully; AdmissibleAUnique.v compiled successfully (L11_2_Q, L11_2_T, admissible_items_nodup included).
+GateASound.v line 45: expected true = true after destruct fallback, provided fallback pr = true; elaboration failed.
+No W3 Print Assumptions output, rocq check, or mutation checks reached.
+Correction: cdb80b66f88c8325fbbca5ebaca433a1f70b02e0, replace F by eq_refl in the fallback proof; no normative predicate or accepted source modified.
+Corrected candidate run 46769440369: observed in_progress, no conclusion.
+Developer status remains BLOCKED. Earlier observations above are preserved as history.

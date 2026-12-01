@@ -30,3 +30,6 @@ Content inspection:
 Inherited shared spec TCB: typed ids/projections, lists/nat, window/oracle helpers, key_count, CanonSet order, compress (through PagesRel). A graph pass alone does not certify correctness of these definitions. W2-S2-01 established a coordinated compress truncation can preserve L10.2. The new reproduction script rebuilds both sides after the same mutation and checks RunAnchor / FinalCases independently. The result of that execution is OPEN. Direct ExamplesW3 witnesses separately check overlap, coordinate distinction, duplicate canonical ids, second live Allow, exact multiplicity, conflict and fallback anchor dependency.
 
 The machine script additionally invokes rocq dep and walks the actual transitive graph against the whitelist. That step is not yet verified. This static audit does not authorize acceptance.
+
+## Actual machine observation
+CI 46769006094 at ce73bf5ba7d0655f77c83dd201ad72dace0de44f, Rocq 9.1.1, printed 'W3 transitive dependency guard passed' before compiling AdmissibleA and AdmissibleAUnique successfully. The run then failed in GateASound proof script; this does not invalidate the observed graph check. Corrected candidate cdb80b66f88c8325fbbca5ebaca433a1f70b02e0 changes only a tactic in GateASound relative to that source candidate (plus documentation). No completed corrected run observed yet.
