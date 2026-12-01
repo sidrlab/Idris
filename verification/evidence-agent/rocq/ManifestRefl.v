@@ -343,7 +343,7 @@ Proof.
   - intros H p Hp. apply in_seq in Hp.
     destruct (inside_closed f p) eqn:J; [|reflexivity].
     apply closed_ref in J. apply agree_answer_ref. intros v w E F.
-    eapply H; eauto; lia.
+    apply (H p v w); [lia|exact J|exact E|exact F].
 Qed.
 Lemma k7b_ref : forall g m, k7b g m = true <-> K7 g m.
 Proof.
@@ -354,7 +354,17 @@ Proof.
   rewrite (pairb_ref Entry (k7cpair g)
     (fun e f => erev e = erev f -> forall p v w, lo e <= p <= hi e -> lo f <= p <= hi f ->
       ask g e p = Some v -> ask g f p = Some w -> v = w) (entries m)) by apply k7cp_ref.
-  firstorder.
+  split.
+  - intros [Ha [Hb Hc]]. split; [exact Ha|]. split.
+    + intros e f p He Hf Hr Hp Hwin.
+      exact (Hb e f He Hf Hr p Hp Hwin).
+    + intros e f p v w He Hf Hr Hw1 Hw2 E F.
+      exact (Hc e f He Hf Hr p v w Hw1 Hw2 E F).
+  - intros [Ha [Hb Hc]]. split; [exact Ha|]. split.
+    + intros e f He Hf Hr p Hp Hwin.
+      exact (Hb e f p He Hf Hr Hp Hwin).
+    + intros e f He Hf Hr p v w Hw1 Hw2 E F.
+      exact (Hc e f p v w He Hf Hr Hw1 Hw2 E F).
 Qed.
 Lemma k8b_ref : forall s m, k8b s m = true <-> K8 s m.
 Proof.
