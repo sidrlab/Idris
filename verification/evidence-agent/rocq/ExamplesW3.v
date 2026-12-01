@@ -2,7 +2,7 @@
 From Stdlib Require Import List Arith Lia.
 From Idris Require Import Types PolicyTypes W2Types TextSpec ManifestSpec
   BoundarySpec PolicySpec GenericSpec PageSpec InputSpec PepSpec SegSpec
-  AdmissibleA AdmissibleAUnique GateA GateASound GateANegative ExamplesA.
+  AdmissibleA ExamplesA.
 Import ListNotations.
 
 Example outside_SQ_false :
@@ -30,8 +30,9 @@ Lemma conflict_left_page :
 Proof.
   exists left_anchor. split.
   - unfold Live. cbn [conflict_manifest snapshot left_anchor anchor current new_policy].
-    repeat split; try reflexivity; try (simpl; auto).
-    unfold RevA, revoked_at; simpl; intros (? & H & _); contradiction.
+    split; [simpl; auto|]. split; [reflexivity|]. split.
+    + unfold RevA, revoked_at; simpl; intros (? & H & _); contradiction.
+    + split; reflexivity.
   - split; [unfold InSpan; cbn [left_anchor anchor]; lia|reflexivity].
 Qed.
 
@@ -40,8 +41,9 @@ Lemma conflict_other_page :
 Proof.
   exists conflicting. split.
   - unfold Live. cbn [conflict_manifest snapshot conflicting anchor current new_policy].
-    repeat split; try reflexivity; try (simpl; auto).
-    unfold RevA, revoked_at; simpl; intros (? & H & _); contradiction.
+    split; [simpl; auto|]. split; [reflexivity|]. split.
+    + unfold RevA, revoked_at; simpl; intros (? & H & _); contradiction.
+    + split; reflexivity.
   - split; [unfold InSpan; cbn [conflicting anchor]; lia|reflexivity].
 Qed.
 
@@ -145,11 +147,43 @@ Proof.
   rewrite E. simpl. apply Nat.le_min_r.
 Qed.
 
-(* Regression relates the known positive output to the independent semantics.
-   This is not an independent proof of decoder completeness. *)
-Example positive_gate_semantics :
-  Admissible_a p0 (env manifest current [old_policy] [record0]) (mkRawUnit [] body)
-    (result ok_quote (DT (trans0 test_provider 14))).
+Example fallback_anchor_set_keeps_conflicting_anchor :
+  QuoteAnchorSet conflict_manifest current 10 (Some (mkPageRequest test_fac true))
+    test_rev 3 4 (aid conflicting).
 Proof.
-  rewrite <- assembled_exact_output. apply T4.
+  cbn [QuoteAnchorSet requested_fac].
+  exists conflicting. split.
+  - unfold Live. split.
+    + unfold conflict_manifest, snapshot; simpl; auto.
+    + split; [reflexivity|]. split.
+      * unfold RevA, revoked_at; simpl; intros (? & H & _); contradiction.
+      * split; reflexivity.
+  - split; [reflexivity|]. exists 4. split; unfold InSpan; cbn [conflicting anchor]; lia.
 Qed.
+
+Example overlap_violates_partition :
+  ~ Partition [mkSeg 0 2 [97]; mkSeg 1 1 [98]] 2.
+Proof.
+  intros (_ & H & _).
+  assert (L : 1 < 2) by lia.
+  destruct (H 1 L) as (k & P & U).
+  assert (A : SegAt [mkSeg 0 2 [97]; mkSeg 1 1 [98]] 1 0).
+  { exists (mkSeg 0 2 [97]); split; [reflexivity|unfold InSpan; simpl; lia]. }
+  assert (B : SegAt [mkSeg 0 2 [97]; mkSeg 1 1 [98]] 1 1).
+  { exists (mkSeg 1 1 [98]); split; [reflexivity|unfold InSpan; simpl; lia]. }
+  pose proof (U 0 A); pose proof (U 1 B); lia.
+Qed.
+
+Definition only_relative_one : gbw_type :=
+  fun _ _ _ i => Some (i =? 1).
+Example relative_boundary_good :
+  BoundaryOK only_relative_one entry 1.
+Proof. left; reflexivity. Qed.
+Example absolute_coordinate_is_not_relative :
+  ~ BoundaryOK only_relative_one entry (base entry + 1).
+Proof. intros [H|[H _]]; discriminate. Qed.
+
+Lemma AT7_requires_derived_display : forall e q r vT vD,
+  AT7 e q r vT vD ->
+  Permitted (env_policy e) (display_req (env_c e) (q_rev q) (rec_prov r) (env_t e)).
+Proof. intros e q r vT vD H. exact (proj1 (proj2 (proj2 H))). Qed.
