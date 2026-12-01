@@ -112,3 +112,22 @@ Proof.
   intro z. rewrite Hlp, Hmp. reflexivity.
 Qed.
 End Proofs.
+
+(* Exact positional reading of §1.4; no stronger predicate is assumed. *)
+Theorem StrictlySorted_index : forall (A : Type) (R : A -> A -> Prop) l,
+  StrictlySorted R l <->
+  forall i x y, nth_error l i = Some x -> nth_error l (S i) = Some y -> R x y.
+Proof.
+  intros A R l. induction l as [|a l IH].
+  - simpl. split; [intros _ i x y E F; destruct i; discriminate|auto].
+  - destruct l as [|b l].
+    + simpl. split; [intros _ i x y E F; destruct i; discriminate|auto].
+    + change ((R a b /\ StrictlySorted R (b::l)) <-> _).
+      rewrite IH. split.
+      * intros [Hhead Htail] i x y E F. destruct i as [|i].
+        { simpl in E,F. inversion E; inversion F; subst; exact Hhead. }
+        { simpl in E,F. eapply Htail; eauto. }
+      * intro H. split.
+        { apply (H 0 a b); reflexivity. }
+        { intros i x y E F. apply (H (S i) x y); assumption. }
+Qed.

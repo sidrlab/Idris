@@ -1,19 +1,28 @@
-# W0 experimental mechanization — iteration 1
+# W0 experimental mechanization — iteration 4
 
-Owner authorized beginning W0 in the project chat on 2026-12-01. Scope is W0 only, no P1, no E0b, no changes to the frozen statements. Normative source: A1-r4 at 8bb45d626aac07efe014a749483e55f020ecd716; plan §6 at 451d44724e5af789ed3479c2a123aec78a1ac4c7.
+Owner authorized beginning W0 in project chat 2026-12-01. W0 only: no P1, E0b or modifications to frozen statements. Normative source A1-r4 at 8bb45d626aac07efe014a749483e55f020ecd716; PROOF_PLAN §6 at 451d44724e5af789ed3479c2a123aec78a1ac4c7.
 
-Toolchain smoke succeeded in run 46552255459: Rocq 9.1.1, stdlib 9.0.0. The observed image digest is pinned by the W0 workflow.
+## Toolchain and evidence
+
+Bootstrap run [46552255459](https://github.com/sidrlab/Idris/actions/runs/46552255459) passed: Rocq 9.1.1, stdlib 9.0.0, OCaml 4.14.2. W0 workflow pins the observed Docker digest and checks the frozen file blob before compiling. Initial W0 run [46553819928](https://github.com/sidrlab/Idris/actions/runs/46553819928) failed at GenericRefl.v:29 (uninferred Forall_forall placeholder). The proof was changed to explicit arguments, but success must be established on the current revision, not presumed.
 
 | Goal | Source | Candidate artifact | Status |
 |---|---|---|---|
-| LG.1 | §1.4, §13.5 list of lemmas | GenericRefl.LG_1 | written, CI pending; order instantiations pending |
-| LG.2 | same | GenericRefl.LG_2 | written, CI pending |
-| L2.2 | §2 | TextRefl.L2_2 | written, CI pending |
-| L3.1 | §3.6 | ManifestRefl.L3_1 | written, CI pending |
-| L3.2 | §3.6 | — | open |
-| L3.4 | §3.7 | ManifestRefl.L3_4 | written, CI pending |
-| L3.5 | §3.4 | — | open, requires ManifestAlg and reflection of K1–K8 |
+| LG.1 | §1.4, §13 list | GenericRefl.LG_1 | candidate |
+| LG.2 | same | GenericRefl.LG_2 | candidate |
+| L2.2 | §2 | TextRefl.L2_2 | candidate |
+| L3.1 | §3.6 | ManifestRefl.L3_1 | candidate |
+| L3.2 | §3.6 | ManifestRefl.L3_2 | candidate |
+| L3.4 | §3.7 | ManifestRefl.L3_4 | candidate |
+| L3.5 | §3.4 | ManifestRefl.L3_5 | candidate |
 
-Representation decisions: phantom-tagged natural identifiers (not bounded subtypes); symbolic scheme hash length passed explicitly; positional operations over Unicode scalars; option lookup of indices rather than an arbitrary default; StrictlySorted adjacent comparison; constructive explicit strict order interface. The relation of indexed validity to Forall, the comparison instances (naturals, tagged IDs, lexicographic pairs), width-check reflection, slice extensionality and full WF_K reflection are not yet discharged. Later-stage Types fields are deliberately not implemented in this iteration.
+## Decisions and outstanding review
 
-No theorem is claimed mechanically verified before the CI run. No independent semantic acceptance has occurred. W0 remains open.
+- Phantom-tagged natural identifiers; width checks are separate, not subtype restrictions. Schema hash length is explicit rather than fixed to the SHA-256 candidate.
+- Option indices avoid invented defaults. Adjacent StrictlySorted and list Forall validity have candidate positional correspondence proofs. L3.2 includes empty intervals without adding endpoint restrictions.
+- Finite K4 comparison enumerates the first window's half-open interval; K7(c) enumerates the closed interval and checks membership of the second. Reflection bridges these enumerations to the frozen quantifiers.
+- Bounded-width algorithm consumes at most w binary digits with div2, avoiding construction of 2^w; the mathematical bound remains unchanged.
+- Natural, tagged ID and lexicographic comparison instances and synthetic positive/conflict examples are candidates.
+- The remaining non-W0 types are deferred; review full §2 field widths, boundaries, lexicographic ordering and exact correspondence of each theorem before acceptance. The future W1/W2 types and L10.3 remain outside this iteration. Review whether generic helper count/compress interfaces fully support later uses.
+
+No W0 goal is claimed machine-verified as a completed goal yet. Full build, individual assumptions, kernel check, example execution and independent semantic review remain required. W1 not started.

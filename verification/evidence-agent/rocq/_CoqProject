@@ -3,10 +3,12 @@ Types.v
 GenericSpec.v
 GenericAlg.v
 GenericRefl.v
+OrderInstances.v
 TextSpec.v
 TextAlg.v
 TextRefl.v
 ManifestSpec.v
 ManifestAlg.v
 ManifestRefl.v
+ExamplesW0.v
 Audit.v

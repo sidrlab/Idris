@@ -23,7 +23,7 @@ Definition entry_b (s : Scheme) (e : Entry) :=
   (num_b (base e) &&
   (text_b (txt e) && (text_b (cl e) && (text_b (cr e) &&
   (num_b (length (att e)) && (forallb num_b (att e) &&
-   dig_b s (id_nat (orig e)))))))))).
+   dig_b s (id_nat (orig e))))))))))).
 Definition anchor_b (s : Scheme) (a : Anchor) :=
   dig_b s (id_nat (aid a)) &&
   (dig_b s (id_nat (arev a)) &&
@@ -31,7 +31,7 @@ Definition anchor_b (s : Scheme) (a : Anchor) :=
   (dig_b s (id_nat (fac a)) && (num_b (id_nat (page a)) &&
   (text_b (label a) && (num_b (method (basis a)) &&
   (opt_b (fun r => num_b (id_nat r)) (reviewer (basis a)) &&
-   dig_b s (id_nat (prov (basis a)))))))))).
+   dig_b s (id_nat (prov (basis a))))))))))).
 Definition pairb {A : Type} (p : A -> A -> bool) (l : list A) :=
   forallb (fun x => forallb (p x) l) l.
 Definition inside_closed (e : Entry) (p : nat) :=
