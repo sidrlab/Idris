@@ -133,6 +133,16 @@ Definition selected_policy (x : RevId) :=
 Definition selected_request (x : RevId) := mkReq (mkId 1) x citation (mkId 2) (mkId 3) None 11.
 Lemma width_zero_b : forall w, bounded_widthb w 0 = true.
 Proof. induction w; simpl; auto. Qed.
+Lemma selected_eval : forall x y,
+  eval (selected_policy x) (selected_request y) =
+  if mb (OneOf [x]) y then Allow else Unknown.
+Proof.
+  intros x y.
+  change ((if (((mb (OneOf [x]) y && true) && true) && true) || false then Allow
+    else if (((mb (OneOf [x]) y && true) && true) && false) || false then Deny Revoked
+    else Unknown) = (if mb (OneOf [x]) y then Allow else Unknown)).
+  destruct (mb (OneOf [x]) y); reflexivity.
+Qed.
 Theorem typed_revision_policy : forall s (x y : RevId),
   bounded_digest s (id_nat x) -> bounded_digest s (id_nat y) -> x <> y ->
   WF_Policy s (selected_policy x) /\
@@ -147,16 +157,12 @@ Proof.
     rewrite Hb. vm_compute. reflexivity. }
   assert (Hz : dig_b s 0 = true) by (unfold dig_b; apply width_zero_b).
   split.
-  - apply L5_4. unfold selected_policy, wf_policy, bounded_policyb.
-    cbn [rules iss ttl policy_id id_nat rvb rvo rve rva auth bounded_listb forallb].
-    rewrite Hz, Hr. vm_compute. reflexivity.
-  - split.
-    + change ((if mb (OneOf [x]) x && true && true then Allow
-              else if mb (OneOf [x]) x && true && false then Deny Revoked else Unknown) = Allow).
-      rewrite Hm. reflexivity.
-    + change ((if mb (OneOf [x]) y && true && true then Allow
-              else if mb (OneOf [x]) y && true && false then Deny Revoked else Unknown) = Unknown).
-      rewrite Hn. reflexivity.
+  - apply L5_4.
+    change (((dig_b s 0 && ((bounded_ruleb s (selected_rule x) && true) && true)) && true) = true).
+    rewrite Hz, Hr. reflexivity.
+  - split; rewrite selected_eval.
+    + rewrite Hm. reflexivity.
+    + rewrite Hn. reflexivity.
 Qed.
 Example object_uses_digest_width_not_scalar :
   bounded_patb (dig_b (mkScheme 1)) (OneOf [mkId 256 : RevId]) = false.
