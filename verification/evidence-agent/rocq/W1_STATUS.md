@@ -1,4 +1,4 @@
-# W1 — machine PASS at target revision; independent acceptance pending
+# W1 — accepted after remediation (historical r4 machine-pass record below)
 
 Frozen A1-r4: 8bb45d626aac07efe014a749483e55f020ecd716 (blob f549e4266778ed9e96235ba97fa9ad2c38f915f8).
 Accepted W0: 7550847ab4341efd8b2a69c15acb567bc766a079.
@@ -51,3 +51,6 @@ Machine verdict: PASS. Semantic verdict: PENDING independent Sol XHigh review. T
 4. Check all §2/§5 carrier widths and the Pat.OneOf object-pattern issue documented above; check the treatment of auth representation bounds versus semantic validation. Do not resolve ambiguity by altering the frozen source.
 5. Test adversarial examples independently: K7(b)/(c) conflict, unknown oracle with and without att, out-of-text L4.1 versus L3.8; competing Allows, revoked Deny, object-revocation priority, provider-specific derived_display, exact boundary times, irrelevant changes, duplicate changes, selected and unselected anchor revocation, stale/future policy, duplicate rid, widths and invalid auth semantics.
 6. Save a separate review report and independent examples in a review branch/PR. Give a severity-ranked verdict and explicit blockers. No changes to this proof branch, no W2 or merge. Corrections and control acceptance follow the independent review; owner acceptance remains separate.
+
+## Current accepted revision
+W1 accepted 2026-12-01 after remediation and independent final review. Frozen A1-r5: 474ea4e340b28c14b8a61ce51185461ad15be751; accepted proof/config 728d45831f35dae51e6232565ab7f8a16fd1baa3; [final review](https://github.com/sidrlab/Idris/blob/13901b3e029685b8e2034542de0a5affe1c2164a/A1_R5_FINAL_REVIEW.md), [CI](https://github.com/sidrlab/Idris/actions/runs/46592132464). See [W1_REMEDIATION.md](../../../W1_REMEDIATION.md), [DECISION §9](../../../docs/architecture-v0.2/DECISION.md), [PROOF_PLAN §6.3](../PROOF_PLAN.md). The preceding entries document the r4 baseline, not the current normative policy. W2 authorized but not started.

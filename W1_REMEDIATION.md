@@ -1,4 +1,4 @@
-# W1 remediation — candidate MACHINE PASS; control review pending
+# W1 remediation — ACCEPTED (see final owner decision below)
 Baseline c02d4b50f0240673d6e7958985689a06732eca62; review PR 12 at 8531ea9f2e62acc519ae2b8212b1d6434f206546. Reviewer CI 46583807916 was inspected: 30 modules, 24 examples, 3 symbolic results, 44 closed context outputs, two expected mutants. The reviewer correctly distinguishes machine truth from model adequacy.
 
 | ID | Candidate treatment | Status on verified candidate |
@@ -43,3 +43,6 @@ S2-02: §13.5 явно ограничивает NV_a положительной 
 S2-03: подготовлен [пакет для freeze](research/evidence-agent/A1_R5_FREEZE_PROPOSAL.md). PARTIALLY RESOLVED: текст и план синхронизации готовы, действующие DECISION/PROOF_PLAN и статусы владельца не изменены до независимой проверки и явного утверждения. No W2 authorization.
 
 Исходный proof/config SHA остается 728d45831f35dae51e6232565ab7f8a16fd1baa3; прежний CI проверял именно тот кандидат. В S2 изменяются только кандидатная спецификация и документация; новый точный SHA текста будет указан в handoff после проверки. Не выдавать результаты прежнего CI за приемку нового текста. Frozen A1-r4 сохранена.
+
+## Owner acceptance (2026-12-01)
+W1 ACCEPTED / PASS. Frozen [A1-r5 @ 474ea4e340b28c14b8a61ce51185461ad15be751](https://github.com/sidrlab/Idris/blob/474ea4e340b28c14b8a61ce51185461ad15be751/research/evidence-agent/A1_SPECIFICATION_R5_CANDIDATE.md), unchanged proof/config SHA 728d45831f35dae51e6232565ab7f8a16fd1baa3; [final review](https://github.com/sidrlab/Idris/blob/13901b3e029685b8e2034542de0a5affe1c2164a/A1_R5_FINAL_REVIEW.md), [CI 46592132464](https://github.com/sidrlab/Idris/actions/runs/46592132464) SUCCESS, 30 modules, 50 actual closed-context outputs, kernel success, two proof mutants rejected. Previous independent CI 46590155391 remains independent evidence (31 modules, 53 audit outputs, three mutants). S1-01–03, S2-01–03, FINAL-NB-01/02 CLOSED in scope. Active ledger: [DECISION §9](docs/architecture-v0.2/DECISION.md), [PROOF_PLAN §6.3](verification/evidence-agent/PROOF_PLAN.md). Earlier pending statements are historical. W2 authorized only, not started. No merge, P1, E0b or release.
