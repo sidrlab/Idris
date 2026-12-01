@@ -30,3 +30,16 @@ Original IndependentW1.v is archived byte-identically under reviews/w1-r4, and 2
 
 ## Review and acceptance
 All three issues are RESOLVED within the scope of the candidate work, not formally closed by the owner. S1-01 requires independent review and an explicit decision to freeze A1-r5; A1-r4 remains normative until then. S1-02 is a new local outcome-reflection obligation, not whole-gate refusal correctness. S1-03 is resolved by engineering analysis/obligation ledger; actual binary representation benchmarks, codec correctness and Rust refinement remain future work and are not claimed. No W2, E0b, P1 or merge. Independent control review must check the exact proof SHA, proposed changes to §§5/14/15, typed carrier widths, all theorem signatures and proof mutation, schema-version migration obligation, and W0 integrity.
+
+
+## S2 — точечные уточнения по независимой контрольной экспертизе
+
+[PR №14](https://github.com/sidrlab/Idris/pull/14), отчет 08710f56e59c9df813d0ea57a18fccd1a04b716a; независимый CI 46590155391 (31 модуль, 53 фактических закрытых аудита, kernel check, три отвергнутых мутанта). Все S1 закрыты рецензентом в области кандидата; вердикты READY WITH NON-BLOCKING REMARKS и PASS WITH NON-BLOCKING REMARKS для прежнего текста A1-r5 с фиксированной положительной схемой.
+
+S2-01: уточнены §2, §8, §15, §16.2 — одно вычисление, одна схема, исторические H/O/RevId/PolicyId не смешиваются между версиями. Проверка версии и связывания до фиксации; невалидный T не отменяет Q. Системный миграционный контракт и codec deferred. RESOLVED in candidate scope, targeted review pending.
+
+S2-02: §13.5 явно ограничивает NV_a положительной шириной ℓ_H ≥ 1, с контрпримером при 0 и проверкой ширин существующих свидетелей. Сохранены N_max ≥ 2, NV-GB/NV-DEC, дополнительная NV-FR для (iii), NV_sat; исправлено пояснение, ошибочно включавшее опровергнутую NV_b. W0/W1 и все safety/STAB без новых посылок. RESOLVED in candidate scope, targeted review pending.
+
+S2-03: подготовлен [пакет для freeze](research/evidence-agent/A1_R5_FREEZE_PROPOSAL.md). PARTIALLY RESOLVED: текст и план синхронизации готовы, действующие DECISION/PROOF_PLAN и статусы владельца не изменены до независимой проверки и явного утверждения. No W2 authorization.
+
+Исходный proof/config SHA остается 728d45831f35dae51e6232565ab7f8a16fd1baa3; прежний CI проверял именно тот кандидат. В S2 изменяются только кандидатная спецификация и документация; новый точный SHA текста будет указан в handoff после проверки. Не выдавать результаты прежнего CI за приемку нового текста. Frozen A1-r4 сохранена.
