@@ -127,3 +127,17 @@ Proof.
   assert (vD = vD') by (unfold LeaseOK in LD, LD'; eapply MinOK_unique; eauto).
   subst vT'; subst vD'. unfold AT8 in A8, B8. congruence.
 Qed.
+
+(* L11.2's exact NoDup premise follows from the independent unit alignment. *)
+Lemma admissible_items_nodup : forall p e u h items,
+  Admissible_a p e u (UnitOk h items) -> NoDup (map item_pid items).
+Proof.
+  intros p e u h items H.
+  destruct (H h items eq_refl) as (sk & _ & A & _ & M & _).
+  destruct A as (_ & _ & _ & _ & WF).
+  destruct WF as (ND & _).
+  pose proof (f_equal (map (@fst PropId Kind)) M) as F.
+  rewrite !map_map in F.
+  change (map item_pid items = map pid (sk_items sk)) in F.
+  now rewrite F.
+Qed.
