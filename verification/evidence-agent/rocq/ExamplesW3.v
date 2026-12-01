@@ -33,7 +33,7 @@ Proof.
     split; [simpl; auto|]. split; [reflexivity|]. split.
     + unfold RevA, revoked_at; simpl; intros (? & H & _); contradiction.
     + split; reflexivity.
-  - split; [unfold InSpan; cbn [left_anchor anchor]; lia|reflexivity].
+  - split; [change (3 <= 4 < 5); lia|reflexivity].
 Qed.
 
 Lemma conflict_other_page :
@@ -44,7 +44,7 @@ Proof.
     split; [simpl; auto|]. split; [reflexivity|]. split.
     + unfold RevA, revoked_at; simpl; intros (? & H & _); contradiction.
     + split; reflexivity.
-  - split; [unfold InSpan; cbn [conflicting anchor]; lia|reflexivity].
+  - split; [change (4 <= 4 < 6); lia|reflexivity].
 Qed.
 
 Lemma conflict_not_coherent :
@@ -76,7 +76,7 @@ Qed.
 Example duplicate_canonical_ids_rejected :
   forall P, ~ CanonSet AnchorLt [mkId 2; mkId 2] P.
 Proof.
-  intros P [S _]. cbn [StrictlySorted AnchorLt id_nat] in S. lia.
+  intros P [S _]. change (2 < 2 /\ True) in S. lia.
 Qed.
 
 Example duplicate_payload_semantic :
@@ -110,7 +110,7 @@ Proof.
       * split; [reflexivity|]. split.
         -- unfold matches, m, mo; simpl; tauto.
         -- split.
-           ++ unfold active; simpl; lia.
+           ++ change (0 <= 10 < 28); lia.
            ++ unfold RevB, revoked_at; simpl.
               intros (theta & [E|[]] & _); discriminate.
     + intros (r & I & E & _). simpl in I.
@@ -158,7 +158,7 @@ Proof.
     + split; [reflexivity|]. split.
       * unfold RevA, revoked_at; simpl; intros (? & H & _); contradiction.
       * split; reflexivity.
-  - split; [reflexivity|]. exists 4. split; unfold InSpan; cbn [conflicting anchor]; lia.
+  - split; [reflexivity|]. exists 4. split; [change (4 <= 4 < 6)|change (3 <= 4 < 7)]; lia.
 Qed.
 
 Example overlap_violates_partition :
