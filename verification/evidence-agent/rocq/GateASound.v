@@ -42,7 +42,7 @@ Proof.
       left. exists ps, ids. exact (conj eq_refl (conj (conj C P) (conj R S))).
     + destruct (fallback pr) eqn:F; try discriminate.
       injection H as <-. apply L10_2_none in E.
-      right. exact (conj eq_refl (conj F E)).
+      right. exact (conj eq_refl (conj eq_refl E)).
   - cbn [page_claim] in H. injection H as <-. reflexivity.
 Qed.
 
