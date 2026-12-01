@@ -163,12 +163,15 @@ Qed.
 Lemma finishT_no_Q : forall p e id qr q tp r q',
   finishT p e id qr q tp r <> DQ q'.
 Proof.
-  intros. unfold finishT.
-  destruct (negb (rec_matchb _ _ _ _ _)), (negb (rec_polb _ _ _)); try discriminate.
-  destruct (gp_parseT _ _) as [gs|]; try discriminate.
-  destruct (negb (segmentsb _ _ _ _)); try discriminate.
-  destruct (permission_reason (eval _ _)) as [why|]; try discriminate.
-  destruct (permission_reason (eval _ _)) as [why|]; discriminate.
+  intros p e id qr q tp r q'. unfold finishT.
+  destruct (negb (rec_matchb r (env_c e) q (env_t e) tp)); try discriminate.
+  destruct (negb (rec_polb (gp_scheme p) (env_h e) r)); try discriminate.
+  destruct (gp_parseT p (rec_resp r)) as [gs|]; try discriminate.
+  destruct (negb (segmentsb p (env_m e) q gs)); try discriminate.
+  destruct (permission_reason (eval (env_policy e)
+    (release_req (env_c e) (q_rev q) translation None (env_t e)))) as [why|]; try discriminate.
+  destruct (permission_reason (eval (env_policy e)
+    (release_req (env_c e) (q_rev q) derived_display (Some (rec_prov r)) (env_t e)))) as [why|]; discriminate.
 Qed.
 
 Lemma admitT_no_Q : forall p e payload qs id qr q',
