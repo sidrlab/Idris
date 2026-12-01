@@ -1,8 +1,17 @@
-# W0 experimental mechanization — review remediation candidate
+# W0 experimental mechanization — remediation machine verification PASS
 
 Owner authorized W0 in the project chat on 2026-12-01. W0 only: no P1, E0b, W1, merge or modification of frozen statements. Normative source: A1-r4 at `8bb45d626aac07efe014a749483e55f020ecd716`; PROOF_PLAN §6 at `451d44724e5af789ed3479c2a123aec78a1ac4c7`.
 
-## Verified revision and reproducibility
+## Remediation of independent review (2026-12-01)
+
+- Verified proof revision: `7550847ab4341efd8b2a69c15acb567bc766a079`.
+- [Successful full PR build 46566964030](https://github.com/sidrlab/Idris/actions/runs/46566964030): all 18 modules compile, frozen blob check passes, final Audit.v has 20 closed-context outputs, 32 outputs including repeated early audits, and `rocq check` reports `Modules were successfully checked`.
+- W0-S1-02: `GenericRefl.LG_2` now uses only an arbitrary relation, irreflexivity and transitivity. `LG_1` retains the computational order contract. `RegressionW0.LG2_without_comparator` checks the generalized signature.
+- W0-S1-01: `Types.Byte` intrinsically enforces `byte_nat < 256`; `Bytes = list Byte`. `ByteAlg` implements checked conversion without truncation; `ByteRefl` proves bounds, existence iff the raw list is valid, round-trip, representation equivalence, and injectivity. Equality of boolean certificates is constructive via decidable equality; the audit is closed.
+- `RegressionW0.v` contains six positive/negative proof examples and two expected type-check failures (out-of-range byte and raw integer list). These are newly implemented regression tests, not the reviewer's temporary 22 examples.
+- No changes to frozen A1-r4 or the manifest/text proof semantics. A targeted independent re-review of both findings and the full changed files remains required. W1 not started; no merge.
+
+## Historical verified revision and reproducibility
 
 - Proof revision: `62632d96a123dd61a439c3dbb10313505d5257cb`.
 - [Successful build 46561315599](https://github.com/sidrlab/Idris/actions/runs/46561315599), 2026-12-01.
@@ -35,4 +44,4 @@ Earlier failures remain visible in Git history and Actions logs. Key failures: i
 - Constructive natural, tagged-ID and lexicographic order instances.
 - Later-stage types deferred. Independent reviewer must check exact correspondence of each theorem, every K1–K8 clause and field width, oracle/coordinate conventions, representation adequacy, module dependency boundaries, and generic helper interfaces. Any discrepancy must be corrected without silently changing the frozen specification.
 
-**Historical machine verification PASS at the revision above.** Independent review [PR #10](https://github.com/sidrlab/Idris/pull/10) blocks semantic acceptance on W0-S1-01 (byte carrier) and W0-S1-02 (LG.2 comparator). Remediation candidate generalizes LG.2 to a relation with irreflexivity and transitivity and uses an intrinsic Byte carrier with a checked bijection to valid natural lists. LG.1 retains its computational order interface. New regression tests and seven additional final audit requests are added. A new full machine build and targeted independent re-review are required. No W1 or merge.
+**Historical machine verification PASS at the revision above.** Independent review [PR #10](https://github.com/sidrlab/Idris/pull/10) blocks semantic acceptance on W0-S1-01 (byte carrier) and W0-S1-02 (LG.2 comparator). Remediation candidate generalizes LG.2 to a relation with irreflexivity and transitivity and uses an intrinsic Byte carrier with a checked bijection to valid natural lists. LG.1 retains its computational order interface. New regression tests and seven additional final audit requests are added. The new full build has passed as recorded above; targeted independent re-review remains required. No W1 or merge.
