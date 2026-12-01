@@ -110,7 +110,7 @@ reject_mutant() {
   echo "Rejected mutant $module at $testname"
 }
 
-reject_mutant AdmissibleA 'j < i /\\' 'j <= i /\\' ExamplesW3 non_earlier_basis_semantic
+reject_mutant AdmissibleA 'j < i' 'j <= i' ExamplesW3 non_earlier_basis_semantic
 reject_mutant AdmissibleA 'id_nat x < id_nat y' 'id_nat x <= id_nat y' ExamplesW3 duplicate_canonical_ids_rejected
 reject_mutant AdmissibleA 'Some pr => UsedSet m pi t rv (requested_fac pr) s n' 'Some pr => fun _ => False' ExamplesW3 fallback_anchor_set_keeps_conflicting_anchor
 reject_mutant GateA 'match permission_reason (eval pi rqD) with' 'match (None : option Reason) with' ExamplesA provider_denial_and_missing_derived_display
