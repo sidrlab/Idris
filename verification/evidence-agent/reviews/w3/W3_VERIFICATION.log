@@ -44,3 +44,11 @@ CI 46769440369, job 143078771883, source cdb80b66f88c8325fbbca5ebaca433a1f70b02e
 2026-12-01T23:26:00Z: AdmissibleA and AdmissibleAUnique compiled again; GateASound.v passed line 45 but stopped at line 86: Unable to find an instance for the variable x.
 Proof-only correction be223e9e166fcc26d33bd5febfbc16e26be81b85: use pose proof of the implication applied to S, then specialize HS explicitly. Not yet verified.
 Final status: BLOCKED; full T4/N-* compilation, assumptions, kernel check and mutations not reached.
+
+--- CP02 actual observations ---
+CI 46770002709 job 143080722375, source 1e87ab8243454648b0af7c37cc50eedbade85337: FAILURE, GateASound.v:167 Cannot infer this placeholder of type Scheme; prior selection error passed; admitQ_sound and finishT_sound passed.
+Fix d6fde4c0ef61cb59d8d8eab7d6b1d5cdfb50a3b2: explicit finishT_no_Q destruct arguments.
+CI 46771047837 at d6fde4c0ef61cb59d8d8eab7d6b1d5cdfb50a3b2: FAILURE in ExamplesW3.v:36 (Tactic failure: Cannot find witness). AdmissibleA, AdmissibleAUnique, GateASound (T4), GateANegative (all N-*) compiled before failure. No full assumptions or mutation audit reached.
+Fix deefcd602f6ef3c8b0dbf8926eccf1f5265f22df: explicit arithmetic coordinates for page and policy witnesses.
+CI 46771665429 source f54a75454917ec42cd4e24cc6035b1dd9c3fad32: FAILURE, shell syntax error in enhanced reproduce.sh at line 110; caused by replacement-string interpolation during script authoring. Repaired in ee22a9058f0e4273882bb4b3f0e368c11c0d1918. Current 7521b384955322ce965f2643cd3d600630760f49: also rebuild GateARefl for proof-level mutants; 78 assumption declarations, 13 mutation checks and shared compress case.
+Current CI 46771895273 observed in_progress. Complete W3 machine status BLOCKED.

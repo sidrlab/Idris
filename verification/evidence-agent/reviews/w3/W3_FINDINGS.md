@@ -18,3 +18,9 @@ CI 46769006094 on ce73bf5ba7d0655f77c83dd201ad72dace0de44f compiled the independ
 
 ## Observed CI defect W3-B06
 CI 46769440369 on cdb80b66f88c8325fbbca5ebaca433a1f70b02e0 reached GateASound.v:86 after passing the previous line 45 and compiling both declarative and uniqueness modules. Error: Unable to find an instance for the variable x. Explicit implication application replaces apply-in, then specializes HS, in be223e9e166fcc26d33bd5febfbc16e26be81b85. The fix is unverified. No frozen theorem weakening, no normative contradiction established. W3 remains BLOCKED.
+
+## CP02
+- W3-B05 and W3-B06 passed subsequent machine run. W3-B07: missing Scheme inference in finishT_no_Q; fixed at d6fde4c0ef61cb59d8d8eab7d6b1d5cdfb50a3b2, confirmed by CI 46771047837 compiling GateASound and GateANegative.
+- W3-B08: independent example arithmetic failed at ExamplesW3.v:36, fixed with explicit coordinate inequalities at deefcd602f6ef3c8b0dbf8926eccf1f5265f22df; machine confirmation pending.
+- W3-B09: enhanced reproduction script syntax error at f54a754; repaired at ee22a905; no normative code affected. W3-B10: mutation test dependency hazard (GateASound imports GateARefl); corrected by rebuilding latter against mutated GateA and again on restoration. Both changes require actual machine verification.
+- W3-B02: core proof scripts now compiled (53 declarations); no full W3 assumption/kernel audit yet. W3-B01/B03/B04 remain open. No known frozen contradiction. Current source 7521b384955322ce965f2643cd3d600630760f49.

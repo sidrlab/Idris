@@ -33,3 +33,6 @@ The machine script additionally invokes rocq dep and walks the actual transitive
 
 ## Actual machine observation
 CI 46769006094 at ce73bf5ba7d0655f77c83dd201ad72dace0de44f, Rocq 9.1.1, printed 'W3 transitive dependency guard passed' before compiling AdmissibleA and AdmissibleAUnique successfully. The run then failed in GateASound proof script; this does not invalidate the observed graph check. Corrected candidate cdb80b66f88c8325fbbca5ebaca433a1f70b02e0 changes only a tactic in GateASound relative to that source candidate (plus documentation). No completed corrected run observed yet.
+
+## CP02
+CI 46771047837 compiled the proof-only layer GateASound/GateANegative and unchanged declarative layer. Expanded mutation harness checks exact text, coordinates, cardinality, rights and lease; algorithm-side mutation rebuilds GateARefl before checking GateASound. No mutation result yet established.

@@ -44,3 +44,6 @@ UnitW is unrestricted by this predicate; the universal theorem T4 does not estab
 Full WF_Policy checks representation of auth in current policy and exactly one selected historical policy; it does not decide reviewer authorization. Page conflict is local; no fallback holds dependent T, while TextOnly retains the Q lease dependency on UsedSet. No global assumptions. Test removing each AQ/AT clause, allowing a second payload/record, a second Allow after one revocation, reordered items, skipped derived_display, dropped Q lease, conflict/no fallback and conflict/fallback. Shared primitives require independent semantic witnesses, not just reusing reflection. W0–W2 proof and review files remain unchanged.
 
 All new proof targets remain OPEN until compiled and audited. This is a specification mapping, not an assertion of machine verification.
+
+## CP02 evidence
+Core definitions and all normative proof modules compiled in CI 46771047837 at d6fde4c0ef61cb59d8d8eab7d6b1d5cdfb50a3b2; exact proof register: THEOREM_REGISTER.tsv. This result does not establish final assumptions, complete semantic review or mutation sensitivity. Additional independent semantic anchors are scripted for AQ3 exact text, AQ7 absolute coordinate, AT2/3 exact counts, AT7 two rights and AT8 Q lease. See W3_VERIFICATION.log.

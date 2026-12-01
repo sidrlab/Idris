@@ -1,18 +1,20 @@
-# W3 — BLOCKED (partial machine result; correction awaiting verification)
+# W3 — BLOCKED (core compiled; full machine audit pending)
 
-Дата: 2026-12-02. Это статус разработчика, не независимая приемка.
+Дата: 2026-12-02. Статус разработчика, не независимая приёмка.
 
-- Base: `01e179825912ef14ee047519d26e9f121e1c835e`, formal/a2-w2-accepted, PR #18.
-- Latest source candidate: `be223e9e166fcc26d33bd5febfbc16e26be81b85`, formal/a2-e0a-w3.
-- Frozen r5: `474ea4e340b28c14b8a61ce51185461ad15be751`, blob `ac7cbdbecb2ff2bf871a76edd3e95ea0c8abbec5`. DECISION §10.1–10.2 apply.
-- 7 added Rocq modules: AdmissibleA, AdmissibleAUnique, GateASound, GateANegative, ExamplesW3, W3GateCases, AuditW3; the accepted _CoqProject prefix is unchanged (7 lines appended).
-- 26 declarative definitions; 75 Print Assumptions requests. AdmissibleA and AdmissibleAUnique compiled on prior source SHA; the remainder is candidate proof scripts. No complete assumption audit.
-- Static Git comparison: 71 protected blobs unchanged relative to base, including both freeze documents and all accepted .v and W2 review materials.
-- Static local dependency closure: 14 modules including AdmissibleA; no prohibited imports or direct algorithm calls identified. Machine dependency guard passed in CI 46769006094; comprehensive final audit remains pending.
-- [CI 46769006094](https://github.com/sidrlab/Idris/actions/runs/46769006094) on ce73bf5ba7d0655f77c83dd201ad72dace0de44f completed FAILURE. Rocq 9.1.1; source checks and machine dependency guard passed. AdmissibleA.v and AdmissibleAUnique.v compiled; GateASound.v stopped at page_claim_sound (line 45) because a destruct had reduced fallback pr = true to true = true. Corrected proof-only in cdb80b66f88c8325fbbca5ebaca433a1f70b02e0.
-- [Corrected candidate CI 46769440369](https://github.com/sidrlab/Idris/actions/runs/46769440369) completed FAILURE; the prior line 45 issue was passed, AdmissibleA and AdmissibleAUnique compiled again, but GateASound.v:86 failed (Unable to find an instance for the variable x). Proof-only correction in be223e9e166fcc26d33bd5febfbc16e26be81b85 explicitly applies the reflection implication to S, then specializes HS. This correction is not machine-verified.
-- Local Rocq and direct repository network access unavailable. No local compilation is claimed. No complete W3 assumption output, rocq check, mutation outcome or completed regression is claimed. The source and uniqueness modules compiled in the new remote run, not a historical W2 run.
+Base: `01e179825912ef14ee047519d26e9f121e1c835e`. Current source: `7521b384955322ce965f2643cd3d600630760f49`. Frozen A1-r5 and DECISION §10.1–10.2 apply; no accepted W0–W2 sources modified.
 
-Reproduction: [reproduce.sh](../reviews/w3/reproduce.sh), pinned CI workflow. Matrix: [SEMANTIC_CORRESPONDENCE](../reviews/w3/SEMANTIC_CORRESPONDENCE.md). [Obligations](../reviews/w3/W3_OBLIGATIONS.md), [dependency audit](../reviews/w3/DEPENDENCY_AUDIT.md), [actual observations](../reviews/w3/W3_VERIFICATION.log), [findings](../reviews/w3/W3_FINDINGS.md).
+## Actual machine evidence
 
-Next gate: retrieve the actual CI result for exact source SHA, correct any build/test errors in W3-only files, repeat clean machine checks and full semantic correspondence review. Do not merge or proceed to W4. Do not open a ready-for-review PR until the requested W3 machine criteria are actually met. No claim of acceptance, T4c, NV, E0b, Rust refinement, or product implementation.
+- [CI 46770002709](https://github.com/sidrlab/Idris/actions/runs/46770002709) at 1e87ab8243454648b0af7c37cc50eedbade85337: passed previous selection-reflection error; compiled local quote and translation soundness; failed in finishT_no_Q at line 167 (could not infer Scheme).
+- Correction d6fde4c0ef61cb59d8d8eab7d6b1d5cdfb50a3b2 explicitly instantiates destruct expressions. [CI 46771047837](https://github.com/sidrlab/Idris/actions/runs/46771047837): AdmissibleA, AdmissibleAUnique, GateASound and GateANegative compiled. This includes L11.2-Q without WF_K, L11.2-T with exactly NoDup, universal T4, full N-U/N-Q/N-X/N-T catalogue (53 declarations in the core proof layer).
+- That run failed in ExamplesW3.v:36 (arithmetic reduction in independent page-conflict witness), before complete assumption/kernel audit. Arithmetic goals made explicit at deefcd602f6ef3c8b0dbf8926eccf1f5265f22df.
+- 78/78 theorem/example names in AuditW3 match exact source declarations. Added early separate 7-core-goal assumption/kernel audit, 13 targeted mutation checks and coordinated compress mutation.
+- Enhanced script f54a75454917ec42cd4e24cc6035b1dd9c3fad32 had a shell syntax error (CI 46771665429); repaired at ee22a9058f0e4273882bb4b3f0e368c11c0d1918. GateARefl rebuild added in current source to avoid false rejection from stale library digests.
+- [CI 46771895273](https://github.com/sidrlab/Idris/actions/runs/46771895273) at current source was observed in_progress.
+
+No complete W3 assumptions, final rocq check, independent regression or mutation result is claimed. Local Rocq/direct GitHub network unavailable. Remote evidence is distinguished from W2 historical logs.
+
+See [obligations](../reviews/w3/W3_OBLIGATIONS.md), [exact theorem register](../reviews/w3/THEOREM_REGISTER.tsv), [semantic mapping](../reviews/w3/SEMANTIC_CORRESPONDENCE.md), [findings](../reviews/w3/W3_FINDINGS.md), [verification log](../reviews/w3/W3_VERIFICATION.log), [reproduction](../reviews/w3/reproduce.sh).
+
+No ready-for-acceptance PR, no merge, no subsequent stages. Remaining gate: compile examples, close all assumptions, run kernel/dependency checks, independent regression and mutations, complete semantic audit.
