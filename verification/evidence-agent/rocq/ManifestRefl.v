@@ -1,12 +1,13 @@
 From Stdlib Require Import List Arith Bool Lia.
-From Idris Require Import Types TextSpec TextAlg ManifestSpec ManifestAlg.
+From Idris Require Import Types TextSpec TextAlg TextRefl ManifestSpec ManifestAlg.
 Lemma nodup_map_unique : forall (A B : Type) (f : A -> B) l x y,
   NoDup (map f l) -> In x l -> In y l -> f x = f y -> x = y.
 Proof.
   intros A B f l; induction l as [|a l IH]; intros x y H Hx Hy Heq.
   - contradiction.
   - simpl in Hx, Hy, H. inversion H as [|? ? Hnot Hnd]; subst.
-    destruct Hx as [<-|Hx], Hy as [<-|Hy]; auto.
+    destruct Hx as [<-|Hx], Hy as [<-|Hy].
+    + reflexivity.
     + exfalso. apply Hnot. rewrite Heq. now apply in_map.
     + exfalso. apply Hnot. rewrite <- Heq. now apply in_map.
     + eapply IH; eauto.

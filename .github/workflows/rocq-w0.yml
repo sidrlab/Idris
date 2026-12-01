@@ -34,19 +34,12 @@ jobs:
           rocq dep -Q . Idris *.v
           failed=0
           for f in Types GenericSpec GenericAlg GenericRefl OrderInstances AuditGeneric TextSpec TextAlg TextRefl AuditText ManifestSpec ManifestAlg ManifestRefl ExamplesW0 Audit; do
+            printf 'Compiling %s\n' "$f"
             if ! rocq compile -q -Q . Idris "$f.v" 2>&1 | tee "$f.log"; then failed=1; fi
           done
           test "$failed" = 0
-          test "$(grep -c '^Closed under the global context
-          test "$(grep -c '^Closed under the global context$' Audit.log)" = 13
-          rocq check -Q . Idris Idris.Audit
-          ROCQ
- AuditGeneric.log)" = 6
-          test "$(grep -c '^Closed under the global context
-          test "$(grep -c '^Closed under the global context$' Audit.log)" = 13
-          rocq check -Q . Idris Idris.Audit
-          ROCQ
- AuditText.log)" = 3
+          test "$(grep -c '^Closed under the global context$' AuditGeneric.log)" = 6
+          test "$(grep -c '^Closed under the global context$' AuditText.log)" = 3
           test "$(grep -c '^Closed under the global context$' Audit.log)" = 13
           rocq check -Q . Idris Idris.Audit
           ROCQ

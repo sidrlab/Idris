@@ -52,9 +52,9 @@ Proof.
   destruct (order_cmp OA a c) eqn:E.
   - apply (cmp_eq _ OA) in E. subst c. rewrite (cmp_eq _ OB). split; congruence.
   - split; [discriminate|intro J; inversion J; subst; apply (cmp_lt _ OA) in E;
-      exfalso; exact (order_irrefl _ OA a E)].
+      exfalso; eapply (order_irrefl _ OA); eassumption].
   - split; [discriminate|intro J; inversion J; subst; apply (cmp_gt _ OA) in E;
-      exfalso; exact (order_irrefl _ OA a E)].
+      exfalso; eapply (order_irrefl _ OA); eassumption].
 Qed.
 Lemma lex_cmp_lt : forall x y, lex_cmp x y = Lt <-> lex_lt x y.
 Proof.

@@ -1,4 +1,4 @@
-# W0 experimental mechanization — iteration 6
+# W0 experimental mechanization — iteration 7
 
 Owner authorized beginning W0 in project chat 2026-12-01. W0 only: no P1, E0b or modifications to frozen statements. Normative source A1-r4 at 8bb45d626aac07efe014a749483e55f020ecd716; PROOF_PLAN §6 at 451d44724e5af789ed3479c2a123aec78a1ac4c7.
 
@@ -26,3 +26,5 @@ Bootstrap run [46552255459](https://github.com/sidrlab/Idris/actions/runs/465522
 - The remaining non-W0 types are deferred; review full §2 field widths, boundaries, lexicographic ordering and exact correspondence of each theorem before acceptance. The future W1/W2 types and L10.3 remain outside this iteration. Review whether generic helper count/compress interfaces fully support later uses.
 
 No W0 goal is claimed machine-verified as a completed goal yet. Full build, individual assumptions, kernel check, example execution and independent semantic review remain required. W1 not started.
+
+Run 46554728490 collected independent errors: invalid intro syntax, an identifier removed by substitution, unnamed induction hypothesis, and an extra bullet after automation. Corrections made; a subsequent malformed CI YAML was also repaired. Full success still pending.

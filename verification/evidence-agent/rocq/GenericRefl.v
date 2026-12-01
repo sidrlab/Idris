@@ -121,11 +121,11 @@ Proof.
   intros A R l. induction l as [|a l IH].
   - split.
     + intros _ i x y E F. assert (Hlen : S i < length (@nil A)) by (apply nth_error_Some; congruence). simpl in Hlen. lia.
-    + intro _. exact I.
+    + intros _. exact I.
   - destruct l as [|b l].
     + split.
       * intros _ i x y E F. assert (Hlen : S i < length (a::nil)) by (apply nth_error_Some; congruence). simpl in Hlen. lia.
-      * intro _. exact I.
+      * intros _. exact I.
     + change ((R a b /\ StrictlySorted R (b::l)) <->
         forall i x y, nth_error (a::b::l) i = Some x ->
           nth_error (a::b::l) (S i) = Some y -> R x y).

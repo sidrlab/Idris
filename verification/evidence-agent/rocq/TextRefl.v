@@ -75,7 +75,7 @@ Qed.
 Lemma skipn_index : forall (A : Type) (l : list A) off i,
   nth_error (skipn off l) i = nth_error l (off+i).
 Proof.
-  intros A l off; revert l. induction off; intros l i; simpl; [reflexivity|].
+  intros A l off; revert l. induction off as [|off IH]; intros l i; simpl; [reflexivity|].
   destruct l as [|x xs]; simpl; [destruct i; reflexivity|].
   apply IH.
 Qed.
