@@ -1,0 +1,82 @@
+# Verbatim selected lines, run 46741245797 job 142978700666
+2026-12-01T20:45:27.4498935Z   ref: 5d7f13cd73c1db1ba99dd4f59d2b6066358fd704
+2026-12-01T20:45:28.6622714Z [command]/usr/bin/git rev-parse --verify --quiet 5d7f13cd73c1db1ba99dd4f59d2b6066358fd704^{object}
+2026-12-01T20:45:28.6625798Z 5d7f13cd73c1db1ba99dd4f59d2b6066358fd704
+2026-12-01T20:45:28.6784921Z [command]/usr/bin/git checkout --progress --force 5d7f13cd73c1db1ba99dd4f59d2b6066358fd704
+2026-12-01T20:45:28.7018382Z Note: switching to '5d7f13cd73c1db1ba99dd4f59d2b6066358fd704'.
+2026-12-01T20:45:28.7043471Z HEAD is now at 5d7f13c docs(w2): record exact-SHA machine pass and CI evidence
+2026-12-01T20:45:28.7147588Z 5d7f13cd73c1db1ba99dd4f59d2b6066358fd704
+2026-12-01T20:46:39.7921984Z W2 revision 5d7f13cd73c1db1ba99dd4f59d2b6066358fd704 docs(w2): record exact-SHA machine pass and CI evidence
+2026-12-01T20:46:39.8906953Z The Rocq Prover, version 9.1.1
+2026-12-01T20:46:42.0856406Z Closed under the global context
+2026-12-01T20:46:42.0869060Z Closed under the global context
+2026-12-01T20:46:42.3734699Z Closed under the global context
+2026-12-01T20:46:42.3790533Z Closed under the global context
+2026-12-01T20:46:42.5333487Z Closed under the global context
+2026-12-01T20:46:42.5343825Z Closed under the global context
+2026-12-01T20:46:44.2051555Z Closed under the global context
+2026-12-01T20:46:44.4493299Z Closed under the global context
+2026-12-01T20:46:44.4500624Z Closed under the global context
+2026-12-01T20:46:46.2916746Z Closed under the global context
+2026-12-01T20:46:46.4816515Z Closed under the global context
+2026-12-01T20:46:46.6566515Z Closed under the global context
+2026-12-01T20:46:49.9536737Z Closed under the global context
+2026-12-01T20:46:49.9544772Z Closed under the global context
+2026-12-01T20:46:50.2556165Z Closed under the global context
+2026-12-01T20:46:50.2577853Z Closed under the global context
+2026-12-01T20:46:50.4236686Z Closed under the global context
+2026-12-01T20:46:50.5958010Z Closed under the global context
+2026-12-01T20:46:50.8362428Z Closed under the global context
+2026-12-01T20:46:50.8369125Z Closed under the global context
+2026-12-01T20:46:51.1431752Z Closed under the global context
+2026-12-01T20:46:51.3352053Z Closed under the global context
+2026-12-01T20:46:51.3413690Z Closed under the global context
+2026-12-01T20:46:51.5091966Z Closed under the global context
+2026-12-01T20:46:51.5102476Z Closed under the global context
+2026-12-01T20:46:51.5111083Z Closed under the global context
+2026-12-01T20:46:51.5135809Z Closed under the global context
+2026-12-01T20:46:51.5144298Z Closed under the global context
+2026-12-01T20:46:51.5167378Z Closed under the global context
+2026-12-01T20:46:51.5190030Z Closed under the global context
+2026-12-01T20:46:51.5209959Z Closed under the global context
+2026-12-01T20:46:51.5220880Z Closed under the global context
+2026-12-01T20:46:53.7276269Z Closed under the global context
+2026-12-01T20:46:54.0358734Z Closed under the global context
+2026-12-01T20:46:54.1946247Z Closed under the global context
+2026-12-01T20:46:54.1947386Z Closed under the global context
+2026-12-01T20:46:57.5702815Z Closed under the global context
+2026-12-01T20:46:57.8689029Z Closed under the global context
+2026-12-01T20:46:58.1169841Z Closed under the global context
+2026-12-01T20:46:58.1174482Z Closed under the global context
+2026-12-01T20:46:58.2802262Z Closed under the global context
+2026-12-01T20:46:58.4492343Z Closed under the global context
+2026-12-01T20:46:58.4565755Z Closed under the global context
+2026-12-01T20:46:58.4638631Z Closed under the global context
+2026-12-01T20:46:58.4711613Z Closed under the global context
+2026-12-01T20:46:58.5307277Z Closed under the global context
+2026-12-01T20:46:58.5379850Z Closed under the global context
+2026-12-01T20:47:17.9602043Z Closed under the global context
+2026-12-01T20:47:18.1995982Z Closed under the global context
+2026-12-01T20:47:18.4376062Z Closed under the global context
+2026-12-01T20:47:18.4426664Z Closed under the global context
+2026-12-01T20:47:18.4467787Z Closed under the global context
+2026-12-01T20:47:18.6908505Z Closed under the global context
+2026-12-01T20:47:18.9013472Z Closed under the global context
+2026-12-01T20:47:19.0961670Z Closed under the global context
+2026-12-01T20:47:19.2587593Z Closed under the global context
+2026-12-01T20:47:19.2595105Z Closed under the global context
+2026-12-01T20:47:19.2605592Z Closed under the global context
+2026-12-01T20:47:19.2616757Z Closed under the global context
+2026-12-01T20:47:19.4241626Z Closed under the global context
+2026-12-01T20:47:19.4331305Z Closed under the global context
+2026-12-01T20:47:19.5851922Z Closed under the global context
+2026-12-01T20:47:19.7481774Z Closed under the global context
+2026-12-01T20:47:19.9149141Z Closed under the global context
+2026-12-01T20:47:20.0724100Z Closed under the global context
+2026-12-01T20:47:21.1990429Z Closed under the global context
+2026-12-01T20:47:21.4878928Z Closed under the global context
+2026-12-01T20:47:21.7510611Z Closed under the global context
+2026-12-01T20:48:41.2737934Z File "./PageRefl.v", line 61, characters 16-17:
+2026-12-01T20:48:41.2738753Z Error:
+2026-12-01T20:48:41.2833306Z W2 ordinary-sort mutant rejected in used_ref
+2026-12-01T20:48:41.2833921Z W2 MACHINE PASS

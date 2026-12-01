@@ -1,0 +1,839 @@
+# Local evidence for W2 candidate 5d7f13cd73c1db1ba99dd4f59d2b6066358fd704
+# Initial full run used the independent modules at 3ca2dd275e5ccd4ea69553dd03bd0936671a7379.
+# Mutation replays used the corrected location check at 12dddaf449b0cfc3fad3f8f652710c90bd9f6b7b.
+rocq-core               9.1.1
+rocq-runtime            9.1.1
+rocq-stdlib             9.1.0
+
+# Clean baseline transcript through the successful full kernel check
+Candidate 5d7f13cd73c1db1ba99dd4f59d2b6066358fd704
+Architecture 990fecc62ef9d842bf38377a14ba5b6a9038d5b4 (CI source 8824b85a0f97ca4b783a7a49c006149b341b2692)
+Approved base bf9bb8d1023534f1ba5d4c5e69c5a78a4bc1ac8a
+ .github/workflows/rocq-w2.yml                      |  26 ++
+ verification/evidence-agent/README.md              |   5 +-
+ .../evidence-agent/reviews/w2/OBLIGATIONS.md       |  45 +++
+ verification/evidence-agent/reviews/w2/W2_CI.log   | 115 +++++++
+ .../evidence-agent/reviews/w2/reproduce.sh         | 105 +++++++
+ verification/evidence-agent/rocq/AuditW2.v         |  20 ++
+ verification/evidence-agent/rocq/ExamplesA.v       | 348 +++++++++++++++++++++
+ verification/evidence-agent/rocq/GateA.v           | 203 ++++++++++++
+ verification/evidence-agent/rocq/GateARefl.v       |  87 ++++++
+ verification/evidence-agent/rocq/InputAlg.v        |  33 ++
+ verification/evidence-agent/rocq/InputRefl.v       | 112 +++++++
+ verification/evidence-agent/rocq/InputSpec.v       |  33 ++
+ verification/evidence-agent/rocq/LookupRefl.v      |  21 ++
+ verification/evidence-agent/rocq/PageAlg.v         |  42 +++
+ verification/evidence-agent/rocq/PageRefl.v        | 201 ++++++++++++
+ verification/evidence-agent/rocq/PageSpec.v        |  30 ++
+ verification/evidence-agent/rocq/PepAlg.v          |  17 +
+ verification/evidence-agent/rocq/PepRefl.v         |  40 +++
+ verification/evidence-agent/rocq/PepSpec.v         |  17 +
+ verification/evidence-agent/rocq/SegAlg.v          |  14 +
+ verification/evidence-agent/rocq/SegRefl.v         | 116 +++++++
+ verification/evidence-agent/rocq/SegSpec.v         |  13 +
+ verification/evidence-agent/rocq/W2Types.v         |  79 +++++
+ verification/evidence-agent/rocq/W2_STATUS.md      |  37 +++
+ verification/evidence-agent/rocq/_CoqProject       |  18 ++
+ 25 files changed, 1776 insertions(+), 1 deletion(-)
+Verified frozen 474ea4e340b28c14b8a61ce51185461ad15be751 ac7cbdbecb2ff2bf871a76edd3e95ea0c8abbec5 research/evidence-agent/A1_SPECIFICATION_R5_CANDIDATE.md
+Verified frozen 8bb45d626aac07efe014a749483e55f020ecd716 f549e4266778ed9e96235ba97fa9ad2c38f915f8 research/evidence-agent/A1_SPECIFICATION.md
+Verified 18 .v blobs at accepted 7550847ab4341efd8b2a69c15acb567bc766a079
+Verified 30 .v blobs at accepted 728d45831f35dae51e6232565ab7f8a16fd1baa3
+Verified accepted _CoqProject prefix
+The Rocq Prover, version 9.1.1
+compiled with OCaml 5.4.1
+Node v26.13.1
+W2 revision 5d7f13cd73c1db1ba99dd4f59d2b6066358fd704 docs(w2): record exact-SHA machine pass and CI evidence
+W2 verified 18 accepted .v blobs at 7550847ab4341efd8b2a69c15acb567bc766a079
+W2 verified 30 accepted .v blobs at 728d45831f35dae51e6232565ab7f8a16fd1baa3
+The Rocq Prover, version 9.1.1
+compiled with OCaml 5.4.1
+W2 specification dependency guard passed
+W2 Audit assumption audit: 20 closed outputs
+W2 AuditW1Boundary assumption audit: 4 closed outputs
+W2 AuditW1Policy assumption audit: 11 closed outputs
+W2 IndependentW1R5 assumption audit: 3 closed outputs
+W2 AuditW2 assumption audit: 18 closed outputs
+W2 ordinary-sort mutant rejected in used_ref
+W2 MACHINE PASS
+Independent review candidate 5d7f13cd73c1db1ba99dd4f59d2b6066358fd704; review 990fecc62ef9d842bf38377a14ba5b6a9038d5b4
+The Rocq Prover, version 9.1.1
+compiled with OCaml 5.4.1
+Closed under the global context
+Closed under the global context
+Closed under the global context
+Closed under the global context
+INDEPENDENT BASELINE PASS
+File "./IndependentW2.v", line 52, characters 19-30:
+Error: Unable to unify
+ "UnitOk
+    {|
+      h_uid := mkId 1;
+      h_kid := mkId 10;
+      h_ppid := mkId 2;
+      h_c :=
+        {|
+          c_subj := mkId 1;
+          c_ter := mkId 2;
+          c_pur := mkId 3;
+          c_loc := mkId 4;
+          c_sel := Some (mkId 3)
+        |};
+      h_t := 10
+    |}
+    [{|
+       item_pid := mkId 1;
+       item_kind := KQ;
+       item_dec :=
+         DQ
+           {|
+             q_pid := mkId 1;
+             q_txt := [98; 99; 100];
+             q_ev := mkId 6;
+             q_off := 1;
+             q_len := 3;
+             q_rev := mkId 3;
+             q_obj := mkId 7;
+             q_orig := mkId 8;
+             q_aoff := 4;
+             q_kid := mkId 10;
+             q_ppid := mkId 2;
+             q_page := TextOnly (mkId 4);
+             q_vu := 11
+           |}
+     |};
+     {|
+       item_pid := mkId 2;
+       item_kind := KT (mkId 1);
+       item_dec :=
+         DT
+           {|
+             tr_pid := mkId 2;
+             tr_qref := mkId 1;
+             tr_rev := mkId 3;
+             tr_aoff := 4;
+             tr_len := 3;
+             tr_tlang := mkId 4;
+             tr_segs :=
+               [{| seg_off := 0; seg_len := 1; seg_tgt := [120] |};
+                {| seg_off := 1; seg_len := 2; seg_tgt := [121] |}];
+             tr_st := Unreviewed;
+             tr_rid := mkId 9;
+             tr_prov := mkId 5;
+             tr_mver := mkId 6;
+             tr_gl := None;
+             tr_vu := 11
+           |}
+     |}]"
+with
+ "UnitOk
+    {|
+      h_uid := mkId 1;
+      h_kid := mkId 10;
+      h_ppid := mkId 2;
+      h_c :=
+        {|
+          c_subj := mkId 1;
+          c_ter := mkId 2;
+          c_pur := mkId 3;
+          c_loc := mkId 4;
+          c_sel := Some (mkId 3)
+        |};
+      h_t := 10
+    |}
+    [{|
+       item_pid := mkId 1;
+       item_kind := KQ;
+       item_dec :=
+         DQ
+           {|
+             q_pid := mkId 1;
+             q_txt := [98; 99; 100];
+             q_ev := mkId 6;
+             q_off := 1;
+             q_len := 3;
+             q_rev := mkId 3;
+             q_obj := mkId 7;
+             q_orig := mkId 8;
+             q_aoff := 4;
+             q_kid := mkId 10;
+             q_ppid := mkId 2;
+             q_page := TextOnly (mkId 4);
+             q_vu := 25
+           |}
+     |};
+     {|
+       item_pid := mkId 2;
+       item_kind := KT (mkId 1);
+       item_dec :=
+         DT
+           {|
+             tr_pid := mkId 2;
+             tr_qref := mkId 1;
+             tr_rev := mkId 3;
+             tr_aoff := 4;
+             tr_len := 3;
+             tr_tlang := mkId 4;
+             tr_segs :=
+               [{| seg_off := 0; seg_len := 1; seg_tgt := [120] |};
+                {| seg_off := 1; seg_len := 2; seg_tgt := [121] |}];
+             tr_st := Unreviewed;
+             tr_rid := mkId 9;
+             tr_prov := mkId 5;
+             tr_mver := mkId 6;
+             tr_gl := None;
+             tr_vu := 20
+           |}
+     |}]".
+
+MUTANT REJECTED: omit_anchor_lease at independent_fallback_lease
+File "./IndependentW2.v", line 60, characters 19-30:
+Error: Unable to unify
+ "UnitOk
+    {|
+      h_uid := mkId 1;
+      h_kid := mkId 10;
+      h_ppid := mkId 2;
+      h_c :=
+        {|
+          c_subj := mkId 1;
+          c_ter := mkId 2;
+          c_pur := mkId 3;
+          c_loc := mkId 4;
+          c_sel := Some (mkId 3)
+        |};
+      h_t := 10
+    |}
+    [{|
+       item_pid := mkId 1;
+       item_kind := KQ;
+       item_dec :=
+         DQ
+           {|
+             q_pid := mkId 1;
+             q_txt := [98; 99; 100];
+             q_ev := mkId 6;
+             q_off := 1;
+             q_len := 3;
+             q_rev := mkId 3;
+             q_obj := mkId 7;
+             q_orig := mkId 8;
+             q_aoff := 4;
+             q_kid := mkId 10;
+             q_ppid := mkId 2;
+             q_page := TextOnly (mkId 4);
+             q_vu := 11
+           |}
+     |};
+     {|
+       item_pid := mkId 2;
+       item_kind := KT (mkId 1);
+       item_dec := DW permission_unknown
+     |}]"
+with
+ "UnitOk
+    {|
+      h_uid := mkId 1;
+      h_kid := mkId 10;
+      h_ppid := mkId 2;
+      h_c :=
+        {|
+          c_subj := mkId 1;
+          c_ter := mkId 2;
+          c_pur := mkId 3;
+          c_loc := mkId 4;
+          c_sel := Some (mkId 3)
+        |};
+      h_t := 10
+    |}
+    [{|
+       item_pid := mkId 1;
+       item_kind := KQ;
+       item_dec :=
+         DQ
+           {|
+             q_pid := mkId 1;
+             q_txt := [98; 99; 100];
+             q_ev := mkId 6;
+             q_off := 1;
+             q_len := 3;
+             q_rev := mkId 3;
+             q_obj := mkId 7;
+             q_orig := mkId 8;
+             q_aoff := 4;
+             q_kid := mkId 10;
+             q_ppid := mkId 2;
+             q_page := TextOnly (mkId 4);
+             q_vu := 11
+           |}
+     |};
+     {|
+       item_pid := mkId 2;
+       item_kind := KT (mkId 1);
+       item_dec :=
+         DT
+           {|
+             tr_pid := mkId 2;
+             tr_qref := mkId 1;
+             tr_rev := mkId 3;
+             tr_aoff := 4;
+             tr_len := 3;
+             tr_tlang := mkId 4;
+             tr_segs :=
+               [{| seg_off := 0; seg_len := 1; seg_tgt := [120] |};
+                {| seg_off := 1; seg_len := 2; seg_tgt := [121] |}];
+             tr_st := Unreviewed;
+             tr_rid := mkId 9;
+             tr_prov := mkId 5;
+             tr_mver := mkId 6;
+             tr_gl := None;
+             tr_vu := 11
+           |}
+     |}]".
+
+MUTANT REJECTED: bypass_display at independent_no_display
+INDEPENDENT W2 REVIEW TEST PASS
+page: 28928 cases, 0 differences, 7 caught mutants
+segments: 21845 cases, 0 differences, 5 caught mutants
+Finite-model JSON identical to archived result
+Source guard passed
+Dependency graph: 51 nodes, 239 local edges; topological order and specification independence verified
+Compile Types.v
+Compile GenericSpec.v
+Compile GenericAlg.v
+Compile GenericRefl.v
+Compile OrderInstances.v
+Compile AuditGeneric.v
+Compile TextSpec.v
+Compile TextAlg.v
+Compile TextRefl.v
+Compile AuditText.v
+Compile ByteAlg.v
+Compile ByteRefl.v
+Compile ManifestSpec.v
+Compile ManifestAlg.v
+Compile ManifestRefl.v
+Compile ExamplesW0.v
+Compile RegressionW0.v
+Compile Audit.v
+Compile BoundarySpec.v
+Compile BoundaryAlg.v
+Compile BoundaryRefl.v
+Compile ExamplesW1Boundary.v
+Compile AuditW1Boundary.v
+Compile PolicyTypes.v
+Compile PolicySpec.v
+Compile PolicyAlg.v
+Compile PolicyRefl.v
+Compile ExamplesW1Policy.v
+Compile AuditW1Policy.v
+Compile W2Types.v
+Compile PageSpec.v
+Compile PageAlg.v
+Compile PageRefl.v
+Compile InputSpec.v
+Compile InputAlg.v
+Compile InputRefl.v
+Compile PepSpec.v
+Compile PepAlg.v
+Compile PepRefl.v
+Compile SegSpec.v
+Compile SegAlg.v
+Compile SegRefl.v
+Compile LookupRefl.v
+Compile GateA.v
+Compile GateARefl.v
+Compile ExamplesA.v
+Compile AuditW2.v
+Compile IndependentW1R5.v
+Compile IndependentW2.v
+Compile RunAnchor.v
+Compile FinalCases.v
+AuditGeneric: 6 closed outputs
+AuditText: 3 closed outputs
+Audit: 20 closed outputs
+AuditW1Boundary: 4 closed outputs
+AuditW1Policy: 11 closed outputs
+IndependentW1R5: 3 closed outputs
+AuditW2: 18 closed outputs
+IndependentW2: 4 closed outputs
+Full assumption audit: 783 closed outputs
+Example declarations: candidate=59 architect=9 final=11
+rocq check: 52 roots, exit 0
+
+# Replayed GateA mutations with strict validation of the error line
+# The initial harness reported a preceding nat warning as the location.
+# This replay recompiles each mutant and requires the Error location to be inside the intended proof.
+File "./FinalCases.v", line 12, characters 0-59:
+Warning: To avoid stack overflow, large numbers in nat are interpreted as
+applications of Init.Nat.of_num_uint. [abstract-large-number,numbers,default]
+File "./FinalCases.v", line 41, characters 0-68:
+Warning: To avoid stack overflow, large numbers in nat are interpreted as
+applications of Init.Nat.of_num_uint. [abstract-large-number,numbers,default]
+File "./FinalCases.v", line 43, characters 0-47:
+Warning: To avoid stack overflow, large numbers in nat are interpreted as
+applications of Init.Nat.of_num_uint. [abstract-large-number,numbers,default]
+File "./FinalCases.v", line 66, characters 0-134:
+Warning: To avoid stack overflow, large numbers in nat are interpreted as
+applications of Init.Nat.of_num_uint. [abstract-large-number,numbers,default]
+File "./FinalCases.v", line 88, characters 19-30:
+Error: Unable to unify
+ "UnitOk
+    {|
+      h_uid := mkId 7;
+      h_kid := mkId 92;
+      h_ppid := mkId 90;
+      h_c :=
+        {|
+          c_subj := mkId 2;
+          c_ter := mkId 3;
+          c_pur := mkId 4;
+          c_loc := mkId 5;
+          c_sel := Some (mkId 31)
+        |};
+      h_t := 10
+    |}
+    [{|
+       item_pid := mkId 1;
+       item_kind := KQ;
+       item_dec :=
+         DQ
+           {|
+             q_pid := mkId 1;
+             q_txt := [1576; 1614; 1578; 1587; 8238];
+             q_ev := mkId 30;
+             q_off := 1;
+             q_len := 5;
+             q_rev := mkId 31;
+             q_obj := mkId 33;
+             q_orig := mkId 34;
+             q_aoff := 5;
+             q_kid := mkId 92;
+             q_ppid := mkId 90;
+             q_page :=
+               Verified (mkId 32) [mkId 5; mkId 7; mkId 5; mkId 9]
+                 [mkId 1; mkId 2; mkId 3; mkId 4];
+             q_vu := 28
+           |}
+     |};
+     {|
+       item_pid := mkId 4;
+       item_kind := KX 99;
+       item_dec := DW unsupported_type
+     |};
+     {|
+       item_pid := mkId 2;
+       item_kind := KT (mkId 1);
+       item_dec :=
+         DT
+           {|
+             tr_pid := mkId 2;
+             tr_qref := mkId 1;
+             tr_rev := mkId 31;
+             tr_aoff := 5;
+             tr_len := 5;
+             tr_tlang := mkId 5;
+             tr_segs :=
+               [{| seg_off := 0; seg_len := 2; seg_tgt := [1564; 97] |};
+                {| seg_off := 2; seg_len := 3; seg_tgt := [8206; 98] |}];
+             tr_st := Unreviewed;
+             tr_rid := mkId 8;
+             tr_prov := mkId 11;
+             tr_mver := mkId 12;
+             tr_gl := Some (mkId 36);
+             tr_vu := 20
+           |}
+     |};
+     {|
+       item_pid := mkId 3;
+       item_kind := KT (mkId 1);
+       item_dec := DW malformed_payload
+     |};
+     {| item_pid := mkId 5; item_kind := KQ; item_dec := DW missing_entry |}]"
+with
+ "UnitOk
+    {|
+      h_uid := mkId 7;
+      h_kid := mkId 92;
+      h_ppid := mkId 90;
+      h_c :=
+        {|
+          c_subj := mkId 2;
+          c_ter := mkId 3;
+          c_pur := mkId 4;
+          c_loc := mkId 5;
+          c_sel := Some (mkId 31)
+        |};
+      h_t := 10
+    |}
+    [{|
+       item_pid := mkId 1;
+       item_kind := KQ;
+       item_dec :=
+         DQ
+           {|
+             q_pid := mkId 1;
+             q_txt := [1576; 1614; 1578; 1587; 8238];
+             q_ev := mkId 30;
+             q_off := 1;
+             q_len := 5;
+             q_rev := mkId 31;
+             q_obj := mkId 33;
+             q_orig := mkId 34;
+             q_aoff := 5;
+             q_kid := mkId 92;
+             q_ppid := mkId 90;
+             q_page :=
+               Verified (mkId 32) [mkId 5; mkId 7; mkId 5; mkId 9]
+                 [mkId 1; mkId 2; mkId 3; mkId 4];
+             q_vu := 28
+           |}
+     |};
+     {|
+       item_pid := mkId 4;
+       item_kind := KX 99;
+       item_dec := DW unsupported_type
+     |};
+     {|
+       item_pid := mkId 2;
+       item_kind := KT (mkId 1);
+       item_dec := DW bad_segmentation
+     |};
+     {|
+       item_pid := mkId 3;
+       item_kind := KT (mkId 1);
+       item_dec := DW malformed_payload
+     |};
+     {| item_pid := mkId 5; item_kind := KQ; item_dec := DW missing_entry |}]".
+
+Mutation rejected in FinalCases.v:88 (fragment_window_and_observed_response)
+File "./FinalCases.v", line 12, characters 0-59:
+Warning: To avoid stack overflow, large numbers in nat are interpreted as
+applications of Init.Nat.of_num_uint. [abstract-large-number,numbers,default]
+File "./FinalCases.v", line 41, characters 0-68:
+Warning: To avoid stack overflow, large numbers in nat are interpreted as
+applications of Init.Nat.of_num_uint. [abstract-large-number,numbers,default]
+File "./FinalCases.v", line 43, characters 0-47:
+Warning: To avoid stack overflow, large numbers in nat are interpreted as
+applications of Init.Nat.of_num_uint. [abstract-large-number,numbers,default]
+File "./FinalCases.v", line 66, characters 0-134:
+Warning: To avoid stack overflow, large numbers in nat are interpreted as
+applications of Init.Nat.of_num_uint. [abstract-large-number,numbers,default]
+File "./FinalCases.v", line 88, characters 19-30:
+Error: Unable to unify
+ "UnitOk
+    {|
+      h_uid := mkId 7;
+      h_kid := mkId 92;
+      h_ppid := mkId 90;
+      h_c :=
+        {|
+          c_subj := mkId 2;
+          c_ter := mkId 3;
+          c_pur := mkId 4;
+          c_loc := mkId 5;
+          c_sel := Some (mkId 31)
+        |};
+      h_t := 10
+    |}
+    [{|
+       item_pid := mkId 1;
+       item_kind := KQ;
+       item_dec :=
+         DQ
+           {|
+             q_pid := mkId 1;
+             q_txt := [1576; 1614; 1578; 1587; 8238];
+             q_ev := mkId 30;
+             q_off := 1;
+             q_len := 5;
+             q_rev := mkId 31;
+             q_obj := mkId 33;
+             q_orig := mkId 34;
+             q_aoff := 5;
+             q_kid := mkId 92;
+             q_ppid := mkId 90;
+             q_page :=
+               Verified (mkId 32) [mkId 5; mkId 7; mkId 5; mkId 9]
+                 [mkId 1; mkId 2; mkId 3; mkId 4];
+             q_vu := 28
+           |}
+     |};
+     {|
+       item_pid := mkId 4;
+       item_kind := KX 99;
+       item_dec := DW unsupported_type
+     |};
+     {|
+       item_pid := mkId 2;
+       item_kind := KT (mkId 1);
+       item_dec :=
+         DT
+           {|
+             tr_pid := mkId 2;
+             tr_qref := mkId 1;
+             tr_rev := mkId 31;
+             tr_aoff := 5;
+             tr_len := 5;
+             tr_tlang := mkId 5;
+             tr_segs :=
+               [{| seg_off := 0; seg_len := 2; seg_tgt := [1564; 97] |};
+                {| seg_off := 2; seg_len := 3; seg_tgt := [8206; 98] |}];
+             tr_st := Unreviewed;
+             tr_rid := mkId 8;
+             tr_prov := mkId 11;
+             tr_mver := mkId 12;
+             tr_gl := Some (mkId 36);
+             tr_vu := 20
+           |}
+     |};
+     {|
+       item_pid := mkId 3;
+       item_kind := KT (mkId 1);
+       item_dec := DW malformed_payload
+     |};
+     {| item_pid := mkId 5; item_kind := KQ; item_dec := DW missing_entry |}]"
+with
+ "UnitOk
+    {|
+      h_uid := mkId 7;
+      h_kid := mkId 92;
+      h_ppid := mkId 90;
+      h_c :=
+        {|
+          c_subj := mkId 2;
+          c_ter := mkId 3;
+          c_pur := mkId 4;
+          c_loc := mkId 5;
+          c_sel := Some (mkId 31)
+        |};
+      h_t := 10
+    |}
+    [{|
+       item_pid := mkId 1;
+       item_kind := KQ;
+       item_dec :=
+         DQ
+           {|
+             q_pid := mkId 1;
+             q_txt := [1576; 1614; 1578; 1587; 8238];
+             q_ev := mkId 30;
+             q_off := 1;
+             q_len := 5;
+             q_rev := mkId 31;
+             q_obj := mkId 33;
+             q_orig := mkId 34;
+             q_aoff := 5;
+             q_kid := mkId 92;
+             q_ppid := mkId 90;
+             q_page :=
+               Verified (mkId 32) [mkId 5; mkId 7; mkId 5; mkId 9]
+                 [mkId 1; mkId 2; mkId 3; mkId 4];
+             q_vu := 28
+           |}
+     |};
+     {|
+       item_pid := mkId 4;
+       item_kind := KX 99;
+       item_dec := DW unsupported_type
+     |};
+     {|
+       item_pid := mkId 2;
+       item_kind := KT (mkId 1);
+       item_dec := DW malformed_response
+     |};
+     {|
+       item_pid := mkId 3;
+       item_kind := KT (mkId 1);
+       item_dec := DW malformed_payload
+     |};
+     {| item_pid := mkId 5; item_kind := KQ; item_dec := DW missing_entry |}]".
+
+Mutation rejected in FinalCases.v:88 (fragment_window_and_observed_response)
+File "./FinalCases.v", line 12, characters 0-59:
+Warning: To avoid stack overflow, large numbers in nat are interpreted as
+applications of Init.Nat.of_num_uint. [abstract-large-number,numbers,default]
+File "./FinalCases.v", line 41, characters 0-68:
+Warning: To avoid stack overflow, large numbers in nat are interpreted as
+applications of Init.Nat.of_num_uint. [abstract-large-number,numbers,default]
+File "./FinalCases.v", line 43, characters 0-47:
+Warning: To avoid stack overflow, large numbers in nat are interpreted as
+applications of Init.Nat.of_num_uint. [abstract-large-number,numbers,default]
+File "./FinalCases.v", line 66, characters 0-134:
+Warning: To avoid stack overflow, large numbers in nat are interpreted as
+applications of Init.Nat.of_num_uint. [abstract-large-number,numbers,default]
+File "./FinalCases.v", line 128, characters 33-44:
+Error: Unable to unify
+ "UnitOk
+    {|
+      h_uid := mkId 7;
+      h_kid := mkId 92;
+      h_ppid := mkId 90;
+      h_c :=
+        {|
+          c_subj := mkId 2;
+          c_ter := mkId 3;
+          c_pur := mkId 4;
+          c_loc := mkId 5;
+          c_sel := Some (mkId 31)
+        |};
+      h_t := 10
+    |}
+    [{|
+       item_pid := mkId 1;
+       item_kind := KQ;
+       item_dec :=
+         DQ
+           {|
+             q_pid := mkId 1;
+             q_txt := [1576; 1614; 1578; 1587; 8238];
+             q_ev := mkId 30;
+             q_off := 1;
+             q_len := 5;
+             q_rev := mkId 31;
+             q_obj := mkId 33;
+             q_orig := mkId 34;
+             q_aoff := 5;
+             q_kid := mkId 92;
+             q_ppid := mkId 90;
+             q_page :=
+               Verified (mkId 32) [mkId 5; mkId 7; mkId 5; mkId 9]
+                 [mkId 1; mkId 2; mkId 3; mkId 4];
+             q_vu := 12
+           |}
+     |};
+     {|
+       item_pid := mkId 4;
+       item_kind := KX 99;
+       item_dec := DW unsupported_type
+     |};
+     {|
+       item_pid := mkId 2;
+       item_kind := KT (mkId 1);
+       item_dec :=
+         DT
+           {|
+             tr_pid := mkId 2;
+             tr_qref := mkId 1;
+             tr_rev := mkId 31;
+             tr_aoff := 5;
+             tr_len := 5;
+             tr_tlang := mkId 5;
+             tr_segs :=
+               [{| seg_off := 0; seg_len := 2; seg_tgt := [1564; 97] |};
+                {| seg_off := 2; seg_len := 3; seg_tgt := [8206; 98] |}];
+             tr_st := Unreviewed;
+             tr_rid := mkId 8;
+             tr_prov := mkId 11;
+             tr_mver := mkId 12;
+             tr_gl := Some (mkId 36);
+             tr_vu := 12
+           |}
+     |};
+     {|
+       item_pid := mkId 3;
+       item_kind := KT (mkId 1);
+       item_dec := DW malformed_payload
+     |};
+     {| item_pid := mkId 5; item_kind := KQ; item_dec := DW missing_entry |}]"
+with
+ "UnitOk
+    {|
+      h_uid := mkId 7;
+      h_kid := mkId 92;
+      h_ppid := mkId 90;
+      h_c :=
+        {|
+          c_subj := mkId 2;
+          c_ter := mkId 3;
+          c_pur := mkId 4;
+          c_loc := mkId 5;
+          c_sel := Some (mkId 31)
+        |};
+      h_t := 10
+    |}
+    [{|
+       item_pid := mkId 1;
+       item_kind := KQ;
+       item_dec :=
+         DQ
+           {|
+             q_pid := mkId 1;
+             q_txt := [1576; 1614; 1578; 1587; 8238];
+             q_ev := mkId 30;
+             q_off := 1;
+             q_len := 5;
+             q_rev := mkId 31;
+             q_obj := mkId 33;
+             q_orig := mkId 34;
+             q_aoff := 5;
+             q_kid := mkId 92;
+             q_ppid := mkId 90;
+             q_page :=
+               Verified (mkId 32) [mkId 5; mkId 7; mkId 5; mkId 9]
+                 [mkId 1; mkId 2; mkId 3; mkId 4];
+             q_vu := 12
+           |}
+     |};
+     {|
+       item_pid := mkId 4;
+       item_kind := KX 99;
+       item_dec := DW unsupported_type
+     |};
+     {|
+       item_pid := mkId 2;
+       item_kind := KT (mkId 1);
+       item_dec :=
+         DT
+           {|
+             tr_pid := mkId 2;
+             tr_qref := mkId 1;
+             tr_rev := mkId 31;
+             tr_aoff := 5;
+             tr_len := 5;
+             tr_tlang := mkId 5;
+             tr_segs :=
+               [{| seg_off := 0; seg_len := 2; seg_tgt := [1564; 97] |};
+                {| seg_off := 2; seg_len := 3; seg_tgt := [8206; 98] |}];
+             tr_st := Unreviewed;
+             tr_rid := mkId 8;
+             tr_prov := mkId 11;
+             tr_mver := mkId 12;
+             tr_gl := Some (mkId 36);
+             tr_vu := 20
+           |}
+     |};
+     {|
+       item_pid := mkId 3;
+       item_kind := KT (mkId 1);
+       item_dec := DW malformed_payload
+     |};
+     {| item_pid := mkId 5; item_kind := KQ; item_dec := DW missing_entry |}]".
+
+Mutation rejected in FinalCases.v:128 (evidence_revocation_caps_both_leases)
+
+# Shared compress mutation and clean rebuild of legacy modules
+Shared compress cap: both L10.2 directions, all legacy examples and kernel check still pass
+# Replay of both negative controls against the rebuilt shared mutant
+File "./RunAnchor.v", line 23, characters 4-173:
+Error: Not convertible.
+
+Mutation rejected in RunAnchor.v:23 (compress_pages_run_starts)
+File "./FinalCases.v", line 12, characters 0-59:
+Warning: To avoid stack overflow, large numbers in nat are interpreted as
+applications of Init.Nat.of_num_uint. [abstract-large-number,numbers,default]
+File "./FinalCases.v", line 41, characters 0-68:
+Warning: To avoid stack overflow, large numbers in nat are interpreted as
+applications of Init.Nat.of_num_uint. [abstract-large-number,numbers,default]
+File "./FinalCases.v", line 43, characters 0-47:
+Warning: To avoid stack overflow, large numbers in nat are interpreted as
+applications of Init.Nat.of_num_uint. [abstract-large-number,numbers,default]
+File "./FinalCases.v", line 66, characters 0-134:
+Warning: To avoid stack overflow, large numbers in nat are interpreted as
+applications of Init.Nat.of_num_uint. [abstract-large-number,numbers,default]
+File "./FinalCases.v", line 83, characters 19-30:
+Error: Unable to unify
+ "Some ([mkId 5; mkId 7; mkId 5; mkId 9], [mkId 1; mkId 2; mkId 3; mkId 4])"
+with "Some ([mkId 5; mkId 7; mkId 5], [mkId 1; mkId 2; mkId 3; mkId 4])".
+
+Mutation rejected in FinalCases.v:83 (four_page_runs)

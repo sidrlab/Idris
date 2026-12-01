@@ -1,0 +1,15 @@
+# Verbatim selected lines, run 46744700638 job 142991077324
+2026-12-01T21:05:16.1907596Z Independent review candidate 5d7f13cd73c1db1ba99dd4f59d2b6066358fd704; review 8824b85a0f97ca4b783a7a49c006149b341b2692
+2026-12-01T21:05:16.2051854Z The Rocq Prover, version 9.1.1
+2026-12-01T21:05:58.8703796Z Closed under the global context
+2026-12-01T21:05:59.0414840Z Closed under the global context
+2026-12-01T21:05:59.1956402Z Closed under the global context
+2026-12-01T21:05:59.3557904Z Closed under the global context
+2026-12-01T21:06:29.8811230Z INDEPENDENT BASELINE PASS
+2026-12-01T21:06:30.9254425Z File "./IndependentW2.v", line 52, characters 19-30:
+2026-12-01T21:06:30.9256054Z Error: Unable to unify
+2026-12-01T21:06:30.9465327Z MUTANT REJECTED: omit_anchor_lease at independent_fallback_lease
+2026-12-01T21:06:32.7157712Z File "./IndependentW2.v", line 60, characters 19-30:
+2026-12-01T21:06:32.7159367Z Error: Unable to unify
+2026-12-01T21:06:32.7241117Z MUTANT REJECTED: bypass_display at independent_no_display
+2026-12-01T21:06:32.7242940Z INDEPENDENT W2 REVIEW TEST PASS

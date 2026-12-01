@@ -1,0 +1,328 @@
+{
+  "scope": "Independent finite JavaScript mirror, not Rocq execution or proof",
+  "page": {
+    "cases": 28928,
+    "disagreements": 0,
+    "mutants": {
+      "ignore_status": {
+        "count": 272,
+        "first": {
+          "aa": [
+            {
+              "id": 0,
+              "s": 0,
+              "n": 2,
+              "page": 1,
+              "status": 0,
+              "rev": 1,
+              "fac": 1,
+              "revoke": null
+            }
+          ],
+          "s": 0,
+          "n": 1,
+          "exp": null,
+          "got": [
+            [
+              1
+            ],
+            [
+              0
+            ]
+          ]
+        }
+      },
+      "late_revocation": {
+        "count": 272,
+        "first": {
+          "aa": [
+            {
+              "id": 0,
+              "s": 0,
+              "n": 2,
+              "page": 1,
+              "status": 1,
+              "rev": 1,
+              "fac": 1,
+              "revoke": 10
+            }
+          ],
+          "s": 0,
+          "n": 1,
+          "exp": null,
+          "got": [
+            [
+              1
+            ],
+            [
+              0
+            ]
+          ]
+        }
+      },
+      "closed_overlap": {
+        "count": 5457,
+        "first": {
+          "aa": [
+            {
+              "id": 0,
+              "s": 0,
+              "n": 0,
+              "page": 0,
+              "status": 1,
+              "rev": 1,
+              "fac": 1,
+              "revoke": null
+            }
+          ],
+          "s": 0,
+          "n": 0,
+          "exp": [
+            [],
+            []
+          ],
+          "got": [
+            [],
+            [
+              0
+            ]
+          ]
+        }
+      },
+      "empty_rejected": {
+        "count": 7232,
+        "first": {
+          "aa": [],
+          "s": 0,
+          "n": 0,
+          "exp": [
+            [],
+            []
+          ],
+          "got": null
+        }
+      },
+      "first_wins": {
+        "count": 428,
+        "first": {
+          "aa": [
+            {
+              "id": 0,
+              "s": 0,
+              "n": 1,
+              "page": 0,
+              "status": 1,
+              "rev": 1,
+              "fac": 1,
+              "revoke": null
+            },
+            {
+              "id": 0,
+              "s": 0,
+              "n": 1,
+              "page": 1,
+              "status": 1,
+              "rev": 1,
+              "fac": 1,
+              "revoke": null
+            }
+          ],
+          "s": 0,
+          "n": 1,
+          "exp": null,
+          "got": [
+            [
+              0
+            ],
+            [
+              0
+            ]
+          ]
+        }
+      },
+      "global_compress": {
+        "count": 1,
+        "first": {
+          "aa": [
+            {
+              "id": 0,
+              "s": 0,
+              "n": 1,
+              "page": 0,
+              "status": 1,
+              "rev": 1,
+              "fac": 1,
+              "revoke": null
+            },
+            {
+              "id": 1,
+              "s": 1,
+              "n": 1,
+              "page": 1,
+              "status": 1,
+              "rev": 1,
+              "fac": 1,
+              "revoke": null
+            },
+            {
+              "id": 2,
+              "s": 2,
+              "n": 1,
+              "page": 0,
+              "status": 1,
+              "rev": 1,
+              "fac": 1,
+              "revoke": null
+            }
+          ],
+          "s": 0,
+          "n": 3,
+          "exp": [
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              1,
+              2
+            ]
+          ],
+          "got": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              1,
+              2
+            ]
+          ]
+        }
+      },
+      "ordinary_sort": {
+        "count": 413,
+        "first": {
+          "aa": [
+            {
+              "id": 0,
+              "s": 0,
+              "n": 1,
+              "page": 0,
+              "status": 1,
+              "rev": 1,
+              "fac": 1,
+              "revoke": null
+            },
+            {
+              "id": 0,
+              "s": 0,
+              "n": 1,
+              "page": 0,
+              "status": 1,
+              "rev": 1,
+              "fac": 1,
+              "revoke": null
+            }
+          ],
+          "s": 0,
+          "n": 1,
+          "exp": [
+            [
+              0
+            ],
+            [
+              0
+            ]
+          ],
+          "got": [
+            [
+              0
+            ],
+            [
+              0,
+              0
+            ]
+          ]
+        }
+      }
+    }
+  },
+  "segments": {
+    "cases": 21845,
+    "disagreements": 0,
+    "mutants": {
+      "allow_empty": {
+        "count": 1,
+        "first": {
+          "gs": [],
+          "n": 0,
+          "exp": false,
+          "got": true
+        }
+      },
+      "sort_segments": {
+        "count": 26,
+        "first": {
+          "gs": [
+            {
+              "s": 1,
+              "n": 1
+            },
+            {
+              "s": 0,
+              "n": 1
+            }
+          ],
+          "n": 2,
+          "exp": false,
+          "got": true
+        }
+      },
+      "skip_adjacency": {
+        "count": 1400,
+        "first": {
+          "gs": [
+            {
+              "s": 1,
+              "n": 1
+            }
+          ],
+          "n": 2,
+          "exp": false,
+          "got": true
+        }
+      },
+      "allow_zero": {
+        "count": 33,
+        "first": {
+          "gs": [
+            {
+              "s": 0,
+              "n": 0
+            }
+          ],
+          "n": 0,
+          "exp": false,
+          "got": true
+        }
+      },
+      "skip_end": {
+        "count": 92,
+        "first": {
+          "gs": [
+            {
+              "s": 0,
+              "n": 1
+            }
+          ],
+          "n": 0,
+          "exp": false,
+          "got": true
+        }
+      }
+    }
+  }
+}

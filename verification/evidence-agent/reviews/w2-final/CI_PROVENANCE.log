@@ -1,0 +1,32 @@
+# GitHub metadata retrieved with gh pr view and gh run view
+{"baseRefName":"formal/a2-w1-remediation","baseRefOid":"bf9bb8d1023534f1ba5d4c5e69c5a78a4bc1ac8a","headRefName":"formal/a2-e0a-w2","headRefOid":"5d7f13cd73c1db1ba99dd4f59d2b6066358fd704","number":15,"state":"OPEN","url":"https://github.com/sidrlab/Idris/pull/15"}
+{"baseRefName":"formal/a2-e0a-w2","baseRefOid":"5d7f13cd73c1db1ba99dd4f59d2b6066358fd704","headRefName":"review/a2-w2-architecture","headRefOid":"990fecc62ef9d842bf38377a14ba5b6a9038d5b4","number":16,"state":"OPEN","url":"https://github.com/sidrlab/Idris/pull/16"}
+{"conclusion":"success","databaseId":46741245797,"event":"pull_request","headSha":"5d7f13cd73c1db1ba99dd4f59d2b6066358fd704","jobs":[{"conclusion":"success","databaseId":142978700666,"url":"https://github.com/sidrlab/Idris/actions/runs/46741245797/job/142978700666"}],"url":"https://github.com/sidrlab/Idris/actions/runs/46741245797"}
+{"conclusion":"success","databaseId":46744700638,"event":"push","headSha":"8824b85a0f97ca4b783a7a49c006149b341b2692","jobs":[{"conclusion":"success","databaseId":142991077324,"url":"https://github.com/sidrlab/Idris/actions/runs/46744700638/job/142991077324"}],"url":"https://github.com/sidrlab/Idris/actions/runs/46744700638"}
+
+# Selected unedited lines from gh run view 46741245797 --log
+verify	UNKNOWN STEP	2026-12-01T20:46:39.1180465Z Digest: sha256:9a1e969649a3cc3c6f310d5be5a842e2187384560337c6c0807aba9f8565efba
+verify	UNKNOWN STEP	2026-12-01T20:46:39.7921984Z W2 revision 5d7f13cd73c1db1ba99dd4f59d2b6066358fd704 docs(w2): record exact-SHA machine pass and CI evidence
+verify	UNKNOWN STEP	2026-12-01T20:46:39.8906953Z The Rocq Prover, version 9.1.1
+verify	UNKNOWN STEP	2026-12-01T20:46:39.8907295Z compiled with OCaml 4.14.2
+verify	UNKNOWN STEP	2026-12-01T20:47:21.7879536Z W2 Audit assumption audit: 20 closed outputs
+verify	UNKNOWN STEP	2026-12-01T20:47:21.7895616Z W2 AuditW1Boundary assumption audit: 4 closed outputs
+verify	UNKNOWN STEP	2026-12-01T20:47:21.7910718Z W2 AuditW1Policy assumption audit: 11 closed outputs
+verify	UNKNOWN STEP	2026-12-01T20:47:21.7923763Z W2 IndependentW1R5 assumption audit: 3 closed outputs
+verify	UNKNOWN STEP	2026-12-01T20:47:21.7942443Z W2 AuditW2 assumption audit: 18 closed outputs
+verify	UNKNOWN STEP	2026-12-01T20:48:41.2833306Z W2 ordinary-sort mutant rejected in used_ref
+verify	UNKNOWN STEP	2026-12-01T20:48:41.2833921Z W2 MACHINE PASS
+
+# Selected unedited lines from gh run view 46744700638 --log
+independent	Independent Rocq 9.1.1 baseline and mutation tests	2026-12-01T21:05:15.9251041Z Digest: sha256:9a1e969649a3cc3c6f310d5be5a842e2187384560337c6c0807aba9f8565efba
+independent	Independent Rocq 9.1.1 baseline and mutation tests	2026-12-01T21:05:16.1907550Z Independent review candidate 5d7f13cd73c1db1ba99dd4f59d2b6066358fd704; review 8824b85a0f97ca4b783a7a49c006149b341b2692
+independent	Independent Rocq 9.1.1 baseline and mutation tests	2026-12-01T21:05:16.2051822Z The Rocq Prover, version 9.1.1
+independent	Independent Rocq 9.1.1 baseline and mutation tests	2026-12-01T21:05:16.2052381Z compiled with OCaml 4.14.2
+independent	Independent Rocq 9.1.1 baseline and mutation tests	2026-12-01T21:05:58.8703763Z Closed under the global context
+independent	Independent Rocq 9.1.1 baseline and mutation tests	2026-12-01T21:05:59.0414807Z Closed under the global context
+independent	Independent Rocq 9.1.1 baseline and mutation tests	2026-12-01T21:05:59.1956369Z Closed under the global context
+independent	Independent Rocq 9.1.1 baseline and mutation tests	2026-12-01T21:05:59.3557867Z Closed under the global context
+independent	Independent Rocq 9.1.1 baseline and mutation tests	2026-12-01T21:06:29.8811192Z INDEPENDENT BASELINE PASS
+independent	Independent Rocq 9.1.1 baseline and mutation tests	2026-12-01T21:06:30.9465317Z MUTANT REJECTED: omit_anchor_lease at independent_fallback_lease
+independent	Independent Rocq 9.1.1 baseline and mutation tests	2026-12-01T21:06:32.7241100Z MUTANT REJECTED: bypass_display at independent_no_display
+independent	Independent Rocq 9.1.1 baseline and mutation tests	2026-12-01T21:06:32.7242928Z INDEPENDENT W2 REVIEW TEST PASS
