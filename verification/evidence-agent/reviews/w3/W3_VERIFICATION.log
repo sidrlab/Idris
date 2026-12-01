@@ -1,0 +1,28 @@
+W3 verification observations — 2026-12-02
+Source candidate: ce73bf5ba7d0655f77c83dd201ad72dace0de44f
+Base: 01e179825912ef14ee047519d26e9f121e1c835e
+Local environment: command -v rocq/coqc/opam/docker/podman did not locate tools.
+Direct git ls-remote: fatal: unable to access repository; Could not resolve host: github.com.
+GitHub connector: available; branch created at exact base SHA.
+Git object checks on base: W0 18 .v; W1 31 .v (all verification subtrees); W2 49 .v; all unchanged.
+Frozen A1-r4 blob f549e4266778ed9e96235ba97fa9ad2c38f915f8 — matches.
+Frozen A1-r5 blob ac7cbdbecb2ff2bf871a76edd3e95ea0c8abbec5 — matches.
+Final source candidate comparison: 71 protected blobs; 0 mismatches.
+Static declarative import audit: 14 local modules including root; 0 forbidden imports; 0 prohibited direct algorithm token matches.
+New source contains 26 declarative definitions and 75 scheduled Print Assumptions requests.
+Observed GitHub CI:
+46768069075 c58296cba03fa3e266f566fe189a7b8aa5a0cc2d in_progress
+46768725971 3b356c6b37421e0a63f4b8a2300719823fd05363 in_progress
+46768732786 6bd7e784d24b701d0f44aafe6915b0539a199262 in_progress
+46768739971 f7644d484055b5863d025cb9981a1fa2ef06e73d in_progress
+46768852634 f58448292b764083481d0a01ff0fba124187439e in_progress
+46769006094 ce73bf5ba7d0655f77c83dd201ad72dace0de44f in_progress
+Initial job log retrieval (143073987991): GitHub 404 BlobNotFound while run in progress.
+No completed new machine run observed.
+Rocq compile: NOT VERIFIED.
+Print Assumptions: NOT VERIFIED.
+rocq check: NOT VERIFIED.
+Actual rocq dep: NOT VERIFIED.
+Mutation executions and regression executions: NOT VERIFIED.
+Historical W0–W2 journals are not used as W3 results.
+Developer status: BLOCKED — pending machine evidence and correction of any resulting errors.
