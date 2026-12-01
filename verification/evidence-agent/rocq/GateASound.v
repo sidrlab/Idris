@@ -83,9 +83,9 @@ Proof.
   apply negb_false_iff in S.
   assert (Sel : c_sel c = None \/ c_sel c = Some (erev src)).
   { destruct (c_sel c) as [rv|] eqn:SE; [right|left; reflexivity].
-    apply (proj1 (opt_b_spec RevId (id_eqb (erev src))
-      (fun x => erev src = x) (Some rv) (id_eqb_spec _ (erev src)))) in S.
-    specialize (S rv eq_refl). congruence. }
+    pose proof ((proj1 (opt_b_spec RevId (id_eqb (erev src))
+      (fun x => erev src = x) (Some rv) (id_eqb_spec _ (erev src)))) S) as HS.
+    specialize (HS rv eq_refl). congruence. }
   apply permission_none in P.
   apply page_claim_sound in PG.
   cbn [AdmQ]. exists src.
