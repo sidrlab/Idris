@@ -53,7 +53,7 @@ Proof.
     + intros [z E]. simpl in E. inversion E; subst.
       right. exists ys. split; [reflexivity|exists z; reflexivity].
     + intros [E|[z [E [rest H]]]]; [discriminate|].
-      inversion E; subst. exists rest. simpl. now rewrite <- H.
+      inversion E; subst. exists rest. reflexivity.
 Qed.
 Definition balance_from_spec (n : Z) (x : Text) : Prop :=
   (forall y, prefix y x -> (0 <= n + delta_sum y)%Z) /\
