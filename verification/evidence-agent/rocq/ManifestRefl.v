@@ -65,7 +65,7 @@ Proof.
   - apply win_cl.
   - apply win_txt.
   - apply win_cr.
-  - now apply at_txt.
+  - intros i Hi. exact (at_txt e i H Hi).
   - unfold sot, lo in *. lia.
   - unfold sot, lo in *. lia.
 Qed.
@@ -97,7 +97,7 @@ Proof.
   destruct (H4 e f He Hf Hrev) as [_ [_ Hcoh]].
   destruct (L2_2 (txt e) (start-base e) (S n) Hle) as [Hlene _].
   destruct (L2_2 (txt f) (start-base f) (S n) Hlf) as [Hlenf _].
-  apply list_index_ext; [lia|].
+  apply list_index_ext; [rewrite Hlene, Hlenf; reflexivity|].
   intros i Hi. rewrite Hlene in Hi.
   rewrite !slice_index by assumption.
   set (ie := start-base e+i).
@@ -137,7 +137,9 @@ Lemma allb_ref : forall (A : Type) (b : A -> bool) (P : A -> Prop) l,
   forallb b l = true <-> forall x, In x l -> P x.
 Proof.
   intros A b P l H. rewrite forallb_forall.
-  split; intros E x Hx; specialize (E x Hx); now apply H.
+  split; intros E x Hx.
+  - apply (proj1 (H x)). exact (E x Hx).
+  - apply (proj2 (H x)). exact (E x Hx).
 Qed.
 Lemma pairb_ref : forall (A : Type) (b : A -> A -> bool) (P : A -> A -> Prop) l,
   (forall x y, b x y = true <-> P x y) ->
@@ -146,10 +148,10 @@ Proof.
   intros A b P l H. unfold pairb. rewrite forallb_forall.
   split.
   - intros E x y Hx Hy. specialize (E x Hx). rewrite forallb_forall in E.
-    apply H. auto.
-  - intros E x Hx. apply forallb_forall. intros y Hy. apply H. auto.
+    apply (proj1 (H x y)). exact (E y Hy).
+  - intros E x Hx. apply forallb_forall. intros y Hy. apply (proj2 (H x y)). exact (E x y Hx Hy).
 Qed.
-Lemma guard_ref : forall b c P Q, (b = true <-> P) -> (c = true <-> Q) ->
+Lemma guard_ref : forall (b c : bool) (P Q : Prop), (b = true <-> P) -> (c = true <-> Q) ->
   (if b then c else true) = true <-> (P -> Q).
 Proof. intros [] [] P Q Hb Hc; simpl in *; intuition congruence. Qed.
 Lemma exists_eq_ref : forall (A : Type) (eqb : A -> A -> bool) x l,
@@ -240,7 +242,7 @@ Proof.
   split.
   - intros H p x y E F. pose proof (at_some_inside e p x E) as Hp.
     assert (Hseq : In p (seq (lo e) (hi e-lo e))) by (apply in_seq; lia).
-    specialize (H p Hseq). apply agree_at_ref in H. eauto.
+    exact (proj1 (agree_at_ref e f p) (H p Hseq) x y E F).
   - intros H p Hp. apply agree_at_ref. eauto.
 Qed.
 Lemma k4pair_ref : forall e f, k4pair e f = true <->
@@ -319,7 +321,7 @@ Proof.
   - intros H p v w He Hf E F.
     assert (Hp : In p (seq (lo e) (S (hi e-lo e)))) by (apply in_seq; lia).
     specialize (H p Hp). assert (J : inside_closed f p = true) by (apply closed_ref; exact Hf).
-    rewrite J in H. apply agree_answer_ref in H. eauto.
+    rewrite J in H. exact (proj1 (agree_answer_ref g e f p) H v w E F).
   - intros H p Hp. apply in_seq in Hp.
     destruct (inside_closed f p) eqn:J; [|reflexivity].
     apply closed_ref in J. apply agree_answer_ref. intros v w E F.
