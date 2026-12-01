@@ -75,3 +75,6 @@ Print Assumptions admissible_items_nodup.
 Print Assumptions not_permitted_cases.
 Print Assumptions PageOK_verified_facts.
 Print Assumptions N_Q_verified_facts.
+Print Assumptions exact_quote_decomposition.
+Print Assumptions forged_text_rejected.
+Print Assumptions shifted_absolute_coordinate_rejected.

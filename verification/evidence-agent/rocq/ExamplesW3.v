@@ -187,3 +187,31 @@ Lemma AT7_requires_derived_display : forall e q r vT vD,
   AT7 e q r vT vD ->
   Permitted (env_policy e) (display_req (env_c e) (q_rev q) (rec_prov r) (env_t e)).
 Proof. intros e q r vT vD H. exact (proj1 (proj2 (proj2 H))). Qed.
+
+(* Direct semantic anchors: exact text and absolute coordinates cannot be
+   replaced with mere length/range checks even if algorithm and proof agree. *)
+Definition forged_quote := mkQuote qid [0;1614;1578;1587] (eid entry) 0 4
+  test_rev (eobj entry) (orig entry) 3 (mkId 5) (mkId 2) verified0 28.
+Definition shifted_quote := mkQuote qid source (eid entry) 0 4
+  test_rev (eobj entry) (orig entry) 4 (mkId 5) (mkId 2) verified0 28.
+
+Example exact_quote_decomposition :
+  AQ3 entry 0 4 (quote0 verified0 28).
+Proof. exists [],[]. split; [reflexivity|split; reflexivity]. Qed.
+
+Example forged_text_rejected :
+  ~ AQ3 entry 0 4 forged_quote.
+Proof.
+  intros (y & z & EQ & LY & _).
+  destruct y as [|h ys]; [|discriminate LY].
+  change ([1576;1614;1578;1587] = [0;1614;1578;1587] ++ z) in EQ.
+  discriminate EQ.
+Qed.
+
+Example shifted_absolute_coordinate_rejected :
+  ~ AQ7 p0 manifest current qid (eid entry) 0 4 entry shifted_quote.
+Proof.
+  intro H. unfold AQ7 in H. decompose [and] H.
+  assert (E : q_aoff shifted_quote = base entry + 0) by assumption.
+  discriminate E.
+Qed.
