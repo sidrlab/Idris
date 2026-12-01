@@ -35,3 +35,19 @@ PolicyTypes extends the accepted W0 carriers without modifying Types.v. Closed O
 Initial extended CI 46570358002 did not start due to malformed YAML (string replacement interpreted a dollar sequence). It was repaired. Run 46570551753 reached PolicyRefl line 313 and failed in a witness proof; explicit splitting fixed the failure at 71f52ad. The failed auxiliary run above remains recorded. Large nat literal and Node checkout deprecation warnings are non-blocking at the successful target revision. No local Rocq/Docker or direct Git network is available in this chat; the pinned GitHub workflow is the actual verification environment.
 
 No accepted W0 proof source, W0 workflow, frozen specification or owner decision was edited. The project file is extended with W1 modules, and a separate W1 workflow guards the accepted W0 sources and frozen blob. Independent Sol XHigh review, corrections, control acceptance and owner decision remain required; no W2, P1, E0b, merge or release authorized.
+
+## Final machine verification of the W1 candidate
+
+Exact proof revision for independent review: **8cf10aab74cceecfcf8d489783cdd96067ef3879**.
+[Successful CI 46571224693](https://github.com/sidrlab/Idris/actions/runs/46571224693), job 142382589829. Logs inspected: all 29 modules compiled; frozen-spec and accepted-W0 integrity check succeeded; 42 closed-context outputs including the 32 W0 outputs (20 final, 12 earlier repeated audits), all eight W1 targets, and two auxiliary bidi reflection results; successful kernel check. 10 boundary and 21 policy examples compiled (31 W1 examples). The auxiliary prefix proof is now corrected. No additional normative claim beyond frozen W1 is made.
+
+Machine verdict: PASS. Semantic verdict: PENDING independent Sol XHigh review. The exact proof revision above, rather than the moving branch tip, is the review input. This documentation-only follow-up does not change any proof or workflow.
+
+### Independent review checklist
+
+1. Read all W1 proof modules and configurations; compare the diff from owner baseline cee6c71e565fa33e36da52aa8788d8b960092586. Verify accepted W0 proof blobs and frozen A1-r4 unchanged.
+2. Independently rebuild with the pinned Rocq image and inspect Print Assumptions and kernel check, not merely CI status.
+3. Match all eight theorem statements, domains, quantifiers and premises to frozen A1-r4 and PROOF_PLAN §6. Check the complete evaluator, not just Allow equivalence; Chg/ChgK enumeration and both directions of minimum reflection; L5.2 full decision and lease stability without extra well-formedness or permission premises.
+4. Check all §2/§5 carrier widths and the Pat.OneOf object-pattern issue documented above; check the treatment of auth representation bounds versus semantic validation. Do not resolve ambiguity by altering the frozen source.
+5. Test adversarial examples independently: K7(b)/(c) conflict, unknown oracle with and without att, out-of-text L4.1 versus L3.8; competing Allows, revoked Deny, object-revocation priority, provider-specific derived_display, exact boundary times, irrelevant changes, duplicate changes, selected and unselected anchor revocation, stale/future policy, duplicate rid, widths and invalid auth semantics.
+6. Save a separate review report and independent examples in a review branch/PR. Give a severity-ranked verdict and explicit blockers. No changes to this proof branch, no W2 or merge. Corrections and control acceptance follow the independent review; owner acceptance remains separate.
