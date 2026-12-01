@@ -1,2 +1,5 @@
 # Evidence gate — формальные методы R6
-Статус: проект. [Модель](../../research/evidence-agent/FORMAL_MODEL.md), [спецификация A1](../../research/evidence-agent/A1_SPECIFICATION.md) (кандидат A1-r4 по КР-01…08, ожидает точечной приемки E0a; E0b/D отдельно; freeze не объявлен), [план E0](PROOF_PLAN.md), [контракт](../../docs/specs/evidence-agent.md). Реализация и механизация не начаты. T1′/T4/T5/T7 — открытые задачи, сначала для E0a, затем E0b. Доказательства модели, refinement, тесты и TCB аудит различаются.
+
+Действующая база E0a — [frozen A1-r5](../../research/evidence-agent/A1_SPECIFICATION_R5_CANDIDATE.md) по [решению владельца §9](../../docs/architecture-v0.2/DECISION.md#9-freeze-a1-r5-e0a-приемка-w1-и-разрешение-w2). Этапы W0 и W1 приняты. Механизация шлюза W2 и материалы для экспертизы описаны в [W2_STATUS.md](rocq/W2_STATUS.md).
+
+[Исследовательская модель](../../research/evidence-agent/FORMAL_MODEL.md), [план механизации](PROOF_PLAN.md) и [контракт доказательного агента](../../docs/specs/evidence-agent.md) задают границы модели и системные обязательства. Основные теоремы T1′, T4, T5 и T7 относятся к последующим этапам E0a.

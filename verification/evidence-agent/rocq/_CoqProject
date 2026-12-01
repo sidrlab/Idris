@@ -42,3 +42,7 @@ SegSpec.v
 SegAlg.v
 SegRefl.v
 LookupRefl.v
+GateA.v
+GateARefl.v
+ExamplesA.v
+AuditW2.v
