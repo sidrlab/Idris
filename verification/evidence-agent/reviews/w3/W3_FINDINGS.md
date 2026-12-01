@@ -24,3 +24,6 @@ CI 46769440369 on cdb80b66f88c8325fbbca5ebaca433a1f70b02e0 reached GateASound.v:
 - W3-B08: independent example arithmetic failed at ExamplesW3.v:36, fixed with explicit coordinate inequalities at deefcd602f6ef3c8b0dbf8926eccf1f5265f22df; machine confirmation pending.
 - W3-B09: enhanced reproduction script syntax error at f54a754; repaired at ee22a905; no normative code affected. W3-B10: mutation test dependency hazard (GateASound imports GateARefl); corrected by rebuilding latter against mutated GateA and again on restoration. Both changes require actual machine verification.
 - W3-B02: core proof scripts now compiled (53 declarations); no full W3 assumption/kernel audit yet. W3-B01/B03/B04 remain open. No known frozen contradiction. Current source 7521b384955322ce965f2643cd3d600630760f49.
+
+## CP03
+W3-B08 CLOSED: all original W3 examples compiled and 75/75 assumptions closed in CI 46771458197; rocq check and independent regression passed. W3-B11: mutation diagnostic parser mistook prior warning location (ExamplesA.v:269) for proof error (285). Fixed at 7717344c83832f117128742b42a01f2e56efd9e0, requires actual rerun. First 3 local semantic mutants rejected at designated goals. Overall W3 remains BLOCKED solely on remaining machine/mutation and semantic completion criteria; no normative change.
