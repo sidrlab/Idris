@@ -1,0 +1,21 @@
+name: Independent W2 review tests
+on:
+  push:
+    branches: [review/a2-w2-architecture]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  independent:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - name: Independent Rocq 9.1.1 baseline and mutation tests
+        run: |
+          set -euo pipefail
+          image=rocq/rocq-prover@sha256:9a1e969649a3cc3c6f310d5be5a842e2187384560337c6c0807aba9f8565efba
+          docker pull "$image"
+          docker run --rm -v "$PWD:/source:ro" --entrypoint bash "$image" -c 'eval "$(opam env)"; git config --global --add safe.directory /source; bash /source/verification/evidence-agent/reviews/w2-architecture/reproduce-independent.sh /source'
