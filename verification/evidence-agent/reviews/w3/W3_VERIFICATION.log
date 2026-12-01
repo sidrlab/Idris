@@ -38,3 +38,9 @@ No W3 Print Assumptions output, rocq check, or mutation checks reached.
 Correction: cdb80b66f88c8325fbbca5ebaca433a1f70b02e0, replace F by eq_refl in the fallback proof; no normative predicate or accepted source modified.
 Corrected candidate run 46769440369: observed in_progress, no conclusion.
 Developer status remains BLOCKED. Earlier observations above are preserved as history.
+
+--- Subsequent observed result ---
+CI 46769440369, job 143078771883, source cdb80b66f88c8325fbbca5ebaca433a1f70b02e0: COMPLETED FAILURE.
+2026-12-01T23:26:00Z: AdmissibleA and AdmissibleAUnique compiled again; GateASound.v passed line 45 but stopped at line 86: Unable to find an instance for the variable x.
+Proof-only correction be223e9e166fcc26d33bd5febfbc16e26be81b85: use pose proof of the implication applied to S, then specialize HS explicitly. Not yet verified.
+Final status: BLOCKED; full T4/N-* compilation, assumptions, kernel check and mutations not reached.

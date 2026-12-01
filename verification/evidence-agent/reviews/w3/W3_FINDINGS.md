@@ -15,3 +15,6 @@ The intended semantic scope is safety of a successful output; no statement of co
 
 ## Observed CI defect W3-B05
 CI 46769006094 on ce73bf5ba7d0655f77c83dd201ad72dace0de44f compiled the independent semantic and uniqueness modules, then failed at GateASound.v:45 (page_claim_sound). The destruct of fallback pr rewrote the goal to true=true; exact F had the original fallback pr=true type. Proof-only correction in cdb80b66f88c8325fbbca5ebaca433a1f70b02e0; corrected CI 46769440369 pending. This is a real Rocq tactic/elaboration failure, not a counterexample to the frozen theorem. Do not mark resolved until the correction passes CI. Actual rocq dep guard passed in that run. W3-B01/B02/B04 remain open for the comprehensive check.
+
+## Observed CI defect W3-B06
+CI 46769440369 on cdb80b66f88c8325fbbca5ebaca433a1f70b02e0 reached GateASound.v:86 after passing the previous line 45 and compiling both declarative and uniqueness modules. Error: Unable to find an instance for the variable x. Explicit implication application replaces apply-in, then specializes HS, in be223e9e166fcc26d33bd5febfbc16e26be81b85. The fix is unverified. No frozen theorem weakening, no normative contradiction established. W3 remains BLOCKED.
