@@ -116,6 +116,10 @@ Proof.
   f_equal. eapply Hcoh; eauto.
 Qed.
 
+Print Assumptions L3_1.
+Print Assumptions L3_2.
+Print Assumptions L3_4.
+
 (* Reflection infrastructure: generic quantifier and guarded checks. *)
 Lemma id_eqb_spec : forall tag (x y : Id tag), id_eqb x y = true <-> x = y.
 Proof.
@@ -181,18 +185,23 @@ Lemma num_b_ref : forall n, num_b n = true <-> bounded n.
 Proof. intro n. apply bounded_widthb_spec. Qed.
 Lemma dig_b_ref : forall s n, dig_b s n = true <-> bounded_digest s n.
 Proof. intros. apply bounded_widthb_spec. Qed.
+(* Do not unfold the mathematical bounds during propositional proofs:
+   2^64 is a specification value, not a unary computation. *)
+Local Opaque bounded_width bounded bounded_digest.
+Lemma num_list_ref : forall xs, forallb num_b xs = true <-> Forall bounded xs.
+Proof.
+  intro xs. rewrite Forall_forall. apply allb_ref. exact num_b_ref.
+Qed.
 Lemma text_b_ref : forall x, text_b x = true <-> bounded_text x.
 Proof.
   intro x. unfold text_b, bounded_text.
-  rewrite !andb_true_iff, !num_b_ref, forallb_forall, Forall_forall.
-  firstorder using num_b_ref.
+  rewrite !andb_true_iff, !num_b_ref, num_list_ref. tauto.
 Qed.
 Lemma entry_b_ref : forall s e, entry_b s e = true <-> bounded_entry s e.
 Proof.
   intros s e. unfold entry_b, bounded_entry.
-  rewrite !andb_true_iff, !dig_b_ref, !num_b_ref, !text_b_ref,
-    forallb_forall, Forall_forall.
-  destruct (rlen e); cbn [opt_b option_bounded]; rewrite ?num_b_ref; firstorder using num_b_ref.
+  rewrite !andb_true_iff, !dig_b_ref, !num_b_ref, !text_b_ref, num_list_ref.
+  destruct (rlen e); cbn [opt_b option_bounded]; rewrite ?num_b_ref; tauto.
 Qed.
 Lemma anchor_b_ref : forall s a, anchor_b s a = true <-> bounded_anchor s a.
 Proof.
@@ -342,7 +351,13 @@ Lemma k8b_ref : forall s m, k8b s m = true <-> K8 s m.
 Proof.
   intros s m. unfold k8b, K8. rewrite !andb_true_iff, !num_b_ref,
     !forallb_forall, !Forall_forall.
-  firstorder using entry_b_ref, anchor_b_ref.
+  split.
+  - intros [H1 [H2 [H3 [He Ha]]]]. repeat split; try assumption.
+    + intros e E. apply entry_b_ref. auto.
+    + intros a E. apply anchor_b_ref. auto.
+  - intros [H1 [H2 [H3 [He Ha]]]]. repeat split; try assumption.
+    + intros e E. apply entry_b_ref. auto.
+    + intros a E. apply anchor_b_ref. auto.
 Qed.
 Theorem L3_5 : forall s g m, wf_K s g m = true <-> WF_K s g m.
 Proof.
