@@ -1,0 +1,47 @@
+Independent W3 review, pinned candidate 7872a909ecc2bc48386e81fa8ad9e794e0c9c472
+Machine source faee67508a2b9314355856e2fe51967cf0320bf8
+Accepted base 01e179825912ef14ee047519d26e9f121e1c835e
+Frozen blob ac7cbdbecb2ff2bf871a76edd3e95ea0c8abbec5
+GitHub PR #19 head/base confirmed, open, unmerged.
+Compare base...candidate: ahead 33 behind 0, 17 changed paths; 168 base blobs, only _CoqProject differs; byte-prefix preserved; 7 appended modules.
+Compare machine...candidate: ahead 1 behind 0, 7 documentation-only changes.
+Static local declaration check: 78 Lemma/Theorem/Example, 78 unique Print Assumptions, 78 registered; no missing/extra names.
+Static source guard in new proof modules: no prohibited declaration matches.
+Static transitive import closure: AdmissibleA, BoundarySpec, GenericSpec, InputSpec, ManifestSpec, OrderInstances, PageSpec, PepSpec, PolicySpec, PolicyTypes, SegSpec, TextSpec, Types, W2Types; no Alg/Refl/GateA.
+Local command -v rocq/coqc/opam: none; git ls-remote https://github.com/sidrlab/Idris.git HEAD: fatal: Could not resolve host: github.com.
+No local Rocq execution claimed.
+
+Actual candidate CI inspected via GitHub Actions run 46772617174 job 143089783846, completed/success, 1343 log lines. Selected observed lines:
+2026-12-01T23:45:44.9912434Z W3 candidate faee67508a2b9314355856e2fe51967cf0320bf8 docs(w3): record 75 closed assumptions, kernel checks and mutation diagnostic blocker
+2026-12-01T23:45:44.9986682Z Frozen research/evidence-agent/A1_SPECIFICATION_R5_CANDIDATE.md ac7cbdbecb2ff2bf871a76edd3e95ea0c8abbec5
+2026-12-01T23:45:45.1998960Z Verified 69 accepted proof/review blobs at 01e179825912ef14ee047519d26e9f121e1c835e
+2026-12-01T23:45:45.2131176Z The Rocq Prover, version 9.1.1
+2026-12-01T23:45:45.2821391Z W3 transitive dependency guard passed
+2026-12-01T23:46:34.3579740Z W3 core assumptions and kernel audit: 7/7 closed
+2026-12-01T23:46:45.0210173Z Regression IndependentW1R5.v
+2026-12-01T23:46:46.2654345Z Regression IndependentW2.v
+2026-12-01T23:46:48.9696488Z Regression RunAnchor.v
+2026-12-01T23:46:49.2225607Z Regression FinalCases.v
+2026-12-01T23:46:57.3879743Z W3 assumption audit: 78/78 closed
+2026-12-01T23:48:45.0916221Z Rejected mutant AdmissibleA at forged_text_rejected
+2026-12-01T23:48:46.1431326Z Rejected mutant AdmissibleA at shifted_absolute_coordinate_rejected
+2026-12-01T23:48:47.0593012Z Rejected mutant AdmissibleA at duplicate_payload_semantic
+2026-12-01T23:48:47.9591422Z Rejected mutant AdmissibleA at duplicate_record_semantic
+2026-12-01T23:48:48.9568517Z Rejected mutant AdmissibleA at AT7_requires_derived_display
+2026-12-01T23:48:49.8809245Z Rejected mutant AdmissibleA at AT8_inherits_quote_lease
+2026-12-01T23:48:50.7670927Z Rejected mutant AdmissibleA at non_earlier_basis_semantic
+2026-12-01T23:48:51.6430713Z Rejected mutant AdmissibleA at duplicate_canonical_ids_rejected
+2026-12-01T23:48:52.5711797Z Rejected mutant AdmissibleA at fallback_anchor_set_keeps_conflicting_anchor
+2026-12-01T23:48:59.3094006Z Rejected mutant GateA at provider_denial_and_missing_derived_display
+2026-12-01T23:49:07.3182148Z Rejected mutant GateA at quote_lease_can_bind_translation
+2026-12-01T23:49:09.2693193Z Rejected mutant GateA at finishT_sound
+2026-12-01T23:49:11.2459721Z Rejected mutant GateA at finishT_sound
+2026-12-01T23:50:48.1580956Z Shared compress mutation: W3 bridge and legacy checks still compile; independent anchors required
+2026-12-01T23:50:48.4139872Z Rejected shared compress mutation at compress_pages_run_starts
+2026-12-01T23:50:48.9149221Z Rejected shared compress mutation at four_page_runs
+2026-12-01T23:50:48.9149637Z W3 MACHINE PASS (machine criteria only; semantic acceptance separate)
+The candidate script executes full rocq check before mutations and job success confirms completion. No inference of semantic correctness from CI alone.
+
+Independent finite JS model executed: total 956830, mismatches 0, 10 mutation classes with witnesses. See FINITE_MODEL_RESULTS.json and finite-model-check.js.
+Independent workflow initiated: run 46775939994, job 143101307800, source SHA 3252e94b0d0da47a3e79b355cf04714c55b4ed8d.
+Observed status: in_progress, checkout success, independent clean reproduction in progress. No independent Rocq PASS claimed at this point.
