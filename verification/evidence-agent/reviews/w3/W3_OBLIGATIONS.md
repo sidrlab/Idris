@@ -1,23 +1,23 @@
 # W3 — реестр обязательств
 
-Current source candidate `7717344c83832f117128742b42a01f2e56efd9e0`. CI 46771458197 at deefcd602f6ef3c8b0dbf8926eccf1f5265f22df passed all pristine modules, 75/75 closed assumptions, rocq check and independent regressions. The core proof modules are byte-identical at current source. Three additional examples and the expanded mutation suite still require machine evidence. Exact statements in THEOREM_REGISTER.tsv.
+Machine-tested candidate `faee67508a2b9314355856e2fe51967cf0320bf8`. CI 46772617174, job 143089783846, attempt 1, source `faee67508a2b9314355856e2fe51967cf0320bf8`, completed SUCCESS; [run](https://github.com/sidrlab/Idris/actions/runs/46772617174). All 78 declarations, independent regressions and mutation checks passed the machine gate. Independent semantic review remains open. Exact statements in THEOREM_REGISTER.tsv.
 
 ## Normative goals
 
 | Frozen obligation | Candidate signature / location | Exact premises and bridge dependencies | Result |
 |---|---|---|---|
-| §11 AdmUnit | AdmissibleA.AdmUnit p m pi c t sk : Prop | WF_K scheme gbw m /\\ WF_Policy scheme pi /\\ Fresh pi t /\\ WF_c scheme c /\\ WF_unit scheme nmax sk | MACHINE CHECKED at deefcd602 |
-| §11 AQ1–AQ9, PageOK | AdmissibleA.AdmQ p m pi c t s q : Prop | Source witness; all nine clauses in named predicates; False outside SQ; no gate imports | MACHINE CHECKED at deefcd602 |
-| §11 AT1–AT8 | AdmissibleA.AdmT_a p e payload items i s tr : Prop | j,q,b,tp,r,src,vT,vD witnesses; all eight clauses; False outside ST | MACHINE CHECKED at deefcd602 |
-| §11 Admissible_a | AdmissibleA.Admissible_a p e u out : Prop | All successful headers/items; exact decoded skeleton; ordered map; index-wise DQ/DT implications and SX refusal | MACHINE CHECKED at deefcd602 |
-| L11.2 Q | AdmissibleAUnique.L11_2_Q: forall p m pi c t s q1 q2, AdmQ p m pi c t s q1 -> AdmQ p m pi c t s q2 -> q1 = q2 | No WF_K; AQ1 uniqueness, AQ3 list indices, AQ7 fields, PageOK_unique/L3_3/LG_2, LeaseQOK_unique/MinOK_unique | MACHINE CHECKED at deefcd602 |
-| L11.2 T | AdmissibleAUnique.L11_2_T: forall p e payload items i s tr1 tr2, NoDup (map item_pid items) -> AdmT_a p e payload items i s tr1 -> AdmT_a p e payload items i s tr2 -> tr1 = tr2 | Only explicit NoDup; AT1/nodup_map_unique; exact singleton counts L10_4; AT5; MinOK_unique; AT8 | MACHINE CHECKED at deefcd602 |
-| L11.2 consequence | admissible_items_nodup: forall p e u h items, Admissible_a p e u (UnitOk h items) -> NoDup (map item_pid items) | AdmUnit.WF_unit and equality of ordered pid/kind maps | MACHINE CHECKED at deefcd602 |
-| T4 | GateASound.T4: forall p e u, Admissible_a p e u (gate_a p e u) | No global hypothesis; preflight_sound, admitQ_sound, admitT_sound, earlier_basis_sound, release_alignment; UnitW vacuity | MACHINE CHECKED at deefcd602 |
-| N-U | GateANegative.N_U: nonexistence of decoded admissible skeleton implies forall h items, gate_a p e u <> UnitOk h items | T4; N_U_decode and N_U_invalid enumerate decode and full WF failures | MACHINE CHECKED at deefcd602 |
-| N-Q | GateANegative.N_Q: not AdmQ -> not GateAt ... (DQ q) | T4 via GateAt_semantics; actual indexed successful output | MACHINE CHECKED at deefcd602 |
-| N-X | GateANegative.N_X: GateAt ... (SX id tag bytes) d -> d = DW unsupported_type | T4; exact unsupported_type, not generalized DW | MACHINE CHECKED at deefcd602 |
-| N-T | GateANegative.N_T: not AdmT_a -> not GateAt ... (DT tr) | T4 via GateAt_semantics; actual indexed successful output | MACHINE CHECKED at deefcd602 |
+| §11 AdmUnit | AdmissibleA.AdmUnit p m pi c t sk : Prop | WF_K scheme gbw m /\\ WF_Policy scheme pi /\\ Fresh pi t /\\ WF_c scheme c /\\ WF_unit scheme nmax sk | MACHINE PASS at faee6750 |
+| §11 AQ1–AQ9, PageOK | AdmissibleA.AdmQ p m pi c t s q : Prop | Source witness; all nine clauses in named predicates; False outside SQ; no gate imports | MACHINE PASS at faee6750 |
+| §11 AT1–AT8 | AdmissibleA.AdmT_a p e payload items i s tr : Prop | j,q,b,tp,r,src,vT,vD witnesses; all eight clauses; False outside ST | MACHINE PASS at faee6750 |
+| §11 Admissible_a | AdmissibleA.Admissible_a p e u out : Prop | All successful headers/items; exact decoded skeleton; ordered map; index-wise DQ/DT implications and SX refusal | MACHINE PASS at faee6750 |
+| L11.2 Q | AdmissibleAUnique.L11_2_Q: forall p m pi c t s q1 q2, AdmQ p m pi c t s q1 -> AdmQ p m pi c t s q2 -> q1 = q2 | No WF_K; AQ1 uniqueness, AQ3 list indices, AQ7 fields, PageOK_unique/L3_3/LG_2, LeaseQOK_unique/MinOK_unique | MACHINE PASS at faee6750 |
+| L11.2 T | AdmissibleAUnique.L11_2_T: forall p e payload items i s tr1 tr2, NoDup (map item_pid items) -> AdmT_a p e payload items i s tr1 -> AdmT_a p e payload items i s tr2 -> tr1 = tr2 | Only explicit NoDup; AT1/nodup_map_unique; exact singleton counts L10_4; AT5; MinOK_unique; AT8 | MACHINE PASS at faee6750 |
+| L11.2 consequence | admissible_items_nodup: forall p e u h items, Admissible_a p e u (UnitOk h items) -> NoDup (map item_pid items) | AdmUnit.WF_unit and equality of ordered pid/kind maps | MACHINE PASS at faee6750 |
+| T4 | GateASound.T4: forall p e u, Admissible_a p e u (gate_a p e u) | No global hypothesis; preflight_sound, admitQ_sound, admitT_sound, earlier_basis_sound, release_alignment; UnitW vacuity | MACHINE PASS at faee6750 |
+| N-U | GateANegative.N_U: nonexistence of decoded admissible skeleton implies forall h items, gate_a p e u <> UnitOk h items | T4; N_U_decode and N_U_invalid enumerate decode and full WF failures | MACHINE PASS at faee6750 |
+| N-Q | GateANegative.N_Q: not AdmQ -> not GateAt ... (DQ q) | T4 via GateAt_semantics; actual indexed successful output | MACHINE PASS at faee6750 |
+| N-X | GateANegative.N_X: GateAt ... (SX id tag bytes) d -> d = DW unsupported_type | T4; exact unsupported_type, not generalized DW | MACHINE PASS at faee6750 |
+| N-T | GateANegative.N_T: not AdmT_a -> not GateAt ... (DT tr) | T4 via GateAt_semantics; actual indexed successful output | MACHINE PASS at faee6750 |
 
 The complete named AQ/AT mapping with normative conditions and bridges is in SEMANTIC_CORRESPONDENCE.md. Source definitions themselves are the exact candidate formulas; they are not Boolean checks. The two indexed nth_error hypotheses in Admissible_a encode the frozen indexed implication; map equality ensures same length and ordering.
 
@@ -41,18 +41,18 @@ The complete named AQ/AT mapping with normative conditions and bridges is in SEM
 | N-T segmentation | N_T_partition, N_T_segment | every basis violates Partition, or every matching source has some offending segment (boundary, empty/invalid/bidi target) |
 | N-T rights | N_T_rights | every AT1/AT2/AT3 tuple violates at least one of the two independent release permissions |
 
-All negative lemmas compiled as consequences of T4, not exact diagnostic codes. All 78 helper lemmas/theorems/examples are listed in AuditW3.v. The full previous 75-goal assumption audit passed in CI 46771458197. Expanded 78-goal audit pending.
+All negative lemmas compiled as consequences of T4, not exact diagnostic codes. All 78 helper lemmas/theorems/examples are listed in AuditW3.v. The full expanded audit passed 78/78 in CI 46772617174.
 
 ## Machine gates
 
 | Gate | Observation |
 |---|---|
 | protected source hashes | PASS, Git object comparison and actual CI source guard |
-| dependency audit | PASS, static inspection and actual rocq dep guard at ce73bf5; latest CI pending |
-| clean Rocq 9.1.1 compile | PASS at deefcd602; expanded 3 new examples pending |
-| Print Assumptions | 75/75 closed at deefcd602; 78-goal expanded audit pending |
-| rocq check | MACHINE CHECKED at deefcd602 |
-| independent regressions | PASS at deefcd602; current rerun pending |
-| 13 local mutation checks + common compress mutation | PARTIAL: 3 designated mutants rejected; parser defect repaired; expanded run pending |
+| dependency audit | PASS, actual rocq dep guard at faee6750 |
+| clean Rocq 9.1.1 compile | PASS, all pristine modules at faee6750 |
+| Print Assumptions | 78/78 closed; separate core audit 7/7 closed |
+| rocq check | MACHINE PASS at faee6750 |
+| independent regressions | PASS at faee6750 |
+| 13 local mutation checks + common compress mutation | PASS: 13/13 targeted checks; 2/2 independent shared-compress witnesses rejected |
 
-N-GR remains a conditional external result under FV-A4/A5/A17. T4c optional and NV W7 are not attempted. No additional assumptions or admitted proof declarations are intended; source-level absence is not a substitute for kernel checking.
+N-GR remains a conditional external result under FV-A4/A5/A17. T4c optional and NV W7 are not attempted. No additional global axioms or admitted proof declarations detected by the source guard and complete assumption/kernel checks. Machine evidence does not substitute for semantic acceptance.

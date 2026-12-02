@@ -55,3 +55,33 @@ Current CI 46771895273 observed in_progress. Complete W3 machine status BLOCKED.
 
 --- CP03 actual observation ---
 CI 46771458197 at deefcd602f6ef3c8b0dbf8926eccf1f5265f22df, job 143085758268: all pristine .v modules compiled; IndependentW1R5, IndependentW2, RunAnchor, FinalCases compiled; W3 assumption audit: 75/75 closed; rocq check completed before mutations. Rejected mutant AdmissibleA at non_earlier_basis_semantic (line 95), duplicate_canonical_ids_rejected (79), fallback_anchor_set_keeps_conflicting_anchor (155). Mutated GateA bypassing derived_display failed the intended ExamplesA proof at line 285, but parser selected warning location 269 and terminated with exit 1. Do not count this as a passed harness check. Parser repaired at 7717344c83832f117128742b42a01f2e56efd9e0, using last File location preceding first actual Error. Current source CI 46772450244 observed in_progress. Core declarations/unique/sound/negative/integration blobs match deefcd602f6ef3c8b0dbf8926eccf1f5265f22df; 71 protected blobs unchanged vs accepted base. Expanded 78-assumption and all mutation gates remain pending.
+
+--- CP04 actual final machine observation ---
+Source faee67508a2b9314355856e2fe51967cf0320bf8; CI 46772617174; job 143089783846; attempt 1; status completed; conclusion success. Second successful run 46772450244 on 7717344c83832f117128742b42a01f2e56efd9e0. Actual final log markers (UTC):
+2026-12-01T23:45:44.9912434Z W3 candidate faee67508a2b9314355856e2fe51967cf0320bf8
+2026-12-01T23:45:44.9968782Z Frozen research/evidence-agent/A1_SPECIFICATION.md f549e4266778ed9e96235ba97fa9ad2c38f915f8
+2026-12-01T23:45:44.9986682Z Frozen research/evidence-agent/A1_SPECIFICATION_R5_CANDIDATE.md ac7cbdbecb2ff2bf871a76edd3e95ea0c8abbec5
+Verified accepted blobs: W0 18, W1 31, W2 49, accepted base 69. Rocq 9.1.1; OCaml 4.14.2.
+2026-12-01T23:45:45.2821391Z W3 transitive dependency guard passed
+2026-12-01T23:46:34.3579740Z W3 core assumptions and kernel audit: 7/7 closed
+Pristine regression files IndependentW1R5.v, IndependentW2.v, RunAnchor.v, FinalCases.v compiled.
+2026-12-01T23:46:57.3879743Z W3 assumption audit: 78/78 closed
+Full pristine rocq check completed before mutation checks.
+Rejected mutant AdmissibleA at forged_text_rejected
+Rejected mutant AdmissibleA at shifted_absolute_coordinate_rejected
+Rejected mutant AdmissibleA at duplicate_payload_semantic
+Rejected mutant AdmissibleA at duplicate_record_semantic
+Rejected mutant AdmissibleA at AT7_requires_derived_display
+Rejected mutant AdmissibleA at AT8_inherits_quote_lease
+Rejected mutant AdmissibleA at non_earlier_basis_semantic
+Rejected mutant AdmissibleA at duplicate_canonical_ids_rejected
+Rejected mutant AdmissibleA at fallback_anchor_set_keeps_conflicting_anchor
+Rejected mutant GateA at provider_denial_and_missing_derived_display
+Rejected mutant GateA at quote_lease_can_bind_translation
+Rejected mutant GateA at finishT_sound (skip derived_display)
+Rejected mutant GateA at finishT_sound (omit Q lease)
+2026-12-01T23:50:48.1580956Z Shared compress mutation: W3 bridge and legacy checks still compile; independent anchors required
+2026-12-01T23:50:48.4139872Z Rejected shared compress mutation at compress_pages_run_starts
+2026-12-01T23:50:48.9149221Z Rejected shared compress mutation at four_page_runs
+2026-12-01T23:50:48.9149637Z W3 MACHINE PASS (machine criteria only; semantic acceptance separate)
+All machine gates passed at exact tested SHA. Independent semantic review remains open. Final record commit changes only documentation; no local run claimed.

@@ -2,16 +2,16 @@
 
 | ID | Status | Finding / required resolution |
 |---|---|---|
-| W3-B01 | BLOCKED | No local Rocq 9.1.1 or usable direct GitHub network; exact source CI observed in_progress. Obtain actual complete logs, fix any compile failures, rerun clean reproduction. |
-| W3-B02 | OPEN | Proof scripts and 75 assumption requests authored; correctness of tactics, elaboration, all proof terms and exact audit results not yet confirmed. No MACHINE PASS claim. |
+| W3-B01 | CLOSED (remote CI) | Local Rocq/direct network unavailable; complete remote CI 46772617174 succeeded. No local execution claimed. |
+| W3-B02 | CLOSED (machine) | Full clean compilation, 78/78 assumptions and kernel check passed. |
 | W3-B03 | OPEN | Full final semantic correspondence audit remains required; this session focused on frozen §11, §13.2, accepted bridge signatures, gate implementation, relevant spec modules and owner errata. It did not exhaustively rereview the entire frozen document or every proof body in W0–W2. Previously accepted blobs were preserved and verified, not reaccepted. |
-| W3-B04 | OPEN | Mutation and independent regression harness scripted; no measured mutation outcome yet. In particular shared compress defect must be checked using independent anchors, not just T4. |
-| W3-R01 | STATIC PASS | Direct and transitive source imports for AdmissibleA match the whitelist; actual dependency graph execution pending. |
+| W3-B04 | CLOSED (machine) | 13 targeted checks and both independent shared-compress witnesses rejected; pristine independent regressions passed. |
+| W3-R01 | MACHINE PASS | Actual transitive dependency guard passed in CI 46772617174. |
 | W3-R02 | STATIC PASS | 71 protected blobs match accepted base; both frozen texts and independent W2 materials preserved. |
 | W3-R03 | DESIGN | New W3 file decomposition and proof-layer GateAt are implementation choices; GateAt is never imported by AdmissibleA. _CoqProject only appended, new CI isolated to W3 branch. |
 | W3-R04 | OPEN | No new frozen contradiction established in this targeted audit. This is not evidence of global consistency; if proof failure exposes one, record a counterexample rather than weaken formulas. |
 
-The intended semantic scope is safety of a successful output; no statement of completeness, exact diagnostic codes, or non-vacuity is inferred. No changes to W0–W2 or frozen, no merge, no W4–W8/E0b/P1/refinement. No completed PR is opened before the requested completion gate.
+The intended semantic scope is safety of a successful output; no statement of completeness, exact diagnostic codes, or non-vacuity is inferred. No changes to W0–W2 or frozen, no merge, no W4–W8/E0b/P1/refinement. The machine completion gate is now passed; PR for independent review is allowed, not merge. The historical entries below preserve earlier failed states.
 
 ## Observed CI defect W3-B05
 CI 46769006094 on ce73bf5ba7d0655f77c83dd201ad72dace0de44f compiled the independent semantic and uniqueness modules, then failed at GateASound.v:45 (page_claim_sound). The destruct of fallback pr rewrote the goal to true=true; exact F had the original fallback pr=true type. Proof-only correction in cdb80b66f88c8325fbbca5ebaca433a1f70b02e0; corrected CI 46769440369 pending. This is a real Rocq tactic/elaboration failure, not a counterexample to the frozen theorem. Do not mark resolved until the correction passes CI. Actual rocq dep guard passed in that run. W3-B01/B02/B04 remain open for the comprehensive check.
@@ -27,3 +27,7 @@ CI 46769440369 on cdb80b66f88c8325fbbca5ebaca433a1f70b02e0 reached GateASound.v:
 
 ## CP03
 W3-B08 CLOSED: all original W3 examples compiled and 75/75 assumptions closed in CI 46771458197; rocq check and independent regression passed. W3-B11: mutation diagnostic parser mistook prior warning location (ExamplesA.v:269) for proof error (285). Fixed at 7717344c83832f117128742b42a01f2e56efd9e0, requires actual rerun. First 3 local semantic mutants rejected at designated goals. Overall W3 remains BLOCKED solely on remaining machine/mutation and semantic completion criteria; no normative change.
+
+## CP04 — closure of machine blockers
+CI 46772617174, job 143089783846, attempt 1, source `faee67508a2b9314355856e2fe51967cf0320bf8`, completed SUCCESS; [run](https://github.com/sidrlab/Idris/actions/runs/46772617174).
+W3-B01/B02/B04 closed on actual remote machine evidence. W3-B05–B11 closed: all corrected proof and harness locations passed full clean reproduction, including the previously misattributed mutation error. W3-B03 and W3-R04 remain open for independent semantic review. W3-R03 records design choices (module decomposition, GateAt, isolated CI), not normative changes. No global consistency, completeness, non-vacuity, or owner acceptance asserted.
