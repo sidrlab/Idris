@@ -1,0 +1,227 @@
+{
+  "counts": {
+    "partition": 81380,
+    "lease": 32256,
+    "policy": 23994,
+    "page": 819200
+  },
+  "total": 956830,
+  "mismatches": [],
+  "mutants": {
+    "partition_drop_nonempty": {
+      "count": 1,
+      "witness": {
+        "gs": [],
+        "n": 0
+      }
+    },
+    "partition_drop_bounds": {
+      "count": 2896,
+      "witness": {
+        "gs": [
+          {
+            "off": 0,
+            "len": 0
+          }
+        ],
+        "n": 0
+      }
+    },
+    "partition_drop_unique": {
+      "count": 50,
+      "witness": {
+        "gs": [
+          {
+            "off": 0,
+            "len": 1
+          },
+          {
+            "off": 1,
+            "len": 2
+          },
+          {
+            "off": 2,
+            "len": 1
+          }
+        ],
+        "n": 3
+      }
+    },
+    "partition_drop_order": {
+      "count": 26,
+      "witness": {
+        "gs": [
+          {
+            "off": 0,
+            "len": 1
+          },
+          {
+            "off": 2,
+            "len": 1
+          },
+          {
+            "off": 1,
+            "len": 1
+          }
+        ],
+        "n": 3
+      }
+    },
+    "lease_drop_witness": {
+      "count": 9848,
+      "witness": {
+        "t": 0,
+        "cap": 1,
+        "ev": [],
+        "v": 0
+      }
+    },
+    "lease_closed_lower_boundary": {
+      "count": 1920,
+      "witness": {
+        "t": 0,
+        "cap": 1,
+        "ev": [
+          0
+        ],
+        "v": 0
+      }
+    },
+    "policy_inclusive_until": {
+      "count": 834,
+      "witness": {
+        "rs": [
+          {
+            "effect": "A",
+            "pat": "*",
+            "from": 0,
+            "until": 1,
+            "revoked": false
+          }
+        ],
+        "prv": null,
+        "t": 1,
+        "objRevoked": false
+      }
+    },
+    "policy_any_revoked_allow_denies": {
+      "count": 144,
+      "witness": {
+        "rs": [
+          {
+            "effect": "A",
+            "pat": "*",
+            "from": 0,
+            "until": 1,
+            "revoked": false
+          },
+          {
+            "effect": "A",
+            "pat": "*",
+            "from": 0,
+            "until": 1,
+            "revoked": true
+          }
+        ],
+        "prv": null,
+        "t": 0,
+        "objRevoked": false
+      }
+    },
+    "policy_revoked_deny_disappears": {
+      "count": 144,
+      "witness": {
+        "rs": [
+          {
+            "effect": "A",
+            "pat": "*",
+            "from": 0,
+            "until": 1,
+            "revoked": false
+          },
+          {
+            "effect": "D",
+            "pat": "*",
+            "from": 0,
+            "until": 1,
+            "revoked": true
+          }
+        ],
+        "prv": null,
+        "t": 0,
+        "objRevoked": false
+      }
+    },
+    "page_fallback_discards_lease_anchors": {
+      "count": 29610,
+      "witness": {
+        "as": [
+          {
+            "start": 0,
+            "len": 0,
+            "page": 1,
+            "state": "live"
+          },
+          {
+            "start": 0,
+            "len": 1,
+            "page": 1,
+            "state": "live"
+          }
+        ],
+        "s": 0,
+        "n": 2,
+        "fb": true,
+        "a": {
+          "status": "TextOnly",
+          "ps": [],
+          "ids": [
+            1
+          ]
+        }
+      }
+    }
+  },
+  "duplicate": {
+    "basis": [
+      {
+        "pid": 1,
+        "rev": 3,
+        "aoff": 3,
+        "len": 4,
+        "vu": 11
+      },
+      {
+        "pid": 1,
+        "rev": 3,
+        "aoff": 3,
+        "len": 4,
+        "vu": 12
+      }
+    ],
+    "record": {
+      "rev": 3,
+      "aoff": 3,
+      "len": 4
+    },
+    "leases": [
+      19,
+      14
+    ],
+    "out": [
+      {
+        "rev": 3,
+        "aoff": 3,
+        "len": 4,
+        "vu": 11
+      },
+      {
+        "rev": 3,
+        "aoff": 3,
+        "len": 4,
+        "vu": 12
+      }
+    ]
+  },
+  "scope": "finite independent formula models, not execution of Gallina or proof of universal equivalence"
+}
