@@ -45,3 +45,27 @@ The candidate script executes full rocq check before mutations and job success c
 Independent finite JS model executed: total 956830, mismatches 0, 10 mutation classes with witnesses. See FINITE_MODEL_RESULTS.json and finite-model-check.js.
 Independent workflow initiated: run 46775939994, job 143101307800, source SHA 3252e94b0d0da47a3e79b355cf04714c55b4ed8d.
 Observed status: in_progress, checkout success, independent clean reproduction in progress. No independent Rocq PASS claimed at this point.
+
+FINAL INDEPENDENT RUN: 46775939994 / job 143101307800, completed/success, updated 2026-12-02T00:10:59Z.
+Source SHA 3252e94b0d0da47a3e79b355cf04714c55b4ed8d. Candidate source archived at pinned 7872a909ecc2bc48386e81fa8ad9e794e0c9c472.
+Actual independent job log lines: 660. Project compile lines: 54. Total occurrences of Closed under the global context (includes previous audit modules): 160.
+2026-12-02T00:06:35.8908987Z 3252e94b0d0da47a3e79b355cf04714c55b4ed8d
+2026-12-02T00:06:35.9397894Z 3252e94b0d0da47a3e79b355cf04714c55b4ed8d
+2026-12-02T00:07:48.6645427Z The Rocq Prover, version 9.1.1
+2026-12-02T00:08:40.7328415Z Independent compile IndependentW1R5
+2026-12-02T00:08:42.0579663Z Independent compile IndependentW2
+2026-12-02T00:08:44.8273070Z Independent compile RunAnchor
+2026-12-02T00:08:45.0953939Z Independent compile FinalCases
+2026-12-02T00:08:53.7988896Z Independent compile IndependentW3
+2026-12-02T00:10:57.1288870Z INDEPENDENT CLEAN BUILD PASS: 78 candidate + 10 review assumptions, kernel check and inherited regressions.
+2026-12-02T00:08:54.4481963Z Closed under the global context
+2026-12-02T00:08:54.6706890Z Closed under the global context
+2026-12-02T00:08:54.9218057Z Closed under the global context
+2026-12-02T00:08:55.1744832Z Closed under the global context
+2026-12-02T00:08:55.3978789Z Closed under the global context
+2026-12-02T00:08:55.3996795Z Closed under the global context
+2026-12-02T00:08:55.4005094Z Closed under the global context
+2026-12-02T00:08:55.4012216Z Closed under the global context
+2026-12-02T00:08:55.5216595Z Closed under the global context
+2026-12-02T00:08:55.5219300Z Closed under the global context
+All 10 review declarations and 78 W3 declarations checked closed by script; rocq check completed. Independent regressions passed. Independent clean machine blocker CLOSED. The separate candidate CI mutation suite was not rerun in this independent build; actual prior candidate mutation log independently inspected above. Verdict PASS WITH NON-BLOCKING REMARKS.
