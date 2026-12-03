@@ -1,0 +1,46 @@
+name: Rocq stage verification
+on:
+  push:
+    tags: ['e0a-w*-candidate*']
+  workflow_dispatch:
+    inputs:
+      script:
+        description: Stage script relative to the repository root
+        required: true
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - name: Select stage script
+        id: stage
+        shell: bash
+        env:
+          INPUT_SCRIPT: ${{ inputs.script }}
+        run: |
+          set -euo pipefail
+          if [ -n "${INPUT_SCRIPT:-}" ]; then
+            script=$INPUT_SCRIPT
+          else
+            stage=$(printf '%s' "$GITHUB_REF_NAME" | sed -nE 's/^e0a-(w[0-9]+)-candidate(-[0-9]+)?$/\1/p')
+            test -n "$stage"
+            script=verification/evidence-agent/reviews/$stage/reproduce.sh
+          fi
+          test -f "$script"
+          git log -1 --format='Revision %H %s'
+          echo "script=$script" >> "$GITHUB_OUTPUT"
+      - name: Verify with pinned Rocq 9.1.1
+        shell: bash
+        env:
+          SCRIPT: ${{ steps.stage.outputs.script }}
+        run: |
+          set -euo pipefail
+          image=rocq/rocq-prover@sha256:9a1e969649a3cc3c6f310d5be5a842e2187384560337c6c0807aba9f8565efba
+          docker pull "$image"
+          docker run --rm -e SCRIPT -v "$PWD:/source:ro" --entrypoint bash "$image" \
+            -c 'eval "$(opam env)"; git config --global --add safe.directory /source; bash "/source/$SCRIPT" /source'
