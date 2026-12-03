@@ -1,0 +1,36 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(verification/evidence-agent/tools/*)",
+      "Bash(bash verification/evidence-agent/tools/*)",
+      "Bash(bash verification/evidence-agent/reviews/*)",
+      "Bash(rocq *)",
+      "Bash(opam env*)",
+      "Bash(opam list*)",
+      "Bash(opam switch list*)",
+      "Bash(git status*)",
+      "Bash(git log*)",
+      "Bash(git diff*)",
+      "Bash(git show*)",
+      "Bash(git branch --show-current)",
+      "Bash(git branch -a*)",
+      "Bash(git branch -r*)",
+      "Bash(git tag -l*)",
+      "Bash(git ls-remote*)",
+      "Bash(git ls-tree*)",
+      "Bash(git ls-files*)",
+      "Bash(git rev-parse*)",
+      "Bash(git merge-base*)",
+      "Bash(git worktree list*)",
+      "Bash(gh pr view*)",
+      "Bash(gh pr list*)",
+      "Bash(gh pr checks*)",
+      "Bash(gh run list*)",
+      "Bash(gh run view*)",
+      "Bash(cargo build*)",
+      "Bash(cargo test*)",
+      "Bash(cargo clippy*)",
+      "Bash(cargo fmt --check*)"
+    ]
+  }
+}
