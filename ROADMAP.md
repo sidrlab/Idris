@@ -13,7 +13,7 @@
 | P1–P8 | не начаты; P1 не разрешён | — |
 | A1, спецификация E0a | frozen A1-r5 | тег `e0a-a1-r5-frozen`, DECISION §9–10 |
 | A2: W0–W4 | приняты; ветка передачи `formal/a2-w4-accepted` | теги `e0a-w0-accepted` … `e0a-w4-accepted`, DECISION §8–11, §15 |
-| A2: W5 | ждёт разрешения владельца; задание-черновик в [W5_STATUS.md](verification/evidence-agent/rocq/W5_STATUS.md) | DECISION §15 |
+| A2: W5 | разрешён, в работе; задание — [W5_STATUS.md](verification/evidence-agent/rocq/W5_STATUS.md) | DECISION §16 |
 | A2: W6–W8 | не начаты; T1′(f) целиком переносится в W6 | DECISION §15 |
 | E0b (W9) | проект, не заморожен | DECISION §9 |
 | A3–A5 | не начаты | — |

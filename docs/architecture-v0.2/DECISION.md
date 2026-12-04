@@ -178,3 +178,7 @@ W3-I-01–05 сохраняются как неблокирующие [заме�
 ## 15. 2026-12-04 — W4 принят
 
 Владелец принял W4 (T1′, A1-r5 §13.1): кандидат `0652fdb`, тег `e0a-w4-accepted`, [PR №22](https://github.com/sidrlab/Idris/pull/22); независимая рецензия — PASS WITH NON-BLOCKING REMARKS ([FINDINGS](../../verification/evidence-agent/reviews/w4-review/FINDINGS.md)). Третий пункт T1′(f) целиком переносится в W6; там используется лемма рецензента `independent_f_interval` (W4-R-01). W4-R-02 и W4-R-04 — обязательства сценариев W8. Ветка передачи — `formal/a2-w4-accepted`.
+
+## 16. 2026-12-04 — W5 разрешён
+
+Владелец разрешил механизацию W5: определения §12.2 и теорема T5 (A1-r5 §13.3) по заданию [W5_STATUS.md](../../verification/evidence-agent/rocq/W5_STATUS.md). T5(b) — в объёме T1′, принятого в W4; полная T5(b) — после W6 (§15).
