@@ -66,3 +66,25 @@
 ## Итог
 
 Заполняет исполнитель: SHA кандидата, команды и результаты проверок, решения по `TLabel` и `inl`, ограничения.
+
+### Определения §12.2 (`ViewSpec.v`)
+
+Записаны `Block`, `TLabel`, `Group`, `blk`, `QB`, `TB`, `lab`, `view`, `flat`, `view_t`. Модуль импортирует только `Types`, `PolicyTypes`, `W2Types`, `BoundarySpec`, `InputSpec`; путей в `*Alg`, `*Refl`, `GateA*` нет.
+
+**`TLabel`: `ReviewedBy (list ProtoId)` включён.**
+- §12.2 перечисляет оба конструктора. Тип `ProtoId` в Rocq есть: `PolicyTypes.v:12`, `Id ProtoTag`, принят в W1. Задание ошибочно считало, что его нет; новых типов не потребовалось.
+- `lab` определена на `TStA` одной ветвью `Unreviewed ↦ MachineUnreviewed`. Ветвь `lab(Reviewed V) := ReviewedBy(map fst V)` относится к E0b: в E0a нет конструктора `Reviewed`.
+- `ReviewedBy` в E0a недостижим, но это утверждение T5(f3), а не следствие типа: с одним конструктором часть (f3) о метке TB была бы истинна по типу, и мутант `lab` нельзя было бы выразить.
+- E0b (W9) расширит `TSt` и `lab`, не меняя `Block`.
+
+**`inl`: решение предиката §4.3, без алгоритмических модулей.**
+- §12.2 задаёт `inl : 𝔹`, поэтому нужна булева функция. `inl = inl_of(q.txt)`, где `inl_of x := if inline_safe_dec x then true else false`, а `inline_safe_dec : {inline_safe x} + {¬ inline_safe x}` построен в `ViewSpec.v` по самому предикату `inline_safe` из `BoundarySpec.v`. Лемма `inl_of_spec`: `inl_of x = true ↔ inline_safe x`.
+- `inline_safeb` из `BoundaryAlg.v` не взят: `ViewSpec` зависел бы от `*Alg`, guard W3 (Spec не достигает Alg) пришлось бы ослабить, а смысл поля держался бы на `inline_safeb_ref`.
+- Тавтологии относительно алгоритма нет: `gate_a` поле `inl` не вычисляет, ни один пункт T5 об `inl` не говорит, а значение задано через сам §4.3. Совпадение с алгоритмом W1 (`inl_of = inline_safeb`) доказывается отдельной леммой в модуле теорем.
+
+**Прочие решения записи.**
+- В Rocq тип и значение не могут называться одинаково, поэтому значение `iso := Block` названо `IsoBlock`. Поля, фиксированные в §12.2 (`label := FoundFragment` у QB, `iso := Block` у QB и TB), имеют типы с одним значением: `QLabel`, `Iso`.
+- Конструкторы `QB` и `TB` несут записи `QBlock` и `TBlock`; поля идут в порядке §12.2. Функции `QB(q)` и `TB(τ)` из §12.2 — это `QB (QB_of q)` и `TB (TB_of τ)`.
+- `View := option Header × list Group`, как пара ⟨_, G⟩ в §12.2.
+- `view` и `view_t` — один и тот же разбор `view_with` с разными функциями блока: `view = view_with blk`, `view_t U t_d = view_with (blk_t t_d) U`. Так `view_t` — это `view(U)`, в котором заменены блоки, и ничего больше. Замена считается по элементу, потому что XB⟨pid, κ⟩ берёт pid и κ своего элемента, а в QB поля κ нет. Истечение проверяется по полю `vu` самого блока QB или TB.
+- `j.κ = KT i.pid` проверяется через `id_eq_dec` из `InputSpec.v`.
