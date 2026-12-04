@@ -58,3 +58,6 @@ TheoremsA.v
 ExamplesW4.v
 AuditW4.v
 ViewSpec.v
+T5View.v
+T5Admissible.v
+TheoremsT5.v
