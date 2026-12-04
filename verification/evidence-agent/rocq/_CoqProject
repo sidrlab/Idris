@@ -53,3 +53,7 @@ GateANegative.v
 ExamplesW3.v
 W3GateCases.v
 AuditW3.v
+T1Admissible.v
+TheoremsA.v
+ExamplesW4.v
+AuditW4.v
