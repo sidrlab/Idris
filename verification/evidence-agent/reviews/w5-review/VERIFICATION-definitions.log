@@ -1,0 +1,18 @@
+W5 definitions review, candidate dedda0722bcada59dc97d821267559c029cc92bc, 2026-12-04.
+Rocq 9.1.1 (OCaml 5.4.1), opam switch default.
+
+1. tools/build.sh in the stage worktree: "Build OK" (cache up to date, 0.3 s).
+2. Clean build outside the repository:
+   git archive dedda07 verification/evidence-agent/rocq -> scratch dir;
+   rocq compile -q -Q . Idris <each .v of _CoqProject>: 59 modules, exit 0, 2 min 8 s.
+   ViewSpec.log: only abstract-large-number warnings (lines 65, 75).
+3. IndependentW5.v compiled on top of that library: exit 0, ~2 s;
+   7 Print Assumptions, 7 "Closed under the global context".
+   rocq check -silent -Q . Idris Idris.IndependentW5 Idris.ViewSpec: exit 0.
+4. ViewSpec.v: no Axiom/Parameter/Admitted/admit/Hypothesis/Variable/Conjecture;
+   transitive imports Types, PolicyTypes, W2Types, BoundarySpec, ManifestSpec,
+   TextSpec, InputSpec only (no *Alg, *Refl, GateA*).
+5. git diff --stat origin/formal/a2-w4-accepted dedda07 -- verification/evidence-agent/rocq:
+   only ViewSpec.v (new), W5_STATUS.md, _CoqProject (+1 line).
+Not run: reproduce.sh / reproduce-at.sh (definitions mode; reviews/w5/reproduce.sh
+does not exist at this SHA).
