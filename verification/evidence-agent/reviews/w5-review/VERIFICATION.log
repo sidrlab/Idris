@@ -1,0 +1,66 @@
+W5 final review, candidate 798199e37966dcab75013a296ed066f0f2599f58 (tag e0a-w5-candidate),
+branch formal/a2-e0a-w5, 2026-12-04. Reviewer: independent subagent, mode "итог".
+Rocq 9.1.1, OCaml 5.4.1, opam switch default (rocq c --print-version: "9.1.1 5.4.1").
+After the candidate only W5_STATUS.md changed (git diff --stat 798199e HEAD: 1 file).
+
+1. Machine run of the candidate script
+   verification/evidence-agent/tools/reproduce-at.sh 798199e37966dcab75013a296ed066f0f2599f58 \
+     verification/evidence-agent/reviews/w5/reproduce.sh
+   Start 2026-12-04T07:13:39+03:00, end 07:25:23+03:00. "Finished in 704s", exit code 0.
+   Key lines:
+     Frozen A1_SPECIFICATION.md f549e42..., A1_SPECIFICATION_R5_CANDIDATE.md ac7cbdb...
+     Verified 18 / 31 / 49 / 59 / 64 accepted blobs at W0..W4 SHAs; 106 at base 176dab2
+     W3 transitive dependency guard passed; W4 dependency guard passed;
+     W5 dependency guards passed
+     Inherited assumption audits W0–W4 and review regressions: expected counts
+     W5 assumption audit: 73/73 closed
+     rocq check: PASS, no axioms in the checked libraries
+     Rejected mutant: 14/14 (ViewSpec x4 and T5View x2 at T5_f0_list; ViewSpec at
+       T5_f3_list, T5_f4_list, T5_f6_list x2; AdmissibleA at T5_c_of_AT x2,
+       T5_d_of_AT, T5_e_of_AT)
+     Restored W5 library: compiled, audited and checked
+     W5 MACHINE PASS (machine criteria only; semantic acceptance separate)
+   (A first launch attempt failed before running the script: /usr/bin/time is not
+   installed, exit 127. It did not reach reproduce-at.sh; the run above is the real one.)
+
+2. Self-tests of reviews/w5/reproduce.sh on a local clone at 798199e
+   (git clone --no-checkout, uncommitted edits in its working tree, then
+   bash reviews/w5/reproduce.sh <clone>). Expected: nonzero exit.
+     #[local] Axiom in T5View.v            exit 1, before any compile (grep)
+     Local Parameter in ViewSpec.v         exit 1, before any compile (grep)
+     Hypothesis outside section, ExamplesW5 exit 1, before any compile (awk)
+     changed accepted TheoremsA.v          exit 1, "Changed accepted file ... TheoremsA.v"
+     changed reviews/w4-review/FINDINGS.md exit 1, "Changed accepted file ... FINDINGS.md"
+     changed frozen A1-r5                  exit 1, at the frozen blob test
+     BoundaryAlg import in ViewSpec        exit 1, "Forbidden dependency ViewSpec BoundaryAlg"
+     AdmissibleA import in T5View          exit 1, "Non-whitelisted dependency T5View AdmissibleA"
+     GateA import in T5Admissible          exit 1, "Forbidden dependency T5Admissible GateA"
+     "Definition zz := 0. Axiom bad2 : False." appended to T5View.v (mid-line):
+       not caught by the grep; full build and AuditW5 73/73 pass; then
+       rocq check lists "Axioms: Idris.T5View.bad2", "rocq check: Axioms not empty",
+       exit 1 after 809 s. (A first attempt with timeout 300 s was killed, exit 124.)
+
+3. Extra mutant, not in the candidate set (copy of the candidate library in a temp dir)
+   ViewSpec.view_with: (filter is_head items) -> (rev (filter is_head items)).
+   ViewSpec compiles; T5View fails at T5View.v:243 (inside T5_f0_list, the FL step),
+   although T5_f0 stays true for reversed groups (IndependentW5Final.independent_rev_f0).
+   The candidate harness would count this as "Rejected at T5_f0_list".
+
+4. Independent module reviews/w5-review/IndependentW5Final.v
+   (IndependentW5.v is left untouched: it is the definitions-review regression that
+   the candidate's reproduce.sh compiles and counts, 7 closed.)
+   bash verification/evidence-agent/reviews/w5-review/reproduce-independent.sh
+     git archive 798199e rocq/ -> temp dir; 64 modules of _CoqProject compiled;
+     IndependentW5Final.v: 11 Print Assumptions, 11 "Closed under the global context";
+     rocq check -o: "Axioms: <none>". Exit 0, 677 s.
+   Results: independent_T5_b_from_T1', items2_premises, independent_mis_f0,
+   independent_mis_f1, independent_mis_f5, independent_mis_not_f2,
+   independent_view_items2, independent_rev_f0, independent_rev_f2,
+   independent_rev_not_f5, independent_tb_shown_has_qb_shown.
+
+5. CI (read only): gh run 47264860413, workflow "Rocq stage verification", tag
+   e0a-w5-candidate, headSha 798199e37966dcab75013a296ed066f0f2599f58, conclusion success,
+   6m41s. Status read with gh; the CI log itself was not inspected.
+
+Not run: tools/build.sh (clean builds above replace it); W3/W4 mutant sets (sources
+compared by blob in step 1); the candidate's self-test commit 1d84d8b (not available here).
