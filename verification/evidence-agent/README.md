@@ -21,7 +21,7 @@ opam install rocq-core.9.1.1 rocq-stdlib.9.1.0
 eval "$(opam env)"
 ```
 
-В CI используется образ `rocq/rocq-prover@sha256:9a1e969649a3cc3c6f310d5be5a842e2187384560337c6c0807aba9f8565efba` с теми же версиями.
+В CI используется образ `rocq/rocq-prover@sha256:9a1e969649a3cc3c6f310d5be5a842e2187384560337c6c0807aba9f8565efba` с тем же Rocq 9.1.1; OCaml в образе — 4.14.2. Сценарии проверяют версию Rocq.
 
 ## Работа
 

@@ -10,7 +10,7 @@
 - **Задание и итог этапа механизации** — `verification/evidence-agent/rocq/WN_STATUS.md`.
 - **Проверка доказательств, инструменты, окружение** — [verification/evidence-agent/README.md](verification/evidence-agent/README.md).
 - **Требования к продукту** — [ARCHITECTURE.md](ARCHITECTURE.md), [ADR](docs/adr/README.md), `docs/specs/`.
-- `main` отстаёт: этапы идут цепочкой PR. Базовую ветку называет владелец; если не назвал — ветка последнего PR приёмки (`gh pr list`), уточнить.
+- `main` отстаёт: этапы идут цепочкой PR. Базовую ветку называет владелец; если не назвал — ветка передачи из последней записи DECISION о приёмке (`formal/a2-wN-accepted`), уточнить.
 
 ## Нормативная база
 

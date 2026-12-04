@@ -1,6 +1,6 @@
 # W4 — T1′, целостность цитаты
 
-**Статус: разрешён владельцем 2026-12-04** ([DECISION §13](../../../docs/architecture-v0.2/DECISION.md)). Исполнитель работает по этому заданию.
+**Статус: принят 2026-12-04** ([DECISION §15](../../../docs/architecture-v0.2/DECISION.md)), тег `e0a-w4-accepted`. Рецензия — [FINDINGS](../reviews/w4-review/FINDINGS.md).
 
 ## Задание
 
