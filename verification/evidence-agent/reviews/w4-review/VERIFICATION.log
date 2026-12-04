@@ -1,0 +1,132 @@
+W4 review — verification log (reviewer runs, 2026-12-04, local machine)
+Candidate: e0a-w4-candidate = 0652fdb6a5b1f6a56be6b77f13688a81a0237d61
+Review commit with IndependentW4.v and reproduce-independent.sh: c74126cdeae013e234229f5b7c6db4c6cfd72642
+Output shortened to key lines; "..." marks omitted lines.
+
+== 1. Environment ==
+$ eval "$(opam env --switch=default --set-switch)"; rocq c --print-version
+9.1.1 5.4.1
+Docker: not installed (not used).
+
+== 2. Candidate machine run (independent of the executor) ==
+$ verification/evidence-agent/tools/reproduce-at.sh 0652fdb6a5b1f6a56be6b77f13688a81a0237d61 \
+    verification/evidence-agent/reviews/w4/reproduce.sh
+start 2026-12-04T04:00:13+03:00, end 2026-12-04T04:09:54+03:00
+Revision 0652fdb6a5b1f6a56be6b77f13688a81a0237d61 = 0652fdb6a5b1f6a56be6b77f13688a81a0237d61
+W4 candidate 0652fdb6a5b1f6a56be6b77f13688a81a0237d61 formal(w4): T1′ for gate_a from Admissible_a and T4
+Changes since the W4 base:
+ .../evidence-agent/reviews/w4/reproduce.sh | 214 ++++, AuditW4.v 56, ExamplesW4.v 566,
+ T1Admissible.v 343, TheoremsA.v 64, _CoqProject 4; 6 files changed, 1247 insertions(+)
+Frozen research/evidence-agent/A1_SPECIFICATION.md f549e4266778ed9e96235ba97fa9ad2c38f915f8
+Frozen research/evidence-agent/A1_SPECIFICATION_R5_CANDIDATE.md ac7cbdbecb2ff2bf871a76edd3e95ea0c8abbec5
+Verified 18 accepted blobs at 7550847ab4341efd8b2a69c15acb567bc766a079
+Verified 31 accepted blobs at 728d45831f35dae51e6232565ab7f8a16fd1baa3
+Verified 49 accepted blobs at 5d7f13cd73c1db1ba99dd4f59d2b6066358fd704
+Verified 59 accepted blobs at 7872a909ecc2bc48386e81fa8ad9e794e0c9c472
+Verified 97 accepted blobs at 2e9dfa61ad4d6774549aaae313ae1762ff70ba3d
+The Rocq Prover, version 9.1.1 / compiled with OCaml 5.4.1
+W3 transitive dependency guard passed
+W4 dependency guard passed: T1Admissible does not reach the gate algorithm
+Compiling ... (58 modules of _CoqProject)
+Regression IndependentW1R5.v / IndependentW2.v / RunAnchor.v / FinalCases.v / IndependentW3.v
+Inherited assumption audits W0–W3 and review regressions: unchanged counts
+W4 assumption audit: 54/54 closed
+rocq check: PASS
+File "./T1Admissible.v", line 85 ...      Rejected mutant AdmissibleA at T1_a_of_AQ1
+File "./T1Admissible.v", line 97 ...      Rejected mutant AdmissibleA at T1_b_of_AQ      (1 <= len)
+File "./T1Admissible.v", line 97 ...      Rejected mutant AdmissibleA at T1_b_of_AQ      (aoff := off)
+File "./T1Admissible.v", line 116 ...     Rejected mutant AdmissibleA at T1_c_of_AQ
+File "./T1Admissible.v", line 131 ...     Rejected mutant AdmissibleA at T1_d_of_AQ
+File "./T1Admissible.v", line 144 ...     Rejected mutant AdmissibleA at T1_e_of_AQ
+File "./T1Admissible.v", line 173 ...     Rejected mutant AdmissibleA at T1_f_of_AQ      (Permitted)
+File "./T1Admissible.v", line 174 ...     Rejected mutant AdmissibleA at T1_f_of_AQ      (lease from 0)
+File "./T1Admissible.v", line 183 ...     Rejected mutant AdmissibleA at T1_g_of_AQ8     (TextOnly w/o fallback)
+File "./T1Admissible.v", line 186 ...     Rejected mutant AdmissibleA at T1_g_of_AQ8     (Verified w/o PgCoh)
+File "./T1Admissible.v", line 261 ... No product even after head-reduction.  Rejected mutant T1Admissible at T1_h_admissible
+File "./T1Admissible.v", line 324 ... No product even after head-reduction.  Rejected mutant T1Admissible at T1_h'_admissible
+Restored W4 library: compiled, audited and checked
+W4 MACHINE PASS (machine criteria only; semantic acceptance separate)
+Finished in 581s
+exit code 0
+Note: a first attempt at 04:00:03 wrapped the command in /usr/bin/time, which is not
+installed; it exited 127 before any check ran and is not counted.
+
+== 3. Independent review script on the clean review commit ==
+$ verification/evidence-agent/tools/reproduce-at.sh c74126c \
+    verification/evidence-agent/reviews/w4-review/reproduce-independent.sh
+start 2026-12-04T04:22:59+03:00, end 2026-12-04T04:30:31+03:00
+Revision c74126c = c74126cdeae013e234229f5b7c6db4c6cfd72642
+The Rocq Prover, version 9.1.1 / compiled with OCaml 5.4.1
+Candidate library compiled: 58 modules
+Closed under the global context   (x11: sorted_idx, independent_spec_T1, independent_spec_h,
+  K4_entries_only, independent_spec_h', lease_bounds, permitted_until_change,
+  independent_f_interval, Live_antitone, PagesRel_antitone, independent_h_pages_any_t)
+IndependentW4: 11/11 closed, rocq check PASS
+Mutant X01: expected T1_a_of_AQ1, got T1_a_of_AQ1          AQ1: eid e = ev -> True
+Mutant X02: expected T1_c_of_AQ, got T1_c_of_AQ            AQ3: |q.txt| = len -> True
+Mutant X03: expected T1_d_of_AQ, got T1_d_of_AQ            AQ7: q.len = len -> True
+Mutant X04: expected T1_d_of_AQ, got T1_d_of_AQ            AQ7: q.rev = e.rev -> True
+Mutant X05: expected T1_d_of_AQ, got T1_d_of_AQ            AQ7: q.ppid = Π.pid -> True
+Mutant X06: expected T1_admissible, got T1_admissible      Admissible_a: h.uid unconstrained
+Mutant X07: expected T1_admissible, got T1_admissible      AdmUnit: WF_K -> True
+Mutant X08: expected T1_admissible, got T1_admissible      AdmUnit: Fresh -> True
+Mutant X09: expected T1_g_of_AQ8, got T1_g_of_AQ8          PageOK: None => True
+Mutant X10: expected T1_g_of_AQ8, got T1_g_of_AQ8          PageOK: Verified for any fac
+Mutant X11: expected T1_g_of_AQ8, got T1_g_of_AQ8          PageOK: PagesRel -> True
+Mutant X12: expected T1_g_of_AQ8, got T1_g_of_AQ8          PageOK: CanonSet -> True
+Mutant X13: expected T1_h_admissible, got T1_h_admissible  (h) without q1.aoff = q2.aoff
+Mutant X14: expected T1_h'_admissible, got T1_h'_admissible (h′) without q1.aoff = q2.aoff
+Mutant X15: expected T1_h_admissible, got T1_h_admissible  (h) pages without one t; statement
+                                                           stays true (independent_h_pages_any_t)
+Mutant X16: expected ESCAPED, got ESCAPED                  AQ5 (c.sel, not in §13.1) -> True
+Extra mutants: outcomes as expected
+Harness self-test wrong-target: rejected as it should be   (candidate reject_mutant, error at
+                                                           line 85 outside target T1_c_of_AQ)
+Harness self-test escaped: rejected as it should be        ("Escaped mutant")
+Negative test accepted-file: reproduce.sh failed with status 1      (comment appended to AdmissibleA.v)
+Negative test plain-axiom: reproduce.sh failed with status 1        ("Axiom ..." in T1Admissible.v)
+Negative test forbidden-import: reproduce.sh failed with status 1   ("From Idris Require Import GateA.")
+Negative test frozen-spec: reproduce.sh failed with status 1        (blank line appended to A1-r5)
+INDEPENDENT W4 REVIEW PASS: 11 closed review results, 16 extra mutants as expected, harness and script self-tests
+Finished in 452s
+exit code 0
+
+== 4. W4-R-02: unused #[local] Axiom passes the candidate script ==
+$ printf 'Local Axiom w4_review_unused : False.\n#[local] Axiom w4_review_unused2 : False.\nAxiom w4_review_plain : False.\n' > axtest.v
+$ grep -nE '<regex of reproduce.sh:52>' axtest.v
+3:Axiom w4_review_plain : False.          (only the plain form matches)
+$ git clone -q <repo> clone-ax; git -C clone-ax checkout --detach 0652fdb6a5b1f6a56be6b77f13688a81a0237d61
+$ printf '\n#[local] Axiom w4_review_unused : False.\n' >> clone-ax/verification/evidence-agent/rocq/ExamplesW4.v
+$ git -C clone-ax status --short
+ M verification/evidence-agent/rocq/ExamplesW4.v
+$ bash clone-ax/verification/evidence-agent/reviews/w4/reproduce.sh clone-ax
+(direct call: reproduce-at.sh checks committed content only, the change is deliberately uncommitted)
+Verified 18/31/49/59/97 accepted blobs ...
+W3 transitive dependency guard passed
+W4 dependency guard passed: T1Admissible does not reach the gate algorithm
+W4 assumption audit: 54/54 closed
+rocq check: PASS
+Rejected mutant ... (12 of 12)
+Restored W4 library: compiled, audited and checked
+W4 MACHINE PASS (machine criteria only; semantic acceptance separate)
+exit code 0, 623s
+
+== 5. W4-R-04: script details ==
+$ sed -n 27,37p reviews/w4/reproduce.sh > check_blobs.sh
+$ bash -c 'set -euo pipefail; root=<review worktree>; source check_blobs.sh;
+           check_blobs 0123456789abcdef0123456789abcdef01234567 "\.v$"'
+fatal: not a tree object
+Verified 0 accepted blobs at 0123456789abcdef0123456789abcdef01234567
+exit code 0
+$ bash -euo pipefail -c '! true; echo "reached after a failing ! true under set -e"'
+reached after a failing ! true under set -e
+exit code 0
+CI workflow .github/workflows/rocq.yml uses fetch-depth: 0, so (1) is not realized there.
+
+== 6. Other runs (not acceptance evidence) ==
+- Scratch build of the candidate from git archive 0652fdb, 58 modules: 140s, all compiled.
+- IndependentW4.v, first compile: error at the ltac:(lia) argument of permitted_until_change
+  (goal still had evars); replaced by apply ...; lia. Second compile: 11 closed.
+- reproduce-independent.sh on the uncommitted working tree before commit c74126c: PASS, 520s,
+  exit 0. The final script adds only the reason check of the wrong-target self-test.
+Not run: GitHub CI for the review commit (no push by instruction).
