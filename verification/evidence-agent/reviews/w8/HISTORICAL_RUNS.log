@@ -1,0 +1,85 @@
+# W8: historical runs on their source SHAs (PROOF_PLAN §6.4, DECISION §10.3, §11).
+# Local machine, Rocq 9.1.1 (OCaml 5.4.1), Stdlib 9.1.0 (opam rocq-stdlib), node v26.13.1, 2026-12-05.
+# Key lines of each log; temporary paths shortened to <tmp>.
+
+## w2-architecture
+=== w2-architecture 2026-12-05T19:15:48+03:00
+Revision 990fecc62ef9d842bf38377a14ba5b6a9038d5b4 = 990fecc62ef9d842bf38377a14ba5b6a9038d5b4
+Independent review candidate 5d7f13cd73c1db1ba99dd4f59d2b6066358fd704; review 990fecc62ef9d842bf38377a14ba5b6a9038d5b4
+The Rocq Prover, version 9.1.1
+compiled with OCaml 5.4.1
+INDEPENDENT BASELINE PASS
+MUTANT REJECTED: omit_anchor_lease at independent_fallback_lease
+MUTANT REJECTED: bypass_display at independent_no_display
+INDEPENDENT W2 REVIEW TEST PASS
+Finished in 119s
+EXIT 0 2026-12-05T19:17:47+03:00
+
+## w2-final
+=== w2-final 2026-12-05T19:17:47+03:00
+Revision ded9826044af35fc68988645fb564795ac16face = ded9826044af35fc68988645fb564795ac16face
+Candidate 5d7f13cd73c1db1ba99dd4f59d2b6066358fd704
+Architecture 990fecc62ef9d842bf38377a14ba5b6a9038d5b4 (CI source 8824b85a0f97ca4b783a7a49c006149b341b2692)
+Approved base bf9bb8d1023534f1ba5d4c5e69c5a78a4bc1ac8a
+Verified frozen 474ea4e340b28c14b8a61ce51185461ad15be751 ac7cbdbecb2ff2bf871a76edd3e95ea0c8abbec5 research/evidence-agent/A1_SPECIFICATION_R5_CANDIDATE.md
+Verified frozen 8bb45d626aac07efe014a749483e55f020ecd716 f549e4266778ed9e96235ba97fa9ad2c38f915f8 research/evidence-agent/A1_SPECIFICATION.md
+Verified 18 .v blobs at accepted 7550847ab4341efd8b2a69c15acb567bc766a079
+Verified 30 .v blobs at accepted 728d45831f35dae51e6232565ab7f8a16fd1baa3
+Verified accepted _CoqProject prefix
+The Rocq Prover, version 9.1.1
+compiled with OCaml 5.4.1
+Node v26.13.1
+The Rocq Prover, version 9.1.1
+compiled with OCaml 5.4.1
+W2 Audit assumption audit: 20 closed outputs
+W2 AuditW1Boundary assumption audit: 4 closed outputs
+W2 AuditW1Policy assumption audit: 11 closed outputs
+W2 IndependentW1R5 assumption audit: 3 closed outputs
+W2 AuditW2 assumption audit: 18 closed outputs
+W2 MACHINE PASS
+Independent review candidate 5d7f13cd73c1db1ba99dd4f59d2b6066358fd704; review 990fecc62ef9d842bf38377a14ba5b6a9038d5b4
+The Rocq Prover, version 9.1.1
+compiled with OCaml 5.4.1
+INDEPENDENT BASELINE PASS
+MUTANT REJECTED: omit_anchor_lease at independent_fallback_lease
+MUTANT REJECTED: bypass_display at independent_no_display
+INDEPENDENT W2 REVIEW TEST PASS
+page: 28928 cases, 0 differences, 7 caught mutants
+segments: 21845 cases, 0 differences, 5 caught mutants
+Finite-model JSON identical to archived result
+Dependency graph: 51 nodes, 239 local edges; topological order and specification independence verified
+AuditGeneric: 6 closed outputs
+AuditText: 3 closed outputs
+Audit: 20 closed outputs
+AuditW1Boundary: 4 closed outputs
+AuditW1Policy: 11 closed outputs
+IndependentW1R5: 3 closed outputs
+AuditW2: 18 closed outputs
+IndependentW2: 4 closed outputs
+Full assumption audit: 783 closed outputs
+Example declarations: candidate=59 architect=9 final=11
+rocq check: 52 roots, exit 0
+Mutation rejected in FinalCases.v:88 (fragment_window_and_observed_response)
+Mutation rejected in FinalCases.v:88 (fragment_window_and_observed_response)
+Mutation rejected in FinalCases.v:128 (evidence_revocation_caps_both_leases)
+Shared compress cap: both L10.2 directions, all legacy examples and kernel check still pass
+Mutation rejected in RunAnchor.v:23 (compress_pages_run_starts)
+Mutation rejected in FinalCases.v:83 (four_page_runs)
+W2 FINAL REVIEW CHECKS PASS
+Finished in 878s
+EXIT 0 2026-12-05T19:32:25+03:00
+
+## w3-independent
+=== w3-independent 2026-12-05T19:32:25+03:00
+Revision 3252e94b0d0da47a3e79b355cf04714c55b4ed8d = 3252e94b0d0da47a3e79b355cf04714c55b4ed8d
+The Rocq Prover, version 9.1.1
+compiled with OCaml 5.4.1
+INDEPENDENT CLEAN BUILD PASS: 78 candidate + 10 review assumptions, kernel check and inherited regressions.
+Finished in 350s
+EXIT 0 2026-12-05T19:38:15+03:00
+
+## w3-independent finite model (node, source 4f8f16aedbd8e70cdce717f880c3b5701ac8cced)
+$ node finite-model-check.js > out.json; cmp out.json FINITE_MODEL_RESULTS.json
+exit 0; out.json identical to FINITE_MODEL_RESULTS.json; 2.5s
+counts {'partition': 81380, 'lease': 32256, 'policy': 23994, 'page': 819200} total 956830 mismatches []
+mutants caught 10 of 10
