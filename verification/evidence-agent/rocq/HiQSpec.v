@@ -3,7 +3,7 @@
    carriers and the §12.2 view (ViewSpec); no algorithm, reflection or gate
    modules.
    Naming. The element projection hi of §12.1 is hi_item: the name hi is the
-   upper bound of an entry (ManifestSpec.hi, §3.3). Its result ⟨pid, κ, Option
+   upper bound of an entry (ManifestSpec.hi, Def. 3.2). Its result ⟨pid, κ, Option
    Decision⟩ is the record HiItem with the fields in the §12.1 order; the result
    of hiQ is HiUnit with the constructors HW and HOk of §12.1. The pid of a
    block is pid_of: the field pid of QB, TB and XB, and the field pid : Option
