@@ -1,0 +1,35 @@
+W6 definitions review, candidate e64257426929b6f2a1ad0de0cb6ff06681196653, 2026-12-05.
+Rocq 9.1.1 (OCaml 5.4.1), opam switch default (eval "$(opam env --switch=default --set-switch)").
+
+1. tools/build.sh in the stage worktree: "Build OK", cache up to date (0.5 s);
+   cached HiQSpec.v identical to the worktree file, HiQSpec.vo present.
+2. Clean build outside the repository:
+   git archive e642574 verification/evidence-agent/rocq -> scratch dir;
+   rocq compile -q -Q . Idris <each .v of _CoqProject>: 65 modules, exit 0, 176 s.
+   HiQSpec.log empty (no warnings).
+3. Independence of HiQSpec:
+   rocq dep closure: Types, PolicyTypes, W2Types, ViewSpec, BoundarySpec, InputSpec,
+   ManifestSpec, TextSpec (no *Alg, *Refl, GateA*, theorem modules);
+   HiQSpec compiles in a directory holding only these 8 modules and itself: exit 0;
+   no Axiom/Parameter/Admitted/admit/Conjecture/Hypothesis/Variable, no Require Export,
+   Local, Opaque, Arguments, Notation or Coercion in HiQSpec.v.
+4. git diff --stat origin/formal/a2-w5-accepted e642574 -- verification/:
+   only HiQSpec.v (new, 47 lines) and _CoqProject (+1 line, HiQSpec.v last).
+   git diff --stat e0a-w5-accepted e642574 -- verification/evidence-agent/rocq: no .v
+   file changed except the new HiQSpec.v (plus W5_STATUS.md, W6_STATUS.md, _CoqProject).
+5. IndependentW6.v on top of the clean library: exit 0, ~0.6 s;
+   14 Print Assumptions, 14 "Closed under the global context".
+   rocq check -o -silent -Q . Idris Idris.IndependentW6 Idris.HiQSpec: exit 0, 39 s,
+   "* Axioms: <none>".
+6. Name resolution probes (scratch modules, deleted after the run):
+   Import ... ViewSpec HiQSpec T5View -> "shape : View -> list (list (option PropId))"
+   (T5View.shape); Import ... ViewSpec T5View HiQSpec -> HiQSpec.shape; both typecheck
+   in "shape V1 = shape V2". Locate head/tail -> Idris.ViewSpec.head/tail first.
+   Locate hi -> only Idris.ManifestSpec.hi. "intros P HW" and "intros ... HOk" work
+   with HiQSpec imported.
+7. reviews/w6-review/reproduce-independent.sh (steps 2, 3, 5 from git archive of the
+   fixed SHA): exit 0, 197 s; last line
+   "IndependentW6: 14/14 closed, rocq check PASS, no axioms".
+Not run: reviews/w6/reproduce.sh and tools/reproduce-at.sh (definitions mode;
+reviews/w6/reproduce.sh does not exist at this SHA). No mutants of the candidate
+definitions were compiled.
