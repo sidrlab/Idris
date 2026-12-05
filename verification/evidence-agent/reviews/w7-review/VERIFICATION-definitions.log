@@ -1,0 +1,28 @@
+W7 definitions review, candidate 84628f807fdc24834645eac162babbaeb612863d, 2026-12-05.
+Rocq 9.1.1 (OCaml 5.4.1), opam switch default (eval "$(opam env --switch=default --set-switch)").
+
+1. tools/build.sh in the stage worktree: "Build OK", cache up to date (0.5 s);
+   cached NonVacuitySpec.v, NonVacuityA.v and _CoqProject identical to the worktree files.
+2. Clean build outside the repository:
+   git archive 84628f8 verification/evidence-agent/rocq -> scratch dir;
+   rocq compile -q -Q . Idris <each .v of _CoqProject>: 72 modules, exit 0, 243 s.
+   NonVacuitySpec.log and NonVacuityA.log empty (no warnings).
+3. Sources: git diff e0a-w6-accepted 84628f8 -- verification/evidence-agent/rocq:
+   .v files changed = NonVacuityA.v, NonVacuitySpec.v (both new); _CoqProject +2 lines at the end;
+   git diff main 84628f8: only these three files. Frozen spec blob at 84628f8 and at
+   e0a-a1-r5-frozen: ac7cbdbecb2ff2bf871a76edd3e95ea0c8abbec5.
+4. Independence: rocq dep: NonVacuitySpec -> Types PolicyTypes W2Types TextSpec;
+   NonVacuityA -> + ManifestSpec GateA NonVacuitySpec (GateA is the object of NV_a).
+   NonVacuitySpec compiles in a directory with only Types PolicyTypes W2Types TextSpec: exit 0.
+   No Axiom/Parameter/Admitted/admit/Conjecture/Hypothesis/Variable/Export/Opaque/
+   Arguments/Notation/Coercion/Local in NonVacuitySpec.v or NonVacuityA.v.
+5. IndependentW7.v on top of the clean library: exit 0, < 1 s;
+   12 Print Assumptions, 12 "Closed under the global context".
+   rocq check -o -silent -Q . Idris Idris.IndependentW7 Idris.NonVacuitySpec Idris.NonVacuityA:
+   exit 0, 45 s, "* Axioms: <none>".
+6. reviews/w7-review/reproduce-independent.sh (steps 0-2 from git archive of the fixed SHA):
+   exit 0, 291 s; last line "IndependentW7: 12/12 closed, rocq check PASS, no axioms".
+7. CI: gh run list --workflow rocq.yml shows no run for W7 (latest: e0a-w6-candidate,
+   run 47468040996). No e0a-w7-candidate tag exists; definitions mode, no CI run expected.
+Not run: reviews/w7/reproduce.sh (does not exist at this SHA), tools/reproduce-at.sh,
+mutants of GateA (part 2). No candidate file was changed.
