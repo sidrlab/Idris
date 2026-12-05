@@ -106,4 +106,56 @@
 
 ## Итог
 
-Пока нет.
+**Кандидат** `2b549c32d711cdad83f9b09984fb609d51863401`, тег `e0a-w7-candidate`. После кандидата меняются только этот файл и материалы итоговой рецензии в `reviews/w7-review/` (`f654f14`).
+
+**Модули** (в конце `_CoqProject`): `NonVacuitySpec.v` — NV-GB, NV-FR, 𝒲, NV-DEC, NV-SIG; `NonVacuityA.v` — 𝒫₀, формулировки, свидетели, NV_a(i)–(iv), NV_sat, `NV_a_P0`; `ExamplesW7.v`; `AuditW7.v` (57 результатов, все `Closed under the global context`). `NonVacuitySpec` зависит только от `Types`, `PolicyTypes`, `W2Types`, `TextSpec`. `NonVacuityA` достигает `GateA` только напрямую — без T4, `AdmissibleA` и модулей теорем (guard W7).
+
+### Соответствие формулировок
+
+- Гипотезы и 𝒲 записаны дословно по §13.5; NV-SIG — в форме решения владельца для произвольного типа C. Рецензия определений сверила их со второй записью в Rocq: PASS ([FINDINGS-definitions](../reviews/w7-review/FINDINGS-definitions.md)).
+- `NV_a_i_holds … NV_a_iv_holds`: для всех p с `1 ≤ hash_bytes (gp_scheme p)`, NV-GB, NV-DEC и `2 ≤ gp_nmax p` (у (iii) ещё NV-FR) существуют Env и u с заключением §13.5 о самом `gate_a`. Других посылок нет.
+- `NV_sat_holds`: для всякого C существуют p и `sig_ok` с NV-GB ∧ NV-FR ∧ NV-DEC ∧ NV-SIG; свидетель — 𝒫₀ и `sig_ok₀`.
+- `NV_a_P0`: (i)–(iv) для 𝒫₀ — применение универсальных теорем к 𝒫₀ с леммами `P0_NV_GB`, `P0_NV_FR`, `P0_NV_DEC`, `P0_domain` (W7-D-01).
+- Без посылок области формулировки ложны: `NV_a_i_without_nmax_refuted` (при N_max = 1 элементов не больше одного, через T4), `NV_a_iii_without_NV_FR_refuted` (gbw ≡ Some true), `NV_a_iv_without_width_refuted` (при ℓ_H = 0 — K8, K1 и T1′(g)).
+
+### Решения из задания
+
+- Схема и N_max — поля `GateParams`; посылки NV_a — `1 ≤ hash_bytes (gp_scheme p)` и `2 ≤ gp_nmax p`.
+- 𝒫₀: ℓ_H = 1 и N_max = 2 — наименьшие значения области, рядом с опровержениями при ℓ_H = 0 и N_max = 1. ⟨k⟩ и ⟨0⟩ — одноэлементные `Bytes`.
+- «gate_a содержит DQ q» — `HasQuote`: выход `UnitOk h items`, и в items есть элемент с решением `DQ q`.
+- Запись e цитаты в (iii) — `∃ e ∈ M.E, eid e = q.ev`. Это не слабее спецификации: по K1 такая запись единственна (W7-D-02); рецензент вывел и форму «для каждой такой e» (W7-R-04).
+- sot(e) и eot(e) в вызове gbw — `sotb`, `eotb`, как в `boundary_oracle`. Конъюнкт `τ.st = Unreviewed` сохранён.
+
+### Отклонения и выборы
+
+- Цепочки «Из чего выводить» были эскизом. В Rocq `wf_K`, `wf_unit` и остальные проверки вычисляются напрямую через `cbv` по этапам, а не через L3_5 и L7_1. Ширины переписываются леммой `dig_small` (ℓ_H ≥ 1), N_max раскладывается как `S (S k)`. Каждый ответ абстрактных `gbw`, декодеров и `parseT` переписывается по своей гипотезе до следующего этапа; K7(c) верна для любого ответа оракула. Полная нормализация с абстрактными декодерами не помещается в память, поэтому и нужны этапы.
+- Свидетели A1_ANALYSIS §4.5 сверены с принятыми типами и errata: расхождений нет. Поля, не заданные в эскизе, выбраны так: basis Anchor ⟨0, None, 0⟩, label a₂ = ⟨U+0032⟩; в (iii) и (iv) H = ⟨Π⟩, O = ⟨⟩, payload пуст. Выходы при 𝒫₀ совпали с эскизом: vu = 100, `Verified 40 [0] [1]`, aoff = 1, `Verified 40 [0; 1] [1; 2]`.
+- Мутант QS3 переводит на оракул обе границы цитаты. Мутант «всегда NoClaim» затеняет `preq` значением `None` в заголовке `page_claim`.
+- Сверх задания сценарий:
+  - сравнивает текст первого мутанта с копиями `preflight_nm` и `gate_nm` при nm = pred (в духе W6-R-05);
+  - проверяет по `Check` в `AuditW7`, что теоремы имеют типы `NV_a_i` … `NV_sat`.
+
+### Мутанты
+
+Все пять отвергаются ошибкой внутри целевой теоремы `NonVacuityA`; пересобираются только `GateA` и `NonVacuityA`.
+
+| Мутант | Цель | Опровержение |
+|---|---|---|
+| `wf_unit … (pred (gp_nmax p)) …` | `NV_a_i_holds` | `mutant_nmax_off_by_one_refuted` |
+| QS3 только по оракулу | `NV_a_iii_holds` | — (DECISION §21) |
+| `preflight` отвергает непустой `att` | `NV_a_iii_holds` | — |
+| `Verified f (firstn 1 ps) ids` | `NV_a_iv_holds` | — |
+| `page_claim` всегда `NoClaim` | `NV_a_ii_holds` | — |
+
+### Проверки
+
+- Локально: `tools/reproduce-at.sh 2b549c3… verification/evidence-agent/reviews/w7/reproduce.sh` — `W7 MACHINE PASS` за 941 с: сверка blob (frozen, 80 `.v` на `e0a-w6-accepted`, 135 файлов на базе W7, 4 файла рецензии определений), guards W3–W7, регрессии до `IndependentW7` (12/12), аудит W7 57/57, `rocq check` без аксиом, пять мутантов отвергнуты в целевых теоремах.
+- CI: [run 47489743954](https://github.com/sidrlab/Idris/actions/runs/47489743954) по тегу `e0a-w7-candidate` на `2b549c3` — success, `W7 MACHINE PASS`.
+
+### Рецензии
+
+- Определения (`84628f8`): PASS ([FINDINGS-definitions](../reviews/w7-review/FINDINGS-definitions.md)). W7-D-01 учтено (`NV_a_P0`); W7-D-02 — действий не требуется; W7-D-03 — `ExamplesW7` и `AuditW7` не импортируют `ExamplesW6`.
+- Итоговая (`2b549c3`): PASS WITH NON-BLOCKING REMARKS ([FINDINGS](../reviews/w7-review/FINDINGS.md)).
+  - W7-R-01: итог дописан этим разделом. Исходники не менялись, повторного кандидата нет.
+  - W7-R-02 и W7-R-03 предлагаю сделать обязательствами W8, решение за владельцем: регрессия `IndependentW7Final.v` и `IndependentW7FinalLink.v` с генерацией `GateAM*` и отпечатки формулировок.
+  - W7-R-04 — действий не требуется.
