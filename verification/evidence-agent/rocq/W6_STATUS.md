@@ -1,6 +1,6 @@
 # W6 — T7, STAB_a и завершение T1′(f)
 
-**Статус: разрешён владельцем 2026-12-05** ([DECISION §18](../../../docs/architecture-v0.2/DECISION.md)). Исполнитель работает по этому заданию.
+**Статус: принят 2026-12-05** ([DECISION §19](../../../docs/architecture-v0.2/DECISION.md)), тег `e0a-w6-accepted`. Рецензии — [FINDINGS-definitions](../reviews/w6-review/FINDINGS-definitions.md), [FINDINGS](../reviews/w6-review/FINDINGS.md).
 
 ## Задание
 

@@ -190,3 +190,7 @@ W3-I-01–05 сохраняются как неблокирующие [заме�
 ## 18. 2026-12-05 — W6 разрешён
 
 Владелец разрешил механизацию W6: определения `hiQ` (§12.1) и `shape` (§13.4), Лемма 13.4.1, T7, T7-view, STAB_a (§13.6), третий пункт T1′(f) и полная T5(b) по заданию [W6_STATUS.md](../../verification/evidence-agent/rocq/W6_STATUS.md). Рецензент запускается по шаблону `REVIEW_PROMPT.md` с моделью Opus и effort xhigh.
+
+## 19. 2026-12-05 — W6 принят
+
+Владелец принял W6 (определения `hiQ` и `shape`, Лемма 13.4.1, T7, T7-view, STAB_a, третий пункт T1′(f) и полная T5(b); A1-r5 §12.1, §13.1, §13.3, §13.4, §13.6): кандидат `cd3cf1f`, тег `e0a-w6-accepted`, [PR №24](https://github.com/sidrlab/Idris/pull/24); рецензия определений — PASS ([FINDINGS-definitions](../../verification/evidence-agent/reviews/w6-review/FINDINGS-definitions.md)), итоговая — PASS WITH NON-BLOCKING REMARKS ([FINDINGS](../../verification/evidence-agent/reviews/w6-review/FINDINGS.md)). Мутант «Q удерживается при H ≠ []» с опровержением и регрессия `IndependentW6Final.v` (W6-R-02), сверка отпечатков формулировок (W6-R-03) и параметризация копий мутантов (W6-R-05) — обязательства сценариев W8; повторного кандидата W6 нет. Ветка передачи — `formal/a2-w6-accepted`.
