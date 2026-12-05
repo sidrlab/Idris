@@ -202,3 +202,7 @@ W3-I-01–05 сохраняются как неблокирующие [заме�
 ## 21. 2026-12-05 — W7 разрешён
 
 Владелец разрешил механизацию W7: гипотезы NV-GB, NV-FR, NV-DEC, NV-SIG, набор 𝒲, 𝒫₀, NV_a и NV_sat (A1-r5 §13.5) по заданию [W7_STATUS.md](../../verification/evidence-agent/rocq/W7_STATUS.md), вместе с решениями владельца в нём: NV-SIG — для произвольного типа ядра C; опровержение мутированной формулировки обязательно только для первого мутанта.
+
+## 22. 2026-12-05 — W7 принят
+
+Владелец принял W7 (гипотезы NV-GB, NV-FR, NV-DEC, NV-SIG, набор 𝒲, 𝒫₀, NV_a(i)–(iv), NV_sat и NV_a при 𝒫₀; A1-r5 §13.5): кандидат `2b549c3`, тег `e0a-w7-accepted`, [PR №25](https://github.com/sidrlab/Idris/pull/25); рецензия определений — PASS ([FINDINGS-definitions](../../verification/evidence-agent/reviews/w7-review/FINDINGS-definitions.md)), итоговая — PASS WITH NON-BLOCKING REMARKS ([FINDINGS](../../verification/evidence-agent/reviews/w7-review/FINDINGS.md)). Регрессия `IndependentW7Final.v` и `IndependentW7FinalLink.v` с генерацией `GateAM*` (W7-R-02) и сверка отпечатков формулировок W7 (W7-R-03) — обязательства сценариев W8; повторного кандидата W7 нет.

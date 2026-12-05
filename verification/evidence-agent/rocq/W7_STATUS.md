@@ -1,6 +1,6 @@
 # W7 — NV_a и NV_sat
 
-**Статус: разрешён владельцем 2026-12-05** ([DECISION §21](../../../docs/architecture-v0.2/DECISION.md)). Исполнитель работает по этому заданию.
+**Статус: принят 2026-12-05** ([DECISION §22](../../../docs/architecture-v0.2/DECISION.md)), тег `e0a-w7-accepted`. Рецензии — [FINDINGS-definitions](../reviews/w7-review/FINDINGS-definitions.md), [FINDINGS](../reviews/w7-review/FINDINGS.md).
 
 ## Задание
 
@@ -157,5 +157,5 @@
 - Определения (`84628f8`): PASS ([FINDINGS-definitions](../reviews/w7-review/FINDINGS-definitions.md)). W7-D-01 учтено (`NV_a_P0`); W7-D-02 — действий не требуется; W7-D-03 — `ExamplesW7` и `AuditW7` не импортируют `ExamplesW6`.
 - Итоговая (`2b549c3`): PASS WITH NON-BLOCKING REMARKS ([FINDINGS](../reviews/w7-review/FINDINGS.md)).
   - W7-R-01: итог дописан этим разделом. Исходники не менялись, повторного кандидата нет.
-  - W7-R-02 и W7-R-03 предлагаю сделать обязательствами W8, решение за владельцем: регрессия `IndependentW7Final.v` и `IndependentW7FinalLink.v` с генерацией `GateAM*` и отпечатки формулировок.
+  - W7-R-02 и W7-R-03 — обязательства сценариев W8 по решению владельца ([DECISION §22](../../../docs/architecture-v0.2/DECISION.md)): регрессия `IndependentW7Final.v` и `IndependentW7FinalLink.v` с генерацией `GateAM*` и сверка отпечатков формулировок.
   - W7-R-04 — действий не требуется.
