@@ -18,6 +18,9 @@ Check @ManifestRefl.L3_4.
 Check @ManifestRefl.L3_5.
 Check @BoundaryRefl.L3_8.
 Check @BoundaryRefl.L4_1.
+Check @BoundaryRefl.has_Bb_ref.
+Check @BoundaryRefl.inline_safeb_ref.
+Check @BoundaryRefl.bidi_ctrlb_ref.
 Check @PolicyRefl.L5_1.
 Check @PolicyRefl.L5_2.
 Check @PolicyRefl.L5_3.
@@ -25,6 +28,10 @@ Check @PolicyRefl.L5_4.
 Check @PolicyRefl.L5_6.
 Check @PolicyRefl.L5_7.
 Check @PolicyRefl.eval_result_ref.
+Check @PolicyRefl.eval_allow_ref.
+Check @PolicyRefl.eval_rule_denied_ref.
+Check @PolicyRefl.eval_revoked_ref.
+Check @PolicyRefl.eval_unknown_ref.
 Check @PageRefl.L3_3.
 Check @InputRefl.L6_1.
 Check @InputRefl.L7_1.
@@ -91,6 +98,8 @@ Check @TheoremsW6.f_interval.
 Print W2Types.Decision.
 Print W2Types.Kind.
 Print W2Types.Item.
+Print W2Types.Unit.
+Print W2Types.Reason.
 Print ViewSpec.QBlock.
 Print ViewSpec.TBlock.
 Print ViewSpec.TLabel.

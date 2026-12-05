@@ -72,6 +72,12 @@ BoundaryRefl.L3_8
 BoundaryRefl.L4_1
      : forall (g : Types.gbw_type) (e : Types.Entry) (i : nat),
        BoundaryAlg.bstat g e i = BoundarySpec.BYes <-> BoundarySpec.BoundaryOK g e i
+BoundaryRefl.has_Bb_ref
+     : forall x : Types.Text, BoundaryAlg.has_Bb x = true <-> BoundarySpec.has_B x
+BoundaryRefl.inline_safeb_ref
+     : forall x : Types.Text, BoundaryAlg.inline_safeb x = true <-> BoundarySpec.inline_safe x
+BoundaryRefl.bidi_ctrlb_ref
+     : forall x : Types.Text, BoundaryAlg.bidi_ctrlb x = true <-> BoundarySpec.bidi_ctrl x
 PolicyRefl.L5_1
      : forall (p : PolicyTypes.Policy) (q : PolicyTypes.Req),
        PolicyAlg.eval p q = PolicyTypes.Allow <-> PolicySpec.Permitted p q
@@ -100,6 +106,20 @@ PolicyRefl.L5_7
 PolicyRefl.eval_result_ref
      : forall (p : PolicyTypes.Policy) (q : PolicyTypes.Req) (d : PolicyTypes.PolicyDecision),
        PolicyAlg.eval p q = d <-> PolicySpec.EvalResult p q d
+PolicyRefl.eval_allow_ref
+     : forall (p : PolicyTypes.Policy) (q : PolicyTypes.Req),
+       PolicyAlg.eval p q = PolicyTypes.Allow <-> PolicySpec.EvalResult p q PolicyTypes.Allow
+PolicyRefl.eval_rule_denied_ref
+     : forall (p : PolicyTypes.Policy) (q : PolicyTypes.Req),
+       PolicyAlg.eval p q = PolicyTypes.Deny PolicyTypes.RuleDenied <->
+       PolicySpec.EvalResult p q (PolicyTypes.Deny PolicyTypes.RuleDenied)
+PolicyRefl.eval_revoked_ref
+     : forall (p : PolicyTypes.Policy) (q : PolicyTypes.Req),
+       PolicyAlg.eval p q = PolicyTypes.Deny PolicyTypes.Revoked <->
+       PolicySpec.EvalResult p q (PolicyTypes.Deny PolicyTypes.Revoked)
+PolicyRefl.eval_unknown_ref
+     : forall (p : PolicyTypes.Policy) (q : PolicyTypes.Req),
+       PolicyAlg.eval p q = PolicyTypes.Unknown <-> PolicySpec.EvalResult p q PolicyTypes.Unknown
 PageRefl.L3_3
      : forall (m : Types.Manifest) (pi : PolicyTypes.Policy) (t : Types.Time)
          (rv : Types.RevId) (f : Types.FacId) (s n : nat) (ps qs : list Types.PageIdx),
@@ -859,6 +879,39 @@ Arguments W2Types.mkItem item_pid item_kind item_dec
 Arguments W2Types.item_pid i
 Arguments W2Types.item_kind i
 Arguments W2Types.item_dec i
+Inductive Unit : Set :=
+    UnitOk : W2Types.Header -> list W2Types.Item -> W2Types.Unit
+  | UnitW : W2Types.Reason -> W2Types.Unit.
+
+Arguments W2Types.UnitOk h out_items%_list_scope
+Arguments W2Types.UnitW why
+Inductive Reason : Set :=
+    malformed_unit : W2Types.Reason
+  | invalid_snapshot : W2Types.Reason
+  | invalid_policy : W2Types.Reason
+  | stale_policy : W2Types.Reason
+  | invalid_context : W2Types.Reason
+  | invalid_unit : W2Types.Reason
+  | missing_entry : W2Types.Reason
+  | evidence_revoked : W2Types.Reason
+  | bad_span : W2Types.Reason
+  | unverified_boundary : W2Types.Reason
+  | context_mismatch : W2Types.Reason
+  | permission_denied : W2Types.Reason
+  | permission_unknown : W2Types.Reason
+  | permission_revoked : W2Types.Reason
+  | unverified_page : W2Types.Reason
+  | unsupported_type : W2Types.Reason
+  | missing_basis : W2Types.Reason
+  | missing_payload : W2Types.Reason
+  | missing_record : W2Types.Reason
+  | ambiguous_payload : W2Types.Reason
+  | ambiguous_record : W2Types.Reason
+  | malformed_payload : W2Types.Reason
+  | malformed_response : W2Types.Reason
+  | bad_segmentation : W2Types.Reason
+  | record_mismatch : W2Types.Reason
+  | invalid_record : W2Types.Reason.
 Record QBlock : Set := mkQBlock
   { qb_pid : W2Types.PropId;
     qb_txt : Types.Text;

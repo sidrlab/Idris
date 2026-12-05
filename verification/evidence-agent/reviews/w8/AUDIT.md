@@ -6,11 +6,18 @@
 
 **Машинная сверка таблиц.** Имена Rocq в таблицах записаны как `Модуль.имя` и стоят между пометками `rocq-names`. Сценарий извлекает их и сверяет:
 - имена всех таблиц совпадают с перечнем `Print Assumptions` в `AuditE0a.v`, без лишних и пропущенных; каждое даёт `Closed under the global context`;
-- имена таблицы целей (раздел 1) совпадают с перечнем `Check`/`Print` в [Statements.v](Statements.v). Его вывод при ширине печати 100 — файл [STATEMENTS.txt](STATEMENTS.txt), который сценарий порождает заново и сравнивает `cmp`.
+- имена таблиц целей (разделы 1.1–1.10) совпадают с перечнем `Check`/`Print` в [Statements.v](Statements.v). Его вывод при ширине печати 100 — файл [STATEMENTS.txt](STATEMENTS.txt), который сценарий порождает заново и сравнивает `cmp`;
+- раздел 1.11 вместе с целями замыкает ссылки формулировок. Всякое имя модуля корпуса в `STATEMENTS.txt` и в телах декларативных определений раздела 1.11 — цель, определение раздела 1.11 либо конструктор или проекция типа, который есть среди них. Лишних имён в разделе 1.11 нет: каждое упомянуто в этих текстах (ссылка определения на само себя не считается) или служит типом упомянутого конструктора либо проекции.
 
-`STATEMENTS.txt` — главный объект сверки с frozen A1-r5: доказательство неверной формулировки ничего не гарантирует (AV-12). В нём напечатаны формулировки теорем и тела определений, через которые они записаны: обёртки формулировок (`T1_a`…`T1_g`, `T5_b`, `T5_f0`…`T5_f6`, `NV_a_i` и т. п.) и предикаты спецификационного TCB §11, §12, §13.5 (A1-r5 §17.3).
+Это сверки согласованности таблиц с корпусом и полноты относительно формулировок. Полноту таблиц целей относительно PROOF_PLAN §6.1 и §6.3 машина не проверяет: её сверяет рецензия.
 
-**Обозначения.** «Посылки» — антецеденты формулировки в Rocq без префиксов модулей. Условия на выход (`gate_a p env u = UnitOk h items`, позиция элемента) — это не гипотезы о мире, а то, о чём теорема. Гипотезы-допущения есть только у NV_a и NV_sat. Прогоны CI: W2 46741245797, W3 46772617174 (кандидат) и 46775939994 (независимый), W4 47237527211, W5 47264860413, W6 47468040996, W7 47489743954; W8 — прогон этого кандидата.
+`STATEMENTS.txt` — главный объект сверки с frozen A1-r5: доказательство неверной формулировки ничего не гарантирует (AV-12). В нём напечатаны формулировки теорем (`Check`) и тела определений-целей (`Print`): обёртки формулировок (`T1_a`…`T1_g`, `T5_b`, `T5_f0`…`T5_f6`, `NV_a_i` и т. п.), определения §11, §12, §13.4, §13.5 и типы T5(a). Определения W0–W2 (A1-r5 §1–§10) и вспомогательные определения §12, на которые опираются эти формулировки, в файл не входят. Они названы в разделе 1.11; их тела сверены со спецификацией рецензиями W0–W2 и W5 и с тех пор не менялись (побайтная сверка принятых файлов). Это отклонение от цели 2 задания (W8-R-01, решение — в итоге [W8_STATUS.md](../../rocq/W8_STATUS.md#итог)).
+
+**Обозначения.** «Посылки» — антецеденты формулировки в Rocq без префиксов модулей. Условия на выход (`gate_a p env u = UnitOk h items`, позиция элемента) — это не гипотезы о мире, а то, о чём теорема. Гипотезы-допущения есть только у NV_a и NV_sat.
+
+«Охрана формулировки» — то, что отвергло бы другую формулировку цели: мутант определения из её текста или объекта теоремы (`gate_a`), который отвергает сама цель; опровержение мутированной формулировки; независимая регрессия рецензента; пример, вычисляющий определения формулировки; сверка со спецификацией в рецензии. Отвержение мутанта внутри доказательства не доказывает, что мутированная формулировка ложна (W3-I-04). Где собственного мутанта нет, так и написано. «Другие проверки» (разделы 1.1–1.3) — мутанты соседних определений, которые ловит другая лемма, теорема или пример: формулировку этой цели они не охраняют. В разделах 1.4–1.8 названы только мутанты определений из текста цели или `gate_a`, о котором она.
+
+Прогоны CI: W2 46741245797, W3 46772617174 (кандидат) и 46775939994 (независимый), W4 47237527211, W5 47264860413, W6 47468040996, W7 47489743954; W8 — прогон этого кандидата.
 
 ## 1. Цели W0–W7 и граница §18
 
@@ -20,47 +27,52 @@
 
 ### 1.1. W0 (A1-r5 §1–§3)
 
-| Цель | Имя в Rocq | Статус | Посылки | Инвариант; вне модели | Чем охраняется |
-|---|---|---|---|---|---|
-| LG.1, §1.4, §13.5 | `GenericRefl.LG_1` | доказано | нет | опора CanonSet для I2 (UsedSet), I8 | W0: независимая рецензия и `RegressionW0`; W2, W3, W8: мутант `compress` проверяет общий примитив |
-| LG.2, §1.4, §13.5 | `GenericRefl.LG_2` | доказано | `forall x, ~ R x x`; транзитивность `R` (обобщение: любое строгое отношение, W0-S1-02) | то же | W0: `RegressionW0.LG2_without_comparator` фиксирует обобщённую сигнатуру |
-| L2.2, §2 | `TextRefl.L2_2` | доказано | `off + len <= length x` | опора T1′(c), I1, I9 | W4: мутант AQ3 «равные длины» отвергнут через T1′(c) |
-| L3.1, §3.6 | `ManifestRefl.L3_1` | доказано | `WF_K s g m`; `In e (entries m)`; `In f (entries m)`; `eid e = eid f` | опора T1′(a), I9 | рецензии W0 |
-| L3.2, §3.6 | `ManifestRefl.L3_2`, `ManifestRefl.interval_subset` | доказано | `WF_K s g m`; `In e`, `In f` в `entries m`; `erev e = erev f`; `interval_subset start n (base e) (length (txt e))` и то же для `f` | опора T1′(h), I9; FV-A4 | W4: `ExamplesW4.cross_manifest_union_violates_K4` |
-| L3.4, §3.7 | `ManifestRefl.L3_4` | доказано | `length (cl e) <= base e` | закрепляет координаты BoundaryOK, I1 | рецензия A1-r2 (мутант `win(e) := e.txt ++ e.cr`) — в принятых прогонах не исполнялся |
-| L3.5, §3.4 | `ManifestRefl.L3_5` | доказано | нет (эквивалентность `wf_K s g m = true <-> WF_K s g m`) | G2, N-U | W0: примеры reject_* в ExamplesW0; W8: `ExamplesW8.b18_WF_K` |
+| Цель | Имя в Rocq | Статус | Посылки | Инвариант; вне модели | Охрана формулировки | Другие проверки |
+|---|---|---|---|---|---|---|
+| Определения W0 (§6.1): конечные данные, порядок, CanonSet, sort_uniq, срез, окна, K1–K8 и wf_K | раздел 1.11 | определения | — | спецификационный TCB §17.3 | рецензии W0; тела не напечатаны (раздел 1.11) | — |
+| LG.1, §1.4, §13.5 | `GenericRefl.LG_1` | доказано | нет | опора CanonSet для I2 (UsedSet), I8 | W0: независимая рецензия; `ExamplesW0.canon_nat`; собственного мутанта нет | W2, W3, W8: мутант `compress` — общий примитив; в формулировке LG.1 его нет, мутант ловят RunAnchor и FinalCases |
+| LG.2, §1.4, §13.5 | `GenericRefl.LG_2` | доказано | `forall x, ~ R x x`; транзитивность `R` (обобщение: любое строгое отношение, W0-S1-02) | то же | W0: `RegressionW0.LG2_without_comparator` фиксирует обобщённую сигнатуру | — |
+| L2.2, §2 | `TextRefl.L2_2` | доказано | `off + len <= length x` | опора T1′(c), I1, I9 | рецензии W0; `ExamplesW0.consistent_locator`; собственного мутанта нет | W4: мутант AQ3 «равные длины» меняет AdmissibleA, отвергнут через T1′(c) |
+| L3.1, §3.6 | `ManifestRefl.L3_1` | доказано | `WF_K s g m`; `In e (entries m)`; `In f (entries m)`; `eid e = eid f` | опора T1′(a), I9 | рецензии W0 | — |
+| L3.2, §3.6 | `ManifestRefl.L3_2`, `ManifestRefl.interval_subset` | доказано | `WF_K s g m`; `In e`, `In f` в `entries m`; `erev e = erev f`; `interval_subset start n (base e) (length (txt e))` и то же для `f` | опора T1′(h), I9; FV-A4 | W4: `ExamplesW4.cross_manifest_union_violates_K4` | — |
+| L3.4, §3.7 | `ManifestRefl.L3_4` | доказано | `length (cl e) <= base e` | закрепляет координаты BoundaryOK, I1 | рецензии W0; мутант рецензии A1-r2 `win(e) := e.txt ++ e.cr` в принятых прогонах не исполнялся | — |
+| L3.5, §3.4 | `ManifestRefl.L3_5` | доказано | нет (эквивалентность `wf_K s g m = true <-> WF_K s g m`) | G2, N-U | W0: примеры reject_* в ExamplesW0; W8: `ExamplesW8.b18_WF_K` | — |
 
 ### 1.2. W1 (A1-r5 §3–§5)
 
-| Цель | Имя в Rocq | Статус | Посылки | Инвариант; вне модели | Чем охраняется |
-|---|---|---|---|---|---|
-| L3.8, §3.6 | `BoundaryRefl.L3_8` | доказано | `WF_K s g m`; `In e`, `In f` в `entries m`; `erev e = erev f`; `i <= length (txt e)`; `lo f <= base e + i <= hi f`; `BoundaryOK g e i` | I1 (граница среза); настоящая граница графемы — FV-A4, FV-A5, FV-A17 | W1: независимая рецензия (контрпример M04 вне области, B-17); W8: `ExamplesW8.b18_L3_8` |
-| L4.1, §4.2 | `BoundaryRefl.L4_1` | доказано | нет (для всех `i`) | I1; FV-A5, FV-A17 | W1: `ExamplesW1Boundary.att_does_not_override_no` и др. |
-| L5.1, §5.5 | `PolicyRefl.L5_1` | доказано | нет | I5; FV-A7 | W1 remediation: мутант причины отвергнут в `eval_result_ref` |
-| L5.2, §5.5 | `PolicyRefl.L5_2` | доказано | `Fresh p t`; `t <= u`; `u < lease p (at_time q t)` | I5, опора STAB_a; FV-A8, FV-A15 | W1 remediation: мутант `chg_times_ref`; W6: мутанты STAB_a |
-| L5.3, §5.5 | `PolicyRefl.L5_3` | доказано | нет | срок Q и T | W3 конечная JS-модель (lease); W6: мутанты срока |
-| L5.4, §5.5 | `PolicyRefl.L5_4` | доказано | нет | G3, TS5; DECISION §10.1 (auth) | W2: `ExamplesA.auth_representability_changes_g3`, `FinalCases` |
-| L5.6, §5.5 | `PolicyRefl.L5_6` | доказано | нет | G4, I5; FV-A15 | W1: `ExamplesW1Policy.expiry_is_exclusive` |
-| L5.7, §5.4, §13.5 | `PolicyRefl.L5_7` | доказано | `forall x, In x as_ids <-> P x` | leaseQ, STAB_a; FV-A8 | W6: мутанты leaseQ без отзывов Anchor и Entry |
-| L5.8, §5.3a (§6.3) | `PolicyRefl.eval_result_ref` | доказано | нет | QS5, TS8 | W1 remediation: мутант `Deny RuleDenied → Deny Revoked`; W3 конечная JS-модель (policy) |
+| Цель | Имя в Rocq | Статус | Посылки | Инвариант; вне модели | Охрана формулировки | Другие проверки |
+|---|---|---|---|---|---|---|
+| Определения W1 (§6.1): граница и bidi §4, свежесть, отзывы, соответствие правил, eval/Permitted, Chg/ChgK, lease/leaseQ | раздел 1.11 | определения | — | спецификационный TCB §17.3 | рецензии W0/W1 и W1 remediation; тела не напечатаны (раздел 1.11) | — |
+| L3.8, §3.6 | `BoundaryRefl.L3_8` | доказано | `WF_K s g m`; `In e`, `In f` в `entries m`; `erev e = erev f`; `i <= length (txt e)`; `lo f <= base e + i <= hi f`; `BoundaryOK g e i` | I1 (граница среза); настоящая граница графемы — FV-A4, FV-A5, FV-A17 | W1: независимая рецензия (контрпример M04 вне области, B-17); W8: `ExamplesW8.b18_L3_8` | — |
+| L4.1, §4.2 | `BoundaryRefl.L4_1` | доказано | нет (для всех `i`) | I1; FV-A5, FV-A17 | W1: `ExamplesW1Boundary.att_does_not_override_no` и др. | — |
+| Отражения §4.3 (§6.3) | `BoundaryRefl.has_Bb_ref`, `BoundaryRefl.inline_safeb_ref`, `BoundaryRefl.bidi_ctrlb_ref` | доказано | нет (эквивалентности для всех `x`) | inline_safe — признак iso у QB (§12.2), I10; FV-A10. bidi_ctrl — запрет в тексте T (TS7, AT6), I7 | W1: `ExamplesW1Boundary.negative_prefix_rejected`, `ExamplesW1Boundary.unmatched_initiator_rejected`; W8: `ExamplesW8.b07_b09_unbalanced_bidi_quotes`; собственного мутанта нет | — |
+| L5.1, §5.5 | `PolicyRefl.L5_1` | доказано | нет | I5; FV-A7 | рецензии W1; собственного мутанта нет | W1 remediation: мутант причины `Deny RuleDenied → Deny Revoked` формулировку L5.1 не меняет (Allow не затронут), его отвергает L5.8 |
+| L5.2, §5.5 | `PolicyRefl.L5_2` | доказано | `Fresh p t`; `t <= u`; `u < lease p (at_time q t)` | I5, опора STAB_a; FV-A8, FV-A15 | рецензии W1; собственного мутанта нет | W1 remediation: мутант `chg_times` без времён отзыва объекта отвергнут раньше, в `chg_times_ref`; W6: мутанты STAB_a меняют GateA |
+| L5.3, §5.5 | `PolicyRefl.L5_3` | доказано | нет | срок Q и T | W3 конечная JS-модель (lease); собственного мутанта нет | W6: мутанты срока меняют GateA |
+| L5.4, §5.5 | `PolicyRefl.L5_4` | доказано | нет | G3, TS5; DECISION §10.1 (auth) | W2: `ExamplesA.auth_representability_changes_g3`, `FinalCases` | — |
+| L5.6, §5.5 | `PolicyRefl.L5_6` | доказано | нет | G4, I5; FV-A15 | W1: `ExamplesW1Policy.expiry_is_exclusive` | — |
+| L5.7, §5.4, §13.5 | `PolicyRefl.L5_7` | доказано | `forall x, In x as_ids <-> P x` | leaseQ, STAB_a; FV-A8 | рецензии W1 (точная посылка о принадлежности as, PROOF_PLAN §6.1); собственного мутанта нет | W6: мутанты leaseQ без отзывов Anchor и Entry меняют вызов в GateA |
+| L5.8, §5.3a; аудит четырёх исходов (§6.3) | `PolicyRefl.eval_result_ref`, `PolicyRefl.eval_allow_ref`, `PolicyRefl.eval_rule_denied_ref`, `PolicyRefl.eval_revoked_ref`, `PolicyRefl.eval_unknown_ref` | доказано | нет | QS5, TS8 | W1 remediation: мутант `Deny RuleDenied → Deny Revoked` отвергнут в `eval_result_ref`; W3 конечная JS-модель (policy) | — |
+| typed_revision_* (§6.3) | регрессия `IndependentW1R5` (`reviews/w1-remediation`), вне корпуса: typed_revision_separation, typed_revision_boolean, typed_revision_policy | доказано; сценарий собирает регрессию, 3 `Closed`; в отпечаток формулировок не входит | `bounded_digest s (id_nat x)`; `bounded_digest s (id_nat y)`; `x <> y` | I5: typed Pat различает ревизии | рецензия W1 remediation; контрпримеры r4 сохранены побайтно | — |
 
 ### 1.3. W2 (A1-r5 §3.5, §5–§10)
 
-| Цель | Имя в Rocq | Статус | Посылки | Инвариант; вне модели | Чем охраняется |
-|---|---|---|---|---|---|
-| L3.3, §3.6 | `PageRefl.L3_3` | доказано | `PgCoh m pi t rv f s n`; `PagesRel … ps`; `PagesRel … qs` | I2; FV-A6 | W2 final: RunAnchor.compress_pages_run_starts |
-| L6.1, §6 | `InputRefl.L6_1` | доказано | нет | G5 | рецензии W2 |
-| L7.1, §7 | `InputRefl.L7_1` | доказано | нет | G6, N_max | W7: мутант `pred N_max` |
-| L8.1, §8.2 | `PepRefl.L8_1_bind`, `PepRefl.L8_1_match`, `PepRefl.L8_1_pol` | доказано | нет | I5, I11 (RecBind, RecPol); FV-A14 | W2: `ExamplesA.wrong_range_operation_and_future_decide`; W8: `ExamplesW8.s03_foreign_decision_mismatch` |
-| L10.1, §10.3 | `SegRefl.L10_1` | доказано | нет | T5(d); FV-A18 | W2 конечная JS-модель (segments); W3 (partition) |
-| L10.2, §3.5, §10.2 | `PageRefl.L10_2_some`, `PageRefl.L10_2_none` | доказано | нет (без K1, WF_K, n > 0) | I2; FV-A6 | W2: `sort` вместо `sort_uniq` отвергнут в `used_ref`; W2 final, W3, W8: мутант `compress` (`firstn 3`) — обе стороны L10.2 проходят, отвергают RunAnchor.compress_pages_run_starts и FinalCases.four_page_runs |
-| L10.3, §10.1 | `LookupRefl.L10_3` | доказано | `K1 m` | QS1, T1′(a) | рецензии W2 |
-| L10.4, TS2, TS4 | `InputRefl.L10_4_payload`, `InputRefl.L10_4_record` | доказано | нет | T5(e) | W3: мутанты `key_count` |
-| Тотальность gate_a, §10.4 | `GateARefl.gate_a_total` | доказано | нет | I8 (детерминизм; ключи идемпотентности — вне) | W2 final, W2 architecture, W8: мутанты GateA (absolute, response, term, omit_anchor_lease, bypass_display) |
+| Цель | Имя в Rocq | Статус | Посылки | Инвариант; вне модели | Охрана формулировки | Другие проверки |
+|---|---|---|---|---|---|---|
+| Определения W2 (§6.1): страницы, покрытие, входы, PEP-записи, сегменты, Env, SQ/ST/SX, выходы E0a, точный gate_a с G1–G9, QS1–QS7, TS1–TS9 | раздел 1.11 | определения | — | спецификационный TCB §17.3 | рецензии W2 (архитектурная и заключительная); тела не напечатаны (раздел 1.11); gate_a — алгоритм, см. раздел 1.11 | — |
+| L3.3, §3.6 | `PageRefl.L3_3` | доказано | `PgCoh m pi t rv f s n`; `PagesRel … ps`; `PagesRel … qs` | I2; FV-A6 | рецензии W2; собственного мутанта нет | W2 final: под мутантом `compress` PageRefl собирается (L3.3 верна), мутант ловит RunAnchor.compress_pages_run_starts |
+| L6.1, §6 | `InputRefl.L6_1` | доказано | нет | G5 | рецензии W2 | — |
+| L7.1, §7 | `InputRefl.L7_1` | доказано | нет | G6, N_max | рецензии W2; собственного мутанта нет | W7: мутант `pred N_max` меняет GateA |
+| L8.1, §8.2 | `PepRefl.L8_1_bind`, `PepRefl.L8_1_match`, `PepRefl.L8_1_pol` | доказано | нет | I5, I11 (RecBind, RecPol); FV-A14 | W2: `ExamplesA.wrong_range_operation_and_future_decide`; W8: `ExamplesW8.s03_foreign_decision_mismatch` | — |
+| L10.1, §10.3 | `SegRefl.L10_1` | доказано | нет | T5(d); FV-A18 | W2 конечная JS-модель (segments); W3 (partition) | — |
+| L10.2, §3.5, §10.2 | `PageRefl.L10_2_some`, `PageRefl.L10_2_none` | доказано | нет (без K1, WF_K, n > 0) | I2; FV-A6 | W2: `sort` вместо `sort_uniq` отвергнут в `used_ref` | W2 final, W3, W8: мутант `compress` (`firstn 3`) — обе стороны L10.2 проходят, мутант отвергают RunAnchor.compress_pages_run_starts и FinalCases.four_page_runs |
+| L10.3, §10.1 | `LookupRefl.L10_3` | доказано | `K1 m` | QS1, T1′(a) | рецензии W2 | — |
+| L10.4, TS2, TS4 | `InputRefl.L10_4_payload`, `InputRefl.L10_4_record` | доказано | нет | T5(e) | рецензии W2; собственного мутанта нет | W3: мутанты `key_count` меняют AdmissibleA (`reviews/w3/reproduce.sh:149–150`) |
+| Тотальность gate_a, §10.4 | `GateARefl.gate_a_total` | доказано | нет | I8 (детерминизм; ключи идемпотентности — вне) | формулировка верна для любой функции: тотальность даёт сам Rocq (структурная рекурсия, `rocq check -o` без unsafe fixpoints); мутантами не охраняется | W2 final, W2 architecture, W8: мутанты GateA (absolute, response, term, omit_anchor_lease, bypass_display) ловят примеры FinalCases и IndependentW2 |
 
 ### 1.4. W3 (A1-r5 §11, §13.2)
 
-| Цель | Имя в Rocq | Статус | Посылки | Инвариант; вне модели | Чем охраняется |
+| Цель | Имя в Rocq | Статус | Посылки | Инвариант; вне модели | Охрана формулировки |
 |---|---|---|---|---|---|
 | Определения §11: AdmUnit, AQ1–AQ9, AdmQ, PageOK, AT1–AT8, AdmT_a, Admissible_a | `AdmissibleA.AdmUnit`, `AdmissibleA.citation_req`, `AdmissibleA.translation_req`, `AdmissibleA.display_req`, `AdmissibleA.AnchorLt`, `AdmissibleA.PageOK`, `AdmissibleA.QuoteAnchorSet`, `AdmissibleA.AQ1`, `AdmissibleA.AQ2`, `AdmissibleA.AQ3`, `AdmissibleA.AQ4`, `AdmissibleA.AQ5`, `AdmissibleA.AQ6`, `AdmissibleA.AQ7`, `AdmissibleA.AQ8`, `AdmissibleA.AQ9`, `AdmissibleA.AdmQ`, `AdmissibleA.AT1`, `AdmissibleA.AT2`, `AdmissibleA.AT3`, `AdmissibleA.AT4`, `AdmissibleA.AT5`, `AdmissibleA.AT6`, `AdmissibleA.AT7`, `AdmissibleA.AT8`, `AdmissibleA.AdmT_a`, `AdmissibleA.Admissible_a` | определения | — | спецификационный TCB §17.3 | граф: AdmissibleA не достигает `*Alg`, `GateA*`, `*Refl` (guard W3 и сверка W8); W3: 9 мутантов AdmissibleA |
 | L11.2, §11 | `AdmissibleAUnique.L11_2_Q`, `AdmissibleAUnique.L11_2_T` | доказано | Q: `AdmQ … s q1`; `AdmQ … s q2` (без WF_K). T: `NoDup (map item_pid items)`; `AdmT_a … tr1`; `AdmT_a … tr2` | функциональность допуска | W3-I-01: пояснение к L11.2-T во frozen-тексте неточно, формула верна; регрессия `IndependentW3` |
@@ -73,7 +85,7 @@
 
 ### 1.5. W4 (A1-r5 §13.1)
 
-| Цель | Имя в Rocq | Статус | Посылки | Инвариант; вне модели | Чем охраняется |
+| Цель | Имя в Rocq | Статус | Посылки | Инвариант; вне модели | Охрана формулировки |
 |---|---|---|---|---|---|
 | T1′(a)–(g), §13.1 | `TheoremsA.T1'`, `T1Admissible.T1_a`, `T1Admissible.T1_b`, `T1Admissible.T1_c`, `T1Admissible.T1_d`, `T1Admissible.T1_e`, `T1Admissible.T1_f`, `T1Admissible.T1_g` | доказано | `gate_a p env u = UnitOk h items`; `nth_error items i = Some {\| item_pid := id; item_kind := k; item_dec := DQ q \|}` | I1 (a)–(d), (f); I2 (g); вне: FV-A1, FV-A4, FV-A13, FV-A6, FV-A2 (kid) | W4: 10 мутантов AdmissibleA, опровержения mutant_*_refuted в ExamplesW4; регрессия `IndependentW4` |
 | T1′(h), §13.1 | `TheoremsA.T1'_h` | доказано | оба выхода `gate_a … = UnitOk …` с DQ q1, q2; `env_m env1 = env_m env2`; `q_rev q1 = q_rev q2`; `q_aoff q1 = q_aoff q2`; `q_len q1 = q_len q2`; для страниц ещё `env_policy env1 = env_policy env2`, `env_t env1 = env_t env2`, `q_page q1 = Verified f ps1 ids1`, `q_page q2 = Verified f ps2 ids2` | I9; вне: FV-A1 | W4: мутант без ревизии, `ExamplesW4.mutant_h_without_revision_refuted` |
@@ -82,25 +94,25 @@
 
 ### 1.6. W5 (A1-r5 §9, §12.2, §13.3)
 
-| Цель | Имя в Rocq | Статус | Посылки | Инвариант; вне модели | Чем охраняется |
+| Цель | Имя в Rocq | Статус | Посылки | Инвариант; вне модели | Охрана формулировки |
 |---|---|---|---|---|---|
-| Определения §12.2: blk, lab, flat, view, view_t; T5(a) — закрытые конструкторы | `W2Types.Decision`, `W2Types.Kind`, `W2Types.Item`, `ViewSpec.QBlock`, `ViewSpec.TBlock`, `ViewSpec.TLabel`, `ViewSpec.Block`, `ViewSpec.Group`, `ViewSpec.inl_of`, `ViewSpec.QB_of`, `ViewSpec.lab`, `ViewSpec.TB_of`, `ViewSpec.blk`, `ViewSpec.is_head`, `ViewSpec.refers_to`, `ViewSpec.view_with`, `ViewSpec.view`, `ViewSpec.flat`, `ViewSpec.blk_t`, `ViewSpec.view_t` | определения; T5(a) — по типам | — | I10, I11 (T5(a)); вне: FV-A10 (UI) | W5: рецензия определений; граф: ViewSpec декларативен (guard W5) |
+| Определения §12.2: blk, lab, flat, view, view_t; T5(a) — закрытые конструкторы | `W2Types.Decision`, `W2Types.Kind`, `W2Types.Item`, `W2Types.Unit`, `W2Types.Reason`, `ViewSpec.QBlock`, `ViewSpec.TBlock`, `ViewSpec.TLabel`, `ViewSpec.Block`, `ViewSpec.Group`, `ViewSpec.inl_of`, `ViewSpec.QB_of`, `ViewSpec.lab`, `ViewSpec.TB_of`, `ViewSpec.blk`, `ViewSpec.is_head`, `ViewSpec.refers_to`, `ViewSpec.view_with`, `ViewSpec.view`, `ViewSpec.flat`, `ViewSpec.blk_t`, `ViewSpec.view_t` | определения; T5(a) — по типам | — | I10, I11 (T5(a)); вне: FV-A10 (UI) | W5: рецензия определений; граф: ViewSpec декларативен (guard W5) |
 | T5(b)–(f6), §13.3 | `TheoremsT5.T5`, `T5Admissible.T1'_holds`, `T5Admissible.T5_b`, `T5Admissible.T5_c`, `T5Admissible.T5_d`, `T5Admissible.T5_e`, `T5Admissible.T5_cde`, `T5View.block_pid`, `T5View.T5_f0`, `T5View.T5_f1`, `T5View.T5_f2`, `T5View.T5_f3`, `T5View.T5_f4`, `T5View.T5_f5`, `T5View.shape`, `T5View.T5_f6`, `T5View.T5_f` | доказано | `gate_a p env u = UnitOk h items` | I10 (b), (c), (f); I11 (e); I13 (e); вне: FV-A14, FV-A18 (смысл (e)), D03 (семантика T) | W5: 14 мутантов, опровержения mutant_*_refuted в ExamplesW5; W8: мутанты (f2) и (f5) (W5-R-01), раздел 5 |
 | T5(b) полная (закрыта в W6) | `TheoremsW6.T5_b_full_gate`, `TheoremsW6.T5_full`, `TheoremsW6.T5_b_full` | доказано | `gate_a p env u = UnitOk h items` | I10 | регрессия IndependentW6Final.rv_T5_b |
 
 ### 1.7. W6 (A1-r5 §12.1, §13.4, §13.6)
 
-| Цель | Имя в Rocq | Статус | Посылки | Инвариант; вне модели | Чем охраняется |
+| Цель | Имя в Rocq | Статус | Посылки | Инвариант; вне модели | Охрана формулировки |
 |---|---|---|---|---|---|
 | Определения hiQ (§12.1) и shape (§13.4) | `HiQSpec.HiItem`, `HiQSpec.HiUnit`, `HiQSpec.hi_item`, `HiQSpec.hiQ`, `HiQSpec.pid_of`, `HiQSpec.shape` | определения | — | спецификационный TCB §17.3 | W6: рецензия определений; мутант hi (`mutant_projection_keeps_T_refuted`) |
 | Лемма 13.4.1 | `TheoremsT7.L13_4_1` | доказано | `gate_a p {\| env_m := M; …; env_t := t \|} u = UnitOk h items`; `gp_dec_sk p (sb u) = Some sk`; `nth_error (sk_items sk) i = Some (SQ id ev off len preq)` | I7, T-10 | W6: мутант «соседний Q», `ExamplesW6.mutant_quote_reads_neighbor_refuted`; W8: связь W6-R-05 |
 | T7, §13.4 | `TheoremsT7.T7` | доказано | `gp_dec_sk p (sb u1) = gp_dec_sk p (sb u2)` (для всех H1, H2, O1, O2) | I7, I13; вне: prompt injection в выборе skeleton | W6: мутанты hi, O, payload; W8: мутант H (W6-R-02) с опровержением IndependentW6Final.rv_mutant_withhold_by_history_refuted |
 | T7-view, §13.4 | `TheoremsT7.T7_view` | доказано | `gp_dec_sk p (sb u1) = gp_dec_sk p (sb u2)` | I7; вне: FV-A10 | W6: мутант хвоста, `ExamplesW6.mutant_tail_by_decision_refuted` |
-| STAB_a, §13.6 | `StabA.STAB_a`, `StabA.STAB_a_Q`, `StabA.STAB_a_T` | доказано | `gate_a p {\| …; env_t := t \|} u = UnitOk h items`; `nth_error items i = Some it`; `(exists q, item_dec it = DQ q /\ vu = q_vu q) \/ (exists tr, item_dec it = DT tr /\ vu = tr_vu tr)`; `t <= t' < vu` | I5 на сроке; вне: FV-A8, FV-A15, V1–V2, §16.3 | W6: 4 мутанта (leaseQ ×2, τ.vu, замкнутый интервал), опровержения mutant_*_refuted в ExamplesW6 |
+| STAB_a, §13.6 | `StabA.STAB_a`, `StabA.STAB_a_Q`, `StabA.STAB_a_T` | доказано | `gate_a p {\| …; env_t := t \|} u = UnitOk h items`; `nth_error items i = Some it`; `(exists q, item_dec it = DQ q /\ vu = q_vu q) \/ (exists tr, item_dec it = DT tr /\ vu = tr_vu tr)`; `t <= t' < vu`. У `STAB_a_Q` и `STAB_a_T` ещё `Fresh pi t`; они сформулированы над `admitQ` и `finishT` | I5 на сроке; вне: FV-A8, FV-A15, V1–V2, §16.3 | W6: 4 мутанта (leaseQ ×2, τ.vu, замкнутый интервал), опровержения mutant_*_refuted в ExamplesW6 |
 
 ### 1.8. W7 (A1-r5 §13.5)
 
-| Цель | Имя в Rocq | Статус | Посылки | Инвариант; вне модели | Чем охраняется |
+| Цель | Имя в Rocq | Статус | Посылки | Инвариант; вне модели | Охрана формулировки |
 |---|---|---|---|---|---|
 | Гипотезы NV-GB, NV-FR, NV-DEC, NV-SIG; набор 𝒲; 𝒫₀ | `NonVacuitySpec.NV_GB`, `NonVacuitySpec.NV_FR`, `NonVacuitySpec.sk1`, `NonVacuitySpec.sk2`, `NonVacuitySpec.sk3`, `NonVacuitySpec.sk4`, `NonVacuitySpec.tp0`, `NonVacuitySpec.gs0`, `NonVacuitySpec.NV_DEC`, `NonVacuitySpec.NV_SIG`, `NonVacuityA.gbw0`, `NonVacuityA.dec_sk0`, `NonVacuityA.dec_tp0`, `NonVacuityA.parseT0`, `NonVacuityA.kid0`, `NonVacuityA.sig_ok0`, `NonVacuityA.scheme0`, `NonVacuityA.P0`, `NonVacuityA.HasQuote` | определения | — | NV-DEC для parseT — FV-A18; NV-SIG символическая (КР-03) | W7: рецензия определений; регрессия `IndependentW7` |
 | NV_a(i) | `NonVacuityA.NV_a_i_holds`, `NonVacuityA.NV_a_i`, `NonVacuityA.NV_a_i_at` | доказано | `1 <= hash_bytes (gp_scheme p)`; `NV_GB p`; `NV_DEC p`; `2 <= gp_nmax p` | A1-5 (непустой выпуск Q и T) | W7: мутант `pred N_max`, опровержение `ExamplesW7.mutant_nmax_off_by_one_refuted`; без N_max ≥ 2 ложно: `ExamplesW7.NV_a_i_without_nmax_refuted` |
@@ -135,6 +147,30 @@
 | Без `Admitted` и с ожидаемым `Print Assumptions` | `AuditE0a` и аудиты W0–W8; `rocq check -o` по всем модулям | проверяет сценарий |
 | Факультативно T4c; Лемма ENC (W11) | раздел 1.9 | не механизируется |
 | Приёмка реализации E0a (тесты соответствия, R1–R8, отрицательный набор, отчёт о связи) | вне W8 и вне модели | не входит в W0–W8 |
+
+<!-- /rocq-names -->
+
+### 1.11. Определения, на которые опираются формулировки целей
+
+Цели-определения W0–W2 (PROOF_PLAN §6.1) и всё, на что ссылаются формулировки разделов 1.1–1.10, кроме самих целей. Перечень — наименьший замкнутый: сценарий печатает тела декларативных определений этой таблицы (`*Spec`, `Types`, `PolicyTypes`, `W2Types`) и проверяет, что каждое имя корпуса в них и в `STATEMENTS.txt` — цель, имя этой таблицы либо конструктор или проекция типа, который есть среди них. Лишних имён нет: каждое упомянуто в этих текстах не только самим собой или служит типом упомянутого конструктора либо проекции. Конструкторы и проекции не перечислены. Тела алгоритмов в замыкание не входят: их связь со спецификацией дают леммы рефлексии из разделов 1.1–1.3.
+
+Тела этих определений не входят в `STATEMENTS.txt` (W8-R-01). Их сверили со спецификацией рецензии W0–W2 и W5. Принятые файлы с тех пор не менялись, это побайтно проверяют сценарий и `check-package.sh`. Итоговая рецензия W8 (W8-R-01) вручную сверила с §3–§9 ещё 29 из них, расхождений нет. `Print Assumptions` по каждому имени — в `AuditE0a`.
+
+<!-- rocq-names: definitions -->
+
+| Пункт A1-r5 | Имена в Rocq | Слой | Охрана |
+|---|---|---|---|
+| §1–§2: идентификаторы, время, байты, текст, схема (W0) | `TextSpec.bounded`, `TextSpec.bounded_digest`, `TextSpec.bounded_text`, `TextSpec.bounded_width`, `TextSpec.scalar`, `TextSpec.u8`, `TextSpec.utf8len`, `TextSpec.valid`, `Types.AnchorId`, `Types.Byte`, `Types.Bytes`, `Types.EvId`, `Types.FacId`, `Types.gbw_type`, `Types.Id`, `Types.id_nat`, `Types.Id_rec`, `Types.Id_rect`, `Types.IdTag`, `Types.ObjId`, `Types.OriginId`, `Types.PageIdx`, `Types.RevId`, `Types.ReviewerId`, `Types.Scheme`, `Types.Text`, `Types.Time` | декларативный слой | рецензии W0 |
+| §1.4: порядок, CanonSet (W0) | `GenericSpec.CanonSet`, `GenericSpec.compress`, `GenericSpec.StrictlySorted`, `GenericSpec.StrictOrder`, `OrderInstances.IdOrder` | декларативный слой; `OrderInstances.IdOrder` — носитель порядка, его тело в замыкание не входит | рецензии W0; LG.1, LG.2 |
+| §3: записи, Anchor, манифест, окна, K1–K8, WF_K (W0) | `ManifestSpec.ask`, `ManifestSpec.at_pos`, `ManifestSpec.bounded_anchor`, `ManifestSpec.bounded_entry`, `ManifestSpec.eotb`, `ManifestSpec.hi`, `ManifestSpec.K1`, `ManifestSpec.K2`, `ManifestSpec.K3`, `ManifestSpec.K4`, `ManifestSpec.K5`, `ManifestSpec.K6`, `ManifestSpec.K7`, `ManifestSpec.K8`, `ManifestSpec.lo`, `ManifestSpec.option_bounded`, `ManifestSpec.sot`, `ManifestSpec.sotb`, `ManifestSpec.WF_K`, `ManifestSpec.win`, `Types.Anchor`, `Types.AnchorBasis`, `Types.AnchorStatus`, `Types.Entry`, `Types.Manifest` | декларативный слой | рецензии W0; L3.1–L3.5 |
+| §4: оракул границы, BoundaryOK, bidi (W1) | `BoundarySpec.bidi_ctrl`, `BoundarySpec.BoundaryOK`, `BoundarySpec.boundary_oracle`, `BoundarySpec.BoundaryStatus`, `BoundarySpec.delta`, `BoundarySpec.delta_sum`, `BoundarySpec.has_B`, `BoundarySpec.inline_safe`, `BoundarySpec.isolate_balanced`, `BoundarySpec.prefix` | декларативный слой | рецензии W1; L3.8, L4.1, отражения §4.3 |
+| §5: политика — типы, свежесть, отзывы, соответствие правил, Permitted, EvalResult, Chg/ChgK, lease/leaseQ, WF_Π (W1) | `PolicySpec.active`, `PolicySpec.bounded_auth`, `PolicySpec.bounded_list`, `PolicySpec.bounded_pat`, `PolicySpec.bounded_policy`, `PolicySpec.bounded_revlist`, `PolicySpec.bounded_rule`, `PolicySpec.Chg`, `PolicySpec.ChgK`, `PolicySpec.EvalResult`, `PolicySpec.Fresh`, `PolicySpec.LeaseOK`, `PolicySpec.LeaseQOK`, `PolicySpec.LiveAllow`, `PolicySpec.LiveDeny`, `PolicySpec.m`, `PolicySpec.matches`, `PolicySpec.MinOK`, `PolicySpec.mo`, `PolicySpec.Permitted`, `PolicySpec.RevA`, `PolicySpec.RevB`, `PolicySpec.RevE`, `PolicySpec.RevO`, `PolicySpec.RevokedAllow`, `PolicySpec.revoked_at`, `PolicySpec.WF_Policy`, `PolicyTypes.at_time`, `PolicyTypes.AuthEntry`, `PolicyTypes.BasisId`, `PolicyTypes.Effect`, `PolicyTypes.KeyId`, `PolicyTypes.Lang`, `PolicyTypes.Op`, `PolicyTypes.Pat`, `PolicyTypes.Policy`, `PolicyTypes.PolicyDecision`, `PolicyTypes.PolicyId`, `PolicyTypes.PolicyReason`, `PolicyTypes.ProtoId`, `PolicyTypes.ProvId`, `PolicyTypes.PurpId`, `PolicyTypes.Req`, `PolicyTypes.Rule`, `PolicyTypes.RuleId`, `PolicyTypes.SubjId`, `PolicyTypes.TerrId` | декларативный слой | рецензии W1 и W1 remediation; L5.1–L5.8 |
+| §3.5, §10.2: страницы и покрытие (W2) | `PageSpec.compress_pages`, `PageSpec.Covered`, `PageSpec.InSpan`, `PageSpec.Live`, `PageSpec.PageAt`, `PageSpec.PagesRel`, `PageSpec.PgCoh`, `PageSpec.UsedSet` | декларативный слой | рецензии W2; L3.3, L10.2 |
+| §6–§7: вход — контекст, skeleton, payload, единица (W2) | `InputSpec.bounded_item`, `InputSpec.EarlierQ`, `InputSpec.id_eq_dec`, `InputSpec.key_count`, `InputSpec.kind`, `InputSpec.pid`, `InputSpec.WF_c`, `InputSpec.WF_unit`, `W2Types.Digest`, `W2Types.Env`, `W2Types.GateParams`, `W2Types.ModelVer`, `W2Types.PageRequest`, `W2Types.Payload`, `W2Types.PropId`, `W2Types.RawUnit`, `W2Types.RequestContext`, `W2Types.SItem`, `W2Types.Sk`, `W2Types.TP`, `W2Types.UnitId` | декларативный слой | рецензии W2; L6.1, L7.1, L10.4 |
+| §8: записи PEP (W2) | `PepSpec.historical_req`, `PepSpec.RecBind`, `PepSpec.RecOK`, `PepSpec.RecPol`, `W2Types.PepRecord`, `W2Types.RecId` | декларативный слой | рецензии W2; L8.1 |
+| §9–§10: сегменты и выходы E0a (W2) | `SegSpec.Partition`, `SegSpec.SegAt`, `W2Types.Header`, `W2Types.is_fact`, `W2Types.PageSt`, `W2Types.QuoteOut`, `W2Types.Seg`, `W2Types.TransOut`, `W2Types.TStA` | декларативный слой | рецензии W2; L10.1; T5(a) — типы `W2Types.Unit`, `W2Types.Reason` напечатаны |
+| §12.2: вспомогательные определения view и разрешимость inline_safe (W5) | `ViewSpec.has_B_cons`, `ViewSpec.has_B_dec`, `ViewSpec.inline_safe_dec`, `ViewSpec.Iso`, `ViewSpec.isolate_balanced_iff`, `ViewSpec.prefixes_nonneg`, `ViewSpec.prefixes_nonneg_cons`, `ViewSpec.prefixes_nonneg_dec`, `ViewSpec.prefixes_nonneg_nil`, `ViewSpec.QLabel`, `ViewSpec.View` | декларативный слой; `ViewSpec.isolate_balanced_iff`, `ViewSpec.has_B_cons`, `ViewSpec.prefixes_nonneg_cons`, `ViewSpec.prefixes_nonneg_nil` — леммы, на которые ссылается тело `ViewSpec.inline_safe_dec` | рецензия определений W5 |
+| Алгоритмы, которые называют формулировки целей | `BoundaryAlg.bidi_ctrlb`, `BoundaryAlg.bstat`, `BoundaryAlg.has_Bb`, `BoundaryAlg.inline_safeb`, `GateA.admitQ`, `GateA.finishT`, `GateA.gate_a`, `GenericAlg.sort_uniq`, `InputAlg.payload_rows`, `InputAlg.record_rows`, `InputAlg.wf_c`, `InputAlg.wf_unit`, `ManifestAlg.lookup`, `ManifestAlg.wf_K`, `PageAlg.cover`, `PepAlg.rec_bindb`, `PepAlg.rec_matchb`, `PepAlg.rec_polb`, `PolicyAlg.eval`, `PolicyAlg.fresh`, `PolicyAlg.lease`, `PolicyAlg.leaseQ`, `PolicyAlg.wf_policy`, `SegAlg.part`, `TextAlg.slice` | алгоритмы; тела не входят в замыкание | связь со спецификацией — леммы рефлексии: `GenericAlg.sort_uniq` — LG.1; `TextAlg.slice` — L2.2; `ManifestAlg.wf_K` — L3.5; `ManifestAlg.lookup` — L10.3; `BoundaryAlg.bstat` — L4.1; `BoundaryAlg.has_Bb`, `BoundaryAlg.inline_safeb`, `BoundaryAlg.bidi_ctrlb` — отражения §4.3; `PolicyAlg.eval` — L5.1, L5.8; `PolicyAlg.fresh` — L5.6; `PolicyAlg.lease` — L5.3; `PolicyAlg.leaseQ` — L5.7; `PolicyAlg.wf_policy` — L5.4; `PageAlg.cover` — L10.2; `InputAlg.wf_c` — L6.1; `InputAlg.wf_unit` — L7.1; `InputAlg.payload_rows`, `InputAlg.record_rows` — L10.4; `PepAlg.rec_bindb`, `PepAlg.rec_matchb`, `PepAlg.rec_polb` — L8.1; `SegAlg.part` — L10.1. `GateA.gate_a` (§10.4) — объект T1′, T4, T5, T7, STAB_a, NV_a: T4 сверяет его выход с независимым Admissible_a, точность ветвей G1–G9, QS1–QS7, TS1–TS9 — рецензии W2 и примеры с точным выходом; `GateA.admitQ`, `GateA.finishT` — ветви Q и T из STAB_a_Q, STAB_a_T |
 
 <!-- /rocq-names -->
 
@@ -207,6 +243,11 @@
 | STAB_a (`StabA.STAB_a`) | решение элемента неизменно на [t, vu) при тех же входах | FV-A8, FV-A15 (часы, свежесть), FV-A19 (V4); V1–V4, §16.3; S5, S9, S11 |
 | NV_a, NV_sat (`NonVacuityA.NV_a_P0`) | символическая непустота выпуска; гипотезы — посылки | FV-A18 (NV-DEC для parseT); NV-SIG символическая, реальная подпись — Enc и W11 (КР-03) |
 | Леммы рефлексии (раздел 1) | эквивалентность разрешителей и декларативных предикатов | R1–R8 (лимиты, checked arithmetic, канонические декодеры, снимок); C1–C5 кодека |
+| Все результаты | проверены ядром Rocq 9.1.1 (`rocq check -o`) | FV-A9: ядро Rocq, компилятор, ОС — перенос доказательства на исполнение |
+
+FV-A11 и FV-A16 (подлинность отчётов рецензентов, хранилище отчётов только для добавления) относятся к E0b, W9. FV-A12 в E0 не используется (A1-r5 §17.2).
+
+**Инварианты без теорем E0a** (A1_ANALYSIS §4.7). I3 (аннотации не меняют исходник) и I12 (квалификаторы) — вне E0. I4 (независимость языков): tlang входит в T, языки не связаны, отдельной цели нет. I6 (OCR не выдаётся за факсимиле) покрыт частично: страница только по verified Anchor (T1′(g)); alignment и OCR — вне модели.
 
 <!-- /rocq-names -->
 

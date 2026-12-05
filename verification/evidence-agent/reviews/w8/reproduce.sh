@@ -166,6 +166,8 @@ keywords='(#\[[^]]*\][[:space:]]*)*((Local|Global|Polymorphic|Monomorphic|Privat
 if grep -nE "^[[:space:]]*$keywords" "${files[@]}"; then exit 1; fi
 if grep -nE "\.[[:space:]]+$keywords" "${files[@]}"; then exit 1; fi
 if grep -nE '(^|[^A-Za-z0-9_])(admit|Admitted)([^A-Za-z0-9_]|$)' "${files[@]}"; then exit 1; fi
+# Attributes that switch the guard, positivity or universe checks off (W8-R-04).
+if grep -n 'bypass_check' "${files[@]}"; then exit 1; fi
 # Variable, Hypothesis and Context only inside a section.
 for file in "${files[@]}"; do
   awk -v file="$file" '
@@ -397,7 +399,7 @@ stage 'Assumption audits'
 # the number of its Print Assumptions commands. AuditGeneric and AuditText are
 # included (W8 task).
 audit_list='Audit:20 AuditGeneric:6 AuditText:3 AuditW1Boundary:4 AuditW1Policy:11 AuditW2:18
-  AuditW3:78 AuditW4:54 AuditW5:73 AuditW6:77 AuditW7:57 AuditW8:34 AuditE0a:260'
+  AuditW3:78 AuditW4:54 AuditW5:73 AuditW6:77 AuditW7:57 AuditW8:34 AuditE0a:465'
 for row in $audit_list; do expected_closed[${row%:*}]=${row##*:}; done
 diff <(printf '%s\n' "${project[@]}" | grep '^Audit' | sort) \
   <(for row in $audit_list; do echo "${row%:*}"; done | sort)
@@ -426,16 +428,17 @@ done
 echo 'Statements of T7-view and NV_a, NV_sat as accepted'
 
 stage 'Goals of AUDIT.md and STATEMENTS.txt'
-# Names of the marked regions of AUDIT.md: every `Module.name` (for the goals,
-# the column of names of the goal tables). Each must be a module of _CoqProject.
+# Names of the marked regions of AUDIT.md: with "all", every `Module.name`;
+# with a region name (goals, definitions), the column of names of its tables.
+# Each must be a module of _CoqProject.
 names() {
   awk -v mode="$1" '
     /^<!-- rocq-names: [a-z]+ -->$/ { region = $3; next }
     /^<!-- \/rocq-names -->$/ { region = ""; next }
     region == "" { next }
-    mode == "goals" && region != "goals" { next }
+    mode != "all" && region != mode { next }
     { line = $0
-      if (mode == "goals") {
+      if (mode != "all") {
         if (line !~ /^\|/ || line ~ /^\|[-|]+\|$/) next
         split(line, f, "|"); line = f[3]
       }
@@ -450,7 +453,9 @@ names() {
 }
 names all > audit.names
 names goals > goals.names
-test -s goals.names
+names definitions > definitions.names
+test -s goals.names && test -s definitions.names
+test -z "$(comm -12 goals.names definitions.names)"
 comm -23 <(cut -d. -f1 audit.names | sort -u) <(printf '%s\n' "${project[@]}" | sort) > foreign.modules
 test ! -s foreign.modules || { echo "Names of modules outside _CoqProject:"; cat foreign.modules; exit 1; }
 sed -n 's/^Print Assumptions \(.*\)\.$/\1/p' AuditE0a.v | sort > e0a.audited
@@ -465,6 +470,68 @@ test ! -s statements.err || { cat statements.err; exit 1; }
 sed 's/[[:space:]]*$//' statements.raw > statements.txt
 cmp statements.txt "$root/$w8/STATEMENTS.txt"
 echo "STATEMENTS.txt regenerated: $(wc -l < statements.txt) lines, identical to the saved file"
+# Section 1.11 closes the references of the statements (W8-R-01). The bodies of
+# its declarative definitions are printed; every name of a module of
+# _CoqProject in them and in STATEMENTS.txt is a goal, a definition of 1.11, or
+# a constructor or projection of a type among them; every name of 1.11 occurs.
+modules=$(printf '%s\n' "${project[@]}" | paste -sd'|')
+references() {
+  grep -ohE "(^|[^A-Za-z0-9_.'])($modules)\.[A-Za-z_][A-Za-z0-9_']*" "$@" | sed -E "s/^[^A-Z]//" | sort -u
+}
+require() { echo "From Idris Require $(cut -d. -f1 "$1" | sort -u | paste -sd' ')."; }
+grep -E '^(Types|PolicyTypes|W2Types|AdmissibleA|[A-Za-z0-9]*Spec)\.' definitions.names > definitions.declarative
+# Each body is followed by the output of "Check I." as a separator, so that a
+# definition that mentions only itself (its header, the types of its
+# constructors) does not count as referenced.
+{ require definitions.declarative; echo 'Set Printing Width 100.'
+  awk '{ print "Print " $0 "."; print "Check I." }' definitions.declarative; } > DefinitionsW8.v
+rocq compile -q -Q . Idris DefinitionsW8.v > definitions.txt 2> definitions.err
+test ! -s definitions.err || { cat definitions.err; exit 1; }
+awk -v modules="$modules" '
+  FNR == NR { owner[FNR] = $0; n = FNR; next }
+  $0 == "I" { pending = 1; next }
+  pending && $0 == "     : True" { pending = 0; b++; next }
+  { pending = 0; line = $0
+    while (match(line, "(^|[^A-Za-z0-9_.'"'"'])(" modules ")\\.[A-Za-z_][A-Za-z0-9_'"'"']*")) {
+      s = substr(line, RSTART, RLENGTH); line = substr(line, RSTART + RLENGTH)
+      sub(/^[^A-Z]/, "", s); if (s != owner[b + 1]) print s } }
+  END { if (b != n) { print "Printed " b " of " n " definitions" > "/dev/stderr"; exit 1 } }' \
+  definitions.declarative definitions.txt > body.references
+sort -u <(references statements.txt) body.references > referenced.names
+sort -u goals.names definitions.names > listed.names
+comm -23 referenced.names listed.names > unlisted.names
+: > parents.names
+if [ -s unlisted.names ]; then
+  { require unlisted.names; sed 's/^/About /; s/$/./' unlisted.names; } > UnlistedW8.v
+  rocq compile -q -Q . Idris UnlistedW8.v > unlisted.about
+  # name, kind (constructor, projection or other), type of a projection
+  awk 'FNR == NR { want[$1] = 1; next }
+    /^[A-Za-z0-9_.'"'"']+ :/ && ($1 in want) { cur = $1 }
+    / is a projection of / && $1 == cur { kind[cur] = "projection"; parent[cur] = $NF }
+    /^Expands to: Constructor / { kind[cur] = "constructor" }
+    END { for (x in want) print x, (x in kind ? kind[x] : "other"), parent[x] }' \
+    unlisted.names unlisted.about | sort > unlisted.kinds
+  if awk '$2 == "other"' unlisted.kinds | grep .; then echo "Referenced, but neither a goal nor in section 1.11"; exit 1; fi
+  # The type of a constructor: its module and the name of the printed inductive.
+  awk '$2 == "constructor" { print $1 }' unlisted.kinds > constructors.names
+  if [ -s constructors.names ]; then
+    { require constructors.names; sed 's/^/Print /; s/$/./' constructors.names; } > ConstructorsW8.v
+    rocq compile -q -Q . Idris ConstructorsW8.v > constructors.txt
+    paste -d' ' constructors.names <(grep -E '^(Inductive|Variant|Record) ' constructors.txt | awk '{ print $2 }') |
+      awk '{ split($1, m, "."); print m[1] "." $2 }' > parents.names
+    test "$(wc -l < parents.names)" = "$(wc -l < constructors.names)"
+  fi
+  awk '$2 == "projection" { print $3 }' unlisted.kinds >> parents.names
+  sort -u -o parents.names parents.names
+  comm -23 parents.names listed.names > orphans.names
+  test ! -s orphans.names || { echo "Constructors or projections of unlisted types:"; cat orphans.names; exit 1; }
+fi
+# Nothing extra: each name of 1.11 is referenced or is the type of a referenced
+# constructor or projection.
+sort -u referenced.names parents.names | comm -23 definitions.names - > unreferenced.names
+test ! -s unreferenced.names || { echo "Names of section 1.11 nothing refers to:"; cat unreferenced.names; exit 1; }
+echo "Section 1.11: $(wc -l < definitions.names) definitions, $(wc -l < referenced.names) referenced names;" \
+  "the rest are constructors and projections of listed types: $(wc -l < unlisted.names)"
 
 stage 'Kernel check'
 roots=(); for m in "${all[@]}"; do roots+=("Idris.$m"); done
