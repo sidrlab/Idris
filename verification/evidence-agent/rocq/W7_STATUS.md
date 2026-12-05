@@ -20,9 +20,10 @@
   - 𝒫₀: gbw₀, dec_sk₀, dec_tp₀, parseT₀, kid₀, sig_ok₀;
   - формулировки NV_a(i)–(iv) и NV_sat как предложения (`Prop`).
 
+**sig_ok и NV-SIG — решение владельца 2026-12-05.** `sig_ok` и `ReportCore` определены только в §14.1 (E0b, не заморожена). В `GateParams` их нет, и типы E0b в W7 не определяются. NV-SIG записать для произвольного типа ядра C: `∃ k, ∀ c : C, ∃ s, sig_ok k c s = true`, где `sig_ok : KeyId → C → Bytes → bool`. NV_sat: для всякого типа C существуют `p : GateParams` и такой `sig_ok`, что выполнены NV-GB, NV-FR и NV-DEC для p и NV-SIG для `sig_ok`. Свидетель `sig_ok₀(k, b, s) := (k = 0)` ядро не читает. Поэтому формула не слабее §13.5: в W9 подставляется C := ReportCore.
+
 Решения, которые исполнитель обосновывает в итоге:
 - **Схема и N_max.** В Rocq это поля `GateParams` (`W2Types.v:38`): `gp_scheme`, где ℓ_H — `hash_bytes` (`Types.v:47`), и `gp_nmax`. Посылки NV_a — `1 ≤ hash_bytes (gp_scheme p)` и `2 ≤ gp_nmax p`.
-- **sig_ok и NV-SIG.** В `GateParams` нет `sig_ok`: это параметр E0b. `ReportCore` (§14.1) в Rocq не определён, а E0b в W7 не входит. Определять типы E0b нельзя. Возможный путь: `sig_ok` — отдельный квантор существования в NV_sat, тип ядра — произвольный (`∀ C`); такая формула не слабее формулы с конкретным ReportCore.
 - **𝒫₀ как `GateParams`.** §13.5 не задаёт для 𝒫₀ схему и N_max. Выбрать `hash_bytes ≥ 1` и `gp_nmax ≥ 2`, чтобы к 𝒫₀ применялась NV_a. Байтовые строки ⟨k⟩ и ⟨0⟩ — одноэлементные `Bytes`.
 - **Формы заключений.**
   - «gate_a содержит DQ q» в (ii)–(iv): в items есть элемент с решением `DQ q`.
@@ -37,7 +38,7 @@
   - (ii) gate_a содержит `DQ q` с `q.page = Verified _ [g] _`;
   - (iii) gate_a содержит `DQ q` с `q.aoff ≠ q.off`, и для записи e цитаты `gbw(win e, sot e, eot e, |e.cl| + q.off) = None` и `e.base + q.off ∈ e.att`;
   - (iv) gate_a содержит `DQ q` с `q.page = Verified _ [g₁; g₂] _` и `g₁ ≠ g₂`.
-- **NV_sat**: ∃ 𝒫. NV-GB ∧ NV-FR ∧ NV-DEC ∧ NV-SIG. Свидетель — 𝒫₀.
+- **NV_sat**: ∃ 𝒫. NV-GB ∧ NV-FR ∧ NV-DEC ∧ NV-SIG, в форме из решения по NV-SIG. Свидетель — 𝒫₀.
 - **NV_a для 𝒫₀**: следствие NV_sat и NV_a — (i)–(iv) для конкретной 𝒫₀. Подстановка свидетелей вычисляется (`Example … := eq_refl` или `vm_compute`). Пример с 𝒫₀ универсальную NV_a не заменяет (§6.3).
 - Историческую NV_b не механизировать (§14.6, КР-03). W0–W6, T1′, T4, T5, T7 и STAB ради посылки ℓ_H ≥ 1 не менять (§13.5).
 
