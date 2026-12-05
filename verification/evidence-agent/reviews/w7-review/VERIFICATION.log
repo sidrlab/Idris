@@ -1,0 +1,79 @@
+W7 final review, candidate 2b549c32d711cdad83f9b09984fb609d51863401 (tag e0a-w7-candidate),
+branch formal/a2-e0a-w7, 2026-12-05. Reviewer: independent subagent, mode "итог".
+Rocq 9.1.1, OCaml 5.4.1, opam switch default (rocq c --print-version: "9.1.1 5.4.1").
+HEAD of the stage folder = the candidate; the working tree was clean before the review.
+The reviewer added only files in reviews/w7-review/ (not committed):
+IndependentW7Final.v, IndependentW7FinalLink.v, reproduce-independent-final.sh, this log.
+
+1. Machine run of the candidate script (CI, not repeated locally)
+   gh run list --workflow rocq.yml: run 47489743954 "Rocq stage verification",
+   event push, ref e0a-w7-candidate, conclusion success, 10m58s, 2026-12-05T06:35:46Z.
+   gh run view 47489743954 --json headSha: 2b549c32d711cdad83f9b09984fb609d51863401
+   (= git rev-parse e0a-w7-candidate^{commit}, = git ls-remote origin refs/tags/e0a-w7-candidate).
+   Job "verify" 145579510555, success; script selected from the tag:
+   verification/evidence-agent/reviews/w7/reproduce.sh, image rocq/rocq-prover@sha256:9a1e9696…
+   (The Rocq Prover, version 9.1.1, compiled with OCaml 4.14.2).
+   Key lines of gh run view 47489743954 --log:
+     Revision 2b549c32d711cdad83f9b09984fb609d51863401 formal(w7): NV_a(i)–(iv), NV_sat …
+     W7 candidate 2b549c32d711cdad83f9b09984fb609d51863401 …; 10 files changed, 1665 insertions(+)
+     Frozen A1_SPECIFICATION.md f549e42…, A1_SPECIFICATION_R5_CANDIDATE.md ac7cbdb…
+     Verified 80 accepted blobs at cd3cf1f (e0a-w6-accepted); 135 at 27dfe8c (W7 base);
+       4 at 218d9d9 (W7 definitions review)
+     W3, W4, W5, W6 dependency guards passed;
+     W7 dependency guards passed: NonVacuitySpec declarative; NonVacuityA reaches GateA only directly
+     74 modules compiled; regressions IndependentW1R5 … IndependentW6, IndependentW7
+     Inherited assumption audits W0–W6 and review regressions: expected counts
+     W7 assumption audit: 57/57 closed
+     CONTEXT SUMMARY: * Axioms: <none>; type-in-type, unsafe (co)fixpoints, assumed positivity: <none>
+     rocq check: PASS, no axioms in the checked libraries
+     The first mutant is the copy at nm = pred (texts compared)
+     Rejected mutant GateA at NV_a_i_holds, refutation: mutant_nmax_off_by_one_refuted
+       (NonVacuityA.v line 202, inside NV_a_i_holds: preflight not None for N_max = 2)
+     Rejected mutant GateA at NV_a_iii_holds, refutation: -   (line 261: DQ vs DW unverified_boundary)
+     Rejected mutant GateA at NV_a_iii_holds, refutation: -   (line 254: None vs Some invalid_snapshot)
+     Rejected mutant GateA at NV_a_iv_holds, refutation: -    (line 290: Verified 40 [0] [1;2])
+     Rejected mutant GateA at NV_a_ii_holds, refutation: -    (line 237: NoClaim)
+     Restored W7 library: compiled, audited and checked
+     W7 MACHINE PASS (machine criteria only; semantic acceptance separate)
+   The log raises no doubt; tools/reproduce-at.sh was NOT repeated locally.
+
+2. Clean local build of the candidate (scratch directory outside the repository)
+   git archive 2b549c3 verification/evidence-agent/rocq | tar -x; rocq makefile; make -j4:
+   exit 0, 129 s, 74 .vo.
+   rocq compile AuditW7.v: exit 0, Check lines show NV_a_i_holds : NV_a_i … NV_sat_holds : NV_sat,
+   NV_a_P0 : NV_a_i_at P0 /\ NV_a_ii_at P0 /\ NV_a_iii_at P0 /\ NV_a_iv_at P0; 57/57 closed.
+   rocq check -o Idris.AuditW7 Idris.NonVacuityA Idris.ExamplesW7 Idris.NonVacuitySpec:
+   exit 0, * Axioms: <none> and the three other items <none>.
+   git diff --name-status e0a-w6-accepted 2b549c3: no accepted .v modified; _CoqProject only
+   appended (NonVacuitySpec, NonVacuityA, ExamplesW7, AuditW7); frozen blob ac7cbdb… unchanged.
+   git diff 84628f8 2b549c3: NonVacuitySpec.v unchanged; in NonVacuityA.v the reviewed
+   statement block changed only in the import line (no name in the statements is shadowed).
+
+3. Reviewer module IndependentW7Final.v on that build
+   rocq compile IndependentW7Final.v: exit 0, ~6 s, 15/15 "Closed under the global context".
+   Mutated GateA copies GateAM1.v … GateAM5.v (same strings and awk replacement as the
+   candidate script) and IndependentW7FinalLink.v: 5 copies compiled; link 6/6 closed;
+   rocq check -o on IndependentW7Final and IndependentW7FinalLink: * Axioms: <none>.
+   (First attempt of the link: gate_a of a copy is not convertible to gate_x because the copy
+   declares its own inductive PlannedItem; the link was moved to the mutated component.)
+
+4. W7 dependency guard of the candidate script, negative probes
+   awk program of reviews/w7/reproduce.sh (W7 guards) on rocq dep of the candidate:
+     pristine                               -> passed, exit 0
+     edge NonVacuitySpec -> GateA added      -> "Non-whitelisted dependency NonVacuitySpec GateA", exit 1
+     edge NonVacuitySpec -> ManifestSpec     -> "Non-whitelisted dependency NonVacuitySpec ManifestSpec", exit 1
+     edge NonVacuityA -> TheoremsA           -> "NonVacuityA reaches GateA through TheoremsA", exit 1
+     edge NonVacuityA -> GateA removed       -> exit 1
+
+5. Reviewer script, whole
+   bash verification/evidence-agent/reviews/w7-review/reproduce-independent-final.sh
+   exit 0, 311 s. Output:
+     Candidate library compiled: 74 modules
+     IndependentW7Final: 15/15 closed
+     GateAM1 compiled … GateAM5 compiled   (each differs from GateA.v in exactly one line)
+     IndependentW7FinalLink: 6/6 closed, G1…G5 are the script mutants
+     IndependentW7Final: rocq check PASS, no axioms; mutated statements 1–5 refuted
+
+Not run: tools/reproduce-at.sh on the candidate (CI run 47489743954 passed on the exact SHA and
+its log raises no doubt); reviews/w7/reproduce.sh locally; tools/check-package.sh (stage step 4,
+not the reviewer's).
