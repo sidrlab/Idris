@@ -69,3 +69,5 @@ StabA.v
 TheoremsW6.v
 ExamplesW6.v
 AuditW6.v
+NonVacuitySpec.v
+NonVacuityA.v
