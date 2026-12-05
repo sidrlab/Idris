@@ -656,9 +656,8 @@ MUTANT
 
 stage 'Restored library'
 for m in GateA ViewSpec; do cmp "$m.v" "$root/$src/$m.v"; done
-# Every compiled library is byte for byte the pristine one.
+# Every compiled library is byte for byte the one that passed the kernel
+# check above, so the check is not repeated.
 sha1sum --quiet -c pristine.sha1
-rocq check -silent -Q . Idris Idris.TheoremsT7 Idris.T5View Idris.TheoremsT5 Idris.FinalCases \
-  Idris.IndependentW2 Idris.AuditE0a Idris.LinkW8
-echo "Restored library: $(wc -l < pristine.sha1) compiled libraries unchanged, kernel check passes"
+echo "Restored library: $(wc -l < pristine.sha1) compiled libraries byte for byte as before the mutants"
 echo "W8 MACHINE PASS in $(( $(date +%s) - began ))s (machine criteria only; semantic acceptance separate)"
