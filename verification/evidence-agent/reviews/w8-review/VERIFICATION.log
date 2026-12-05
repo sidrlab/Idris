@@ -1,0 +1,79 @@
+# W8 final review — machine verification (reviewer, 2026-12-05)
+# Object: f73e2fcea145ef8653d58429d497235c21b729ef (tag e0a-w8-candidate), branch formal/a2-e0a-w8.
+# Local: Rocq 9.1.1 (OCaml 5.4.1), opam rocq-stdlib 9.1.0, switch default.
+
+## 1. CI run of the candidate (not repeated locally)
+gh run list --workflow rocq.yml
+  completed success  docs(w8): historical runs of the W2 and W3 reviews on their source SHAs
+  Rocq stage verification  e0a-w8-candidate  push  47548743861  11m56s  2026-12-05T17:35:36Z
+gh run view 47548743861 --json headSha,conclusion,...
+  headSha f73e2fcea145ef8653d58429d497235c21b729ef, headBranch e0a-w8-candidate, conclusion success,
+  job verify 17:35:38–17:47:32 UTC (timeout 40 min); git rev-parse e0a-w8-candidate^{commit} = f73e2fc…
+  step "Verify with pinned Rocq 9.1.1": image rocq/rocq-prover@sha256:9a1e9696…efba,
+  SCRIPT=verification/evidence-agent/reviews/w8/reproduce.sh, read-only checkout of the tag.
+gh run view 47548743861 --log — key lines:
+  W8 candidate f73e2fcea145ef8653d58429d497235c21b729ef
+  The Rocq Prover, version 9.1.1 / compiled with OCaml 4.14.2 / Stdlib (opam package rocq-stdlib): 9.0.0
+  Frozen research/evidence-agent/A1_SPECIFICATION.md f549e426…; A1_SPECIFICATION_R5_CANDIDATE.md ac7cbdbe…
+  Verified 86 accepted files at 2b549c3… (e0a-w7-accepted); Verified 75 accepted files at daae1bb… (W8 base)
+  Accepted prefix of _CoqProject unchanged
+  Generated GateAM1…GateAM5, GateAW8O, GateAW8P, GateAW8N, GateAW8H, HiQSpecW8K, ViewSpecW8T, ViewSpecW8M, ViewSpecW8R
+  No assumptions, admits, forbidden imports or non-structural recursion in 106 files
+  Graph acyclic; declarative modules reach no *Alg, GateA* or *Refl; Refl imports checked: 63
+  W3, W4, W5, W6, W7 dependency guards passed (code identical to reviews/w7/reproduce.sh, comments differ)
+  Audit 20/20, AuditGeneric 6/6, AuditText 3/3, AuditW1Boundary 4/4, AuditW1Policy 11/11, AuditW2 18/18,
+  AuditW3 78/78, AuditW4 54/54, AuditW5 73/73, AuditW6 77/77, AuditW7 57/57, AuditW8 34/34, AuditE0a 260/260
+  IndependentW1R5 3/3, IndependentW2 4/4, RunAnchor 0/0, FinalCases 0/0, IndependentW3 10/10, IndependentW4 11/11,
+  IndependentW5 7/7, IndependentW5Final 11/11, IndependentW6 14/14, IndependentW6Final 14/14, IndependentW7 12/12,
+  IndependentW7Final 15/15, IndependentW7FinalLink 6/6, LinkW8 19/19
+  AuditW8 covers the 34 results of ExamplesW8 and MutantCopiesW8
+  AUDIT.md tables and AuditE0a: 260 names; Goal table and Statements.v: 166 names
+  STATEMENTS.txt regenerated: 1842 lines, identical to the saved file
+  rocq check -o: Axioms, type-in-type, unsafe (co)fixpoints, assumed positivity — <none>; PASS for 105 libraries
+  Mutants: FinalCases.v:88 (absolute), :88 (response), :128 (term); IndependentW2.v:52 (omit_anchor_lease),
+  :60 (bypass_display); TheoremsT7.v:22 (H, T7); isolated T5ViewF2.v:71 (T5_f2_list), accepted T5View line 247;
+  isolated T5ViewF5.v:19 (T5_f5_list), accepted T5View line 243; compress: 47 W0–W2 modules and W1/W2
+  regressions compile, kernel check passes, rejected in RunAnchor.v:23 and FinalCases.v:83
+  Restored library: 106 compiled libraries byte for byte as before the mutants
+  W8 MACHINE PASS in 632s (machine criteria only; semantic acceptance separate)
+Verdict on the CI run: passed on the exact SHA; log consistent with W8_STATUS «Итог». The full
+reproduce-at.sh run was NOT repeated (not needed: run present, passed, log without doubts).
+
+## 2. Local checks of the reviewer (scratch copy of f73e2fc via git archive, outside the repository)
+make -j4 of _CoqProject (78 modules): exit 0
+AuditE0a recompiled: 260 Print Assumptions, 260 "Closed under the global context"
+AuditW8 recompiled: 34 Print Assumptions, 34 closed
+Statements.v recompiled with Stdlib 9.1.0, trailing blanks stripped: cmp with reviews/w8/STATEMENTS.txt — identical, 1842 lines
+Print of 40 §2–§10 definitions not printed in STATEMENTS.txt (K3, K4, K5, K7, ask, BoundaryOK, Permitted,
+  LiveAllow, LiveDeny, Fresh, Chg, ChgK, LeaseOK, LeaseQOK, Live, PageAt, Covered, PgCoh, UsedSet, PagesRel,
+  Partition, RecBind, RecPol, RecOK, WF_unit, key_count, is_fact, Unit, Reason, TStA, QuoteOut, TransOut,
+  CanonSet, bidi_ctrl, …): compared by hand with A1-r5 §3–§9 — no discrepancy found (W8-R-01).
+Forbidden-constructs stage of reproduce.sh (lines 160–193, verbatim) on ExamplesW8.v with one injected line:
+  pristine PASS; mid-line Axiom REJECT; #[local] Axiom REJECT; Local Parameter REJECT; Hypothesis outside a
+  section REJECT; multi-line Require Classical REJECT; FunctionalExtensionality REJECT; {measure} REJECT;
+  Program Fixpoint REJECT; Function REJECT; #[bypass_check(guard)] Fixpoint — PASS (escapes the grep, W8-R-04);
+  toy module with #[bypass_check(guard)]: rocq check -o lists it under "unsafe (co)fixpoints", so the kernel
+  stage of the scenario fails on it; Variable outside a section is a compile error in Rocq 9.1.1.
+
+## 3. reviews/w8-review/reproduce-independent.sh (IndependentW8.v on top of the candidate)
+bash verification/evidence-agent/reviews/w8-review/reproduce-independent.sh
+  Candidate f73e2fcea145ef8653d58429d497235c21b729ef; The Rocq Prover, version 9.1.1
+  Candidate library compiled: 78 modules
+  Generated and compiled GateAW8O, GateAW8P, GateAW8N, GateAW8H, HiQSpecW8K, ViewSpecW8T, ViewSpecW8M, ViewSpecW8R
+    (strings checked to occur in the candidate's reviews/w8/reproduce.sh)
+  LinkW8: 19/19 closed
+  IndependentW8: 9/9 closed
+    gate_A, gate_level_f2_mutant_false, gate_level_f5_mutant_false, gate_level_pristine_f2_f5 (W8-R-05);
+    eval_reason_allow, L5_1_holds_for_reason_mutant, L5_8_false_for_reason_mutant,
+    total_for_any_function, gate_a_total_for_mutant_O (W8-R-02)
+  rocq check -o IndependentW8, LinkW8 and their closure: no axioms
+  STATEMENTS.txt regenerated: 1842 lines, identical
+  INDEPENDENT W8 REVIEW PASS in 451s
+  exit 0
+
+## 4. Not run
+- Full tools/reproduce-at.sh f73e2fc… reviews/w8/reproduce.sh (CI run 47548743861 passed; see §1).
+- Historical runs of W2/W3 on their source SHAs and the JS finite models (executor's local runs,
+  reviews/w8/HISTORICAL_RUNS.log; not repeated).
+- Fault injection into the later stages of reproduce.sh (names AUDIT.md ↔ AuditE0a, STATEMENTS cmp,
+  mutants): checked by reading the code only.
