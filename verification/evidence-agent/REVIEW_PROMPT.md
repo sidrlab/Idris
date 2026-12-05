@@ -28,7 +28,7 @@
 2. **Примеры:** позитивные действительно дают нужный выход вычислением; отрицательные и конфликтные доказывают то, что заявлено.
 3. **Мутанты:** каждая мутация делает формулировку ложной, а не просто ломает скрипт; есть опровержение мутированной формулировки.
 4. **Сценарий** `reviews/w{N}/reproduce.sh`: проверяет ли он заявленное и падает ли при нарушении.
-5. **Машинный прогон:** `verification/evidence-agent/tools/reproduce-at.sh {SHA} verification/evidence-agent/reviews/w{N}/reproduce.sh`. Запиши фактический результат, время и код выхода в `reviews/w{N}-review/VERIFICATION.log`.
+5. **Машинный прогон** уже выполнен в CI по тегу `e0a-w{N}-candidate`. Найди запуск (`gh run list --workflow rocq.yml`), проверь, что он прошёл на `{SHA}`, и прочитай журнал (`gh run view <id> --log`): аудит `Print Assumptions`, `rocq check`, мутанты, итоговая строка. Номер запуска и итог запиши в `reviews/w{N}-review/VERIFICATION.log`. Полный прогон `verification/evidence-agent/tools/reproduce-at.sh {SHA} verification/evidence-agent/reviews/w{N}/reproduce.sh` повторяй, только если запуска нет, он не прошёл или журнал вызывает сомнение. Сэкономленное время — на пункты 1–4.
 
 Подозрение по возможности подтверди или опровергни в Rocq: модуль `reviews/w{N}-review/IndependentW{N}.v`, собранный поверх модулей кандидата во временном каталоге вне репозитория, по образцу `reviews/w4-review/`.
 
