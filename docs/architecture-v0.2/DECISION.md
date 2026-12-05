@@ -186,3 +186,7 @@ W3-I-01–05 сохраняются как неблокирующие [заме�
 ## 17. 2026-12-05 — W5 принят
 
 Владелец принял W5 (определения §12.2 и T5, A1-r5 §13.3): кандидат `798199e`, тег `e0a-w5-accepted`, [PR №23](https://github.com/sidrlab/Idris/pull/23); рецензия определений — PASS ([FINDINGS-definitions](../../verification/evidence-agent/reviews/w5-review/FINDINGS-definitions.md)), итоговая — PASS WITH NON-BLOCKING REMARKS ([FINDINGS](../../verification/evidence-agent/reviews/w5-review/FINDINGS.md)). Обе рецензии выполнены Opus 5.5 с effort xhigh, а не моделью из шаблона `REVIEW_PROMPT.md`. Мутанты (f2) и (f5) с опровержениями рецензента из `IndependentW5Final.v` (W5-R-01) и поиск `Axiom` в середине строки (W5-R-04) — обязательства сценариев W8. Ветка передачи — `formal/a2-w5-accepted`.
+
+## 18. 2026-12-05 — W6 разрешён
+
+Владелец разрешил механизацию W6: определения `hiQ` (§12.1) и `shape` (§13.4), Лемма 13.4.1, T7, T7-view, STAB_a (§13.6), третий пункт T1′(f) и полная T5(b) по заданию [W6_STATUS.md](../../verification/evidence-agent/rocq/W6_STATUS.md). Рецензент запускается по шаблону `REVIEW_PROMPT.md` с моделью Opus и effort xhigh.
