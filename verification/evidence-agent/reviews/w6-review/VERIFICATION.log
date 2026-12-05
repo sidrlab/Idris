@@ -1,0 +1,97 @@
+W6 final review, candidate cd3cf1f6b5bf9052c0952a4128ab459e6ebf6655 (tag e0a-w6-candidate),
+branch formal/a2-e0a-w6, 2026-12-05. Reviewer: independent subagent, mode "итог".
+Rocq 9.1.1, OCaml 5.4.1, opam switch default (rocq c --print-version: "9.1.1 5.4.1").
+HEAD of the stage folder = the candidate; the working tree was clean before the review.
+The reviewer added only files in reviews/w6-review/ (not committed).
+
+1. Machine run of the candidate script
+   verification/evidence-agent/tools/reproduce-at.sh cd3cf1f6b5bf9052c0952a4128ab459e6ebf6655 \
+     verification/evidence-agent/reviews/w6/reproduce.sh
+   Start 2026-12-05T02:34:32Z, end 02:52:42Z. "Finished in 1090s", exit code 0.
+   The reviewer's own builds ran on the same 4-core machine at the same time, so
+   the wall time is longer than on an idle machine.
+   Key lines:
+     Frozen A1_SPECIFICATION.md f549e42..., A1_SPECIFICATION_R5_CANDIDATE.md ac7cbdb...
+     Verified 18 / 31 / 49 / 59 / 64 / 72 accepted blobs at the W0..W5 SHAs;
+       120 at base 8019897; 4 at 1955ce8 (W6 definitions review)
+     W3 transitive dependency guard passed; W4 dependency guard passed;
+     W5 dependency guards passed; W6 dependency guards passed: HiQSpec declarative;
+       TheoremsT7 and StabA without T4, Admissible_a and the full T1′
+     Inherited assumption audits W0–W5 and review regressions: expected counts
+     W6 assumption audit: 77/77 closed
+     * Axioms: <none> (and the three other CONTEXT SUMMARY items <none>)
+     rocq check: PASS, no axioms in the checked libraries
+     Rejected mutant: 9/9
+       HiQSpec at T7 (mutant_projection_keeps_T_refuted)
+       GateA at T7 (mutant_withhold_by_response_refuted)
+       GateA at T7 (mutant_quote_reads_payload_refuted)
+       GateA at L13_4_1 (mutant_quote_reads_neighbor_refuted)
+       ViewSpec at T7_view (mutant_tail_by_decision_refuted)
+       GateA at STAB_a_Q x2 (anchor / entry revocation refuted)
+       GateA at STAB_a_T (mutant_trans_lease_without_display_refuted)
+       StabA at STAB_a (mutant_stab_closed_interval_refuted)
+     Restored W6 library: compiled, audited and checked
+     W6 MACHINE PASS (machine criteria only; semantic acceptance separate)
+   (A first launch attempt failed before running the script: /usr/bin/time is not
+   installed, exit 127. It did not reach reproduce-at.sh; the run above is the real one.)
+
+2. Reviewer module IndependentW6Final.v on a clean build of the candidate
+   git archive cd3cf1f… verification/evidence-agent/rocq into a scratch directory outside
+   the repository; rocq makefile + make -j3: 70 .vo, exit 0, 157 s.
+   rocq compile IndependentW6Final.v: exit 0, 15 s, 14/14 "Closed under the global context".
+   (First attempt: error "t' is already used" in the reviewer's own proof of
+   rv_T1_f_third, a `repeat split` that introduced the binder; fixed in the review file.)
+
+3. Reviewer script, whole
+   bash verification/evidence-agent/reviews/w6-review/reproduce-independent-final.sh
+   exit 0, 528 s. Key lines:
+     Candidate library compiled: 70 modules
+     IndependentW6Final: 14/14 closed, rocq check PASS, no axioms
+     Rejected mutant GateA in TheoremsT7 at line 22 (T7)        -- Q withheld when H ≠ []
+     Rejected mutant GateA in TheoremsT7 at line 20 (T7)        -- unit check reads payload
+     Rejected mutant GateA in StabA at line 268 (admitT_out)    -- τ.vu = min(vT, vD), no q.vu
+     Rejected mutant GateA in StabA at line 123 (STAB_a_Q)      -- leaseQ capped by iss+ttl, no lease
+     Rejected mutant GateA in StabA at line 304 (STAB_a)        -- header keeps time 0
+     Rejected mutant ViewSpec in TheoremsT7 at line 166 (T7_view) -- tail drops withheld T
+     IndependentW6Final: 6/6 further mutants rejected inside the target proofs
+
+4. T7 weakened to one H (scratch file in the scratch build, deleted afterwards)
+   Statement: forall p M Pi c t H O1 O2 u1 u2, dec_sk equal ->
+     hiQ (gate_a p (mkEnv M Pi H O1 c t) u1) = hiQ (gate_a p (mkEnv M Pi H O2 c t) u2),
+   proved with the candidate proof script of T7.
+     pristine GateA:                                compiles
+     H mutant (reviewer):                           compiles   -> the mutant escapes
+     O mutant (candidate, A1-F05):                  rejected
+     payload mutant (candidate):                    rejected
+     HiQSpec mutant "hi keeps T" (candidate):       rejected
+   So the three candidate T7 mutants do not distinguish T7 from T7 with one H
+   (finding W6-R-02). Library restored and TheoremsT7 recompiled afterwards.
+
+5. Seeded violations of reviews/w6/reproduce.sh
+   git clone --shared --no-checkout of the stage folder into the scratch directory,
+   branch at cd3cf1f, one committed violation at a time, then
+   bash reviews/w6/reproduce.sh <clone>. Expected: nonzero exit at the named guard.
+     V1 comment appended to accepted TheoremsA.v      exit 1  Changed accepted file … (baseline 0652fdb)
+     V2 line appended to reviews/w5-review/FINDINGS.md exit 1  Changed accepted file … (baseline 8019897)
+     V3 line appended to w6-review/FINDINGS-definitions.md
+                                                      exit 1  Changed accepted file … (baseline 1955ce8)
+     V4 StabA imports TheoremsA                       exit 1  Forbidden dependency StabA TheoremsA
+     V5 HiQSpec imports GateA                         exit 1  Forbidden dependency HiQSpec GateA
+     V6 "Axiom reviewer_probe : False." in TheoremsW6 exit 1  grep hit TheoremsW6.v:197
+     V7 TheoremsT7 imports TheoremsT5                 exit 1  Forbidden dependency TheoremsT7 TheoremsT5
+   All seven fail before any compilation.
+
+6. Textual checks
+   - The moved W4-R-01 code (TheoremsW6.v:21–90) is identical to
+     reviews/w4-review/IndependentW4.v:171–240 except the rename
+     independent_f_interval -> f_interval (diff). The comment at TheoremsW6.v:15 says 184–245.
+   - Every replacement text of reject_mutant in reviews/w6/reproduce.sh occurs in the
+     copy refuted in ExamplesW6.v (8 verbatim; the display mutant through
+     vu_no_display in finishT_vu). The parametric copies are the originals by the
+     _id lemmas (reflexivity).
+   - HiQSpec.v changed since the definitions review (e642574) only in the comment
+     "§3.3" -> "Def. 3.2" (W6-D-05); _CoqProject adds five modules at the end.
+   - W6_STATUS.md at the candidate and at HEAD has no "Итог" section.
+
+Not run: tools/build.sh in the stage folder (a clean build from git archive was used
+instead); CI of the tag e0a-w6-candidate on GitHub was not checked.
