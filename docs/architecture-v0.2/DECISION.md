@@ -182,3 +182,7 @@ W3-I-01–05 сохраняются как неблокирующие [заме�
 ## 16. 2026-12-04 — W5 разрешён
 
 Владелец разрешил механизацию W5: определения §12.2 и теорема T5 (A1-r5 §13.3) по заданию [W5_STATUS.md](../../verification/evidence-agent/rocq/W5_STATUS.md). T5(b) — в объёме T1′, принятого в W4; полная T5(b) — после W6 (§15).
+
+## 17. 2026-12-05 — W5 принят
+
+Владелец принял W5 (определения §12.2 и T5, A1-r5 §13.3): кандидат `798199e`, тег `e0a-w5-accepted`; рецензия определений — PASS ([FINDINGS-definitions](../../verification/evidence-agent/reviews/w5-review/FINDINGS-definitions.md)), итоговая — PASS WITH NON-BLOCKING REMARKS ([FINDINGS](../../verification/evidence-agent/reviews/w5-review/FINDINGS.md)). Обе рецензии выполнены Opus 5.5 с effort xhigh, а не моделью из шаблона `REVIEW_PROMPT.md`. Мутанты (f2) и (f5) с опровержениями рецензента из `IndependentW5Final.v` (W5-R-01) и поиск `Axiom` в середине строки (W5-R-04) — обязательства сценариев W8. Ветка передачи — `formal/a2-w5-accepted`.

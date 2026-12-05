@@ -1,6 +1,6 @@
 # W5 — T5, разделение типов и отображение
 
-**Статус: разрешён владельцем 2026-12-04** ([DECISION §16](../../../docs/architecture-v0.2/DECISION.md)). Исполнитель работает по этому заданию.
+**Статус: принят 2026-12-05** ([DECISION §17](../../../docs/architecture-v0.2/DECISION.md)), тег `e0a-w5-accepted`. Рецензии — [FINDINGS-definitions](../reviews/w5-review/FINDINGS-definitions.md), [FINDINGS](../reviews/w5-review/FINDINGS.md).
 
 ## Задание
 
