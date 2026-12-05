@@ -63,3 +63,4 @@ T5Admissible.v
 TheoremsT5.v
 ExamplesW5.v
 AuditW5.v
+HiQSpec.v
