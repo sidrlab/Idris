@@ -12,7 +12,7 @@
 | P0-source | открыт | [ACCEPTANCE](docs/architecture-v0.2/ACCEPTANCE.md) |
 | P1–P8 | не начаты; P1 не разрешён | — |
 | A1, спецификация E0a | frozen A1-r5 | тег `e0a-a1-r5-frozen`, DECISION §9–10 |
-| A2: W0–W6 | приняты; ветка передачи `formal/a2-w6-accepted` | теги `e0a-w0-accepted` … `e0a-w6-accepted`, DECISION §8–11, §15, §17, §19 |
+| A2: W0–W6 | приняты; принятое состояние — `main` | теги `e0a-w0-accepted` … `e0a-w6-accepted`, DECISION §8–11, §15, §17, §19–20 |
 | A2: W7 | ждёт разрешения владельца | [PROOF_PLAN §6](verification/evidence-agent/PROOF_PLAN.md) |
 | A2: W8 | не начат | обязательства W8 — DECISION §15, §17, §19 |
 | E0b (W9) | проект, не заморожен | DECISION §9 |
