@@ -206,3 +206,7 @@ W3-I-01–05 сохраняются как неблокирующие [заме�
 ## 22. 2026-12-05 — W7 принят
 
 Владелец принял W7 (гипотезы NV-GB, NV-FR, NV-DEC, NV-SIG, набор 𝒲, 𝒫₀, NV_a(i)–(iv), NV_sat и NV_a при 𝒫₀; A1-r5 §13.5): кандидат `2b549c3`, тег `e0a-w7-accepted`, [PR №25](https://github.com/sidrlab/Idris/pull/25); рецензия определений — PASS ([FINDINGS-definitions](../../verification/evidence-agent/reviews/w7-review/FINDINGS-definitions.md)), итоговая — PASS WITH NON-BLOCKING REMARKS ([FINDINGS](../../verification/evidence-agent/reviews/w7-review/FINDINGS.md)). Регрессия `IndependentW7Final.v` и `IndependentW7FinalLink.v` с генерацией `GateAM*` (W7-R-02) и сверка отпечатков формулировок W7 (W7-R-03) — обязательства сценариев W8; повторного кандидата W7 нет.
+
+## 23. 2026-12-05 — W8 разрешён
+
+Владелец разрешил W8 — совокупный аудит E0a (PROOF_PLAN §3, §6.1, §6.3–6.4): трассировка целей W0–W7 к A1-r5 и инвариантам, граница §18, отпечатки формулировок, примеры Π-18…20 и B-18…20, совокупный сценарий с обязательствами §10.3, §11, §15, §17, §19 и §22. Задание [W8_STATUS.md](../../verification/evidence-agent/rocq/W8_STATUS.md) подготовлено исполнителем по просьбе владельца.
