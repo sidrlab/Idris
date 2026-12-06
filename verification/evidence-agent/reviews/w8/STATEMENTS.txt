@@ -1,0 +1,1895 @@
+@GenericRefl.LG_1
+     : forall (A : Type) (O : GenericSpec.StrictOrder A) (l : list A),
+       GenericSpec.CanonSet (GenericSpec.order_lt O) (GenericAlg.sort_uniq O l)
+         (fun x : A => List.In x l)
+@GenericRefl.LG_2
+     : forall (A : Type) (R : A -> A -> Prop),
+       (forall x : A, ~ R x x) ->
+       (forall x y z : A, R x y -> R y z -> R x z) ->
+       forall (l m : list A) (P : A -> Prop),
+       GenericSpec.CanonSet R l P -> GenericSpec.CanonSet R m P -> l = m
+TextRefl.L2_2
+     : forall (x : list nat) (off len : nat),
+       off + len <= length x ->
+       length (TextAlg.slice x off len) = len /\
+       (exists y z : list nat, x = (y ++ TextAlg.slice x off len ++ z)%list /\ length y = off) /\
+       (TextSpec.valid x -> TextSpec.valid (TextAlg.slice x off len))
+ManifestRefl.L3_1
+     : forall (s : Types.Scheme) (g : Types.gbw_type) (m : Types.Manifest) (e f : Types.Entry),
+       ManifestSpec.WF_K s g m ->
+       List.In e (Types.entries m) ->
+       List.In f (Types.entries m) -> Types.eid e = Types.eid f -> e = f
+ManifestRefl.L3_2
+     : forall (s : Types.Scheme) (g : Types.gbw_type) (m : Types.Manifest)
+         (e f : Types.Entry) (start n : nat),
+       ManifestSpec.WF_K s g m ->
+       List.In e (Types.entries m) ->
+       List.In f (Types.entries m) ->
+       Types.erev e = Types.erev f ->
+       ManifestRefl.interval_subset start n (Types.base e) (length (Types.txt e)) ->
+       ManifestRefl.interval_subset start n (Types.base f) (length (Types.txt f)) ->
+       TextAlg.slice (Types.txt e) (start - Types.base e) n =
+       TextAlg.slice (Types.txt f) (start - Types.base f) n
+ManifestRefl.interval_subset =
+fun s n b l : nat => forall p : nat, s <= p < s + n -> b <= p < b + l
+     : nat -> nat -> nat -> nat -> Prop
+
+Arguments ManifestRefl.interval_subset (s n b l)%_nat_scope
+ManifestRefl.L3_4
+     : forall e : Types.Entry,
+       length (Types.cl e) <= Types.base e ->
+       (length (ManifestSpec.win e) =
+        length (Types.cl e) + length (Types.txt e) + length (Types.cr e) /\
+        ManifestSpec.hi e - ManifestSpec.lo e = length (ManifestSpec.win e)) /\
+       ((forall i : nat,
+         i < length (Types.cl e) ->
+         List.nth_error (ManifestSpec.win e) i = List.nth_error (Types.cl e) i) /\
+        (forall i : nat,
+         i < length (Types.txt e) ->
+         List.nth_error (ManifestSpec.win e) (length (Types.cl e) + i) =
+         List.nth_error (Types.txt e) i) /\
+        (forall i : nat,
+         i < length (Types.cr e) ->
+         List.nth_error (ManifestSpec.win e) (length (Types.cl e) + length (Types.txt e) + i) =
+         List.nth_error (Types.cr e) i)) /\
+       (forall i : nat,
+        i < length (Types.txt e) ->
+        ManifestSpec.at_pos e (Types.base e + i) = List.nth_error (Types.txt e) i) /\
+       (ManifestSpec.sot e <-> ManifestSpec.lo e = 0)
+ManifestRefl.L3_5
+     : forall (s : Types.Scheme) (g : Types.gbw_type) (m : Types.Manifest),
+       ManifestAlg.wf_K s g m = true <-> ManifestSpec.WF_K s g m
+BoundaryRefl.L3_8
+     : forall (s : Types.Scheme) (g : Types.gbw_type) (m : Types.Manifest)
+         (e f : Types.Entry) (i : nat),
+       ManifestSpec.WF_K s g m ->
+       List.In e (Types.entries m) ->
+       List.In f (Types.entries m) ->
+       Types.erev e = Types.erev f ->
+       i <= length (Types.txt e) ->
+       ManifestSpec.lo f <= Types.base e + i <= ManifestSpec.hi f ->
+       BoundarySpec.BoundaryOK g e i -> ManifestSpec.ask g f (Types.base e + i) <> Some false
+BoundaryRefl.L4_1
+     : forall (g : Types.gbw_type) (e : Types.Entry) (i : nat),
+       BoundaryAlg.bstat g e i = BoundarySpec.BYes <-> BoundarySpec.BoundaryOK g e i
+BoundaryRefl.has_Bb_ref
+     : forall x : Types.Text, BoundaryAlg.has_Bb x = true <-> BoundarySpec.has_B x
+BoundaryRefl.inline_safeb_ref
+     : forall x : Types.Text, BoundaryAlg.inline_safeb x = true <-> BoundarySpec.inline_safe x
+BoundaryRefl.bidi_ctrlb_ref
+     : forall x : Types.Text, BoundaryAlg.bidi_ctrlb x = true <-> BoundarySpec.bidi_ctrl x
+PolicyRefl.L5_1
+     : forall (p : PolicyTypes.Policy) (q : PolicyTypes.Req),
+       PolicyAlg.eval p q = PolicyTypes.Allow <-> PolicySpec.Permitted p q
+PolicyRefl.L5_2
+     : forall (p : PolicyTypes.Policy) (q : PolicyTypes.Req) (t : Types.Time) (u : nat),
+       PolicySpec.Fresh p t ->
+       t <= u ->
+       u < PolicyAlg.lease p (PolicyTypes.at_time q t) ->
+       PolicySpec.Fresh p u /\
+       PolicyAlg.eval p (PolicyTypes.at_time q u) = PolicyAlg.eval p (PolicyTypes.at_time q t) /\
+       PolicyAlg.lease p (PolicyTypes.at_time q u) = PolicyAlg.lease p (PolicyTypes.at_time q t)
+PolicyRefl.L5_3
+     : forall (p : PolicyTypes.Policy) (q : PolicyTypes.Req) (v : Types.Time),
+       PolicySpec.LeaseOK p q v <-> v = PolicyAlg.lease p q
+PolicyRefl.L5_4
+     : forall (s : Types.Scheme) (p : PolicyTypes.Policy),
+       PolicyAlg.wf_policy s p = true <-> PolicySpec.WF_Policy s p
+PolicyRefl.L5_6
+     : forall (p : PolicyTypes.Policy) (t : Types.Time),
+       PolicyAlg.fresh p t = true <-> PolicySpec.Fresh p t
+PolicyRefl.L5_7
+     : forall (p : PolicyTypes.Policy) (q : PolicyTypes.Req) (ev : Types.EvId)
+         (as_ids : list Types.AnchorId) (P : Types.AnchorId -> Prop) (v : Types.Time),
+       (forall x : Types.AnchorId, List.In x as_ids <-> P x) ->
+       PolicySpec.LeaseQOK p q ev P v <-> v = PolicyAlg.leaseQ p q ev as_ids
+PolicyRefl.eval_result_ref
+     : forall (p : PolicyTypes.Policy) (q : PolicyTypes.Req) (d : PolicyTypes.PolicyDecision),
+       PolicyAlg.eval p q = d <-> PolicySpec.EvalResult p q d
+PolicyRefl.eval_allow_ref
+     : forall (p : PolicyTypes.Policy) (q : PolicyTypes.Req),
+       PolicyAlg.eval p q = PolicyTypes.Allow <-> PolicySpec.EvalResult p q PolicyTypes.Allow
+PolicyRefl.eval_rule_denied_ref
+     : forall (p : PolicyTypes.Policy) (q : PolicyTypes.Req),
+       PolicyAlg.eval p q = PolicyTypes.Deny PolicyTypes.RuleDenied <->
+       PolicySpec.EvalResult p q (PolicyTypes.Deny PolicyTypes.RuleDenied)
+PolicyRefl.eval_revoked_ref
+     : forall (p : PolicyTypes.Policy) (q : PolicyTypes.Req),
+       PolicyAlg.eval p q = PolicyTypes.Deny PolicyTypes.Revoked <->
+       PolicySpec.EvalResult p q (PolicyTypes.Deny PolicyTypes.Revoked)
+PolicyRefl.eval_unknown_ref
+     : forall (p : PolicyTypes.Policy) (q : PolicyTypes.Req),
+       PolicyAlg.eval p q = PolicyTypes.Unknown <-> PolicySpec.EvalResult p q PolicyTypes.Unknown
+PageRefl.L3_3
+     : forall (m : Types.Manifest) (pi : PolicyTypes.Policy) (t : Types.Time)
+         (rv : Types.RevId) (f : Types.FacId) (s n : nat) (ps qs : list Types.PageIdx),
+       PageSpec.PgCoh m pi t rv f s n ->
+       PageSpec.PagesRel m pi t rv f s n ps -> PageSpec.PagesRel m pi t rv f s n qs -> ps = qs
+InputRefl.L6_1
+     : forall (sigma : Types.Scheme) (c : W2Types.RequestContext),
+       InputAlg.wf_c sigma c = true <-> InputSpec.WF_c sigma c
+InputRefl.L7_1
+     : forall (sigma : Types.Scheme) (nmax : nat) (sk : W2Types.Sk),
+       InputAlg.wf_unit sigma nmax sk = true <-> InputSpec.WF_unit sigma nmax sk
+PepRefl.L8_1_bind
+     : forall (r : W2Types.PepRecord) (c : W2Types.RequestContext) (q : W2Types.QuoteOut)
+         (t : Types.Time),
+       PepAlg.rec_bindb r c q t = true <-> PepSpec.RecBind r c q t
+PepRefl.L8_1_match
+     : forall (r : W2Types.PepRecord) (c : W2Types.RequestContext) (q : W2Types.QuoteOut)
+         (t : Types.Time) (tp : W2Types.TP),
+       PepAlg.rec_matchb r c q t tp = true <->
+       PepSpec.RecBind r c q t /\ W2Types.rec_tlang r = W2Types.tp_tlang tp
+PepRefl.L8_1_pol
+     : forall (sigma : Types.Scheme) (hist : list PolicyTypes.Policy) (r : W2Types.PepRecord),
+       PepAlg.rec_polb sigma hist r = true <-> PepSpec.RecPol sigma hist r
+SegRefl.L10_1
+     : forall (gs : list W2Types.Seg) (n : nat), SegAlg.part gs n = true <-> SegSpec.Partition gs n
+PageRefl.L10_2_some
+     : forall (m : Types.Manifest) (pi : PolicyTypes.Policy) (t : Types.Time)
+         (rv : Types.RevId) (f : Types.FacId) (s n : nat) (ps : list Types.PageIdx)
+         (ids : list Types.AnchorId),
+       PageAlg.cover m pi t rv f s n = Some (ps, ids) <->
+       PageSpec.Covered m pi t rv f s n /\
+       PageSpec.PgCoh m pi t rv f s n /\
+       PageSpec.PagesRel m pi t rv f s n ps /\
+       GenericSpec.CanonSet (GenericSpec.order_lt (OrderInstances.IdOrder Types.AnchorTag)) ids
+         (PageSpec.UsedSet m pi t rv f s n)
+PageRefl.L10_2_none
+     : forall (m : Types.Manifest) (pi : PolicyTypes.Policy) (t : Types.Time)
+         (rv : Types.RevId) (f : Types.FacId) (s n : nat),
+       PageAlg.cover m pi t rv f s n = None <->
+       ~ (PageSpec.Covered m pi t rv f s n /\ PageSpec.PgCoh m pi t rv f s n)
+LookupRefl.L10_3
+     : forall (m : Types.Manifest) (ev : Types.EvId) (e : Types.Entry),
+       ManifestSpec.K1 m ->
+       ManifestAlg.lookup ev m = Some e <->
+       List.In e (Types.entries m) /\
+       Types.eid e = ev /\
+       (forall e' : Types.Entry, List.In e' (Types.entries m) -> Types.eid e' = ev -> e' = e)
+InputRefl.L10_4_payload
+     : forall (p : W2Types.PropId) (xs : W2Types.Payload)
+         (row : Types.Id Types.PropTag * Types.Bytes),
+       InputAlg.payload_rows p xs = (row :: nil)%list <->
+       InputSpec.key_count fst p xs = 1 /\ List.In row xs /\ fst row = p
+InputRefl.L10_4_record
+     : forall (proc : W2Types.RecId) (xs : list W2Types.PepRecord) (r : W2Types.PepRecord),
+       InputAlg.record_rows proc xs = (r :: nil)%list <->
+       InputSpec.key_count W2Types.rec_id proc xs = 1 /\ List.In r xs /\ W2Types.rec_id r = proc
+GateARefl.gate_a_total
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit),
+       exists ! result : W2Types.Unit, GateA.gate_a p e u = result
+AdmissibleA.AdmUnit =
+fun (p : W2Types.GateParams) (m : Types.Manifest) (pi : PolicyTypes.Policy)
+  (c : W2Types.RequestContext) (t : Types.Time) (sk : W2Types.Sk) =>
+ManifestSpec.WF_K (W2Types.gp_scheme p) (W2Types.gp_gbw p) m /\
+PolicySpec.WF_Policy (W2Types.gp_scheme p) pi /\
+PolicySpec.Fresh pi t /\
+InputSpec.WF_c (W2Types.gp_scheme p) c /\
+InputSpec.WF_unit (W2Types.gp_scheme p) (W2Types.gp_nmax p) sk
+     : W2Types.GateParams ->
+       Types.Manifest ->
+       PolicyTypes.Policy -> W2Types.RequestContext -> Types.Time -> W2Types.Sk -> Prop
+
+Arguments AdmissibleA.AdmUnit p m pi c t sk
+AdmissibleA.citation_req =
+fun (c : W2Types.RequestContext) (rv : Types.RevId) (t : Types.Time) =>
+{|
+  PolicyTypes.rq_subj := W2Types.c_subj c;
+  PolicyTypes.rq_obj := rv;
+  PolicyTypes.rq_op := PolicyTypes.citation;
+  PolicyTypes.rq_ter := W2Types.c_ter c;
+  PolicyTypes.rq_pur := W2Types.c_pur c;
+  PolicyTypes.rq_prv := None;
+  PolicyTypes.rq_t := t
+|}
+     : W2Types.RequestContext -> Types.RevId -> Types.Time -> PolicyTypes.Req
+
+Arguments AdmissibleA.citation_req c rv t
+AdmissibleA.translation_req =
+fun (c : W2Types.RequestContext) (rv : Types.RevId) (t : Types.Time) =>
+{|
+  PolicyTypes.rq_subj := W2Types.c_subj c;
+  PolicyTypes.rq_obj := rv;
+  PolicyTypes.rq_op := PolicyTypes.translation;
+  PolicyTypes.rq_ter := W2Types.c_ter c;
+  PolicyTypes.rq_pur := W2Types.c_pur c;
+  PolicyTypes.rq_prv := None;
+  PolicyTypes.rq_t := t
+|}
+     : W2Types.RequestContext -> Types.RevId -> Types.Time -> PolicyTypes.Req
+
+Arguments AdmissibleA.translation_req c rv t
+AdmissibleA.display_req =
+fun (c : W2Types.RequestContext) (rv : Types.RevId) (v : PolicyTypes.ProvId) (t : Types.Time) =>
+{|
+  PolicyTypes.rq_subj := W2Types.c_subj c;
+  PolicyTypes.rq_obj := rv;
+  PolicyTypes.rq_op := PolicyTypes.derived_display;
+  PolicyTypes.rq_ter := W2Types.c_ter c;
+  PolicyTypes.rq_pur := W2Types.c_pur c;
+  PolicyTypes.rq_prv := Some v;
+  PolicyTypes.rq_t := t
+|}
+     : W2Types.RequestContext -> Types.RevId -> PolicyTypes.ProvId -> Types.Time -> PolicyTypes.Req
+
+Arguments AdmissibleA.display_req c rv v t
+AdmissibleA.AnchorLt =
+fun x y : Types.AnchorId => Types.id_nat x < Types.id_nat y
+     : Types.AnchorId -> Types.AnchorId -> Prop
+
+Arguments AdmissibleA.AnchorLt x y
+AdmissibleA.PageOK =
+fun (m : Types.Manifest) (pi : PolicyTypes.Policy) (t : Types.Time)
+  (preq : option W2Types.PageRequest) (rv : Types.RevId) (s n : nat) (pg : W2Types.PageSt) =>
+match preq with
+| Some pr =>
+    let f := W2Types.requested_fac pr in
+    let C := PageSpec.Covered m pi t rv f s n /\ PageSpec.PgCoh m pi t rv f s n in
+    (exists (ps : list Types.PageIdx) (ids : list Types.AnchorId),
+       pg = W2Types.Verified f ps ids /\
+       C /\
+       PageSpec.PagesRel m pi t rv f s n ps /\
+       GenericSpec.CanonSet AdmissibleA.AnchorLt ids (PageSpec.UsedSet m pi t rv f s n)) \/
+    pg = W2Types.TextOnly f /\ W2Types.fallback pr = true /\ ~ C
+| None => pg = W2Types.NoClaim
+end
+     : Types.Manifest ->
+       PolicyTypes.Policy ->
+       Types.Time ->
+       option W2Types.PageRequest -> Types.RevId -> nat -> nat -> W2Types.PageSt -> Prop
+
+Arguments AdmissibleA.PageOK m pi t preq rv (s n)%_nat_scope pg
+AdmissibleA.QuoteAnchorSet =
+fun (m : Types.Manifest) (pi : PolicyTypes.Policy) (t : Types.Time)
+  (preq : option W2Types.PageRequest) (rv : Types.RevId) (s n : nat) =>
+match preq with
+| Some pr => PageSpec.UsedSet m pi t rv (W2Types.requested_fac pr) s n
+| None => fun _ : Types.AnchorId => False
+end
+     : Types.Manifest ->
+       PolicyTypes.Policy ->
+       Types.Time ->
+       option W2Types.PageRequest -> Types.RevId -> nat -> nat -> Types.AnchorId -> Prop
+
+Arguments AdmissibleA.QuoteAnchorSet m pi t preq rv (s n)%_nat_scope _
+AdmissibleA.AQ1 =
+fun (m : Types.Manifest) (pi : PolicyTypes.Policy) (t : Types.Time) (ev : Types.EvId)
+  (e : Types.Entry) =>
+List.In e (Types.entries m) /\
+Types.eid e = ev /\
+(forall e' : Types.Entry, List.In e' (Types.entries m) -> Types.eid e' = ev -> e' = e) /\
+~ PolicySpec.RevE pi ev t
+     : Types.Manifest -> PolicyTypes.Policy -> Types.Time -> Types.EvId -> Types.Entry -> Prop
+
+Arguments AdmissibleA.AQ1 m pi t ev e
+AdmissibleA.AQ2 =
+fun (e : Types.Entry) (off len : nat) => 1 <= len /\ off + len <= length (Types.txt e)
+     : Types.Entry -> nat -> nat -> Prop
+
+Arguments AdmissibleA.AQ2 e (off len)%_nat_scope
+AdmissibleA.AQ3 =
+fun (e : Types.Entry) (off len : nat) (q : W2Types.QuoteOut) =>
+exists y z : list nat,
+  Types.txt e = (y ++ W2Types.q_txt q ++ z)%list /\
+  length y = off /\ length (W2Types.q_txt q) = len
+     : Types.Entry -> nat -> nat -> W2Types.QuoteOut -> Prop
+
+Arguments AdmissibleA.AQ3 e (off len)%_nat_scope q
+AdmissibleA.AQ4 =
+fun (p : W2Types.GateParams) (e : Types.Entry) (off len : nat) =>
+BoundarySpec.BoundaryOK (W2Types.gp_gbw p) e off /\
+BoundarySpec.BoundaryOK (W2Types.gp_gbw p) e (off + len)
+     : W2Types.GateParams -> Types.Entry -> nat -> nat -> Prop
+
+Arguments AdmissibleA.AQ4 p e (off len)%_nat_scope
+AdmissibleA.AQ5 =
+fun (c : W2Types.RequestContext) (e : Types.Entry) =>
+W2Types.c_sel c = None \/ W2Types.c_sel c = Some (Types.erev e)
+     : W2Types.RequestContext -> Types.Entry -> Prop
+
+Arguments AdmissibleA.AQ5 c e
+AdmissibleA.AQ6 =
+fun (pi : PolicyTypes.Policy) (c : W2Types.RequestContext) (t : Types.Time) (e : Types.Entry) =>
+PolicySpec.Permitted pi (AdmissibleA.citation_req c (Types.erev e) t)
+     : PolicyTypes.Policy -> W2Types.RequestContext -> Types.Time -> Types.Entry -> Prop
+
+Arguments AdmissibleA.AQ6 pi c t e
+AdmissibleA.AQ7 =
+fun (p : W2Types.GateParams) (m : Types.Manifest) (pi : PolicyTypes.Policy)
+  (id : W2Types.PropId) (ev : Types.EvId) (off len : nat) (e : Types.Entry)
+  (q : W2Types.QuoteOut) =>
+W2Types.q_pid q = id /\
+W2Types.q_ev q = ev /\
+W2Types.q_off q = off /\
+W2Types.q_len q = len /\
+W2Types.q_rev q = Types.erev e /\
+W2Types.q_obj q = Types.eobj e /\
+W2Types.q_orig q = Types.orig e /\
+W2Types.q_aoff q = Types.base e + off /\
+W2Types.q_kid q = W2Types.gp_kid p m /\ W2Types.q_ppid q = PolicyTypes.policy_id pi
+     : W2Types.GateParams ->
+       Types.Manifest ->
+       PolicyTypes.Policy ->
+       W2Types.PropId -> Types.EvId -> nat -> nat -> Types.Entry -> W2Types.QuoteOut -> Prop
+
+Arguments AdmissibleA.AQ7 p m pi id ev (off len)%_nat_scope e q
+AdmissibleA.AQ8 =
+fun (m : Types.Manifest) (pi : PolicyTypes.Policy) (t : Types.Time)
+  (preq : option W2Types.PageRequest) (e : Types.Entry) (len : nat) (q : W2Types.QuoteOut) =>
+AdmissibleA.PageOK m pi t preq (Types.erev e) (W2Types.q_aoff q) len (W2Types.q_page q)
+     : Types.Manifest ->
+       PolicyTypes.Policy ->
+       Types.Time -> option W2Types.PageRequest -> Types.Entry -> nat -> W2Types.QuoteOut -> Prop
+
+Arguments AdmissibleA.AQ8 m pi t preq e len%_nat_scope q
+AdmissibleA.AQ9 =
+fun (m : Types.Manifest) (pi : PolicyTypes.Policy) (c : W2Types.RequestContext)
+  (t : Types.Time) (ev : Types.EvId) (preq : option W2Types.PageRequest)
+  (e : Types.Entry) (len : nat) (q : W2Types.QuoteOut) =>
+PolicySpec.LeaseQOK pi (AdmissibleA.citation_req c (Types.erev e) t) ev
+  (AdmissibleA.QuoteAnchorSet m pi t preq (Types.erev e) (W2Types.q_aoff q) len)
+  (W2Types.q_vu q)
+     : Types.Manifest ->
+       PolicyTypes.Policy ->
+       W2Types.RequestContext ->
+       Types.Time ->
+       Types.EvId -> option W2Types.PageRequest -> Types.Entry -> nat -> W2Types.QuoteOut -> Prop
+
+Arguments AdmissibleA.AQ9 m pi c t ev preq e len%_nat_scope q
+AdmissibleA.AdmQ =
+fun (p : W2Types.GateParams) (m : Types.Manifest) (pi : PolicyTypes.Policy)
+  (c : W2Types.RequestContext) (t : Types.Time) (s : W2Types.SItem) (q : W2Types.QuoteOut) =>
+match s with
+| W2Types.SQ id ev off len preq =>
+    exists e : Types.Entry,
+      AdmissibleA.AQ1 m pi t ev e /\
+      AdmissibleA.AQ2 e off len /\
+      AdmissibleA.AQ3 e off len q /\
+      AdmissibleA.AQ4 p e off len /\
+      AdmissibleA.AQ5 c e /\
+      AdmissibleA.AQ6 pi c t e /\
+      AdmissibleA.AQ7 p m pi id ev off len e q /\
+      AdmissibleA.AQ8 m pi t preq e len q /\ AdmissibleA.AQ9 m pi c t ev preq e len q
+| _ => False
+end
+     : W2Types.GateParams ->
+       Types.Manifest ->
+       PolicyTypes.Policy ->
+       W2Types.RequestContext -> Types.Time -> W2Types.SItem -> W2Types.QuoteOut -> Prop
+
+Arguments AdmissibleA.AdmQ p m pi c t s q
+AdmissibleA.AT1 =
+fun (items : list W2Types.Item) (i j : nat) (qr : W2Types.PropId) (q : W2Types.QuoteOut) =>
+j < i /\
+List.nth_error items j =
+Some
+  {| W2Types.item_pid := qr; W2Types.item_kind := W2Types.KQ; W2Types.item_dec := W2Types.DQ q |}
+     : list W2Types.Item -> nat -> nat -> W2Types.PropId -> W2Types.QuoteOut -> Prop
+
+Arguments AdmissibleA.AT1 items%_list_scope (i j)%_nat_scope qr q
+AdmissibleA.AT2 =
+fun (p : W2Types.GateParams) (payload : W2Types.Payload) (id : W2Types.PropId)
+  (b : Types.Bytes) (tp : W2Types.TP) =>
+InputSpec.key_count fst id payload = 1 /\
+List.In (id, b) payload /\ W2Types.gp_dec_tp p b = Some tp
+     : W2Types.GateParams -> W2Types.Payload -> W2Types.PropId -> Types.Bytes -> W2Types.TP -> Prop
+
+Arguments AdmissibleA.AT2 p payload id b tp
+AdmissibleA.AT3 =
+fun (e : W2Types.Env) (tp : W2Types.TP) (r : W2Types.PepRecord) =>
+InputSpec.key_count W2Types.rec_id (W2Types.tp_proc tp) (W2Types.env_o e) = 1 /\
+List.In r (W2Types.env_o e) /\ W2Types.rec_id r = W2Types.tp_proc tp
+     : W2Types.Env -> W2Types.TP -> W2Types.PepRecord -> Prop
+
+Arguments AdmissibleA.AT3 e tp r
+AdmissibleA.AT4 =
+fun (p : W2Types.GateParams) (e : W2Types.Env) (q : W2Types.QuoteOut) (tp : W2Types.TP)
+  (r : W2Types.PepRecord) =>
+PepSpec.RecOK (W2Types.gp_scheme p) (W2Types.env_h e) r (W2Types.env_c e) q (W2Types.env_t e) /\
+W2Types.rec_tlang r = W2Types.tp_tlang tp
+     : W2Types.GateParams ->
+       W2Types.Env -> W2Types.QuoteOut -> W2Types.TP -> W2Types.PepRecord -> Prop
+
+Arguments AdmissibleA.AT4 p e q tp r
+AdmissibleA.AT5 =
+fun (p : W2Types.GateParams) (r : W2Types.PepRecord) (tr : W2Types.TransOut) =>
+W2Types.gp_parseT p (W2Types.rec_resp r) = Some (W2Types.tr_segs tr)
+     : W2Types.GateParams -> W2Types.PepRecord -> W2Types.TransOut -> Prop
+
+Arguments AdmissibleA.AT5 p r tr
+AdmissibleA.AT6 =
+fun (p : W2Types.GateParams) (e : W2Types.Env) (q : W2Types.QuoteOut) (src : Types.Entry)
+  (tr : W2Types.TransOut) =>
+SegSpec.Partition (W2Types.tr_segs tr) (W2Types.q_len q) /\
+List.In src (Types.entries (W2Types.env_m e)) /\
+Types.eid src = W2Types.q_ev q /\
+(forall g : W2Types.Seg,
+ List.In g (W2Types.tr_segs tr) ->
+ BoundarySpec.BoundaryOK (W2Types.gp_gbw p) src (W2Types.q_off q + W2Types.seg_off g) /\
+ W2Types.seg_tgt g <> nil /\
+ TextSpec.valid (W2Types.seg_tgt g) /\ ~ BoundarySpec.bidi_ctrl (W2Types.seg_tgt g))
+     : W2Types.GateParams ->
+       W2Types.Env -> W2Types.QuoteOut -> Types.Entry -> W2Types.TransOut -> Prop
+
+Arguments AdmissibleA.AT6 p e q src tr
+AdmissibleA.AT7 =
+fun (e : W2Types.Env) (q : W2Types.QuoteOut) (r : W2Types.PepRecord) (vT vD : Types.Time) =>
+let rqT := AdmissibleA.translation_req (W2Types.env_c e) (W2Types.q_rev q) (W2Types.env_t e) in
+let rqD :=
+  AdmissibleA.display_req (W2Types.env_c e) (W2Types.q_rev q) (W2Types.rec_prov r)
+    (W2Types.env_t e)
+  in
+PolicySpec.Permitted (W2Types.env_policy e) rqT /\
+PolicySpec.LeaseOK (W2Types.env_policy e) rqT vT /\
+PolicySpec.Permitted (W2Types.env_policy e) rqD /\ PolicySpec.LeaseOK (W2Types.env_policy e) rqD vD
+     : W2Types.Env -> W2Types.QuoteOut -> W2Types.PepRecord -> Types.Time -> Types.Time -> Prop
+
+Arguments AdmissibleA.AT7 e q r vT vD
+AdmissibleA.AT8 =
+fun (id qr : W2Types.PropId) (q : W2Types.QuoteOut) (r : W2Types.PepRecord)
+  (vT vD : Types.Time) (tr : W2Types.TransOut) =>
+tr =
+{|
+  W2Types.tr_pid := id;
+  W2Types.tr_qref := qr;
+  W2Types.tr_rev := W2Types.q_rev q;
+  W2Types.tr_aoff := W2Types.q_aoff q;
+  W2Types.tr_len := W2Types.q_len q;
+  W2Types.tr_tlang := W2Types.rec_tlang r;
+  W2Types.tr_segs := W2Types.tr_segs tr;
+  W2Types.tr_st := W2Types.Unreviewed;
+  W2Types.tr_rid := W2Types.rec_id r;
+  W2Types.tr_prov := W2Types.rec_prov r;
+  W2Types.tr_mver := W2Types.rec_mver r;
+  W2Types.tr_gl := W2Types.rec_gl r;
+  W2Types.tr_vu := PeanoNat.Nat.min (PeanoNat.Nat.min vT vD) (W2Types.q_vu q)
+|}
+     : W2Types.PropId ->
+       W2Types.PropId ->
+       W2Types.QuoteOut ->
+       W2Types.PepRecord -> Types.Time -> Types.Time -> W2Types.TransOut -> Prop
+
+Arguments AdmissibleA.AT8 id qr q r vT vD tr
+AdmissibleA.AdmT_a =
+fun (p : W2Types.GateParams) (e : W2Types.Env) (payload : W2Types.Payload)
+  (items : list W2Types.Item) (i : nat) (s : W2Types.SItem) (tr : W2Types.TransOut) =>
+match s with
+| W2Types.ST id qr =>
+    exists
+      (j : nat) (q : W2Types.QuoteOut) (b : Types.Bytes) (tp : W2Types.TP)
+    (r : W2Types.PepRecord) (src : Types.Entry) (vT vD : Types.Time),
+      AdmissibleA.AT1 items i j qr q /\
+      AdmissibleA.AT2 p payload id b tp /\
+      AdmissibleA.AT3 e tp r /\
+      AdmissibleA.AT4 p e q tp r /\
+      AdmissibleA.AT5 p r tr /\
+      AdmissibleA.AT6 p e q src tr /\
+      AdmissibleA.AT7 e q r vT vD /\ AdmissibleA.AT8 id qr q r vT vD tr
+| _ => False
+end
+     : W2Types.GateParams ->
+       W2Types.Env ->
+       W2Types.Payload -> list W2Types.Item -> nat -> W2Types.SItem -> W2Types.TransOut -> Prop
+
+Arguments AdmissibleA.AdmT_a p e payload items%_list_scope i%_nat_scope s tr
+AdmissibleA.Admissible_a =
+fun (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit) (out : W2Types.Unit) =>
+forall (h : W2Types.Header) (items : list W2Types.Item),
+out = W2Types.UnitOk h items ->
+exists sk : W2Types.Sk,
+  W2Types.gp_dec_sk p (W2Types.sb u) = Some sk /\
+  AdmissibleA.AdmUnit p (W2Types.env_m e) (W2Types.env_policy e) (W2Types.env_c e)
+    (W2Types.env_t e) sk /\
+  h =
+  {|
+    W2Types.h_uid := W2Types.sk_uid sk;
+    W2Types.h_kid := W2Types.gp_kid p (W2Types.env_m e);
+    W2Types.h_ppid := PolicyTypes.policy_id (W2Types.env_policy e);
+    W2Types.h_c := W2Types.env_c e;
+    W2Types.h_t := W2Types.env_t e
+  |} /\
+  ListDef.map (fun item : W2Types.Item => (W2Types.item_pid item, W2Types.item_kind item)) items =
+  ListDef.map (fun s : W2Types.SItem => (InputSpec.pid s, InputSpec.kind s)) (W2Types.sk_items sk) /\
+  (forall (i : nat) (item : W2Types.Item) (s : W2Types.SItem),
+   List.nth_error items i = Some item ->
+   List.nth_error (W2Types.sk_items sk) i = Some s ->
+   (forall q : W2Types.QuoteOut,
+    W2Types.item_dec item = W2Types.DQ q ->
+    AdmissibleA.AdmQ p (W2Types.env_m e) (W2Types.env_policy e) (W2Types.env_c e)
+      (W2Types.env_t e) s q) /\
+   (forall tr : W2Types.TransOut,
+    W2Types.item_dec item = W2Types.DT tr -> AdmissibleA.AdmT_a p e (W2Types.pay u) items i s tr) /\
+   (forall (id : W2Types.PropId) (tag : nat) (body : Types.Bytes),
+    s = W2Types.SX id tag body -> W2Types.item_dec item = W2Types.DW W2Types.unsupported_type))
+     : W2Types.GateParams -> W2Types.Env -> W2Types.RawUnit -> W2Types.Unit -> Prop
+
+Arguments AdmissibleA.Admissible_a p e u out
+AdmissibleAUnique.L11_2_Q
+     : forall (p : W2Types.GateParams) (m : Types.Manifest) (pi : PolicyTypes.Policy)
+         (c : W2Types.RequestContext) (t : Types.Time) (s : W2Types.SItem)
+         (q1 q2 : W2Types.QuoteOut),
+       AdmissibleA.AdmQ p m pi c t s q1 -> AdmissibleA.AdmQ p m pi c t s q2 -> q1 = q2
+AdmissibleAUnique.L11_2_T
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (payload : W2Types.Payload)
+         (items : list W2Types.Item) (i : nat) (s : W2Types.SItem) (tr1 tr2 : W2Types.TransOut),
+       List.NoDup (ListDef.map W2Types.item_pid items) ->
+       AdmissibleA.AdmT_a p e payload items i s tr1 ->
+       AdmissibleA.AdmT_a p e payload items i s tr2 -> tr1 = tr2
+GateASound.T4
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit),
+       AdmissibleA.Admissible_a p e u (GateA.gate_a p e u)
+GateANegative.N_U
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit),
+       ~
+       (exists sk : W2Types.Sk,
+          W2Types.gp_dec_sk p (W2Types.sb u) = Some sk /\
+          AdmissibleA.AdmUnit p (W2Types.env_m e) (W2Types.env_policy e)
+            (W2Types.env_c e) (W2Types.env_t e) sk) ->
+       forall (h : W2Types.Header) (items : list W2Types.Item),
+       GateA.gate_a p e u <> W2Types.UnitOk h items
+GateANegative.N_Q
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit)
+         (items : list W2Types.Item) (i : nat) (s : W2Types.SItem) (q : W2Types.QuoteOut),
+       ~
+       AdmissibleA.AdmQ p (W2Types.env_m e) (W2Types.env_policy e) (W2Types.env_c e)
+         (W2Types.env_t e) s q ->
+       ~ GateANegative.GateAt p e u items i s (W2Types.DQ q)
+GateANegative.GateAt =
+fun (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit) (items : list W2Types.Item)
+  (i : nat) (s : W2Types.SItem) (d : W2Types.Decision) =>
+exists (sk : W2Types.Sk) (h : W2Types.Header) (item : W2Types.Item),
+  W2Types.gp_dec_sk p (W2Types.sb u) = Some sk /\
+  GateA.gate_a p e u = W2Types.UnitOk h items /\
+  List.nth_error (W2Types.sk_items sk) i = Some s /\
+  List.nth_error items i = Some item /\ W2Types.item_dec item = d
+     : W2Types.GateParams ->
+       W2Types.Env ->
+       W2Types.RawUnit -> list W2Types.Item -> nat -> W2Types.SItem -> W2Types.Decision -> Prop
+
+Arguments GateANegative.GateAt p e u items%_list_scope i%_nat_scope s d
+GateANegative.N_X
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit)
+         (items : list W2Types.Item) (i : nat) (id : W2Types.PropId) (tag : nat)
+         (bytes : Types.Bytes) (d : W2Types.Decision),
+       GateANegative.GateAt p e u items i (W2Types.SX id tag bytes) d ->
+       d = W2Types.DW W2Types.unsupported_type
+GateANegative.N_T
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit)
+         (items : list W2Types.Item) (i : nat) (s : W2Types.SItem) (tr : W2Types.TransOut),
+       ~ AdmissibleA.AdmT_a p e (W2Types.pay u) items i s tr ->
+       ~ GateANegative.GateAt p e u items i s (W2Types.DT tr)
+TheoremsA.T1'
+     : forall (p : W2Types.GateParams) (env : W2Types.Env) (u : W2Types.RawUnit)
+         (h : W2Types.Header) (items : list W2Types.Item) (i : nat) (id : W2Types.PropId)
+         (k : W2Types.Kind) (q : W2Types.QuoteOut),
+       GateA.gate_a p env u = W2Types.UnitOk h items ->
+       List.nth_error items i =
+       Some {| W2Types.item_pid := id; W2Types.item_kind := k; W2Types.item_dec := W2Types.DQ q |} ->
+       k = W2Types.KQ /\
+       (exists
+          (sk : W2Types.Sk) (ev : Types.EvId) (off len : nat) (preq : option W2Types.PageRequest),
+          W2Types.gp_dec_sk p (W2Types.sb u) = Some sk /\
+          List.nth_error (W2Types.sk_items sk) i = Some (W2Types.SQ id ev off len preq) /\
+          (exists e : Types.Entry,
+             List.In e (Types.entries (W2Types.env_m env)) /\
+             T1Admissible.T1_a (W2Types.env_m env) (W2Types.env_policy env)
+               (W2Types.env_t env) ev e /\
+             T1Admissible.T1_b e off len q /\
+             T1Admissible.T1_c e off len q /\
+             T1Admissible.T1_d p (W2Types.env_m env) (W2Types.env_policy env)
+               (W2Types.env_c env) (W2Types.env_t env) sk h ev off len e q /\
+             T1Admissible.T1_e p (W2Types.env_m env) off len e q /\
+             T1Admissible.T1_f p (W2Types.env_m env) (W2Types.env_policy env)
+               (W2Types.env_c env) (W2Types.env_t env) e q /\
+             T1Admissible.T1_g (W2Types.env_m env) (W2Types.env_policy env)
+               (W2Types.env_t env) preq e len q))
+T1Admissible.T1_a =
+fun (m : Types.Manifest) (pi : PolicyTypes.Policy) (t : Types.Time) (ev : Types.EvId)
+  (e : Types.Entry) =>
+Types.eid e = ev /\
+(forall e' : Types.Entry, List.In e' (Types.entries m) -> Types.eid e' = ev -> e' = e) /\
+~ PolicySpec.RevE pi ev t
+     : Types.Manifest -> PolicyTypes.Policy -> Types.Time -> Types.EvId -> Types.Entry -> Prop
+
+Arguments T1Admissible.T1_a m pi t ev e
+T1Admissible.T1_b =
+fun (e : Types.Entry) (off len : nat) (q : W2Types.QuoteOut) =>
+(1 <= len /\ off + len <= length (Types.txt e)) /\
+(Types.base e <= W2Types.q_aoff q /\ W2Types.q_aoff q + len <= Types.base e + length (Types.txt e)) /\
+(forall L : nat, Types.rlen e = Some L -> W2Types.q_aoff q + len <= L)
+     : Types.Entry -> nat -> nat -> W2Types.QuoteOut -> Prop
+
+Arguments T1Admissible.T1_b e (off len)%_nat_scope q
+T1Admissible.T1_c =
+fun (e : Types.Entry) (off len : nat) (q : W2Types.QuoteOut) =>
+W2Types.q_txt q = TextAlg.slice (Types.txt e) off len /\
+length (W2Types.q_txt q) = len /\ TextSpec.valid (W2Types.q_txt q)
+     : Types.Entry -> nat -> nat -> W2Types.QuoteOut -> Prop
+
+Arguments T1Admissible.T1_c e (off len)%_nat_scope q
+T1Admissible.T1_d =
+fun (p : W2Types.GateParams) (m : Types.Manifest) (pi : PolicyTypes.Policy)
+  (c : W2Types.RequestContext) (t : Types.Time) (sk : W2Types.Sk) (h : W2Types.Header)
+  (ev : Types.EvId) (off len : nat) (e : Types.Entry) (q : W2Types.QuoteOut) =>
+(W2Types.q_ev q = ev /\ W2Types.q_off q = off /\ W2Types.q_len q = len) /\
+(W2Types.q_rev q = Types.erev e /\
+ W2Types.q_obj q = Types.eobj e /\ W2Types.q_orig q = Types.orig e) /\
+W2Types.q_aoff q = Types.base e + off /\
+(W2Types.q_kid q = W2Types.gp_kid p m /\ W2Types.q_ppid q = PolicyTypes.policy_id pi) /\
+h =
+{|
+  W2Types.h_uid := W2Types.sk_uid sk;
+  W2Types.h_kid := W2Types.gp_kid p m;
+  W2Types.h_ppid := PolicyTypes.policy_id pi;
+  W2Types.h_c := c;
+  W2Types.h_t := t
+|}
+     : W2Types.GateParams ->
+       Types.Manifest ->
+       PolicyTypes.Policy ->
+       W2Types.RequestContext ->
+       Types.Time ->
+       W2Types.Sk ->
+       W2Types.Header -> Types.EvId -> nat -> nat -> Types.Entry -> W2Types.QuoteOut -> Prop
+
+Arguments T1Admissible.T1_d p m pi c t sk h ev (off len)%_nat_scope e q
+T1Admissible.T1_e =
+fun (p : W2Types.GateParams) (m : Types.Manifest) (off len : nat) (e : Types.Entry)
+  (q : W2Types.QuoteOut) =>
+(BoundarySpec.BoundaryOK (W2Types.gp_gbw p) e off /\
+ BoundarySpec.BoundaryOK (W2Types.gp_gbw p) e (off + len)) /\
+(forall f : Types.Entry,
+ List.In f (Types.entries m) ->
+ Types.erev f = Types.erev e ->
+ (ManifestSpec.lo f <= W2Types.q_aoff q <= ManifestSpec.hi f ->
+  ManifestSpec.ask (W2Types.gp_gbw p) f (W2Types.q_aoff q) <> Some false) /\
+ (ManifestSpec.lo f <= W2Types.q_aoff q + len <= ManifestSpec.hi f ->
+  ManifestSpec.ask (W2Types.gp_gbw p) f (W2Types.q_aoff q + len) <> Some false))
+     : W2Types.GateParams ->
+       Types.Manifest -> nat -> nat -> Types.Entry -> W2Types.QuoteOut -> Prop
+
+Arguments T1Admissible.T1_e p m (off len)%_nat_scope e q
+T1Admissible.T1_f =
+fun (p : W2Types.GateParams) (m : Types.Manifest) (pi : PolicyTypes.Policy)
+  (c : W2Types.RequestContext) (t : Types.Time) (e : Types.Entry) (q : W2Types.QuoteOut) =>
+(ManifestSpec.WF_K (W2Types.gp_scheme p) (W2Types.gp_gbw p) m /\
+ PolicySpec.Fresh pi t /\
+ PolicySpec.Permitted pi
+   {|
+     PolicyTypes.rq_subj := W2Types.c_subj c;
+     PolicyTypes.rq_obj := Types.erev e;
+     PolicyTypes.rq_op := PolicyTypes.citation;
+     PolicyTypes.rq_ter := W2Types.c_ter c;
+     PolicyTypes.rq_pur := W2Types.c_pur c;
+     PolicyTypes.rq_prv := None;
+     PolicyTypes.rq_t := t
+   |}) /\
+t < W2Types.q_vu q
+     : W2Types.GateParams ->
+       Types.Manifest ->
+       PolicyTypes.Policy ->
+       W2Types.RequestContext -> Types.Time -> Types.Entry -> W2Types.QuoteOut -> Prop
+
+Arguments T1Admissible.T1_f p m pi c t e q
+T1Admissible.T1_g =
+fun (m : Types.Manifest) (pi : PolicyTypes.Policy) (t : Types.Time)
+  (preq : option W2Types.PageRequest) (e : Types.Entry) (len : nat) (q : W2Types.QuoteOut) =>
+(preq = None <-> W2Types.q_page q = W2Types.NoClaim) /\
+(forall (f : Types.FacId) (ps : list Types.PageIdx) (ids : list Types.AnchorId),
+ W2Types.q_page q = W2Types.Verified f ps ids ->
+ (exists fb : bool, preq = Some {| W2Types.requested_fac := f; W2Types.fallback := fb |}) /\
+ PageSpec.Covered m pi t (Types.erev e) f (W2Types.q_aoff q) len /\
+ PageSpec.PgCoh m pi t (Types.erev e) f (W2Types.q_aoff q) len /\
+ PageSpec.PagesRel m pi t (Types.erev e) f (W2Types.q_aoff q) len ps /\
+ GenericSpec.CanonSet (fun x y : Types.AnchorId => Types.id_nat x < Types.id_nat y) ids
+   (PageSpec.UsedSet m pi t (Types.erev e) f (W2Types.q_aoff q) len)) /\
+(forall f : Types.FacId,
+ W2Types.q_page q = W2Types.TextOnly f ->
+ preq = Some {| W2Types.requested_fac := f; W2Types.fallback := true |} /\
+ ~
+ (PageSpec.Covered m pi t (Types.erev e) f (W2Types.q_aoff q) len /\
+  PageSpec.PgCoh m pi t (Types.erev e) f (W2Types.q_aoff q) len))
+     : Types.Manifest ->
+       PolicyTypes.Policy ->
+       Types.Time -> option W2Types.PageRequest -> Types.Entry -> nat -> W2Types.QuoteOut -> Prop
+
+Arguments T1Admissible.T1_g m pi t preq e len%_nat_scope q
+TheoremsA.T1'_h
+     : forall (p1 p2 : W2Types.GateParams) (env1 env2 : W2Types.Env) (u1 u2 : W2Types.RawUnit)
+         (h1 h2 : W2Types.Header) (items1 items2 : list W2Types.Item) (i1 i2 : nat)
+         (id1 id2 : W2Types.PropId) (k1 k2 : W2Types.Kind) (q1 q2 : W2Types.QuoteOut),
+       GateA.gate_a p1 env1 u1 = W2Types.UnitOk h1 items1 ->
+       List.nth_error items1 i1 =
+       Some
+         {| W2Types.item_pid := id1; W2Types.item_kind := k1; W2Types.item_dec := W2Types.DQ q1 |} ->
+       GateA.gate_a p2 env2 u2 = W2Types.UnitOk h2 items2 ->
+       List.nth_error items2 i2 =
+       Some
+         {| W2Types.item_pid := id2; W2Types.item_kind := k2; W2Types.item_dec := W2Types.DQ q2 |} ->
+       W2Types.env_m env1 = W2Types.env_m env2 ->
+       W2Types.q_rev q1 = W2Types.q_rev q2 ->
+       W2Types.q_aoff q1 = W2Types.q_aoff q2 ->
+       W2Types.q_len q1 = W2Types.q_len q2 ->
+       W2Types.q_txt q1 = W2Types.q_txt q2 /\
+       (W2Types.env_policy env1 = W2Types.env_policy env2 ->
+        W2Types.env_t env1 = W2Types.env_t env2 ->
+        forall (f : Types.FacId) (ps1 : list Types.PageIdx) (ids1 : list Types.AnchorId)
+          (ps2 : list Types.PageIdx) (ids2 : list Types.AnchorId),
+        W2Types.q_page q1 = W2Types.Verified f ps1 ids1 ->
+        W2Types.q_page q2 = W2Types.Verified f ps2 ids2 -> ps1 = ps2)
+TheoremsA.T1'_h'
+     : forall (p1 p2 : W2Types.GateParams) (env1 env2 : W2Types.Env) (u1 u2 : W2Types.RawUnit)
+         (h1 h2 : W2Types.Header) (items1 items2 : list W2Types.Item) (i1 i2 : nat)
+         (id1 id2 : W2Types.PropId) (k1 k2 : W2Types.Kind) (q1 q2 : W2Types.QuoteOut)
+         (mu : Types.Manifest),
+       GateA.gate_a p1 env1 u1 = W2Types.UnitOk h1 items1 ->
+       List.nth_error items1 i1 =
+       Some
+         {| W2Types.item_pid := id1; W2Types.item_kind := k1; W2Types.item_dec := W2Types.DQ q1 |} ->
+       GateA.gate_a p2 env2 u2 = W2Types.UnitOk h2 items2 ->
+       List.nth_error items2 i2 =
+       Some
+         {| W2Types.item_pid := id2; W2Types.item_kind := k2; W2Types.item_dec := W2Types.DQ q2 |} ->
+       Types.entries mu =
+       (Types.entries (W2Types.env_m env1) ++ Types.entries (W2Types.env_m env2))%list ->
+       ManifestSpec.K4 mu ->
+       W2Types.q_rev q1 = W2Types.q_rev q2 ->
+       W2Types.q_aoff q1 = W2Types.q_aoff q2 ->
+       W2Types.q_len q1 = W2Types.q_len q2 -> W2Types.q_txt q1 = W2Types.q_txt q2
+TheoremsW6.T1'_full
+     : forall (p : W2Types.GateParams) (env : W2Types.Env) (u : W2Types.RawUnit)
+         (h : W2Types.Header) (items : list W2Types.Item) (i : nat) (id : W2Types.PropId)
+         (k : W2Types.Kind) (q : W2Types.QuoteOut),
+       GateA.gate_a p env u = W2Types.UnitOk h items ->
+       List.nth_error items i =
+       Some {| W2Types.item_pid := id; W2Types.item_kind := k; W2Types.item_dec := W2Types.DQ q |} ->
+       TheoremsW6.T1'_full_holds p env u h items i id k q
+TheoremsW6.T1'_full_holds =
+fun (p : W2Types.GateParams) (env : W2Types.Env) (u : W2Types.RawUnit)
+  (h : W2Types.Header) (items : list W2Types.Item) (i : nat) (id : W2Types.PropId)
+  (k : W2Types.Kind) (q : W2Types.QuoteOut) =>
+k = W2Types.KQ /\
+(exists (sk : W2Types.Sk) (ev : Types.EvId) (off len : nat) (preq : option W2Types.PageRequest),
+   W2Types.gp_dec_sk p (W2Types.sb u) = Some sk /\
+   List.nth_error (W2Types.sk_items sk) i = Some (W2Types.SQ id ev off len preq) /\
+   (exists e : Types.Entry,
+      List.In e (Types.entries (W2Types.env_m env)) /\
+      T1Admissible.T1_a (W2Types.env_m env) (W2Types.env_policy env) (W2Types.env_t env) ev e /\
+      T1Admissible.T1_b e off len q /\
+      T1Admissible.T1_c e off len q /\
+      T1Admissible.T1_d p (W2Types.env_m env) (W2Types.env_policy env)
+        (W2Types.env_c env) (W2Types.env_t env) sk h ev off len e q /\
+      T1Admissible.T1_e p (W2Types.env_m env) off len e q /\
+      T1Admissible.T1_f p (W2Types.env_m env) (W2Types.env_policy env)
+        (W2Types.env_c env) (W2Types.env_t env) e q /\
+      TheoremsW6.T1_f_interval p env u h items i e q /\
+      T1Admissible.T1_g (W2Types.env_m env) (W2Types.env_policy env) (W2Types.env_t env) preq e len
+        q))
+     : W2Types.GateParams ->
+       W2Types.Env ->
+       W2Types.RawUnit ->
+       W2Types.Header ->
+       list W2Types.Item -> nat -> W2Types.PropId -> W2Types.Kind -> W2Types.QuoteOut -> Prop
+
+Arguments TheoremsW6.T1'_full_holds p env u h items%_list_scope i%_nat_scope id k q
+TheoremsW6.T1_f_interval =
+fun (p : W2Types.GateParams) (env : W2Types.Env) (u : W2Types.RawUnit)
+  (h : W2Types.Header) (items : list W2Types.Item) (i : nat) (e : Types.Entry)
+  (q : W2Types.QuoteOut) =>
+forall t' : nat,
+W2Types.env_t env <= t' < W2Types.q_vu q ->
+PolicySpec.Fresh (W2Types.env_policy env) t' /\
+PolicySpec.Permitted (W2Types.env_policy env)
+  {|
+    PolicyTypes.rq_subj := W2Types.c_subj (W2Types.env_c env);
+    PolicyTypes.rq_obj := Types.erev e;
+    PolicyTypes.rq_op := PolicyTypes.citation;
+    PolicyTypes.rq_ter := W2Types.c_ter (W2Types.env_c env);
+    PolicyTypes.rq_pur := W2Types.c_pur (W2Types.env_c env);
+    PolicyTypes.rq_prv := None;
+    PolicyTypes.rq_t := t'
+  |} /\
+(exists (h' : W2Types.Header) (items' : list W2Types.Item),
+   GateA.gate_a p (TheoremsW6.env_at env t') u = W2Types.UnitOk h' items' /\
+   h' =
+   {|
+     W2Types.h_uid := W2Types.h_uid h;
+     W2Types.h_kid := W2Types.h_kid h;
+     W2Types.h_ppid := W2Types.h_ppid h;
+     W2Types.h_c := W2Types.h_c h;
+     W2Types.h_t := t'
+   |} /\ List.nth_error items' i = List.nth_error items i)
+     : W2Types.GateParams ->
+       W2Types.Env ->
+       W2Types.RawUnit ->
+       W2Types.Header -> list W2Types.Item -> nat -> Types.Entry -> W2Types.QuoteOut -> Prop
+
+Arguments TheoremsW6.T1_f_interval p env u h items%_list_scope i%_nat_scope e q
+TheoremsW6.env_at =
+fun (env : W2Types.Env) (t' : Types.Time) =>
+{|
+  W2Types.env_m := W2Types.env_m env;
+  W2Types.env_policy := W2Types.env_policy env;
+  W2Types.env_h := W2Types.env_h env;
+  W2Types.env_o := W2Types.env_o env;
+  W2Types.env_c := W2Types.env_c env;
+  W2Types.env_t := t'
+|}
+     : W2Types.Env -> Types.Time -> W2Types.Env
+
+Arguments TheoremsW6.env_at env t'
+TheoremsW6.f_interval
+     : forall (p : W2Types.GateParams) (env : W2Types.Env) (u : W2Types.RawUnit)
+         (h : W2Types.Header) (items : list W2Types.Item) (i : nat) (pid : W2Types.PropId)
+         (k : W2Types.Kind) (q : W2Types.QuoteOut),
+       GateA.gate_a p env u = W2Types.UnitOk h items ->
+       List.nth_error items i =
+       Some {| W2Types.item_pid := pid; W2Types.item_kind := k; W2Types.item_dec := W2Types.DQ q |} ->
+       forall t' : nat,
+       W2Types.env_t env <= t' < W2Types.q_vu q ->
+       PolicySpec.Fresh (W2Types.env_policy env) t' /\
+       PolicySpec.Permitted (W2Types.env_policy env)
+         {|
+           PolicyTypes.rq_subj := W2Types.c_subj (W2Types.env_c env);
+           PolicyTypes.rq_obj := W2Types.q_rev q;
+           PolicyTypes.rq_op := PolicyTypes.citation;
+           PolicyTypes.rq_ter := W2Types.c_ter (W2Types.env_c env);
+           PolicyTypes.rq_pur := W2Types.c_pur (W2Types.env_c env);
+           PolicyTypes.rq_prv := None;
+           PolicyTypes.rq_t := t'
+         |}
+Inductive Decision : Set :=
+    DQ : W2Types.QuoteOut -> W2Types.Decision
+  | DT : W2Types.TransOut -> W2Types.Decision
+  | DW : W2Types.Reason -> W2Types.Decision.
+
+Arguments W2Types.DQ q
+Arguments W2Types.DT tr
+Arguments W2Types.DW why
+Inductive Kind : Set :=
+    KQ : W2Types.Kind | KT : W2Types.PropId -> W2Types.Kind | KX : nat -> W2Types.Kind.
+
+Arguments W2Types.KT qref
+Arguments W2Types.KX tag%_nat_scope
+Record Item : Set := mkItem
+  { item_pid : W2Types.PropId;  item_kind : W2Types.Kind;  item_dec : W2Types.Decision }.
+
+Arguments W2Types.mkItem item_pid item_kind item_dec
+Arguments W2Types.item_pid i
+Arguments W2Types.item_kind i
+Arguments W2Types.item_dec i
+Inductive Unit : Set :=
+    UnitOk : W2Types.Header -> list W2Types.Item -> W2Types.Unit
+  | UnitW : W2Types.Reason -> W2Types.Unit.
+
+Arguments W2Types.UnitOk h out_items%_list_scope
+Arguments W2Types.UnitW why
+Inductive Reason : Set :=
+    malformed_unit : W2Types.Reason
+  | invalid_snapshot : W2Types.Reason
+  | invalid_policy : W2Types.Reason
+  | stale_policy : W2Types.Reason
+  | invalid_context : W2Types.Reason
+  | invalid_unit : W2Types.Reason
+  | missing_entry : W2Types.Reason
+  | evidence_revoked : W2Types.Reason
+  | bad_span : W2Types.Reason
+  | unverified_boundary : W2Types.Reason
+  | context_mismatch : W2Types.Reason
+  | permission_denied : W2Types.Reason
+  | permission_unknown : W2Types.Reason
+  | permission_revoked : W2Types.Reason
+  | unverified_page : W2Types.Reason
+  | unsupported_type : W2Types.Reason
+  | missing_basis : W2Types.Reason
+  | missing_payload : W2Types.Reason
+  | missing_record : W2Types.Reason
+  | ambiguous_payload : W2Types.Reason
+  | ambiguous_record : W2Types.Reason
+  | malformed_payload : W2Types.Reason
+  | malformed_response : W2Types.Reason
+  | bad_segmentation : W2Types.Reason
+  | record_mismatch : W2Types.Reason
+  | invalid_record : W2Types.Reason.
+Record QBlock : Set := mkQBlock
+  { qb_pid : W2Types.PropId;
+    qb_txt : Types.Text;
+    qb_rev : Types.RevId;
+    qb_obj : Types.ObjId;
+    qb_orig : Types.OriginId;
+    qb_aoff : nat;
+    qb_len : nat;
+    qb_page : W2Types.PageSt;
+    qb_vu : Types.Time;
+    qb_label : ViewSpec.QLabel;
+    qb_iso : ViewSpec.Iso;
+    qb_inl : bool }.
+
+Arguments ViewSpec.mkQBlock qb_pid qb_txt qb_rev qb_obj qb_orig (qb_aoff qb_len)%_nat_scope
+  qb_page qb_vu qb_label qb_iso qb_inl%_bool_scope
+Arguments ViewSpec.qb_pid q
+Arguments ViewSpec.qb_txt q
+Arguments ViewSpec.qb_rev q
+Arguments ViewSpec.qb_obj q
+Arguments ViewSpec.qb_orig q
+Arguments ViewSpec.qb_aoff q
+Arguments ViewSpec.qb_len q
+Arguments ViewSpec.qb_page q
+Arguments ViewSpec.qb_vu q
+Arguments ViewSpec.qb_label q
+Arguments ViewSpec.qb_iso q
+Arguments ViewSpec.qb_inl q
+Record TBlock : Set := mkTBlock
+  { tb_pid : W2Types.PropId;
+    tb_qref : W2Types.PropId;
+    tb_tlang : PolicyTypes.Lang;
+    tb_segs : list W2Types.Seg;
+    tb_label : ViewSpec.TLabel;
+    tb_prov : PolicyTypes.ProvId;
+    tb_mver : W2Types.ModelVer;
+    tb_gl : option W2Types.Digest;
+    tb_vu : Types.Time;
+    tb_iso : ViewSpec.Iso }.
+
+Arguments ViewSpec.mkTBlock tb_pid tb_qref tb_tlang tb_segs%_list_scope
+  tb_label tb_prov tb_mver tb_gl tb_vu tb_iso
+Arguments ViewSpec.tb_pid t
+Arguments ViewSpec.tb_qref t
+Arguments ViewSpec.tb_tlang t
+Arguments ViewSpec.tb_segs t
+Arguments ViewSpec.tb_label t
+Arguments ViewSpec.tb_prov t
+Arguments ViewSpec.tb_mver t
+Arguments ViewSpec.tb_gl t
+Arguments ViewSpec.tb_vu t
+Arguments ViewSpec.tb_iso t
+Inductive TLabel : Set :=
+    MachineUnreviewed : ViewSpec.TLabel | ReviewedBy : list PolicyTypes.ProtoId -> ViewSpec.TLabel.
+
+Arguments ViewSpec.ReviewedBy protos%_list_scope
+Inductive Block : Set :=
+    QB : ViewSpec.QBlock -> ViewSpec.Block
+  | TB : ViewSpec.TBlock -> ViewSpec.Block
+  | WB : option W2Types.PropId -> option W2Types.Kind -> W2Types.Reason -> ViewSpec.Block
+  | XB : W2Types.PropId -> W2Types.Kind -> ViewSpec.Block.
+
+Arguments ViewSpec.QB b
+Arguments ViewSpec.TB b
+Arguments ViewSpec.WB pid k why
+Arguments ViewSpec.XB pid k
+Record Group : Set := mkGroup { head : ViewSpec.Block;  tail : list ViewSpec.Block }.
+
+Arguments ViewSpec.mkGroup head tail%_list_scope
+Arguments ViewSpec.head g
+Arguments ViewSpec.tail g
+ViewSpec.inl_of =
+fun x : Types.Text => if ViewSpec.inline_safe_dec x then true else false
+     : Types.Text -> bool
+
+Arguments ViewSpec.inl_of x
+ViewSpec.QB_of =
+fun q : W2Types.QuoteOut =>
+{|
+  ViewSpec.qb_pid := W2Types.q_pid q;
+  ViewSpec.qb_txt := W2Types.q_txt q;
+  ViewSpec.qb_rev := W2Types.q_rev q;
+  ViewSpec.qb_obj := W2Types.q_obj q;
+  ViewSpec.qb_orig := W2Types.q_orig q;
+  ViewSpec.qb_aoff := W2Types.q_aoff q;
+  ViewSpec.qb_len := W2Types.q_len q;
+  ViewSpec.qb_page := W2Types.q_page q;
+  ViewSpec.qb_vu := W2Types.q_vu q;
+  ViewSpec.qb_label := ViewSpec.FoundFragment;
+  ViewSpec.qb_iso := ViewSpec.IsoBlock;
+  ViewSpec.qb_inl := ViewSpec.inl_of (W2Types.q_txt q)
+|}
+     : W2Types.QuoteOut -> ViewSpec.QBlock
+
+Arguments ViewSpec.QB_of q
+ViewSpec.lab =
+fun st : W2Types.TStA => match st with
+                         | W2Types.Unreviewed => ViewSpec.MachineUnreviewed
+                         end
+     : W2Types.TStA -> ViewSpec.TLabel
+
+Arguments ViewSpec.lab st
+ViewSpec.TB_of =
+fun tr : W2Types.TransOut =>
+{|
+  ViewSpec.tb_pid := W2Types.tr_pid tr;
+  ViewSpec.tb_qref := W2Types.tr_qref tr;
+  ViewSpec.tb_tlang := W2Types.tr_tlang tr;
+  ViewSpec.tb_segs := W2Types.tr_segs tr;
+  ViewSpec.tb_label := ViewSpec.lab (W2Types.tr_st tr);
+  ViewSpec.tb_prov := W2Types.tr_prov tr;
+  ViewSpec.tb_mver := W2Types.tr_mver tr;
+  ViewSpec.tb_gl := W2Types.tr_gl tr;
+  ViewSpec.tb_vu := W2Types.tr_vu tr;
+  ViewSpec.tb_iso := ViewSpec.IsoBlock
+|}
+     : W2Types.TransOut -> ViewSpec.TBlock
+
+Arguments ViewSpec.TB_of tr
+ViewSpec.blk =
+fun i : W2Types.Item =>
+match W2Types.item_dec i with
+| W2Types.DQ q => ViewSpec.QB (ViewSpec.QB_of q)
+| W2Types.DT tr => ViewSpec.TB (ViewSpec.TB_of tr)
+| W2Types.DW w => ViewSpec.WB (Some (W2Types.item_pid i)) (Some (W2Types.item_kind i)) w
+end
+     : W2Types.Item -> ViewSpec.Block
+
+Arguments ViewSpec.blk i
+ViewSpec.is_head =
+fun i : W2Types.Item => match W2Types.item_kind i with
+                        | W2Types.KT _ => false
+                        | _ => true
+                        end
+     : W2Types.Item -> bool
+
+Arguments ViewSpec.is_head i
+ViewSpec.refers_to =
+fun (p : W2Types.PropId) (j : W2Types.Item) =>
+match W2Types.item_kind j with
+| W2Types.KT qr => if InputSpec.id_eq_dec qr p then true else false
+| _ => false
+end
+     : W2Types.PropId -> W2Types.Item -> bool
+
+Arguments ViewSpec.refers_to p j
+ViewSpec.view_with =
+fun (b : W2Types.Item -> ViewSpec.Block) (U : W2Types.Unit) =>
+match U with
+| W2Types.UnitOk h items =>
+    (Some h,
+     ListDef.map
+       (fun i : W2Types.Item =>
+        {|
+          ViewSpec.head := b i;
+          ViewSpec.tail :=
+            ListDef.map b (List.filter (ViewSpec.refers_to (W2Types.item_pid i)) items)
+        |})
+       (List.filter ViewSpec.is_head items))
+| W2Types.UnitW w =>
+    (None, ({| ViewSpec.head := ViewSpec.WB None None w; ViewSpec.tail := nil |} :: nil)%list)
+end
+     : (W2Types.Item -> ViewSpec.Block) -> W2Types.Unit -> ViewSpec.View
+
+Arguments ViewSpec.view_with b%_function_scope U
+ViewSpec.view =
+fun U : W2Types.Unit => ViewSpec.view_with ViewSpec.blk U
+     : W2Types.Unit -> ViewSpec.View
+
+Arguments ViewSpec.view U
+ViewSpec.flat =
+fun v : ViewSpec.View =>
+List.concat
+  (ListDef.map (fun g : ViewSpec.Group => (ViewSpec.head g :: ViewSpec.tail g)%list) (snd v))
+     : ViewSpec.View -> list ViewSpec.Block
+
+Arguments ViewSpec.flat v
+ViewSpec.blk_t =
+fun (td : Types.Time) (i : W2Types.Item) =>
+match ViewSpec.blk i with
+| ViewSpec.QB b =>
+    if PeanoNat.Nat.leb (ViewSpec.qb_vu b) td
+    then ViewSpec.XB (W2Types.item_pid i) (W2Types.item_kind i)
+    else ViewSpec.QB b
+| ViewSpec.TB b =>
+    if PeanoNat.Nat.leb (ViewSpec.tb_vu b) td
+    then ViewSpec.XB (W2Types.item_pid i) (W2Types.item_kind i)
+    else ViewSpec.TB b
+| _ => ViewSpec.blk i
+end
+     : Types.Time -> W2Types.Item -> ViewSpec.Block
+
+Arguments ViewSpec.blk_t td i
+ViewSpec.view_t =
+fun (U : W2Types.Unit) (td : Types.Time) => ViewSpec.view_with (ViewSpec.blk_t td) U
+     : W2Types.Unit -> Types.Time -> ViewSpec.View
+
+Arguments ViewSpec.view_t U td
+TheoremsT5.T5
+     : forall (p : W2Types.GateParams) (env : W2Types.Env) (u : W2Types.RawUnit)
+         (h : W2Types.Header) (items : list W2Types.Item),
+       GateA.gate_a p env u = W2Types.UnitOk h items ->
+       T5Admissible.T5_b p env u h items /\
+       T5Admissible.T5_cde p env u items /\ T5View.T5_f h items
+T5Admissible.T1'_holds =
+fun (p : W2Types.GateParams) (env : W2Types.Env) (u : W2Types.RawUnit)
+  (h : W2Types.Header) (i : nat) (id : W2Types.PropId) (k : W2Types.Kind)
+  (q : W2Types.QuoteOut) =>
+k = W2Types.KQ /\
+(exists (sk : W2Types.Sk) (ev : Types.EvId) (off len : nat) (preq : option W2Types.PageRequest),
+   W2Types.gp_dec_sk p (W2Types.sb u) = Some sk /\
+   List.nth_error (W2Types.sk_items sk) i = Some (W2Types.SQ id ev off len preq) /\
+   (exists e : Types.Entry,
+      List.In e (Types.entries (W2Types.env_m env)) /\
+      T1Admissible.T1_a (W2Types.env_m env) (W2Types.env_policy env) (W2Types.env_t env) ev e /\
+      T1Admissible.T1_b e off len q /\
+      T1Admissible.T1_c e off len q /\
+      T1Admissible.T1_d p (W2Types.env_m env) (W2Types.env_policy env)
+        (W2Types.env_c env) (W2Types.env_t env) sk h ev off len e q /\
+      T1Admissible.T1_e p (W2Types.env_m env) off len e q /\
+      T1Admissible.T1_f p (W2Types.env_m env) (W2Types.env_policy env)
+        (W2Types.env_c env) (W2Types.env_t env) e q /\
+      T1Admissible.T1_g (W2Types.env_m env) (W2Types.env_policy env) (W2Types.env_t env) preq e len
+        q))
+     : W2Types.GateParams ->
+       W2Types.Env ->
+       W2Types.RawUnit ->
+       W2Types.Header -> nat -> W2Types.PropId -> W2Types.Kind -> W2Types.QuoteOut -> Prop
+
+Arguments T5Admissible.T1'_holds p env u h i%_nat_scope id k q
+T5Admissible.T5_b =
+fun (p : W2Types.GateParams) (env : W2Types.Env) (u : W2Types.RawUnit)
+  (h : W2Types.Header) (items : list W2Types.Item) =>
+forall (i : nat) (id : W2Types.PropId) (k : W2Types.Kind) (d : W2Types.Decision),
+List.nth_error items i =
+Some {| W2Types.item_pid := id; W2Types.item_kind := k; W2Types.item_dec := d |} ->
+W2Types.is_fact d ->
+exists q : W2Types.QuoteOut, d = W2Types.DQ q /\ T5Admissible.T1'_holds p env u h i id k q
+     : W2Types.GateParams ->
+       W2Types.Env -> W2Types.RawUnit -> W2Types.Header -> list W2Types.Item -> Prop
+
+Arguments T5Admissible.T5_b p env u h items%_list_scope
+T5Admissible.T5_c =
+fun (items : list W2Types.Item) (i : nat) (k : W2Types.Kind) (tr : W2Types.TransOut)
+  (j : nat) (q : W2Types.QuoteOut) =>
+k = W2Types.KT (W2Types.tr_qref tr) /\
+j < i /\
+List.nth_error items j =
+Some
+  {|
+    W2Types.item_pid := W2Types.tr_qref tr;
+    W2Types.item_kind := W2Types.KQ;
+    W2Types.item_dec := W2Types.DQ q
+  |} /\
+(W2Types.tr_rev tr, W2Types.tr_aoff tr, W2Types.tr_len tr) =
+(W2Types.q_rev q, W2Types.q_aoff q, W2Types.q_len q) /\
+W2Types.tr_st tr = W2Types.Unreviewed /\
+W2Types.tr_vu tr <= W2Types.q_vu q /\ ~ W2Types.is_fact (W2Types.DT tr)
+     : list W2Types.Item ->
+       nat -> W2Types.Kind -> W2Types.TransOut -> nat -> W2Types.QuoteOut -> Prop
+
+Arguments T5Admissible.T5_c items%_list_scope i%_nat_scope k tr j%_nat_scope q
+T5Admissible.T5_d =
+fun (p : W2Types.GateParams) (m : Types.Manifest) (tr : W2Types.TransOut) (q : W2Types.QuoteOut) =>
+SegSpec.Partition (W2Types.tr_segs tr) (W2Types.tr_len tr) /\
+(exists e : Types.Entry,
+   List.In e (Types.entries m) /\
+   Types.eid e = W2Types.q_ev q /\
+   (forall e' : Types.Entry,
+    List.In e' (Types.entries m) -> Types.eid e' = W2Types.q_ev q -> e' = e) /\
+   (forall g : W2Types.Seg,
+    List.In g (W2Types.tr_segs tr) ->
+    BoundarySpec.BoundaryOK (W2Types.gp_gbw p) e (W2Types.q_off q + W2Types.seg_off g) /\
+    BoundarySpec.BoundaryOK (W2Types.gp_gbw p) e
+      (W2Types.q_off q + (W2Types.seg_off g + W2Types.seg_len g)))) /\
+(forall g : W2Types.Seg,
+ List.In g (W2Types.tr_segs tr) ->
+ W2Types.seg_tgt g <> nil /\
+ TextSpec.valid (W2Types.seg_tgt g) /\ ~ BoundarySpec.bidi_ctrl (W2Types.seg_tgt g))
+     : W2Types.GateParams -> Types.Manifest -> W2Types.TransOut -> W2Types.QuoteOut -> Prop
+
+Arguments T5Admissible.T5_d p m tr q
+T5Admissible.T5_e =
+fun (p : W2Types.GateParams) (env : W2Types.Env) (u : W2Types.RawUnit)
+  (i : nat) (id : W2Types.PropId) (tr : W2Types.TransOut) (q : W2Types.QuoteOut) =>
+exists (b : Types.Bytes) (tp : W2Types.TP) (r : W2Types.PepRecord),
+  InputSpec.key_count fst id (W2Types.pay u) = 1 /\
+  List.In (id, b) (W2Types.pay u) /\
+  W2Types.gp_dec_tp p b = Some tp /\
+  InputSpec.key_count W2Types.rec_id (W2Types.tp_proc tp) (W2Types.env_o env) = 1 /\
+  List.In r (W2Types.env_o env) /\
+  W2Types.rec_id r = W2Types.tp_proc tp /\
+  W2Types.tp_proc tp = W2Types.tr_rid tr /\
+  W2Types.gp_parseT p (W2Types.rec_resp r) = Some (W2Types.tr_segs tr) /\
+  (W2Types.tr_prov tr, W2Types.tr_mver tr, W2Types.tr_gl tr, W2Types.tr_tlang tr) =
+  (W2Types.rec_prov r, W2Types.rec_mver r, W2Types.rec_gl r, W2Types.rec_tlang r) /\
+  (exists (sk : W2Types.Sk) (vT vD : Types.Time),
+     W2Types.gp_dec_sk p (W2Types.sb u) = Some sk /\
+     List.nth_error (W2Types.sk_items sk) i = Some (W2Types.ST id (W2Types.tr_qref tr)) /\
+     PolicySpec.LeaseOK (W2Types.env_policy env)
+       (AdmissibleA.translation_req (W2Types.env_c env) (W2Types.q_rev q) (W2Types.env_t env)) vT /\
+     PolicySpec.LeaseOK (W2Types.env_policy env)
+       (AdmissibleA.display_req (W2Types.env_c env) (W2Types.q_rev q) (W2Types.rec_prov r)
+          (W2Types.env_t env))
+       vD /\
+     tr =
+     {|
+       W2Types.tr_pid := id;
+       W2Types.tr_qref := W2Types.tr_qref tr;
+       W2Types.tr_rev := W2Types.q_rev q;
+       W2Types.tr_aoff := W2Types.q_aoff q;
+       W2Types.tr_len := W2Types.q_len q;
+       W2Types.tr_tlang := W2Types.rec_tlang r;
+       W2Types.tr_segs := W2Types.tr_segs tr;
+       W2Types.tr_st := W2Types.Unreviewed;
+       W2Types.tr_rid := W2Types.rec_id r;
+       W2Types.tr_prov := W2Types.rec_prov r;
+       W2Types.tr_mver := W2Types.rec_mver r;
+       W2Types.tr_gl := W2Types.rec_gl r;
+       W2Types.tr_vu := PeanoNat.Nat.min (PeanoNat.Nat.min vT vD) (W2Types.q_vu q)
+     |})
+     : W2Types.GateParams ->
+       W2Types.Env ->
+       W2Types.RawUnit -> nat -> W2Types.PropId -> W2Types.TransOut -> W2Types.QuoteOut -> Prop
+
+Arguments T5Admissible.T5_e p env u i%_nat_scope id tr q
+T5Admissible.T5_cde =
+fun (p : W2Types.GateParams) (env : W2Types.Env) (u : W2Types.RawUnit) (items : list W2Types.Item) =>
+forall (i : nat) (id : W2Types.PropId) (k : W2Types.Kind) (tr : W2Types.TransOut),
+List.nth_error items i =
+Some {| W2Types.item_pid := id; W2Types.item_kind := k; W2Types.item_dec := W2Types.DT tr |} ->
+exists (j : nat) (q : W2Types.QuoteOut),
+  T5Admissible.T5_c items i k tr j q /\
+  T5Admissible.T5_d p (W2Types.env_m env) tr q /\ T5Admissible.T5_e p env u i id tr q
+     : W2Types.GateParams -> W2Types.Env -> W2Types.RawUnit -> list W2Types.Item -> Prop
+
+Arguments T5Admissible.T5_cde p env u items%_list_scope
+T5View.block_pid =
+fun b : ViewSpec.Block =>
+match b with
+| ViewSpec.QB b0 => Some (ViewSpec.qb_pid b0)
+| ViewSpec.TB b0 => Some (ViewSpec.tb_pid b0)
+| ViewSpec.WB p _ _ => p
+| ViewSpec.XB p _ => Some p
+end
+     : ViewSpec.Block -> option W2Types.PropId
+
+Arguments T5View.block_pid b
+T5View.T5_f0 =
+fun (items : list W2Types.Item) (V : ViewSpec.View) =>
+Permutation.Permutation (ViewSpec.flat V) (ListDef.map ViewSpec.blk items) /\
+(forall i : W2Types.Item,
+ List.In i items ->
+ (forall q : W2Types.QuoteOut,
+  W2Types.item_dec i = W2Types.DQ q -> ViewSpec.blk i = ViewSpec.QB (ViewSpec.QB_of q)) /\
+ (forall tr : W2Types.TransOut,
+  W2Types.item_dec i = W2Types.DT tr ->
+  ViewSpec.blk i = ViewSpec.TB (ViewSpec.TB_of tr) /\
+  ViewSpec.tb_label (ViewSpec.TB_of tr) = ViewSpec.lab (W2Types.tr_st tr)) /\
+ (forall w : W2Types.Reason,
+  W2Types.item_dec i = W2Types.DW w ->
+  ViewSpec.blk i = ViewSpec.WB (Some (W2Types.item_pid i)) (Some (W2Types.item_kind i)) w)) /\
+(forall i : W2Types.Item,
+ List.In i items ->
+ exists k : nat,
+   List.nth_error (ViewSpec.flat V) k = Some (ViewSpec.blk i) /\
+   (forall (k' : nat) (b : ViewSpec.Block),
+    List.nth_error (ViewSpec.flat V) k' = Some b ->
+    T5View.block_pid b = Some (W2Types.item_pid i) -> k' = k))
+     : list W2Types.Item -> ViewSpec.View -> Prop
+
+Arguments T5View.T5_f0 items%_list_scope V
+T5View.T5_f1 =
+fun (items : list W2Types.Item) (V : ViewSpec.View) =>
+Permutation.Permutation (ListDef.map T5View.block_pid (ViewSpec.flat V))
+  (ListDef.map (fun i : W2Types.Item => Some (W2Types.item_pid i)) items)
+     : list W2Types.Item -> ViewSpec.View -> Prop
+
+Arguments T5View.T5_f1 items%_list_scope V
+T5View.T5_f2 =
+fun (items : list W2Types.Item) (V : ViewSpec.View) =>
+(forall (g : ViewSpec.Group) (tb : ViewSpec.TBlock),
+ List.In g (snd V) -> ViewSpec.head g <> ViewSpec.TB tb) /\
+(forall tb : ViewSpec.TBlock,
+ List.In (ViewSpec.TB tb) (ViewSpec.flat V) ->
+ exists g : ViewSpec.Group, List.In g (snd V) /\ List.In (ViewSpec.TB tb) (ViewSpec.tail g)) /\
+(forall (g : ViewSpec.Group) (tb : ViewSpec.TBlock),
+ List.In g (snd V) ->
+ List.In (ViewSpec.TB tb) (ViewSpec.tail g) ->
+ exists (i : W2Types.Item) (q : W2Types.QuoteOut),
+   List.In i items /\
+   W2Types.item_pid i = ViewSpec.tb_qref tb /\
+   W2Types.item_kind i = W2Types.KQ /\
+   W2Types.item_dec i = W2Types.DQ q /\
+   ViewSpec.head g = ViewSpec.blk i /\ ViewSpec.head g = ViewSpec.QB (ViewSpec.QB_of q))
+     : list W2Types.Item -> ViewSpec.View -> Prop
+
+Arguments T5View.T5_f2 items%_list_scope V
+T5View.T5_f3 =
+fun V : ViewSpec.View =>
+forall b : ViewSpec.Block,
+List.In b (ViewSpec.flat V) ->
+(forall qb : ViewSpec.QBlock,
+ b = ViewSpec.QB qb ->
+ ViewSpec.qb_label qb = ViewSpec.FoundFragment /\ ViewSpec.qb_iso qb = ViewSpec.IsoBlock) /\
+(forall tb : ViewSpec.TBlock,
+ b = ViewSpec.TB tb ->
+ ViewSpec.tb_iso tb = ViewSpec.IsoBlock /\ ViewSpec.tb_label tb = ViewSpec.MachineUnreviewed)
+     : ViewSpec.View -> Prop
+
+Arguments T5View.T5_f3 V
+T5View.T5_f4 =
+fun (items : list W2Types.Item) (V : ViewSpec.View) =>
+forall qb : ViewSpec.QBlock,
+List.In (ViewSpec.QB qb) (ViewSpec.flat V) ->
+exists (i : W2Types.Item) (q : W2Types.QuoteOut),
+  List.In i items /\
+  W2Types.item_dec i = W2Types.DQ q /\
+  ViewSpec.blk i = ViewSpec.QB qb /\ ViewSpec.qb_txt qb = W2Types.q_txt q
+     : list W2Types.Item -> ViewSpec.View -> Prop
+
+Arguments T5View.T5_f4 items%_list_scope V
+T5View.T5_f5 =
+fun (items : list W2Types.Item) (V : ViewSpec.View) =>
+ListDef.map ViewSpec.head (snd V) =
+ListDef.map ViewSpec.blk
+  (List.filter
+     (fun i : W2Types.Item =>
+      match W2Types.item_kind i with
+      | W2Types.KT _ => false
+      | _ => true
+      end)
+     items)
+     : list W2Types.Item -> ViewSpec.View -> Prop
+
+Arguments T5View.T5_f5 items%_list_scope V
+T5View.shape =
+fun V : ViewSpec.View =>
+ListDef.map
+  (fun g : ViewSpec.Group => ListDef.map T5View.block_pid (ViewSpec.head g :: ViewSpec.tail g))
+  (snd V)
+     : ViewSpec.View -> list (list (option W2Types.PropId))
+
+Arguments T5View.shape V
+T5View.T5_f6 =
+fun (items : list W2Types.Item) (V : ViewSpec.View) (VT : Types.Time -> ViewSpec.View) =>
+forall td : Types.Time,
+fst (VT td) = fst V /\
+T5View.shape (VT td) = T5View.shape V /\
+(forall i : W2Types.Item,
+ List.In i items ->
+ exists k : nat,
+   List.nth_error (ViewSpec.flat V) k = Some (ViewSpec.blk i) /\
+   (forall (k' : nat) (b : ViewSpec.Block),
+    List.nth_error (ViewSpec.flat (VT td)) k' = Some b ->
+    T5View.block_pid b = Some (W2Types.item_pid i) -> k' = k) /\
+   (forall w : W2Types.Reason,
+    W2Types.item_dec i = W2Types.DW w ->
+    List.nth_error (ViewSpec.flat (VT td)) k = Some (ViewSpec.blk i)) /\
+   (forall q : W2Types.QuoteOut,
+    W2Types.item_dec i = W2Types.DQ q ->
+    (td < W2Types.q_vu q -> List.nth_error (ViewSpec.flat (VT td)) k = Some (ViewSpec.blk i)) /\
+    (W2Types.q_vu q <= td ->
+     List.nth_error (ViewSpec.flat (VT td)) k =
+     Some (ViewSpec.XB (W2Types.item_pid i) (W2Types.item_kind i)))) /\
+   (forall tr : W2Types.TransOut,
+    W2Types.item_dec i = W2Types.DT tr ->
+    (td < W2Types.tr_vu tr -> List.nth_error (ViewSpec.flat (VT td)) k = Some (ViewSpec.blk i)) /\
+    (W2Types.tr_vu tr <= td ->
+     List.nth_error (ViewSpec.flat (VT td)) k =
+     Some (ViewSpec.XB (W2Types.item_pid i) (W2Types.item_kind i))))) /\
+(forall (j : W2Types.Item) (tr : W2Types.TransOut),
+ List.In j items ->
+ W2Types.item_dec j = W2Types.DT tr ->
+ exists (i : W2Types.Item) (q : W2Types.QuoteOut),
+   List.In i items /\
+   W2Types.item_pid i = W2Types.tr_qref tr /\
+   W2Types.item_dec i = W2Types.DQ q /\ (td < W2Types.tr_vu tr -> td < W2Types.q_vu q))
+     : list W2Types.Item -> ViewSpec.View -> (Types.Time -> ViewSpec.View) -> Prop
+
+Arguments T5View.T5_f6 items%_list_scope V VT%_function_scope
+T5View.T5_f =
+fun (h : W2Types.Header) (items : list W2Types.Item) =>
+fst (ViewSpec.view (W2Types.UnitOk h items)) = Some h /\
+T5View.T5_f0 items (ViewSpec.view (W2Types.UnitOk h items)) /\
+T5View.T5_f1 items (ViewSpec.view (W2Types.UnitOk h items)) /\
+T5View.T5_f2 items (ViewSpec.view (W2Types.UnitOk h items)) /\
+T5View.T5_f3 (ViewSpec.view (W2Types.UnitOk h items)) /\
+T5View.T5_f4 items (ViewSpec.view (W2Types.UnitOk h items)) /\
+T5View.T5_f5 items (ViewSpec.view (W2Types.UnitOk h items)) /\
+T5View.T5_f6 items (ViewSpec.view (W2Types.UnitOk h items))
+  (ViewSpec.view_t (W2Types.UnitOk h items))
+     : W2Types.Header -> list W2Types.Item -> Prop
+
+Arguments T5View.T5_f h items%_list_scope
+TheoremsW6.T5_b_full_gate
+     : forall (p : W2Types.GateParams) (env : W2Types.Env) (u : W2Types.RawUnit)
+         (h : W2Types.Header) (items : list W2Types.Item),
+       GateA.gate_a p env u = W2Types.UnitOk h items -> TheoremsW6.T5_b_full p env u h items
+TheoremsW6.T5_full
+     : forall (p : W2Types.GateParams) (env : W2Types.Env) (u : W2Types.RawUnit)
+         (h : W2Types.Header) (items : list W2Types.Item),
+       GateA.gate_a p env u = W2Types.UnitOk h items ->
+       TheoremsW6.T5_b_full p env u h items /\
+       T5Admissible.T5_cde p env u items /\ T5View.T5_f h items
+TheoremsW6.T5_b_full =
+fun (p : W2Types.GateParams) (env : W2Types.Env) (u : W2Types.RawUnit)
+  (h : W2Types.Header) (items : list W2Types.Item) =>
+forall (i : nat) (id : W2Types.PropId) (k : W2Types.Kind) (d : W2Types.Decision),
+List.nth_error items i =
+Some {| W2Types.item_pid := id; W2Types.item_kind := k; W2Types.item_dec := d |} ->
+W2Types.is_fact d ->
+exists q : W2Types.QuoteOut, d = W2Types.DQ q /\ TheoremsW6.T1'_full_holds p env u h items i id k q
+     : W2Types.GateParams ->
+       W2Types.Env -> W2Types.RawUnit -> W2Types.Header -> list W2Types.Item -> Prop
+
+Arguments TheoremsW6.T5_b_full p env u h items%_list_scope
+Record HiItem : Set := mkHiItem
+  { hi_pid : W2Types.PropId;  hi_kind : W2Types.Kind;  hi_dec : option W2Types.Decision }.
+
+Arguments HiQSpec.mkHiItem hi_pid hi_kind hi_dec
+Arguments HiQSpec.hi_pid h
+Arguments HiQSpec.hi_kind h
+Arguments HiQSpec.hi_dec h
+Inductive HiUnit : Set :=
+    HW : W2Types.Reason -> HiQSpec.HiUnit
+  | HOk : W2Types.Header -> list HiQSpec.HiItem -> HiQSpec.HiUnit.
+
+Arguments HiQSpec.HW why
+Arguments HiQSpec.HOk h hi_items%_list_scope
+HiQSpec.hi_item =
+fun i : W2Types.Item =>
+match i with
+| {| W2Types.item_pid := pid; W2Types.item_kind := W2Types.KQ; W2Types.item_dec := d |} =>
+    {| HiQSpec.hi_pid := pid; HiQSpec.hi_kind := W2Types.KQ; HiQSpec.hi_dec := Some d |}
+| {| W2Types.item_pid := pid; W2Types.item_kind := W2Types.KT qr |} =>
+    {| HiQSpec.hi_pid := pid; HiQSpec.hi_kind := W2Types.KT qr; HiQSpec.hi_dec := None |}
+| {| W2Types.item_pid := pid; W2Types.item_kind := W2Types.KX g; W2Types.item_dec := d |} =>
+    {| HiQSpec.hi_pid := pid; HiQSpec.hi_kind := W2Types.KX g; HiQSpec.hi_dec := Some d |}
+end
+     : W2Types.Item -> HiQSpec.HiItem
+
+Arguments HiQSpec.hi_item i
+HiQSpec.hiQ =
+fun U : W2Types.Unit =>
+match U with
+| W2Types.UnitOk h items => HiQSpec.HOk h (ListDef.map HiQSpec.hi_item items)
+| W2Types.UnitW w => HiQSpec.HW w
+end
+     : W2Types.Unit -> HiQSpec.HiUnit
+
+Arguments HiQSpec.hiQ U
+HiQSpec.pid_of =
+fun b : ViewSpec.Block =>
+match b with
+| ViewSpec.QB qb => Some (ViewSpec.qb_pid qb)
+| ViewSpec.TB tb => Some (ViewSpec.tb_pid tb)
+| ViewSpec.WB p _ _ => p
+| ViewSpec.XB p _ => Some p
+end
+     : ViewSpec.Block -> option W2Types.PropId
+
+Arguments HiQSpec.pid_of b
+HiQSpec.shape =
+fun V : ViewSpec.View =>
+ListDef.map
+  (fun g : ViewSpec.Group =>
+   (HiQSpec.pid_of (ViewSpec.head g), ListDef.map HiQSpec.pid_of (ViewSpec.tail g)))
+  (snd V)
+     : ViewSpec.View -> list (option W2Types.PropId * list (option W2Types.PropId))
+
+Arguments HiQSpec.shape V
+TheoremsT7.L13_4_1
+     : forall (p : W2Types.GateParams) (M : Types.Manifest) (Pi : PolicyTypes.Policy)
+         (H : list PolicyTypes.Policy) (O : list W2Types.PepRecord) (c : W2Types.RequestContext)
+         (t : Types.Time) (u : W2Types.RawUnit) (h : W2Types.Header) (items : list W2Types.Item)
+         (sk : W2Types.Sk) (i : nat) (id : W2Types.PropId) (ev : Types.EvId)
+         (off len : nat) (preq : option W2Types.PageRequest),
+       GateA.gate_a p
+         {|
+           W2Types.env_m := M;
+           W2Types.env_policy := Pi;
+           W2Types.env_h := H;
+           W2Types.env_o := O;
+           W2Types.env_c := c;
+           W2Types.env_t := t
+         |} u =
+       W2Types.UnitOk h items ->
+       W2Types.gp_dec_sk p (W2Types.sb u) = Some sk ->
+       List.nth_error (W2Types.sk_items sk) i = Some (W2Types.SQ id ev off len preq) ->
+       exists it : W2Types.Item,
+         List.nth_error items i = Some it /\
+         W2Types.item_dec it = GateA.admitQ p M Pi c t id ev off len preq
+TheoremsT7.T7
+     : forall (p : W2Types.GateParams) (M : Types.Manifest) (Pi : PolicyTypes.Policy)
+         (c : W2Types.RequestContext) (t : Types.Time) (H1 H2 : list PolicyTypes.Policy)
+         (O1 O2 : list W2Types.PepRecord) (u1 u2 : W2Types.RawUnit),
+       W2Types.gp_dec_sk p (W2Types.sb u1) = W2Types.gp_dec_sk p (W2Types.sb u2) ->
+       HiQSpec.hiQ
+         (GateA.gate_a p
+            {|
+              W2Types.env_m := M;
+              W2Types.env_policy := Pi;
+              W2Types.env_h := H1;
+              W2Types.env_o := O1;
+              W2Types.env_c := c;
+              W2Types.env_t := t
+            |} u1) =
+       HiQSpec.hiQ
+         (GateA.gate_a p
+            {|
+              W2Types.env_m := M;
+              W2Types.env_policy := Pi;
+              W2Types.env_h := H2;
+              W2Types.env_o := O2;
+              W2Types.env_c := c;
+              W2Types.env_t := t
+            |} u2)
+TheoremsT7.T7_view
+     : forall (p : W2Types.GateParams) (M : Types.Manifest) (Pi : PolicyTypes.Policy)
+         (c : W2Types.RequestContext) (t : Types.Time) (H1 H2 : list PolicyTypes.Policy)
+         (O1 O2 : list W2Types.PepRecord) (u1 u2 : W2Types.RawUnit),
+       W2Types.gp_dec_sk p (W2Types.sb u1) = W2Types.gp_dec_sk p (W2Types.sb u2) ->
+       ListDef.map ViewSpec.head
+         (snd
+            (ViewSpec.view
+               (GateA.gate_a p
+                  {|
+                    W2Types.env_m := M;
+                    W2Types.env_policy := Pi;
+                    W2Types.env_h := H1;
+                    W2Types.env_o := O1;
+                    W2Types.env_c := c;
+                    W2Types.env_t := t
+                  |} u1))) =
+       ListDef.map ViewSpec.head
+         (snd
+            (ViewSpec.view
+               (GateA.gate_a p
+                  {|
+                    W2Types.env_m := M;
+                    W2Types.env_policy := Pi;
+                    W2Types.env_h := H2;
+                    W2Types.env_o := O2;
+                    W2Types.env_c := c;
+                    W2Types.env_t := t
+                  |} u2))) /\
+       HiQSpec.shape
+         (ViewSpec.view
+            (GateA.gate_a p
+               {|
+                 W2Types.env_m := M;
+                 W2Types.env_policy := Pi;
+                 W2Types.env_h := H1;
+                 W2Types.env_o := O1;
+                 W2Types.env_c := c;
+                 W2Types.env_t := t
+               |} u1)) =
+       HiQSpec.shape
+         (ViewSpec.view
+            (GateA.gate_a p
+               {|
+                 W2Types.env_m := M;
+                 W2Types.env_policy := Pi;
+                 W2Types.env_h := H2;
+                 W2Types.env_o := O2;
+                 W2Types.env_c := c;
+                 W2Types.env_t := t
+               |} u2))
+StabA.STAB_a
+     : forall (p : W2Types.GateParams) (M : Types.Manifest) (Pi : PolicyTypes.Policy)
+         (H : list PolicyTypes.Policy) (O : list W2Types.PepRecord) (c : W2Types.RequestContext)
+         (t : Types.Time) (u : W2Types.RawUnit) (h : W2Types.Header) (items : list W2Types.Item)
+         (i : nat) (it : W2Types.Item) (vu : Types.Time),
+       GateA.gate_a p
+         {|
+           W2Types.env_m := M;
+           W2Types.env_policy := Pi;
+           W2Types.env_h := H;
+           W2Types.env_o := O;
+           W2Types.env_c := c;
+           W2Types.env_t := t
+         |} u =
+       W2Types.UnitOk h items ->
+       List.nth_error items i = Some it ->
+       (exists q : W2Types.QuoteOut, W2Types.item_dec it = W2Types.DQ q /\ vu = W2Types.q_vu q) \/
+       (exists tr : W2Types.TransOut, W2Types.item_dec it = W2Types.DT tr /\ vu = W2Types.tr_vu tr) ->
+       forall t' : nat,
+       t <= t' < vu ->
+       exists (h' : W2Types.Header) (items' : list W2Types.Item),
+         GateA.gate_a p
+           {|
+             W2Types.env_m := M;
+             W2Types.env_policy := Pi;
+             W2Types.env_h := H;
+             W2Types.env_o := O;
+             W2Types.env_c := c;
+             W2Types.env_t := t'
+           |} u =
+         W2Types.UnitOk h' items' /\
+         h' =
+         {|
+           W2Types.h_uid := W2Types.h_uid h;
+           W2Types.h_kid := W2Types.h_kid h;
+           W2Types.h_ppid := W2Types.h_ppid h;
+           W2Types.h_c := W2Types.h_c h;
+           W2Types.h_t := t'
+         |} /\ List.nth_error items' i = List.nth_error items i
+StabA.STAB_a_Q
+     : forall (p : W2Types.GateParams) (m : Types.Manifest) (pi : PolicyTypes.Policy)
+         (c : W2Types.RequestContext) (t : Types.Time) (t' : nat) (id : W2Types.PropId)
+         (ev : Types.EvId) (off len : nat) (preq : option W2Types.PageRequest)
+         (q : W2Types.QuoteOut),
+       PolicySpec.Fresh pi t ->
+       GateA.admitQ p m pi c t id ev off len preq = W2Types.DQ q ->
+       t <= t' < W2Types.q_vu q -> GateA.admitQ p m pi c t' id ev off len preq = W2Types.DQ q
+StabA.STAB_a_T
+     : forall (p : W2Types.GateParams) (M : Types.Manifest) (Pi : PolicyTypes.Policy)
+         (H : list PolicyTypes.Policy) (O : list W2Types.PepRecord) (c : W2Types.RequestContext)
+         (t : Types.Time) (t' : nat) (id qr : W2Types.PropId) (q : W2Types.QuoteOut)
+         (tp : W2Types.TP) (r : W2Types.PepRecord) (tr : W2Types.TransOut),
+       PolicySpec.Fresh Pi t ->
+       GateA.finishT p
+         {|
+           W2Types.env_m := M;
+           W2Types.env_policy := Pi;
+           W2Types.env_h := H;
+           W2Types.env_o := O;
+           W2Types.env_c := c;
+           W2Types.env_t := t
+         |} id qr q tp r =
+       W2Types.DT tr ->
+       t <= t' < W2Types.tr_vu tr ->
+       GateA.finishT p
+         {|
+           W2Types.env_m := M;
+           W2Types.env_policy := Pi;
+           W2Types.env_h := H;
+           W2Types.env_o := O;
+           W2Types.env_c := c;
+           W2Types.env_t := t'
+         |} id qr q tp r =
+       W2Types.DT tr
+NonVacuitySpec.NV_GB =
+fun p : W2Types.GateParams =>
+(forall (W : list nat) (be : bool),
+ W <> nil -> TextSpec.valid W -> W2Types.gp_gbw p W true be 0 = Some true) /\
+(forall (W : list nat) (bs : bool),
+ W <> nil -> TextSpec.valid W -> W2Types.gp_gbw p W bs true (length W) = Some true)
+     : W2Types.GateParams -> Prop
+
+Arguments NonVacuitySpec.NV_GB p
+NonVacuitySpec.NV_FR =
+fun p : W2Types.GateParams => W2Types.gp_gbw p (1576 :: nil)%list false true 0 = None
+     : W2Types.GateParams -> Prop
+
+Arguments NonVacuitySpec.NV_FR p
+NonVacuitySpec.sk1 =
+{|
+  W2Types.sk_uid := Types.mkId 1;
+  W2Types.sk_items :=
+    W2Types.SQ (Types.mkId 1) (Types.mkId 1) 0 1 None
+    :: W2Types.ST (Types.mkId 2) (Types.mkId 1) :: nil
+|}
+     : W2Types.Sk
+NonVacuitySpec.sk2 =
+{|
+  W2Types.sk_uid := Types.mkId 1;
+  W2Types.sk_items :=
+    W2Types.SQ (Types.mkId 1) (Types.mkId 1) 0 1
+      (Some {| W2Types.requested_fac := Types.mkId 40; W2Types.fallback := false |})
+    :: W2Types.ST (Types.mkId 2) (Types.mkId 1) :: nil
+|}
+     : W2Types.Sk
+NonVacuitySpec.sk3 =
+{|
+  W2Types.sk_uid := Types.mkId 1;
+  W2Types.sk_items := W2Types.SQ (Types.mkId 1) (Types.mkId 3) 0 1 None :: nil
+|}
+     : W2Types.Sk
+NonVacuitySpec.sk4 =
+{|
+  W2Types.sk_uid := Types.mkId 1;
+  W2Types.sk_items :=
+    W2Types.SQ (Types.mkId 1) (Types.mkId 4) 0 2
+      (Some {| W2Types.requested_fac := Types.mkId 40; W2Types.fallback := false |})
+    :: nil
+|}
+     : W2Types.Sk
+NonVacuitySpec.tp0 =
+{| W2Types.tp_proc := Types.mkId 9; W2Types.tp_tlang := Types.mkId 2 |}
+     : W2Types.TP
+NonVacuitySpec.gs0 =
+({| W2Types.seg_off := 0; W2Types.seg_len := 1; W2Types.seg_tgt := 98 :: nil |} :: nil)%list
+     : list W2Types.Seg
+NonVacuitySpec.NV_DEC =
+fun p : W2Types.GateParams =>
+(forall x : W2Types.Sk,
+ List.In x
+   (NonVacuitySpec.sk1 :: NonVacuitySpec.sk2 :: NonVacuitySpec.sk3 :: NonVacuitySpec.sk4 :: nil) ->
+ exists b : Types.Bytes, W2Types.gp_dec_sk p b = Some x) /\
+(exists b : Types.Bytes, W2Types.gp_dec_tp p b = Some NonVacuitySpec.tp0) /\
+(exists b : Types.Bytes, W2Types.gp_parseT p b = Some NonVacuitySpec.gs0)
+     : W2Types.GateParams -> Prop
+
+Arguments NonVacuitySpec.NV_DEC p
+NonVacuitySpec.NV_SIG =
+fun (C : Type) (sig_ok : PolicyTypes.KeyId -> C -> Types.Bytes -> bool) =>
+exists k : PolicyTypes.KeyId, forall c : C, exists s : Types.Bytes, sig_ok k c s = true
+     : forall {C : Type}, (PolicyTypes.KeyId -> C -> Types.Bytes -> bool) -> Prop
+
+Arguments NonVacuitySpec.NV_SIG {C}%_type_scope sig_ok%_function_scope
+NonVacuityA.gbw0 =
+fun (W : Types.Text) (bs be : bool) (j : nat) =>
+if
+ (match W with
+  | nil => false
+  | (_ :: _)%list => true
+  end && (bs && PeanoNat.Nat.eqb j 0 || be && PeanoNat.Nat.eqb j (length W)))%bool
+then Some true
+else None
+     : Types.gbw_type
+NonVacuityA.dec_sk0 =
+fun b : Types.Bytes =>
+match ListDef.map Types.byte_nat b with
+| (1 :: nil)%list => Some NonVacuitySpec.sk1
+| (2 :: nil)%list => Some NonVacuitySpec.sk2
+| (3 :: nil)%list => Some NonVacuitySpec.sk3
+| (4 :: nil)%list => Some NonVacuitySpec.sk4
+| _ => None
+end
+     : Types.Bytes -> option W2Types.Sk
+
+Arguments NonVacuityA.dec_sk0 b
+NonVacuityA.dec_tp0 =
+fun b : Types.Bytes =>
+match ListDef.map Types.byte_nat b with
+| (0 :: nil)%list => Some NonVacuitySpec.tp0
+| _ => None
+end
+     : Types.Bytes -> option W2Types.TP
+
+Arguments NonVacuityA.dec_tp0 b
+NonVacuityA.parseT0 =
+fun b : Types.Bytes =>
+match ListDef.map Types.byte_nat b with
+| (0 :: nil)%list => Some NonVacuitySpec.gs0
+| _ => None
+end
+     : Types.Bytes -> option (list W2Types.Seg)
+
+Arguments NonVacuityA.parseT0 b
+NonVacuityA.kid0 = fun _ : Types.Manifest => Types.mkId 0
+     : Types.Manifest -> W2Types.Digest
+NonVacuityA.sig_ok0 =
+fun (C : Type) (k : PolicyTypes.KeyId) (_ : C) (_ : Types.Bytes) =>
+PeanoNat.Nat.eqb (Types.id_nat k) 0
+     : forall {C : Type}, PolicyTypes.KeyId -> C -> Types.Bytes -> bool
+
+Arguments NonVacuityA.sig_ok0 {C}%_type_scope k _ _
+NonVacuityA.scheme0 = {| Types.hash_bytes := 1 |}
+     : Types.Scheme
+NonVacuityA.P0 =
+{|
+  W2Types.gp_scheme := NonVacuityA.scheme0;
+  W2Types.gp_nmax := 2;
+  W2Types.gp_gbw := NonVacuityA.gbw0;
+  W2Types.gp_dec_sk := NonVacuityA.dec_sk0;
+  W2Types.gp_dec_tp := NonVacuityA.dec_tp0;
+  W2Types.gp_parseT := NonVacuityA.parseT0;
+  W2Types.gp_kid := NonVacuityA.kid0
+|}
+     : W2Types.GateParams
+NonVacuityA.HasQuote =
+fun (U : W2Types.Unit) (q : W2Types.QuoteOut) =>
+exists (h : W2Types.Header) (items : list W2Types.Item),
+  U = W2Types.UnitOk h items /\
+  (exists it : W2Types.Item, List.In it items /\ W2Types.item_dec it = W2Types.DQ q)
+     : W2Types.Unit -> W2Types.QuoteOut -> Prop
+
+Arguments NonVacuityA.HasQuote U q
+NonVacuityA.NV_a_i_holds
+     : NonVacuityA.NV_a_i
+NonVacuityA.NV_a_i =
+forall p : W2Types.GateParams,
+1 <= Types.hash_bytes (W2Types.gp_scheme p) ->
+NonVacuitySpec.NV_GB p ->
+NonVacuitySpec.NV_DEC p -> 2 <= W2Types.gp_nmax p -> NonVacuityA.NV_a_i_at p
+     : Prop
+NonVacuityA.NV_a_i_at =
+fun p : W2Types.GateParams =>
+exists
+  (E : W2Types.Env) (u : W2Types.RawUnit) (h : W2Types.Header) (q : W2Types.QuoteOut)
+(tau : W2Types.TransOut),
+  GateA.gate_a p E u =
+  W2Types.UnitOk h
+    ({|
+       W2Types.item_pid := Types.mkId 1;
+       W2Types.item_kind := W2Types.KQ;
+       W2Types.item_dec := W2Types.DQ q
+     |}
+     :: {|
+          W2Types.item_pid := Types.mkId 2;
+          W2Types.item_kind := W2Types.KT (Types.mkId 1);
+          W2Types.item_dec := W2Types.DT tau
+        |} :: nil) /\
+  W2Types.tr_st tau = W2Types.Unreviewed
+     : W2Types.GateParams -> Prop
+
+Arguments NonVacuityA.NV_a_i_at p
+NonVacuityA.NV_a_ii_holds
+     : NonVacuityA.NV_a_ii
+NonVacuityA.NV_a_ii =
+forall p : W2Types.GateParams,
+1 <= Types.hash_bytes (W2Types.gp_scheme p) ->
+NonVacuitySpec.NV_GB p ->
+NonVacuitySpec.NV_DEC p -> 2 <= W2Types.gp_nmax p -> NonVacuityA.NV_a_ii_at p
+     : Prop
+NonVacuityA.NV_a_ii_at =
+fun p : W2Types.GateParams =>
+exists
+  (E : W2Types.Env) (u : W2Types.RawUnit) (q : W2Types.QuoteOut) (f : Types.FacId)
+(g : Types.PageIdx) (ids : list Types.AnchorId),
+  NonVacuityA.HasQuote (GateA.gate_a p E u) q /\
+  W2Types.q_page q = W2Types.Verified f (g :: nil) ids
+     : W2Types.GateParams -> Prop
+
+Arguments NonVacuityA.NV_a_ii_at p
+NonVacuityA.NV_a_iii_holds
+     : NonVacuityA.NV_a_iii
+NonVacuityA.NV_a_iii =
+forall p : W2Types.GateParams,
+1 <= Types.hash_bytes (W2Types.gp_scheme p) ->
+NonVacuitySpec.NV_GB p ->
+NonVacuitySpec.NV_DEC p ->
+2 <= W2Types.gp_nmax p -> NonVacuitySpec.NV_FR p -> NonVacuityA.NV_a_iii_at p
+     : Prop
+NonVacuityA.NV_a_iii_at =
+fun p : W2Types.GateParams =>
+exists (E : W2Types.Env) (u : W2Types.RawUnit) (q : W2Types.QuoteOut),
+  NonVacuityA.HasQuote (GateA.gate_a p E u) q /\
+  W2Types.q_aoff q <> W2Types.q_off q /\
+  (exists e : Types.Entry,
+     List.In e (Types.entries (W2Types.env_m E)) /\
+     Types.eid e = W2Types.q_ev q /\
+     W2Types.gp_gbw p (ManifestSpec.win e) (ManifestSpec.sotb e) (ManifestSpec.eotb e)
+       (length (Types.cl e) + W2Types.q_off q) =
+     None /\ List.In (Types.base e + W2Types.q_off q) (Types.att e))
+     : W2Types.GateParams -> Prop
+
+Arguments NonVacuityA.NV_a_iii_at p
+NonVacuityA.NV_a_iv_holds
+     : NonVacuityA.NV_a_iv
+NonVacuityA.NV_a_iv =
+forall p : W2Types.GateParams,
+1 <= Types.hash_bytes (W2Types.gp_scheme p) ->
+NonVacuitySpec.NV_GB p ->
+NonVacuitySpec.NV_DEC p -> 2 <= W2Types.gp_nmax p -> NonVacuityA.NV_a_iv_at p
+     : Prop
+NonVacuityA.NV_a_iv_at =
+fun p : W2Types.GateParams =>
+exists
+  (E : W2Types.Env) (u : W2Types.RawUnit) (q : W2Types.QuoteOut) (f : Types.FacId)
+(g1 g2 : Types.PageIdx) (ids : list Types.AnchorId),
+  NonVacuityA.HasQuote (GateA.gate_a p E u) q /\
+  W2Types.q_page q = W2Types.Verified f (g1 :: g2 :: nil) ids /\ g1 <> g2
+     : W2Types.GateParams -> Prop
+
+Arguments NonVacuityA.NV_a_iv_at p
+NonVacuityA.NV_sat_holds
+     : NonVacuityA.NV_sat
+NonVacuityA.NV_sat =
+forall C : Type,
+exists (p : W2Types.GateParams) (sig_ok : PolicyTypes.KeyId -> C -> Types.Bytes -> bool),
+  NonVacuitySpec.NV_GB p /\
+  NonVacuitySpec.NV_FR p /\ NonVacuitySpec.NV_DEC p /\ NonVacuitySpec.NV_SIG sig_ok
+     : Prop
+NonVacuityA.NV_a_P0
+     : NonVacuityA.NV_a_i_at NonVacuityA.P0 /\
+       NonVacuityA.NV_a_ii_at NonVacuityA.P0 /\
+       NonVacuityA.NV_a_iii_at NonVacuityA.P0 /\ NonVacuityA.NV_a_iv_at NonVacuityA.P0

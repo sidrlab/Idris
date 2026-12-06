@@ -73,3 +73,7 @@ NonVacuitySpec.v
 NonVacuityA.v
 ExamplesW7.v
 AuditW7.v
+ExamplesW8.v
+MutantCopiesW8.v
+AuditW8.v
+AuditE0a.v
