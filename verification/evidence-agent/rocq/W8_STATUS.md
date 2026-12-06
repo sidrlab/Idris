@@ -1,6 +1,6 @@
 # W8 — совокупный аудит E0a
 
-**Статус: разрешён владельцем 2026-12-05** ([DECISION §23](../../../docs/architecture-v0.2/DECISION.md)). Исполнитель работает по этому заданию.
+**Статус: принят 2026-12-06** ([DECISION §24](../../../docs/architecture-v0.2/DECISION.md)), тег `e0a-w8-accepted`. Рецензии — [FINDINGS](../reviews/w8-review/FINDINGS.md), [FINDINGS-2](../reviews/w8-review/FINDINGS-2.md).
 
 ## Задание
 
