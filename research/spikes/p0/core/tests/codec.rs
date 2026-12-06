@@ -142,7 +142,8 @@ fn patched_entry(at: usize, new: &str) -> Vec<u8> {
 }
 
 // Offsets in the minimal Entry literal: tag 0..22, schema 22..30, rev 30..62,
-// rlen 62..71, obj 71..103, base 103..111, txt length 111..119, txt 119..123.
+// rlen 62..71, obj 71..103, base 103..111, txt length 111..119, txt 119..123,
+// cl 123..131, cr 131..139, att count 139..147, orig 147..179.
 
 #[test]
 fn decoder_rejects_non_canonical_and_foreign_bytes() {
@@ -176,6 +177,10 @@ fn decoder_rejects_non_canonical_and_foreign_bytes() {
     // Length prefix far beyond the input must not allocate or panic.
     assert_eq!(
         decode_entry(&patched_entry(111, "ffffffffffffffff")),
+        Err(DecodeError::Truncated)
+    );
+    assert_eq!(
+        decode_entry(&patched_entry(139, "0000010000000000")),
         Err(DecodeError::Truncated)
     );
 }
