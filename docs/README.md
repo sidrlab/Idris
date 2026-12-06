@@ -1,5 +1,5 @@
 # Документация Idris
-Статус: направление v0.2 утверждено 2026-11-30 ([решение](architecture-v0.2/DECISION.md)); спецификации — кандидаты контрактов в рамках принятых ADR; [решения и условия приемки](architecture-v0.2/ACCEPTANCE.md) · [независимая архитектурная рецензия](architecture-v0.2/ARCHITECTURE_REVIEW.md).
+- [Решения владельца](architecture-v0.2/DECISION.md) · [приемка v0.2](architecture-v0.2/ACCEPTANCE.md) · [независимая архитектурная рецензия](architecture-v0.2/ARCHITECTURE_REVIEW.md)
 - [Модель данных](specs/domain.md)
 - [Библиотеки и права](specs/libraries.md)
 - [Поиск и привязка](specs/retrieval.md)
@@ -14,5 +14,5 @@
 - [Реестр ADR](adr/README.md)
 - [Утвержденная визуальная концепция](design/README.md)
 - [Формальная модель](../research/evidence-agent/FORMAL_MODEL.md)
-- [Спецификация E0a — frozen A1-r5](../research/evidence-agent/A1_SPECIFICATION_R5_CANDIDATE.md) ([DECISION §9–10](architecture-v0.2/DECISION.md); раздел E0b в ней — проект) · история: [A1-r4](../research/evidence-agent/A1_SPECIFICATION.md), [анализ, ответ на рецензию и ревизии A1-r2/r3/r4](../research/evidence-agent/A1_ANALYSIS.md), [рецензия A1-r0](../research/reviews/A1_REVIEW.md)
+- [Спецификация E0a A1-r5](../research/evidence-agent/A1_SPECIFICATION_R5_CANDIDATE.md) · история: [A1-r4](../research/evidence-agent/A1_SPECIFICATION.md), [анализ, ответ на рецензию и ревизии A1-r2/r3/r4](../research/evidence-agent/A1_ANALYSIS.md), [рецензия A1-r0](../research/reviews/A1_REVIEW.md)
 - [План механизации](../verification/evidence-agent/PROOF_PLAN.md)
