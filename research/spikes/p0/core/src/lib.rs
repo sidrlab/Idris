@@ -3,4 +3,5 @@
 
 pub mod bidi;
 pub mod codec;
+pub mod graphemes;
 pub mod vectors;

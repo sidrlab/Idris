@@ -285,3 +285,9 @@ pub fn decode_quote(b: &[u8]) -> Result<Quote, DecodeError> {
     };
     d.end(q)
 }
+
+/// Hash of A1 §15: SHA-256, the candidate the threat model has not yet replaced.
+pub fn digest(b: &[u8]) -> Digest {
+    use sha2::{Digest as _, Sha256};
+    Sha256::digest(b).into()
+}

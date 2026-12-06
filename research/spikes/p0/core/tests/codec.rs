@@ -193,3 +193,12 @@ fn decoder_rejects_unknown_page_constructor() {
     b[at] = 0x03;
     assert_eq!(decode_quote(&b), Err(DecodeError::Tag));
 }
+
+#[test]
+fn digest_is_sha256() {
+    // FIPS 180-2, Appendix B.1: SHA-256("abc").
+    assert_eq!(
+        spike_core::codec::digest(b"abc").to_vec(),
+        hex("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+    );
+}
