@@ -3,6 +3,9 @@
 # checked against its sha256 and kept under vendor/ (not in git).
 # Usage: ./fetch.sh [linux-x64|android-arm64|win-x64|mac-arm64]...
 #        (PDFium for the given platforms; default: the host)
+# With IDRIS_SPIKE_DOWNLOADS set (run.sh: a cache shared by clean copies),
+# a file is downloaded there once and copied into vendor/; the copy is
+# checked against the same sha256.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -11,18 +14,33 @@ sha256() {
   else shasum -a 256 "$1" | cut -d' ' -f1; fi
 }
 
-# fetch URL OUT SHA256
+# put FILE.part DEST SHA256: move FILE.part to DEST if its sha256 is SHA256
+put() {
+  local part=$1 dest=$2 sum=$3 got
+  got=$(sha256 "$part")
+  if [ "$got" != "$sum" ]; then
+    echo "sha256 mismatch for $dest: got $got, want $sum" >&2
+    rm -f "$part"; exit 1
+  fi
+  mv "$part" "$dest"
+}
+
+# fetch URL OUT SHA256   (OUT under vendor/)
 fetch() {
   local url=$1 out=$2 sum=$3
   if [ -f "$out" ] && [ "$(sha256 "$out")" = "$sum" ]; then return; fi
-  mkdir -p "$(dirname "$out")"
-  curl -sSfL --retry 3 -o "$out.part" "$url"
-  local got; got=$(sha256 "$out.part")
-  if [ "$got" != "$sum" ]; then
-    echo "sha256 mismatch for $out: got $got, want $sum" >&2
-    rm -f "$out.part"; exit 1
+  local src=${IDRIS_SPIKE_DOWNLOADS:+$IDRIS_SPIKE_DOWNLOADS/${out#vendor/}}
+  src=${src:-$out}
+  if ! { [ -f "$src" ] && [ "$(sha256 "$src")" = "$sum" ]; }; then
+    mkdir -p "$(dirname "$src")"
+    curl -sSfL --retry 3 -o "$src.part" "$url"
+    put "$src.part" "$src" "$sum"
   fi
-  mv "$out.part" "$out"
+  if [ "$src" != "$out" ]; then
+    mkdir -p "$(dirname "$out")"
+    cp "$src" "$out.part"
+    put "$out.part" "$out" "$sum"
+  fi
 }
 
 # Unicode 18.0.0 = U of the oracle (ICU4X 2.4.0 data). Trust on first use:
