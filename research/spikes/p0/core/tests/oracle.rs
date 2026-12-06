@@ -128,3 +128,17 @@ fn arabic_cases_of_the_a1_review() {
     }
     assert_eq!(boundaries(""), vec![0]);
 }
+
+/// Boundaries in UTF-16 units, as DOM offsets count them.
+#[test]
+fn boundaries_in_utf16_units() {
+    use spike_core::graphemes::boundaries_utf16;
+    // a 𞸀 b: scalars 0 1 2 3 → UTF-16 0 1 3 4.
+    assert_eq!(boundaries_utf16("a\u{1EE00}b"), vec![0, 1, 3, 4]);
+    // 👨‍👩‍👧 is one cluster of 8 UTF-16 units; then x.
+    assert_eq!(
+        boundaries_utf16("\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}x"),
+        vec![0, 8, 9]
+    );
+    assert_eq!(boundaries_utf16("\u{0628}\u{064E}"), vec![0, 2]);
+}

@@ -3,10 +3,12 @@
   "private": true,
   "license": "AGPL-3.0-or-later",
   "type": "module",
-  "engines": { "node": "26.14.0" },
+  "engines": {
+    "node": "26.14.0"
+  },
   "scripts": {
     "tauri": "tauri",
-    "build:ui": "tsc -p ui",
+    "build:ui": "tsc -p ui && node -e \"const fs=require('fs'),cp=require('child_process');for(const f of fs.readdirSync('ui/www/js'))cp.execFileSync(process.execPath,['--check','ui/www/js/'+f],{stdio:'inherit'})\"",
     "test:ui": "node --test ui/test/"
   },
   "devDependencies": {

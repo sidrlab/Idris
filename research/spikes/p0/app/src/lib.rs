@@ -6,8 +6,9 @@
 //! IDRIS_SPIKE_OUT = file for the results the interface reports.
 
 use serde::Serialize;
+use spike_core::codec::Entry;
 use spike_core::codec::{decode_entry, decode_quote, digest, encode_entry, encode_quote};
-use spike_core::{graphemes, vectors};
+use spike_core::{graphemes, passage, revisions, vectors};
 use tauri::ipc::{InvokeBody, Request, Response};
 
 #[derive(Serialize)]
@@ -85,6 +86,57 @@ fn check_vector(request: Request<'_>) -> Result<Check, String> {
     })
 }
 
+#[tauri::command]
+fn revision_count() -> usize {
+    revisions::revisions().len()
+}
+
+/// TextRevision `i` as a whole-revision Entry (base 0, no context), in the
+/// canonical encoding: the interface shows exactly the decoded text.
+#[tauri::command]
+fn revision(i: usize) -> Result<Response, String> {
+    let txt = revisions::revisions()
+        .get(i)
+        .cloned()
+        .ok_or("no revision")?;
+    let e = Entry {
+        rev: [0; 32],
+        rlen: Some(txt.chars().count() as u64),
+        obj: [0; 32],
+        base: 0,
+        txt,
+        cl: String::new(),
+        cr: String::new(),
+        att: vec![],
+        orig: [0; 32],
+    };
+    Ok(Response::new(encode_entry(&e)))
+}
+
+/// Grapheme boundaries of revision `i` in UTF-16 offsets (the oracle).
+#[tauri::command]
+fn boundaries16(i: usize) -> Result<Vec<usize>, String> {
+    let r = revisions::revisions();
+    Ok(graphemes::boundaries_utf16(r.get(i).ok_or("no revision")?))
+}
+
+/// Criterion 4: UTF-16 selection in revision `i` → (offset, length) in scalars.
+#[tauri::command]
+fn passage(i: usize, start16: usize, end16: usize) -> Result<Option<(u64, u64)>, String> {
+    let r = revisions::revisions();
+    Ok(passage::passage_from_utf16(
+        r.get(i).ok_or("no revision")?,
+        start16,
+        end16,
+    ))
+}
+
+/// A progress line from the interface on stdout: a stalled run shows where.
+#[tauri::command]
+fn progress(msg: String) {
+    println!("idris-spike: {msg}");
+}
+
 /// The interface reports its results as JSON with a top-level `ok`; in
 /// selftest mode the app writes them to IDRIS_SPIKE_OUT and exits 0 or 1.
 #[tauri::command]
@@ -112,6 +164,11 @@ pub fn run() {
             vector_counts,
             vector,
             check_vector,
+            revision_count,
+            revision,
+            boundaries16,
+            passage,
+            progress,
             report
         ])
         .run(tauri::generate_context!())

@@ -26,3 +26,15 @@ pub fn boundaries(text: &str) -> Vec<usize> {
     }
     out
 }
+
+/// [`boundaries`] as UTF-16 offsets (what DOM offsets count).
+pub fn boundaries_utf16(text: &str) -> Vec<usize> {
+    let mut at16 = Vec::with_capacity(text.len() + 1);
+    let mut u = 0;
+    for c in text.chars() {
+        at16.push(u);
+        u += c.len_utf16();
+    }
+    at16.push(u);
+    boundaries(text).into_iter().map(|s| at16[s]).collect()
+}

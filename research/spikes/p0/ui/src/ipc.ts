@@ -25,3 +25,9 @@ export interface SuiteResult {
   failures: string[];
   notes?: Record<string, unknown>;
 }
+
+const t0 = performance.now();
+/** Progress line on the Rust side's stdout, with ms since start. */
+export function progress(msg: string): void {
+  void invoke("progress", { msg: `${(performance.now() - t0).toFixed(0)} ms ${msg}` });
+}

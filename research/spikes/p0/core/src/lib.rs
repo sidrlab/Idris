@@ -5,4 +5,5 @@ pub mod bidi;
 pub mod codec;
 pub mod graphemes;
 pub mod passage;
+pub mod revisions;
 pub mod vectors;
