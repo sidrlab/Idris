@@ -11,7 +11,7 @@
 | Manifestation | Embodies TextExpression; печатный/цифровой формат; publisher/year/volume/edition statement |
 | Item | Конкретный экземпляр Manifestation: holding, shelfmark, экземплярный аппарат; физический или цифровой экземпляр с явным kind |
 | DigitalObjectRevision | Вид контейнера (PDF/image/text), format, bytes/hash, provider/version; не тождествен Item |
-| Facsimile | Конкретный Item; происхождение съемки |
+| Facsimile | Конкретный Item; способ: съемка физического Item или постраничный цифровой Item (born-digital); происхождение |
 | FacsimileRevision | Facsimile; DigitalObjectRevision |
 | Page | FacsimileRevision + volume/file index (0-based), printed_label, folio/side, dimensions, Canvas при наличии; label не уникальный ключ |
 | Passage | TextRevision + half-open Unicode scalar span [start,end), context locator; текст — срез, не редактируемый дубликат. Каноническое кодирование диапазона — (offset, length) в скалярах, [start,end) — производное обозначение (A1 §2, proposed, AV-15) |
