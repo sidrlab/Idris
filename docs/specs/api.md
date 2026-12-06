@@ -8,7 +8,7 @@ JSON/HTTPS, opaque IDs, versioned schema; structured errors {code,message,retrya
 | GET /v1/works/{id}, /expressions/{id}, /manifestations/{id}, /items/{id} | каталожные метаданные с происхождением и состоянием |
 | GET /v1/passages/{id}, /facsimiles/{id}/pages/{index} | разрешенный source view, revision/locator, anchor status; не самостоятельный AI-ответ |
 | POST /v1/answers | запрос с context/source revision; typed signed ReleaseUnit либо Withheld |
-| POST /v1/translations | только T proposal через gate, ответ из разрешенных ReleaseUnits |
+| POST /v1/translations | только TranslationProposal через gate, ответ из разрешенных ReleaseUnits |
 | POST /v1/dialogue | тот же gate, E0 только Q/T/Withheld; N/F/I после включения уровня |
 | GET /v1/downloads/{object_id} | policy-approved временный URL или отказ |
 | POST /v1/annotations/ops; GET /v1/annotations/changes | accepted/conflicts/cursor, приватная sync opt-in |

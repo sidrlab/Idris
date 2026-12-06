@@ -4,9 +4,9 @@ How the engineering skills should consume this repo's domain documentation when 
 
 ## Before exploring, read these
 
-- **`docs/specs/domain.md`**: the project's data model and terms; treat it as the vocabulary source until a `GLOSSARY.md` exists.
-- **`GLOSSARY.md`** at the repo root, or
+- **`GLOSSARY.md`** at the repo root: the meaning of domain terms and the words to avoid, or
 - **`GLOSSARY-MAP.md`** at the repo root if it exists: it points at one `GLOSSARY.md` per context. Read each one relevant to the topic.
+- **`docs/specs/domain.md`**: fields, required links and identity rules of the domain types; the meaning of a term lives only in `GLOSSARY.md`.
 - **`docs/adr/`** (index: `docs/adr/README.md`): read ADRs that touch the area you're about to work in. In multi-context repos, also check `src/<context>/docs/adr/` for context-scoped decisions.
 
 If any of these files don't exist, **proceed silently**. Don't flag their absence; don't suggest creating them upfront. The `/domain-modeling` skill (reached via `/grill-with-docs` and `/improve-codebase-architecture`) creates them lazily when terms or decisions actually get resolved.
