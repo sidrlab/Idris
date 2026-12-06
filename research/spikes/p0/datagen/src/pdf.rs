@@ -67,21 +67,40 @@ impl<W: Write> ImageWriter<W> {
     }
 
     /// One page of `width`×`height` pixels at `dpi`.
-    pub fn page(&mut self, codec: &Codec, width: u32, height: u32, dpi: u32, data: &[u8]) -> io::Result<()> {
+    pub fn page(
+        &mut self,
+        codec: &Codec,
+        width: u32,
+        height: u32,
+        dpi: u32,
+        data: &[u8],
+    ) -> io::Result<()> {
         let n = 4 + 3 * self.pages.len();
-        let (wpt, hpt) = (width as f64 * 72.0 / dpi as f64, height as f64 * 72.0 / dpi as f64);
+        let (wpt, hpt) = (
+            width as f64 * 72.0 / dpi as f64,
+            height as f64 * 72.0 / dpi as f64,
+        );
         let filter = match codec {
             Codec::Jpeg { components } => format!(
                 "/Filter /DCTDecode /ColorSpace /{} /BitsPerComponent 8",
-                if *components == 1 { "DeviceGray" } else { "DeviceRGB" }
+                if *components == 1 {
+                    "DeviceGray"
+                } else {
+                    "DeviceRGB"
+                }
             ),
             Codec::Jpx => "/Filter /JPXDecode".to_string(),
             Codec::Jbig2 => format!(
                 "/Filter /JBIG2Decode /ColorSpace /DeviceGray /BitsPerComponent 1{}",
-                if self.has_globals { " /DecodeParms << /JBIG2Globals 3 0 R >>" } else { "" }
+                if self.has_globals {
+                    " /DecodeParms << /JBIG2Globals 3 0 R >>"
+                } else {
+                    ""
+                }
             ),
         };
-        let image = format!("/Type /XObject /Subtype /Image /Width {width} /Height {height} {filter}");
+        let image =
+            format!("/Type /XObject /Subtype /Image /Width {width} /Height {height} {filter}");
         self.stream(n + 2, &image, data)?;
         let content = format!("q {wpt:.4} 0 0 {hpt:.4} 0 0 cm /Im0 Do Q");
         self.stream(n + 1, "", content.as_bytes())?;
@@ -100,7 +119,11 @@ impl<W: Write> ImageWriter<W> {
 
     pub fn finish(mut self) -> io::Result<W> {
         let kids: Vec<String> = self.pages.iter().map(|n| format!("{n} 0 R")).collect();
-        let tree = format!("<< /Type /Pages /Count {} /Kids [{}] >>", self.pages.len(), kids.join(" "));
+        let tree = format!(
+            "<< /Type /Pages /Count {} /Kids [{}] >>",
+            self.pages.len(),
+            kids.join(" ")
+        );
         self.object(2, &tree)?;
         self.object(1, "<< /Type /Catalog /Pages 2 0 R >>")?;
         let xref = self.at;
@@ -131,11 +154,16 @@ mod tests {
     fn xref_offsets_point_at_their_objects() {
         let mut w = ImageWriter::new(Vec::new(), Some(b"globals")).unwrap();
         w.page(&Codec::Jbig2, 10, 20, 300, b"page0").unwrap();
-        w.page(&Codec::Jpeg { components: 3 }, 10, 20, 300, b"page1").unwrap();
+        w.page(&Codec::Jpeg { components: 3 }, 10, 20, 300, b"page1")
+            .unwrap();
         let pdf = w.finish().unwrap();
         let xref = find(&pdf, b"\nxref\n").unwrap() + 1;
         let tail = std::str::from_utf8(&pdf[xref..]).unwrap();
-        let entries: Vec<&str> = tail.lines().skip(3).take_while(|l| l.ends_with(" n ")).collect();
+        let entries: Vec<&str> = tail
+            .lines()
+            .skip(3)
+            .take_while(|l| l.ends_with(" n "))
+            .collect();
         assert_eq!(entries.len(), 3 + 2 * 3);
         for (k, e) in entries.iter().enumerate() {
             let off: usize = e[..10].parse().unwrap();

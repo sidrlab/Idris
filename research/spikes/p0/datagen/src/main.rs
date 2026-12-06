@@ -78,7 +78,9 @@ fn scans(text_pdf: &Path, outdir: &Path, lib: &Path, limit: Option<usize>) {
     fs::create_dir_all(&tmp).unwrap();
     let pdfium = Pdfium::new(Pdfium::bind_to_library(lib).expect("libpdfium"));
     let doc = pdfium.load_pdf_from_file(text_pdf, None).expect("text pdf");
-    let pages = limit.unwrap_or(doc.pages().len() as usize).min(doc.pages().len() as usize);
+    let pages = limit
+        .unwrap_or(doc.pages().len() as usize)
+        .min(doc.pages().len() as usize);
     let mut sizes = Vec::new();
     // Raster serially (PDFium), encode four pages at a time.
     for chunk in (0..pages).collect::<Vec<_>>().chunks(4) {
@@ -87,7 +89,11 @@ fn scans(text_pdf: &Path, outdir: &Path, lib: &Path, limit: Option<usize>) {
             let page = doc.pages().get(i as i32).unwrap();
             let w = (page.width().value / 72.0 * DPI as f32).round() as i32;
             let bmp = page
-                .render_with_config(&PdfRenderConfig::new().set_target_width(w).set_reverse_byte_order(true))
+                .render_with_config(
+                    &PdfRenderConfig::new()
+                        .set_target_width(w)
+                        .set_reverse_byte_order(true),
+                )
                 .unwrap();
             let (w, h) = (bmp.width() as u32, bmp.height() as u32);
             let (rgb, gray) = scanify(&bmp.as_raw_bytes(), i);
@@ -124,21 +130,34 @@ fn scans(text_pdf: &Path, outdir: &Path, lib: &Path, limit: Option<usize>) {
     }
     eprintln!();
     // JBIG2 symbol mode over the whole book: shared dictionary plus pages.
-    let pgms: Vec<PathBuf> = (0..pages).map(|i| tmp.join(format!("p{i:04}.pgm"))).collect();
-    run(Command::new("jbig2").args(["-s", "-p", "-b"]).arg(tmp.join("jb")).args(&pgms));
+    let pgms: Vec<PathBuf> = (0..pages)
+        .map(|i| tmp.join(format!("p{i:04}.pgm")))
+        .collect();
+    run(Command::new("jbig2")
+        .args(["-s", "-p", "-b"])
+        .arg(tmp.join("jb"))
+        .args(&pgms));
 
-    let write = |name: &str, codec: Codec, globals: Option<Vec<u8>>, ext: &dyn Fn(usize) -> PathBuf| {
-        let f = fs::File::create(outdir.join(name)).unwrap();
-        let mut w = ImageWriter::new(std::io::BufWriter::new(f), globals.as_deref()).unwrap();
-        for (i, &(pw, ph)) in sizes.iter().enumerate() {
-            w.page(&codec, pw, ph, DPI, &fs::read(ext(i)).unwrap()).unwrap();
-        }
-        w.finish().unwrap();
-    };
-    write("scan-jpeg.pdf", Codec::Jpeg { components: 3 }, None, &|i| tmp.join(format!("p{i:04}.jpg")));
-    write("scan-jpx.pdf", Codec::Jpx, None, &|i| tmp.join(format!("p{i:04}.jp2")));
+    let write =
+        |name: &str, codec: Codec, globals: Option<Vec<u8>>, ext: &dyn Fn(usize) -> PathBuf| {
+            let f = fs::File::create(outdir.join(name)).unwrap();
+            let mut w = ImageWriter::new(std::io::BufWriter::new(f), globals.as_deref()).unwrap();
+            for (i, &(pw, ph)) in sizes.iter().enumerate() {
+                w.page(&codec, pw, ph, DPI, &fs::read(ext(i)).unwrap())
+                    .unwrap();
+            }
+            w.finish().unwrap();
+        };
+    write("scan-jpeg.pdf", Codec::Jpeg { components: 3 }, None, &|i| {
+        tmp.join(format!("p{i:04}.jpg"))
+    });
+    write("scan-jpx.pdf", Codec::Jpx, None, &|i| {
+        tmp.join(format!("p{i:04}.jp2"))
+    });
     let globals = fs::read(tmp.join("jb.sym")).unwrap();
-    write("scan-jbig2.pdf", Codec::Jbig2, Some(globals), &|i| tmp.join(format!("jb.{i:04}")));
+    write("scan-jbig2.pdf", Codec::Jbig2, Some(globals), &|i| {
+        tmp.join(format!("jb.{i:04}"))
+    });
     fs::remove_dir_all(&tmp).unwrap();
 }
 
@@ -153,7 +172,9 @@ fn main() {
             a.get(5).map(|n| n.parse().unwrap()),
         ),
         _ => {
-            eprintln!("usage: datagen text OUT.typ PAGES | scans TEXT.pdf OUTDIR LIBPDFIUM [PAGES]");
+            eprintln!(
+                "usage: datagen text OUT.typ PAGES | scans TEXT.pdf OUTDIR LIBPDFIUM [PAGES]"
+            );
             std::process::exit(2);
         }
     }

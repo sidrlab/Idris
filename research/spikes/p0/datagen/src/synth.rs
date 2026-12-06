@@ -34,7 +34,7 @@ const SHADDA: char = '\u{0651}';
 pub fn word(r: &mut Rng) -> String {
     match r.below(40) {
         0 => return "\u{0627}\u{0644}\u{0644}\u{0651}\u{064E}\u{0647}\u{0650}".into(), // Allah
-        1 => return "\u{0644}\u{0627}".into(), // lam-alif
+        1 => return "\u{0644}\u{0627}".into(),                                         // lam-alif
         2 => return arabic_indic(r.below(1000)),
         3 => return r.pick(&["ISBN", "al-Kitab", "p. 12", "ed. 2"]).to_string(),
         _ => {}
