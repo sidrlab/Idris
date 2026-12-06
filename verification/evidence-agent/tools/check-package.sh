@@ -7,7 +7,8 @@
 #   - frozen A1 files and every .v of the accepted tags are unchanged at the candidate and at head;
 #   - since the stage base only new stage files, _CoqProject (prefix kept), WN_STATUS.md and,
 #     in the acceptance commit, DECISION.md and ROADMAP.md changed;
-#   - after the candidate only WN_STATUS.md, reviews/wN-review/, DECISION.md and ROADMAP.md changed.
+#   - after the candidate only WN_STATUS.md, reviews/wN-review/, DECISION.md and ROADMAP.md changed,
+#     and the text of reviews/wN/AUDIT.md with the same Rocq names in its tables.
 # Usage: tools/check-package.sh N [head] [base]
 #   head — stage branch head (default HEAD); base — stage base (default: merge-base of head and origin/main).
 set -euo pipefail
@@ -99,12 +100,27 @@ b=$(git show "$base:$ea/rocq/_CoqProject"); h=$(git show "$head:$ea/rocq/_CoqPro
 [[ $h == "$b"* ]] || bad "_CoqProject: the base part changed"
 [ $sec = 1 ] || ok "since base ${base:0:7}: only new stage files, appended _CoqProject, $status, DECISION, ROADMAP"
 
-# Changes after the candidate.
+# Changes after the candidate. The report reviews/wN/AUDIT.md may change in its
+# text only: the Rocq names of its marked tables, which the stage scenario checks,
+# stay those of the candidate.
+audit=$ea/reviews/w$n/AUDIT.md
+audit_names() {
+  git show "$1:$audit" | awk '
+    /^<!-- rocq-names: [a-z]+ -->$/ { region = 1; next }
+    /^<!-- \/rocq-names -->$/ { region = 0; next }
+    region { line = $0
+      while (match(line, /`[^`]*`/)) {
+        s = substr(line, RSTART + 1, RLENGTH - 2); line = substr(line, RSTART + RLENGTH)
+        if (s ~ /^[A-Z][A-Za-z0-9]*\./) print s } }' | sort -u
+}
 after=$(git diff --name-only "$cand" "$head")
 while read -r path; do
   [ -n "$path" ] || continue
   case "$path" in
     "$status"|"$rdir/"*|docs/architecture-v0.2/DECISION.md|ROADMAP.md) ;;
+    "$audit")
+      if [ "$(audit_names "$cand")" = "$(audit_names "$head")" ]; then ok "$audit: text changed, names of the tables as at the candidate"
+      else bad "$audit: names of the tables changed after the candidate"; fi ;;
     *) bad "changed after the candidate: $path" ;;
   esac
 done <<<"$after"
