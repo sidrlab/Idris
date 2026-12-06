@@ -8,4 +8,4 @@ Intelligent Islamic Digital Library and Research Environment.
 - [AGENTS.md](AGENTS.md) — карта документов и правила работы.
 - [ROADMAP.md](ROADMAP.md#статус) — этапы и их статус.
 
-Лицензия проекта не выбрана (D05): код не открыт для произвольного использования.
+Лицензии: код — AGPL-3.0-or-later с разрешением для магазинов приложений, документация и данные — CC BY-NC-SA 4.0; подробности — [LICENSE-DATA.md](LICENSE-DATA.md).
