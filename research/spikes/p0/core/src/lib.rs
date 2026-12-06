@@ -2,3 +2,4 @@
 //! Isolated research code; P1 does not inherit it.
 
 pub mod codec;
+pub mod vectors;
