@@ -32,11 +32,13 @@ fetch() {
   local src=${IDRIS_SPIKE_DOWNLOADS:+$IDRIS_SPIKE_DOWNLOADS/${out#vendor/}}
   src=${src:-$out}
   if ! { [ -f "$src" ] && [ "$(sha256 "$src")" = "$sum" ]; }; then
+    echo "fetch.sh: download $url"
     mkdir -p "$(dirname "$src")"
     curl -sSfL --retry 3 -o "$src.part" "$url"
     put "$src.part" "$src" "$sum"
   fi
   if [ "$src" != "$out" ]; then
+    echo "fetch.sh: $out from $src"
     mkdir -p "$(dirname "$out")"
     cp "$src" "$out.part"
     put "$out.part" "$out" "$sum"
