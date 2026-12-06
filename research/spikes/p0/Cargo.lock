@@ -3,5 +3,12 @@
 version = 4
 
 [[package]]
+name = "fribidi-check"
+version = "0.0.0"
+dependencies = [
+ "spike-core",
+]
+
+[[package]]
 name = "spike-core"
 version = "0.0.0"
