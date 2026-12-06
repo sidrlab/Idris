@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["app", "core", "fribidi-check"]
+members = ["app", "core", "datagen", "fribidi-check"]
 
 [workspace.package]
 edition = "2024"

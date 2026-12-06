@@ -1,0 +1,10 @@
+[package]
+name = "datagen"
+version = "0.0.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Generator of the synthetic PDFs of criterion 2. Not part of the app."
+
+[dependencies]
+pdfium-render = { version = "=0.9.7", default-features = false, features = ["pdfium_8179", "thread_safe"] }
