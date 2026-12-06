@@ -8,4 +8,4 @@ Intelligent Islamic Digital Library and Research Environment.
 - [AGENTS.md](AGENTS.md) — карта документов и правила работы.
 - [ROADMAP.md](ROADMAP.md#статус) — этапы и их статус.
 
-Лицензии: код — AGPL-3.0-or-later с разрешением для магазинов приложений, документация и данные — CC BY-NC-SA 4.0; подробности — [LICENSE-DATA.md](LICENSE-DATA.md).
+Лицензии: код — AGPL-3.0-or-later с разрешением для магазинов приложений, кроме крейта проверяющего модуля evidence-core под Apache-2.0 ([DECISION §31](docs/architecture-v0.2/DECISION.md#31-2026-12-06--лицензия-проверяющего-модуля-серверный-корпус-d05)), документация и данные — CC BY-NC-SA 4.0; подробности — [LICENSE-DATA.md](LICENSE-DATA.md).
