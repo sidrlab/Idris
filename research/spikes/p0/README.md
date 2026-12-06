@@ -1,6 +1,6 @@
 # Spike P0: PDF, RTL, граница Rust ↔ интерфейс
 
-Задание раннего spike по условию C6 ([ARCHITECTURE_REVIEW §11](../../../docs/architecture-v0.2/ARCHITECTURE_REVIEW.md#11-условия-утверждения)); разрешение — [DECISION §25](../../../docs/architecture-v0.2/DECISION.md#25-2026-12-06--решения-по-p0-design), уточнения до начала работы — [DECISION §27](../../../docs/architecture-v0.2/DECISION.md#27-2026-12-06--уточнения-spike-p0-до-начала), [§28](../../../docs/architecture-v0.2/DECISION.md#28-2026-12-06--spike-p0-телефон-для-критерия-2-windows-в-ci) и [§29](../../../docs/architecture-v0.2/DECISION.md#29-2026-12-06--стек-rust--tauri-flutter--запасной-путь) (стек Rust + Tauri). Состояние: разрешён, не начат. Ветка `spike/p0-pdf-rtl-ffi`; новой сессии достаточно этого файла и DECISION §25, §27–29.
+Задание раннего spike по условию C6 ([ARCHITECTURE_REVIEW §11](../../../docs/architecture-v0.2/ARCHITECTURE_REVIEW.md#11-условия-утверждения)); разрешение — [DECISION §25](../../../docs/architecture-v0.2/DECISION.md#25-2026-12-06--решения-по-p0-design), уточнения до начала работы — [DECISION §27](../../../docs/architecture-v0.2/DECISION.md#27-2026-12-06--уточнения-spike-p0-до-начала), [§28](../../../docs/architecture-v0.2/DECISION.md#28-2026-12-06--spike-p0-телефон-для-критерия-2-windows-в-ci) и [§29](../../../docs/architecture-v0.2/DECISION.md#29-2026-12-06--стек-rust--tauri-flutter--запасной-путь) (стек Rust + Tauri), [§32](../../../docs/architecture-v0.2/DECISION.md#32-2026-12-06--pdfjs-когда-к-нему-возвращаться) (pdf.js). Состояние: разрешён, не начат. Ветка `spike/p0-pdf-rtl-ffi`; новой сессии достаточно этого файла и DECISION §25, §27–29, §32.
 
 ## Рамки
 
@@ -37,7 +37,7 @@
 
 Выделение на странице PDF — область (**Zone**), а не Passage; в критерии 3–4 не входит.
 
-PDF-движок — PDFium. MuPDF исключён (DECISION §27): AGPL-3.0, а дополнительное разрешение для магазинов приложений на чужой код не распространяется. Исключены также Adobe PDF Library (закрытая, платная), pdf.js (требует встроенного браузера), Poppler (сборка под мобильные платформы). PDF только показывается и никогда не изменяется.
+PDF-движок — PDFium. MuPDF исключён (DECISION §27): AGPL-3.0, а дополнительное разрешение для магазинов приложений на чужой код не распространяется. Исключены также Adobe PDF Library (закрытая, платная) и Poppler (сборка под мобильные платформы). pdf.js в spike не рассматривается: движок приложений — PDFium из Rust (DECISION §27, §32); к pdf.js возвращаются на шаге «чтение в браузере» (ADR-0012) и при пересмотре движка, если PDFium не пройдёт критерий 2. PDF только показывается и никогда не изменяется.
 
 ### Для сведения, не критерии
 
