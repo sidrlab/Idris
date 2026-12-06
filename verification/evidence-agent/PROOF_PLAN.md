@@ -33,7 +33,7 @@
 
 ## 2. Структура файлов
 
-Структура планируемая; файлов не существует.
+Ниже — исходный план структуры. Фактический состав модулей — `rocq/_CoqProject`, соответствие целей и имён Rocq — [reviews/w8/AUDIT.md](reviews/w8/AUDIT.md). Главные отличия: `Audit.v` — аудит W0, аудиты этапов — `AuditW1*.v`…`AuditW8.v` и совокупный `AuditE0a.v`; вместо `View.v` — `HiQSpec.v`, `ViewSpec.v` и `T5View.v`; теоремы разнесены по `TheoremsA.v`, `GateASound.v`, `T1Admissible.v`, `T5Admissible.v`, `TheoremsT5.v`, `TheoremsT7.v`, `TheoremsW6.v`, `StabA.v` и `NonVacuityA.v`; модули E0b и кодека не созданы.
 
 Разделение модулей изменено в A1-r1 (A1R-02). В A1-r0 запрещенные для Admissible функции (eval, lease, bstat, wf_K, wf_unit, slice) лежали в тех же модулях, что и разрешенные декларативные предикаты. Поэтому проверка «AdmissibleA.v не импортирует GateA.v» пропускала тавтологический Admissible через eval. В A1-r2 устранены циклы зависимостей, найденные экспертизой M10: L10.1 лежала в GateA.v, а Partition — в AdmissibleA.v; L3.8 лежала в ManifestRefl.v до определения BoundaryOK; для E0b не было слоя Refl; sort и sort_uniq из общего модуля попадали в декларативный слой. Теперь каждый раздел A1 делится на три слоя:
 - `*Spec.v` — декларативные предикаты и общие вспомогательные определения (A1 §11);

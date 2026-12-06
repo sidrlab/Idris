@@ -1,2 +1,0 @@
-# GitHub automation
-[workflows/rocq.yml](workflows/rocq.yml) runs a mechanization stage check once per candidate: pushing a tag `e0a-wN-candidate` runs `verification/evidence-agent/reviews/wN/reproduce.sh` in the pinned Rocq 9.1.1 image. Older `rocq-w*.yml` workflows are kept as the history of accepted stages. Build and test CI for product code will be added in P1, after real build manifests exist. PR template: [PULL_REQUEST_TEMPLATE.md](PULL_REQUEST_TEMPLATE.md). No fake passing checks.
