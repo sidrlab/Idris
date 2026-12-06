@@ -152,7 +152,8 @@ class Dec {
     return out;
   }
   byte(): number {
-    return this.take(1n)[0];
+    if (this.left() < 1) throw new DecodeError("Truncated");
+    return this.b[this.at++]!;
   }
   u64(): bigint {
     if (this.left() < 8) throw new DecodeError("Truncated");

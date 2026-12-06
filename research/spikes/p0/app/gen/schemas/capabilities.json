@@ -1,0 +1,1 @@
+{"default":{"identifier":"default","description":"The spike window: core defaults only; app commands are allowed by default.","local":true,"windows":["main"],"permissions":["core:default"]}}

@@ -1,0 +1,16 @@
+{
+  "name": "idris-spike-p0",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "engines": { "node": "26.14.0" },
+  "scripts": {
+    "tauri": "tauri",
+    "build:ui": "tsc -p ui",
+    "test:ui": "node --test ui/test/"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.0",
+    "typescript": "7.0.2"
+  }
+}

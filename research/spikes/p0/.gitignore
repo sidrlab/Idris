@@ -1,6 +1,7 @@
 /target/
 /node_modules/
-/ui/dist/
+/ui/www/js/
+/ui/www/fonts/
 /data/
 /vendor/
 /out/

@@ -1,0 +1,8 @@
+/* Text font is Amiri (OFL), bundled, so results do not depend on system fonts. */
+@font-face {
+  font-family: "Amiri";
+  src: url("fonts/Amiri-Regular.ttf") format("truetype");
+  font-display: block;
+}
+body { margin: 0; font-family: "Amiri", serif; }
+#log { font: 12px monospace; white-space: pre-wrap; margin: 8px; }
