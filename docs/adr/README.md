@@ -4,7 +4,7 @@
 
 | ADR | Содержание | Статус |
 |---|---|---|
-| [0001](0001-architecture.md) | Rust/Flutter и модульный монолит | proposed до spike PDF/RTL/FFI (D02) |
+| [0001](0001-architecture.md) | Rust/Tauri и модульный монолит | proposed до spike PDF/RTL/FFI (D02) |
 | [0002](0002-evidence-gate.md) | Исходная постановка независимого ядра | superseded by 0005, 2026-11-30 |
 | [0003](0003-domain-identity.md) | Идентичность источника | accepted 2026-11-30 |
 | [0004](0004-provenance-frames.md) | Два происхождения, рамки | accepted 2026-11-30 |
