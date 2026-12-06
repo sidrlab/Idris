@@ -71,7 +71,7 @@ pub fn types_and_levels(text: &[char], rtl: bool) -> (Vec<FriBidiCharType>, Vec<
         )
     };
     assert!(max > 0, "FriBidi failed");
-    (types, levels.into_iter().map(|l| l as i8).collect())
+    (types, levels)
 }
 
 /// Whether FriBidi isolates `x` structurally inside `FSI x PDI`.
