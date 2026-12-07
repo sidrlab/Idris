@@ -9,6 +9,8 @@ interface Check {
   digest_equal: boolean;
   rust_decodes: boolean;
   len: number;
+  /** How the body came over IPC: "raw" (desktop), "json" (Android, postMessage). */
+  transport: string;
 }
 
 const KINDS = [
@@ -21,6 +23,7 @@ export async function criterion1(): Promise<SuiteResult> {
   const failures: string[] = [];
   let cases = 0;
   let bytes = 0;
+  const transport: Record<string, number> = {};
   for (const { kind, name, there } of KINDS) {
     for (let i = 0; i < counts[kind]!; i++) {
       cases++;
@@ -38,10 +41,11 @@ export async function criterion1(): Promise<SuiteResult> {
       body.set(back, 9);
       const c = await invoke<Check>("check_vector", body);
       bytes += c.len;
+      transport[c.transport] = (transport[c.transport] ?? 0) + 1;
       if (!c.bytes_equal || !c.digest_equal || !c.rust_decodes) {
         failures.push(`${name} ${i}: ${JSON.stringify(c)}`);
       }
     }
   }
-  return { ok: failures.length === 0 && cases > 0, cases, failures, notes: { bytes } };
+  return { ok: failures.length === 0 && cases > 0, cases, failures, notes: { bytes, transport } };
 }

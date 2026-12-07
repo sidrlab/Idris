@@ -9,6 +9,7 @@ use serde::Serialize;
 use spike_core::codec::Entry;
 use spike_core::codec::{decode_entry, decode_quote, digest, encode_entry, encode_quote};
 use spike_core::{graphemes, passage, revisions, vectors};
+use std::borrow::Cow;
 use tauri::ipc::{InvokeBody, Request, Response};
 
 mod pdf;
@@ -58,21 +59,38 @@ fn vector(kind: u8, i: usize) -> Result<Response, String> {
     original(kind, i).map(Response::new)
 }
 
+/// The bytes of a request body. On the desktop a Uint8Array arrives as is
+/// (`Raw`, over the custom IPC protocol); on Android Tauri sends requests by
+/// postMessage, so it arrives as a JSON array of its bytes (tauri 2.13.0,
+/// `ipc/mod.rs`, the doc of `InvokeBody`).
+fn body_bytes(body: &InvokeBody) -> Result<Cow<'_, [u8]>, String> {
+    match body {
+        InvokeBody::Raw(b) => Ok(Cow::Borrowed(b)),
+        InvokeBody::Json(serde_json::Value::Array(a)) => a
+            .iter()
+            .map(|v| v.as_u64().and_then(|n| u8::try_from(n).ok()))
+            .collect::<Option<Vec<u8>>>()
+            .map(Cow::Owned)
+            .ok_or_else(|| "expected an array of bytes".into()),
+        InvokeBody::Json(_) => Err("expected raw bytes or an array of bytes".into()),
+    }
+}
+
 #[derive(Serialize)]
 struct Check {
     bytes_equal: bool,
     digest_equal: bool,
     rust_decodes: bool,
     len: usize,
+    /// "raw" or "json": how the body came over IPC (body_bytes).
+    transport: &'static str,
 }
 
 /// Criterion 1: the interface sends back kind ‖ index (u64 BE) ‖ the bytes it
 /// re-encoded; they must equal the original bytes and digest.
 #[tauri::command]
 fn check_vector(request: Request<'_>) -> Result<Check, String> {
-    let InvokeBody::Raw(body) = request.body() else {
-        return Err("expected a raw body".into());
-    };
+    let body = body_bytes(request.body())?;
     if body.len() < 9 {
         return Err("short body".into());
     }
@@ -89,6 +107,10 @@ fn check_vector(request: Request<'_>) -> Result<Check, String> {
         digest_equal: digest(back) == digest(&orig),
         rust_decodes,
         len: back.len(),
+        transport: match request.body() {
+            InvokeBody::Raw(_) => "raw",
+            InvokeBody::Json(_) => "json",
+        },
     })
 }
 
@@ -145,22 +167,29 @@ fn progress(msg: String) {
 
 /// The interface reports its results as JSON with a top-level `ok`; the app
 /// writes them to IDRIS_SPIKE_OUT and, in selftest and bench modes, exits 0
-/// or 1.
+/// or 1 on the desktop. On Android it stays open and run.sh stops it: after
+/// `exit` the activity finishes and tao ends its event loop with
+/// std::process::exit, whose C++ static destructors run while ART and WebView
+/// threads still do (SIGSEGV in "Jit thread pool", FORTIFY on a destroyed
+/// mutex; A32, 2026-12-07).
 #[tauri::command]
 fn report(app: tauri::AppHandle, request: Request<'_>) -> Result<(), String> {
-    let InvokeBody::Raw(body) = request.body() else {
-        return Err("expected a raw body".into());
-    };
-    let v: serde_json::Value = serde_json::from_slice(body).map_err(|e| e.to_string())?;
+    let body = body_bytes(request.body())?;
+    let v: serde_json::Value = serde_json::from_slice(&body).map_err(|e| e.to_string())?;
     let ok = v.get("ok") == Some(&serde_json::Value::Bool(true));
     if let Ok(out) = std::env::var("IDRIS_SPIKE_OUT") {
-        std::fs::write(&out, body).map_err(|e| format!("{out}: {e}"))?;
+        // Whole or absent: run.sh android takes the file as soon as it exists.
+        let part = format!("{out}.part");
+        std::fs::write(&part, &body).map_err(|e| format!("{part}: {e}"))?;
+        std::fs::rename(&part, &out).map_err(|e| format!("{out}: {e}"))?;
     }
     println!("idris-spike: report ok={ok}");
-    if matches!(
-        std::env::var("IDRIS_SPIKE_MODE").as_deref(),
-        Ok("selftest" | "bench")
-    ) {
+    if cfg!(not(target_os = "android"))
+        && matches!(
+            std::env::var("IDRIS_SPIKE_MODE").as_deref(),
+            Ok("selftest" | "bench")
+        )
+    {
         app.exit(if ok { 0 } else { 1 });
     }
     Ok(())
@@ -190,4 +219,41 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running the spike app");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::body_bytes;
+    use serde_json::json;
+    use tauri::ipc::InvokeBody;
+
+    #[test]
+    fn raw_body_is_taken_as_is() {
+        let b = InvokeBody::Raw(vec![0, 7, 255]);
+        assert_eq!(body_bytes(&b).unwrap().as_ref(), [0u8, 7, 255]);
+    }
+
+    /// Android: Tauri sends requests by postMessage, so a Uint8Array body
+    /// arrives as a JSON array of its bytes.
+    #[test]
+    fn json_array_of_bytes_is_the_same_bytes() {
+        let b = InvokeBody::Json(json!([0, 7, 255]));
+        assert_eq!(body_bytes(&b).unwrap().as_ref(), [0u8, 7, 255]);
+        assert!(body_bytes(&InvokeBody::Json(json!([]))).unwrap().is_empty());
+    }
+
+    #[test]
+    fn anything_else_is_rejected() {
+        for v in [
+            json!([256]),
+            json!([-1]),
+            json!([1.5]),
+            json!(["7"]),
+            json!({"0": 7}),
+            json!(null),
+            json!(7),
+        ] {
+            assert!(body_bytes(&InvokeBody::Json(v.clone())).is_err(), "{v}");
+        }
+    }
 }
