@@ -15,7 +15,7 @@ mod synth;
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 use pdf::{Codec, ImageWriter};
 use pdfium_render::prelude::*;
@@ -120,13 +120,20 @@ fn scans(text_pdf: &Path, outdir: &Path, lib: &Path, limit: Option<usize>) {
                     .arg(&ppm)
                     .arg("-o")
                     .arg(tmp.join(format!("p{i:04}.jp2")))
-                    .args(["-r", "20", "-quiet"])
+                    .args(["-r", "20"])
+                    // [INFO] lines per page on stdout; shown only on failure
+                    .stdout(Stdio::piped())
                     .spawn()
                     .expect("opj_compress"),
             );
         }
-        for mut c in children {
-            assert!(c.wait().unwrap().success());
+        for c in children {
+            let out = c.wait_with_output().unwrap();
+            assert!(
+                out.status.success(),
+                "{}",
+                String::from_utf8_lossy(&out.stdout)
+            );
         }
         for &i in chunk {
             fs::remove_file(tmp.join(format!("p{i:04}.ppm"))).unwrap();
