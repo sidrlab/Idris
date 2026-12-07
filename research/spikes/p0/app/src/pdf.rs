@@ -67,16 +67,26 @@ fn render_config(width: u32) -> PdfRenderConfig {
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct LibraryInfo {
     /// IDRIS_SPIKE_PDFIUM: on Android the absolute path in the app's native
     /// library folder (MainActivity), so no other libpdfium.so is taken.
     path: String,
     /// SHA-256 of that file, against the pinned build (run.sh).
     sha256: String,
-    /// The libpdfium files mapped into the process after binding, from
-    /// /proc/self/maps (Linux, Android; none elsewhere): exactly `path` if
-    /// the library bound is that file.
+    /// The libpdfium files mapped into the process before and after binding,
+    /// from /proc/self/maps (Linux, Android; none elsewhere). Binding the
+    /// library at `path` adds exactly `path`. On Android the platform maps its
+    /// own /system/lib64/libpdfium.so into every app (A32, 2026-12-07), so a
+    /// library of that name is there before.
+    mapped_before: Option<Vec<String>>,
     mapped: Option<Vec<String>>,
+}
+
+fn mapped_pdfium() -> Option<Vec<String>> {
+    std::fs::read_to_string("/proc/self/maps")
+        .ok()
+        .map(|m| mapped_files(&m, "pdfium"))
 }
 
 /// Binds PDFium and says which file was bound. The bench calls it before any
@@ -84,19 +94,19 @@ pub struct LibraryInfo {
 /// the engine already running.
 #[tauri::command(async)]
 pub fn pdf_init() -> Result<LibraryInfo, String> {
+    let mapped_before = mapped_pdfium();
     pdfium()?;
+    let mapped = mapped_pdfium();
     let path = std::env::var("IDRIS_SPIKE_PDFIUM").map_err(|e| e.to_string())?;
     let bytes = std::fs::read(&path).map_err(|e| format!("{path}: {e}"))?;
     let sha256 = Sha256::digest(&bytes)
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect();
-    let mapped = std::fs::read_to_string("/proc/self/maps")
-        .ok()
-        .map(|m| mapped_files(&m, "pdfium"));
     Ok(LibraryInfo {
         path,
         sha256,
+        mapped_before,
         mapped,
     })
 }

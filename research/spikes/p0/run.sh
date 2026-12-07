@@ -156,9 +156,11 @@ bench_steps() {
 # bench_summary JSON SO PATH [PHONE_DIR PUSHED]: the data the bench ran on
 # (DATA_DIR, DATA_CACHE; on Android also the folder on the phone and the
 # files pushed there this run) into the result, then a summary. Fails unless
-# every page shown passed its check and the PDFium bound is the file PATH,
-# mapped into the app from PATH alone, with the sha256 of SO (the library
-# of the pinned download). Times over 1 s do not fail the run.
+# every page shown passed its check and the PDFium bound is the file PATH
+# with the sha256 of SO (the library of the pinned download), and binding
+# mapped exactly PATH into the app: no libpdfium file before it but the
+# platform's own (/system/...: Android maps one into every app), exactly
+# PATH added. Times over 1 s do not fail the run.
 bench_summary() {
   local json=$1
   [ -f "$json" ] || die "no bench result $json"
@@ -193,12 +195,17 @@ bench_summary() {
     // The library bound: the pinned file at PATH and no other libpdfium.
     const lib = r.bench?.pdfium;
     const want = crypto.createHash("sha256").update(fs.readFileSync(so)).digest("hex");
+    const before = lib?.mappedBefore ?? [];
+    const added = (lib?.mapped ?? []).filter((f) => !before.includes(f));
+    const foreign = before.filter((f) => !f.startsWith("/system/"));
     const libFail = !lib ? "no pdfium in the result"
       : lib.path !== path ? `bound ${lib.path}, want ${path}`
       : lib.sha256 !== want ? `sha256 ${lib.sha256}, want ${want} (${so})`
-      : lib.mapped && JSON.stringify(lib.mapped) !== JSON.stringify([path]) ? `mapped ${JSON.stringify(lib.mapped)}, want only ${path}`
+      : lib.mapped && foreign.length ? `mapped before binding: ${JSON.stringify(foreign)}`
+      : lib.mapped && JSON.stringify(added) !== JSON.stringify([path]) ? `binding mapped ${JSON.stringify(added)}, want only ${path}`
       : null;
-    console.log(`PDFium bound: ${lib?.path}, sha256 ${lib?.sha256}, mapped ${JSON.stringify(lib?.mapped)}`);
+    console.log(`PDFium bound: ${lib?.path}, sha256 ${lib?.sha256}`);
+    console.log(`  libpdfium mapped before binding ${JSON.stringify(lib?.mappedBefore)}, after ${JSON.stringify(lib?.mapped)}`);
     console.log(`PDFium check: ${libFail ?? "ok (the pinned file, by its path)"}`);
     process.exit(r.ok === true && !libFail ? 0 : 1);
   ' "$json" "$DATA_DIR" "$DATA_CACHE" "$2" "$3" "${4:-}" "${5:-}"

@@ -39,6 +39,7 @@ interface BenchData {
 interface LibraryInfo {
   path: string;
   sha256: string;
+  mappedBefore: string[] | null;
   mapped: string[] | null;
 }
 
