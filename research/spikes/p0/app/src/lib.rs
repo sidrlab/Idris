@@ -180,6 +180,7 @@ pub fn run() {
             passage,
             progress,
             report,
+            pdf::pdf_init,
             pdf::pdf_open,
             pdf::pdf_close,
             pdf::pdf_render,

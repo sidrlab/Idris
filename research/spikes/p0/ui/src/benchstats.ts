@@ -20,9 +20,9 @@ export interface Measured {
   frameMs: number;
 }
 
-/** In ms. parse: document and page; render: rasterization (with the image
- * decoding, which bench.ts also measures apart); copy: bitmap into the
- * response; ipc: the round trips less the Rust work; other: the rest. */
+/** In ms. parse: document and page; render: rasterization with the image
+ * decoding (its share is measured apart: decodeShare); copy: bitmap into
+ * the response; ipc: the round trips less the Rust work; other: the rest. */
 export interface Stages {
   parse: number;
   render: number;
@@ -46,6 +46,22 @@ export function stages(m: Measured): Stages {
   };
   const known = s.parse + s.render + s.copy + s.ipc + s.canvas + s.frame;
   return { ...s, other: m.totalMs - known };
+}
+
+/** One page of a decode run (`pdf_decode`): rendered twice at the bench
+ * width with the same page object, in a document of its own. */
+export interface DecodeRun {
+  images: number;
+  coldUs: number;
+  warmUs: number;
+}
+
+/** The image decoding inside a render, in ms: PDFium caches the decoded image
+ * in the page object, so the second render does not decode. It decodes as the
+ * render needs (JPEG 2000 at a reduced resolution), not at full resolution.
+ * A page without images has none (its second render is faster too: glyphs). */
+export function decodeShare(r: DecodeRun): number {
+  return r.images > 0 ? (r.coldUs - r.warmUs) / 1000 : 0;
 }
 
 export interface Summary {

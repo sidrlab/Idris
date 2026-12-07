@@ -1,11 +1,21 @@
-// Criterion 2 bench (README, criterion 2). For each file, RUNS runs of: open
-// the document and show page 1 at the window width; goto a far page; zoom that
-// page to 1×, 1.5×, 2×, 3× the width. Each time is from the call to the
-// second requestAnimationFrame after putImageData (the frame with the page has
-// been produced; an upper bound within one frame period). Image decoding is
-// measured apart, in documents of its own, because PDFium's cache would skew
-// the render times. Then, for information, the text layer of the text PDF.
-import { stageMedians, stages, summarize, type Measured, type Stages } from "./benchstats.ts";
+// Criterion 2 bench (README, criterion 2). PDFium is bound first, outside the
+// times. For each file, RUNS runs of: open the document and show page 1 at the
+// window width; goto a far page; zoom that page to 1×, 1.5×, 2×, 3× the width.
+// Each time is from the call to the second requestAnimationFrame after
+// putImageData: the rendering update with the page has run and the frame is
+// produced; when the compositor presents it on screen the page cannot observe,
+// so that last step is not in the time. Image decoding is measured apart
+// (pdf_decode, decodeShare), because PDFium's cache would skew the render
+// times. Then, for information, the text layer of the text PDF.
+import {
+  decodeShare,
+  stageMedians,
+  stages,
+  summarize,
+  type DecodeRun,
+  type Measured,
+  type Stages,
+} from "./benchstats.ts";
 import { decodeFrame } from "./frame.ts";
 import { invoke, progress } from "./ipc.ts";
 
@@ -24,11 +34,6 @@ interface OpenInfo {
 interface BenchData {
   files: [string, string][];
   source: string;
-}
-interface Decoded {
-  images: number;
-  pixels: number;
-  decode_us: number;
 }
 
 type Shown = Omit<Measured, "totalMs" | "openRtMs" | "parseUs"> & {
@@ -65,9 +70,14 @@ class View {
     this.viewer.scrollTo(0, 0);
   }
 
+  /** Device pixels of a page `scale` × the viewer width. */
+  widthPx(scale: number): number {
+    return Math.round(this.viewer.clientWidth * scale * devicePixelRatio);
+  }
+
   async show(page: number, scale: number): Promise<Shown> {
     this.viewer.scrollTo(0, 0);
-    const width = Math.round(this.viewer.clientWidth * scale * devicePixelRatio);
+    const width = this.widthPx(scale);
     const a = now();
     const buf = await invoke<ArrayBuffer>("pdf_render", { page, width });
     const b = now();
@@ -130,6 +140,7 @@ function part(runs: Run[]) {
 
 export async function bench(host: HTMLElement) {
   const data = await invoke<BenchData>("bench_data");
+  await invoke("pdf_init");
   const view = new View(host);
   const failures: string[] = [];
   const files = [];
@@ -173,17 +184,16 @@ export async function bench(host: HTMLElement) {
     await invoke("pdf_close");
     view.clear();
 
-    const decode: Record<string, number[]> = { first: [], goto: [] };
+    // Decode runs: page 1, then the goto page, at the width of the runs.
+    const width = view.widthPx(1);
+    const first: number[] = [];
+    const far: number[] = [];
     let images = 0;
     for (let r = 0; r < RUNS; r++) {
-      for (const [key, page] of [
-        ["first", 0],
-        ["goto", gotoIdx],
-      ] as const) {
-        const d = await invoke<Decoded>("pdf_decode", { path, page });
-        decode[key]!.push(d.decode_us / 1000);
-        images = d.images;
-      }
+      const [d1, d2] = await invoke<DecodeRun[]>("pdf_decode", { path, pages: [0, gotoIdx], width });
+      first.push(decodeShare(d1!));
+      far.push(decodeShare(d2!));
+      images = d1!.images;
     }
     if (name.startsWith("scan-") && images === 0) failures.push(`${name}: no image decoded`);
     files.push({
@@ -197,8 +207,9 @@ export async function bench(host: HTMLElement) {
       zoom: Object.fromEntries([...zoom].map(([k, runs]) => [String(k), part(runs)])),
       decode: {
         imagesPerPage: images,
-        firstMs: summarize(decode.first!, LIMIT_MS),
-        gotoMs: summarize(decode.goto!, LIMIT_MS),
+        widthPx: width,
+        firstMs: summarize(first, LIMIT_MS),
+        gotoMs: summarize(far, LIMIT_MS),
       },
     });
   }

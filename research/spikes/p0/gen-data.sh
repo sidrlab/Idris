@@ -3,7 +3,8 @@
 # harakat and embedded Amiri, the text it typesets (text.txt), and ≈500-page
 # 300 dpi scans in JPEG, JPEG 2000 and JBIG2. Needs typst, cjpeg,
 # opj_compress, jbig2 on PATH.
-# Usage: ./gen-data.sh [PAGES [OUTDIR]]   (default 500 pages into data/)
+# Usage: ./gen-data.sh [PAGES [OUTDIR]]   (default 500 pages into data/;
+#        a relative OUTDIR is taken from this folder, not from the caller)
 #        ./gen-data.sh --tools            versions of those tools
 set -euo pipefail
 cd "$(dirname "$0")"

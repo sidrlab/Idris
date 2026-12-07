@@ -2,7 +2,7 @@
 // Expected values are worked out by hand in the comments.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { stageMedians, stages, summarize } from "../src/benchstats.ts";
+import { decodeShare, stageMedians, stages, summarize } from "../src/benchstats.ts";
 
 test("open run: IPC is both round trips less the Rust work", () => {
   const s = stages({
@@ -67,4 +67,14 @@ test("stage medians: per stage, over the runs", () => {
     frame: 17,
     other: 1,
   });
+});
+
+test("decode share: the first render of a page less a second render of the same page", () => {
+  // (89 300 − 13 100) µs = 76.2 ms: the decoded image is cached for the second
+  assert.equal(decodeShare({ images: 1, coldUs: 89300, warmUs: 13100 }), 76.2);
+});
+
+test("decode share: none on a page without images", () => {
+  // a text page renders faster the second time too (glyph cache), not decode
+  assert.equal(decodeShare({ images: 0, coldUs: 5200, warmUs: 2600 }), 0);
 });

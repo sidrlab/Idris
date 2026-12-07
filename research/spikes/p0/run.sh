@@ -61,19 +61,23 @@ run_with_timeout() {
 
 sha256() { sha256sum "$@" | cut -d' ' -f1; }
 
-# The inputs the bench data depend on, one per line; the sha256 of this text
-# names the cache entry. Generator and script sources by git object id.
+# Sets KEY_TEXT to the inputs the bench data depend on, one per line; its
+# sha256 names the cache entry. Generator and script sources by git object id.
+# Each value is an assignment of its own, so a failure stops the run (set -e)
+# instead of leaving a field empty.
 data_key() {
-  echo "datagen $(git rev-parse HEAD:./datagen)"
-  local f
-  for f in gen-data.sh Cargo.lock rust-toolchain.toml; do
-    echo "$f $(git rev-parse "HEAD:./$f")"
+  local f id amiri pdfium rustc tools
+  KEY_TEXT=
+  for f in datagen gen-data.sh Cargo.lock rust-toolchain.toml; do
+    id=$(git rev-parse "HEAD:./$f")
+    KEY_TEXT+="$f $id"$'\n'
   done
-  echo "pages $DATA_PAGES"
-  echo "amiri $(sha256 vendor/Amiri-1.003.zip)"
-  echo "pdfium $(sha256 vendor/pdfium-linux-x64.tgz)"
-  echo "tool $(rustc --version)"
-  ./gen-data.sh --tools | sed 's/^/tool /'
+  amiri=$(sha256 vendor/Amiri-1.003.zip)
+  pdfium=$(sha256 vendor/pdfium-linux-x64.tgz)
+  rustc=$(rustc --version)
+  tools=$(./gen-data.sh --tools)
+  KEY_TEXT+="pages $DATA_PAGES"$'\n'"amiri $amiri"$'\n'"pdfium $pdfium"$'\n'"tool $rustc"$'\n'
+  KEY_TEXT+=$(sed 's/^/tool /' <<<"$tools")
 }
 
 # Sets DATA_DIR to the cache entry of the bench data, generated on a miss
@@ -81,7 +85,8 @@ data_key() {
 # miss).
 data() {
   local keytext key dir
-  keytext=$(data_key)
+  data_key
+  keytext=$KEY_TEXT
   printf '%s\n' "$keytext"
   key=$(printf '%s\n' "$keytext" | sha256 -)
   dir=$IDRIS_SPIKE_DATA_CACHE/${key:0:16}
@@ -122,8 +127,6 @@ bench_steps() {
   node_modules/.bin/tauri build --ci --no-bundle -- --locked
 
   step "bench of criterion 2"
-  [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] ||
-    die "no display for the app window (DISPLAY, WAYLAND_DISPLAY); try xvfb-run"
   local st=0
   IDRIS_SPIKE_MODE=bench IDRIS_SPIKE_OUT=$json \
     IDRIS_SPIKE_PDFIUM=$PWD/vendor/pdfium-linux-x64/lib/libpdfium.so \
@@ -148,7 +151,8 @@ bench_steps() {
       console.log(`  open  ${ms(f.open.totalMs)}`);
       console.log(`  goto  ${ms(f.goto.totalMs)}`);
       for (const [k, z] of Object.entries(f.zoom)) console.log(`  zoom ${k}× ${ms(z.totalMs)}`);
-      console.log(`  decode ${f.decode.imagesPerPage} image(s)/page: page 1 ${ms(f.decode.firstMs)}`);
+      console.log(`  decode ${f.decode.imagesPerPage} image(s)/page, ${f.decode.widthPx} px: page 1 ${ms(f.decode.firstMs)}`);
+      console.log(`         goto page ${ms(f.decode.gotoMs)}`);
     }
     const t = r.bench?.textLayer;
     if (t) console.log(`text layer: ${t.equalPages}/${t.pages} pages equal to the source`);
@@ -168,6 +172,9 @@ steps() {
 
   step "revision $(git rev-parse HEAD), platform $platform, $mode"
   [ "$(host_os)" = "$platform" ] || die "platform $platform on a $(host_os) host"
+  if [ "$platform" = linux ] && [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+    die "no display for the app window (DISPLAY, WAYLAND_DISPLAY); try xvfb-run"
+  fi
   uname -srm; rustc --version; cargo --version; node --version; npm --version
   [ "$(node --version)" = "v$(cat .node-version)" ] ||
     die "node $(node --version), want v$(cat .node-version) (.node-version)"
@@ -214,9 +221,6 @@ steps() {
   echo "no PDFium among $(wc -l <<<"$libs") libraries"
 
   step "self-test of criteria 1, 3, 4, without PDFium"
-  if [ "$platform" = linux ] && [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
-    die "no display for the app window (DISPLAY, WAYLAND_DISPLAY); try xvfb-run"
-  fi
   local st=0
   IDRIS_SPIKE_MODE=selftest IDRIS_SPIKE_OUT=$json \
     run_with_timeout "$SELFTEST_TIMEOUT" env -u IDRIS_SPIKE_PDFIUM "$bin" || st=$?

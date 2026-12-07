@@ -37,6 +37,20 @@ fn err(what: &str) -> impl Fn(PdfiumError) -> String + '_ {
     move |e| format!("{what}: {e}")
 }
 
+/// `width` px wide, RGBA: the same for the bench renders and the decode runs.
+fn render_config(width: u32) -> PdfRenderConfig {
+    PdfRenderConfig::new()
+        .set_target_width(width as Pixels)
+        .set_reverse_byte_order(true) // BGRA → RGBA
+}
+
+/// Binds PDFium. The bench calls it before any timed call: criterion 2 times
+/// from "open the document" with the app and the engine already running.
+#[tauri::command(async)]
+pub fn pdf_init() -> Result<(), String> {
+    pdfium().map(|_| ())
+}
+
 #[derive(Serialize)]
 pub struct OpenInfo {
     pages: i32,
@@ -82,10 +96,9 @@ pub fn pdf_render(page: i32, width: u32) -> Result<Response, String> {
     let pg = doc.pages().get(page).map_err(err("page"))?;
     let page_us = us(t);
     let t = Instant::now();
-    let cfg = PdfRenderConfig::new()
-        .set_target_width(width as Pixels)
-        .set_reverse_byte_order(true); // BGRA → RGBA
-    let bmp = pg.render_with_config(&cfg).map_err(err("render"))?;
+    let bmp = pg
+        .render_with_config(&render_config(width))
+        .map_err(err("render"))?;
     let render_us = us(t);
     let t = Instant::now();
     let mut frame = with_pixels(&bmp.as_raw_bytes());
@@ -102,34 +115,46 @@ pub fn pdf_render(page: i32, width: u32) -> Result<Response, String> {
 }
 
 #[derive(Serialize)]
-pub struct Decoded {
+#[serde(rename_all = "camelCase")]
+pub struct DecodeRun {
     images: u32,
-    pixels: u64,
-    decode_us: u32,
+    cold_us: u32,
+    warm_us: u32,
 }
 
-/// Decodes the images of page `page` of `path` in a document of its own,
-/// opened for this call: no render and no cache of earlier calls in the time.
+/// The image decoding inside a render (ui/src/benchstats.ts, decodeShare).
+/// In a document of its own, opened for this call, each page of `pages` in
+/// turn (as the bench shows them) is rendered `width` px wide twice with the
+/// same page object: PDFium caches the decoded image in the page object, so
+/// only the first render decodes. Document-wide caches (fonts, the JBIG2
+/// symbol dictionary) build up over the pages as in the bench. `pdf_render`
+/// loads the page on every call, so each of its renders decodes.
 #[tauri::command(async)]
-pub fn pdf_decode(path: String, page: i32) -> Result<Decoded, String> {
+pub fn pdf_decode(path: String, pages: Vec<i32>, width: u32) -> Result<Vec<DecodeRun>, String> {
     let p = pdfium()?;
     let doc = p.load_pdf_from_file(&path, None).map_err(err(&path))?;
-    let pg = doc.pages().get(page).map_err(err("page"))?;
-    let mut d = Decoded {
-        images: 0,
-        pixels: 0,
-        decode_us: 0,
-    };
-    for obj in pg.objects().iter() {
-        if let Some(img) = obj.as_image_object() {
-            let t = Instant::now();
-            let bmp = img.get_raw_bitmap().map_err(err("decode"))?;
-            d.decode_us += us(t);
-            d.images += 1;
-            d.pixels += bmp.width() as u64 * bmp.height() as u64;
-        }
+    let cfg = render_config(width);
+    let mut runs = Vec::new();
+    for i in pages {
+        let pg = doc.pages().get(i).map_err(err("page"))?;
+        let t = Instant::now();
+        drop(pg.render_with_config(&cfg).map_err(err("render"))?);
+        let cold_us = us(t);
+        let t = Instant::now();
+        drop(pg.render_with_config(&cfg).map_err(err("render"))?);
+        let warm_us = us(t);
+        let images = pg
+            .objects()
+            .iter()
+            .filter(|o| o.as_image_object().is_some())
+            .count() as u32;
+        runs.push(DecodeRun {
+            images,
+            cold_us,
+            warm_us,
+        });
     }
-    Ok(d)
+    Ok(runs)
 }
 
 /// For information: the text layer PDFium extracts from the text PDF against
@@ -169,7 +194,12 @@ pub fn pdf_text_layer(pdf: String, source: String) -> Result<serde_json::Value, 
 }
 
 /// The bench files in IDRIS_SPIKE_DATA (run.sh: the data cache).
-const FILES: [&str; 4] = ["text.pdf", "scan-jpeg.pdf", "scan-jpx.pdf", "scan-jbig2.pdf"];
+const FILES: [&str; 4] = [
+    "text.pdf",
+    "scan-jpeg.pdf",
+    "scan-jpx.pdf",
+    "scan-jbig2.pdf",
+];
 
 #[derive(Serialize)]
 pub struct BenchData {
