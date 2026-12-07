@@ -271,6 +271,11 @@ android_steps() {
 
   step "APK build: debug, arm64-v8a only (Tauri CLI from the lockfile)"
   local apk=app/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
+  # The build script of tauri 2.13.0 writes TauriActivity.kt into generated/
+  # of the copy, but Cargo reruns it only when a file it wrote changes, not
+  # when WRY_ANDROID_KOTLIN_FILES_OUT_DIR names another folder (wry's does):
+  # with the shared target directory a copy got no TauriActivity.kt.
+  cargo clean -p tauri --target aarch64-linux-android
   node_modules/.bin/tauri android build --ci --debug --apk --target aarch64
   [ -f "$apk" ] || die "no APK $apk"
   local changed
