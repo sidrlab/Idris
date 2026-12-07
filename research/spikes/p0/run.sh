@@ -11,18 +11,24 @@
 #     result carries host: the system and, on GitHub Actions, the runner
 #     image. macos and windows run in CI (.github/workflows/spike-p0.yml),
 #     windows in Git Bash.
-#   android (selftest only; Linux host, the phone over adb): the APK, arm64-v8a
-#     only, is built, installed and runs the same self-test in Android System
-#     WebView; the result comes back by adb pull. Rust and interface tests run
-#     on the host and belong to the linux run. Needs ANDROID_HOME (default
-#     ~/Android/Sdk) with NDK $NDK_VERSION, JDK 17 (IDRIS_SPIKE_JDK17, default
+#   android (Linux host, the phone over adb): the APK, arm64-v8a only, is
+#     built, installed and runs the same self-test in Android System WebView;
+#     the result comes back by adb pull, with the phone's model, SoC, RAM,
+#     Android and WebView. Rust and interface tests run on the host and
+#     belong to the linux run. Needs ANDROID_HOME (default ~/Android/Sdk) with
+#     NDK $NDK_VERSION, JDK 17 (IDRIS_SPIKE_JDK17, default
 #     /usr/lib/jvm/java-17-openjdk), the Rust target aarch64-linux-android of the
 #     pinned toolchain and one phone in adb devices (or ANDROID_SERIAL).
-#   bench (Linux only so far): criterion 2 in the release app on the synthetic
-#     PDFs of gen-data.sh, taken from the data cache (below).
+#   bench (linux, android): criterion 2 in the release app on the synthetic
+#     PDFs of gen-data.sh, taken from the data cache (below); the PDFium bound
+#     must be the pinned file. On android the release APK carries
+#     libpdfium.so of the pinned android-arm64 build, bound by its absolute
+#     path in the app's native library folder, and the data are pushed to the
+#     app's directory on the phone when missing there or a sum differs.
 # Result: out/<platform>-<sha>[-bench].json and .log (the whole run) in this
-# folder; android adds out/android-<sha>-gradle-deps.txt. Exit status 0 only if every step passed; bench times over 1 s do not
-# fail a Linux run (criterion 2 is measured on the phone).
+#   folder; android selftest adds out/android-<sha>-gradle-deps.txt. Exit
+#   status 0 only if every step passed; bench times over 1 s do not fail a
+#   run (criterion 2 is judged on the phone the owner names, README).
 #
 # Heavy state lives outside the copy, in $IDRIS_SPIKE_CACHE (default
 # ~/.cache/idris-spike-p0): the Cargo target directory (Cargo rebuilds what
@@ -121,7 +127,7 @@ data() {
   DATA_DIR=$dir
 }
 
-# Criterion 2 on the synthetic PDFs, release build (Linux only so far).
+# Criterion 2 on the synthetic PDFs on the desktop (Linux), release build.
 bench_steps() {
   local json=$1
   step "pinned downloads (fetch.sh)"
@@ -139,24 +145,38 @@ bench_steps() {
   node_modules/.bin/tauri build --ci --no-bundle -- --locked
 
   step "bench of criterion 2"
-  local st=0
-  IDRIS_SPIKE_MODE=bench IDRIS_SPIKE_OUT=$json \
-    IDRIS_SPIKE_PDFIUM=$PWD/vendor/pdfium-linux-x64/lib/libpdfium.so \
+  local st=0 so=$PWD/vendor/pdfium-linux-x64/lib/libpdfium.so
+  IDRIS_SPIKE_MODE=bench IDRIS_SPIKE_OUT=$json IDRIS_SPIKE_PDFIUM=$so \
     IDRIS_SPIKE_DATA=$DATA_DIR run_with_timeout "$BENCH_TIMEOUT" "$bin" || st=$?
   echo "app exit status $st"
+  bench_summary "$json" "$so" "$so"
+  [ "$st" = 0 ] || die "the app exited with $st"
+}
+
+# bench_summary JSON SO PATH [PHONE_DIR PUSHED]: the data the bench ran on
+# (DATA_DIR, DATA_CACHE; on Android also the folder on the phone and the
+# files pushed there this run) into the result, then a summary. Fails unless
+# every page shown passed its check and the PDFium bound is the file PATH,
+# mapped into the app from PATH alone, with the sha256 of SO (the library
+# of the pinned download). Times over 1 s do not fail the run.
+bench_summary() {
+  local json=$1
   [ -f "$json" ] || die "no bench result $json"
-  # The data the bench ran on, into the result; then a summary.
   node -e '
     const fs = require("fs");
-    const [json, dir, status] = process.argv.slice(1);
+    const crypto = require("crypto");
+    const [json, dir, status, so, path, phoneDir, pushed] = process.argv.slice(1);
     const r = JSON.parse(fs.readFileSync(json, "utf8"));
     const lines = (f) => fs.readFileSync(`${dir}/${f}`, "utf8").trim().split("\n");
     r.data = {
       dir, cache: status, key: lines("key.txt"),
       sha256: Object.fromEntries(lines("SHA256SUMS").map((l) => l.split(/ +/).reverse())),
     };
+    if (phoneDir) r.data.phone = { dir: phoneDir, pushed: pushed ? pushed.split(" ") : [] };
     fs.writeFileSync(json, JSON.stringify(r, null, 1) + "\n");
     console.log(`webview ${r.env.webview}, ${r.env.os}, window ${r.env.window}, dpr ${r.env.devicePixelRatio}`);
+    if (r.device) console.log(`device ${Object.entries(r.device).map(([k, v]) => `${k}=${v}`).join("; ")}`);
+    if (r.data.phone) console.log(`data on the phone: ${phoneDir}, pushed: ${r.data.phone.pushed.join(", ") || "none"}`);
     const ms = (s) => `median ${s.median?.toFixed(1)} max ${s.max?.toFixed(1)} ms, ${s.under}/${s.n} < ${r.bench?.limitMs} ms`;
     for (const f of r.bench?.files ?? []) {
       console.log(`${f.name}: ${f.pages} pages, goto page ${f.gotoPage}`);
@@ -170,9 +190,18 @@ bench_steps() {
     if (t) console.log(`text layer: ${t.equalPages}/${t.pages} pages equal to the source`);
     for (const f of r.failures ?? r.bench?.failures ?? []) console.log(`  ${f}`);
     console.log(`page checks: ${r.ok === true ? "ok" : "FAIL"}`);
-    process.exit(r.ok === true ? 0 : 1);
-  ' "$json" "$DATA_DIR" "$DATA_CACHE"
-  [ "$st" = 0 ] || die "the app exited with $st"
+    // The library bound: the pinned file at PATH and no other libpdfium.
+    const lib = r.bench?.pdfium;
+    const want = crypto.createHash("sha256").update(fs.readFileSync(so)).digest("hex");
+    const libFail = !lib ? "no pdfium in the result"
+      : lib.path !== path ? `bound ${lib.path}, want ${path}`
+      : lib.sha256 !== want ? `sha256 ${lib.sha256}, want ${want} (${so})`
+      : lib.mapped && JSON.stringify(lib.mapped) !== JSON.stringify([path]) ? `mapped ${JSON.stringify(lib.mapped)}, want only ${path}`
+      : null;
+    console.log(`PDFium bound: ${lib?.path}, sha256 ${lib?.sha256}, mapped ${JSON.stringify(lib?.mapped)}`);
+    console.log(`PDFium check: ${libFail ?? "ok (the pinned file, by its path)"}`);
+    process.exit(r.ok === true && !libFail ? 0 : 1);
+  ' "$json" "$DATA_DIR" "$DATA_CACHE" "$2" "$3" "${4:-}" "${5:-}"
 }
 
 # The host as key=value lines: its system and, on GitHub Actions, the runner
@@ -225,13 +254,18 @@ selftest_verdict() {
   ' "$json"
 }
 
-# Android (Linux host): the debug APK, arm64-v8a only, on the phone over adb
-# and its self-test of criteria 1, 3, 4 in Android System WebView.
+# Android (Linux host): the APK, arm64-v8a only, on the phone over adb.
 # MainActivity (app/gen/android) turns the extras of am start into
 # IDRIS_SPIKE_MODE and IDRIS_SPIKE_OUT, a file in the app's directory on
-# external storage, from where adb pull takes it.
-android_steps() {
-  local json=$1
+# external storage, from where adb pull takes it; in the bench mode also
+# IDRIS_SPIKE_PDFIUM (libpdfium.so in nativeLibraryDir) and IDRIS_SPIKE_DATA
+# (data/ in that directory).
+ANDROID_FILES=/sdcard/Android/data/$ANDROID_PKG/files
+
+# The toolchain and the phone, for both modes. Defines adb and writes the
+# phone's properties, key=value, to DEVICE_PROPS: model, SoC, RAM (MemTotal),
+# Android, screen, a system libpdfium.so if there is one, WebView package.
+android_setup() {
   step "Android toolchain: JDK 17, NDK $NDK_VERSION, Rust target"
   export ANDROID_HOME=${ANDROID_HOME:-$HOME/Android/Sdk}
   export JAVA_HOME=${IDRIS_SPIKE_JDK17:-/usr/lib/jvm/java-17-openjdk}
@@ -251,72 +285,87 @@ android_steps() {
   adb version | head -2
   [ "$(adb get-state 2>/dev/null)" = device ] ||
     { adb devices -l; die "no phone ready in adb: connect one, or set ANDROID_SERIAL"; }
-  local props=$IDRIS_SPIKE_TMP/device.txt
+  DEVICE_PROPS=$IDRIS_SPIKE_TMP/device.txt
   {
-    for p in ro.product.manufacturer ro.product.model ro.soc.model ro.build.version.release \
-      ro.build.version.sdk ro.build.version.incremental; do
-      echo "$p=$(adb shell getprop "$p" | tr -d '\r')"
+    for p in ro.product.manufacturer ro.product.model ro.soc.manufacturer ro.soc.model \
+      ro.build.version.release ro.build.version.sdk ro.build.version.incremental; do
+      echo "$p=$(adb shell getprop "$p" </dev/null | tr -d '\r')"
     done
-    adb shell dumpsys webviewupdate | tr -d '\r' | grep -m1 'Current WebView package' |
+    echo "memTotal=$(adb shell cat /proc/meminfo </dev/null | tr -d '\r' | sed -n 's/^MemTotal: *//p')"
+    echo "screen=$(adb shell wm size </dev/null | tr -d '\r' | sed -n 's/^Physical size: //p')"
+    echo "density=$(adb shell wm density </dev/null | tr -d '\r' | sed -n 's/^Physical density: //p')"
+    echo "systemLibpdfium=$(adb shell 'ls /system/lib64/libpdfium.so 2>/dev/null || true' </dev/null | tr -d '\r')"
+    adb shell dumpsys webviewupdate </dev/null | tr -d '\r' | grep -m1 'Current WebView package' |
       sed 's/^ *Current WebView package (name, version): /webview=/'
-  } >"$props"
-  sed 's/^/  /' "$props"
-  grep -q '^webview=(' "$props" || die "no WebView package in dumpsys webviewupdate"
+  } >"$DEVICE_PROPS"
+  sed 's/^/  /' "$DEVICE_PROPS"
+  grep -q '^webview=(' "$DEVICE_PROPS" || die "no WebView package in dumpsys webviewupdate"
+}
 
-  step "pinned downloads without PDFium (fetch.sh --no-pdfium)"
-  ./fetch.sh --no-pdfium
-
-  step "npm ci (from the npm cache)"
-  npm ci --prefer-offline --no-audit --no-fund
-
-  step "APK build: debug, arm64-v8a only (Tauri CLI from the lockfile)"
-  local apk=app/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
+# android_apk debug|release: the APK, arm64-v8a only, by the Tauri CLI of the
+# lockfile; sets APK. The release APK is signed with the debug key
+# (app/build.gradle.kts).
+android_apk() {
+  local profile=$1
+  APK=app/gen/android/app/build/outputs/apk/universal/$profile/app-universal-$profile.apk
   # The build script of tauri 2.13.0 writes TauriActivity.kt into generated/
   # of the copy, but Cargo reruns it only when a file it wrote changes, not
   # when WRY_ANDROID_KOTLIN_FILES_OUT_DIR names another folder (wry's does):
   # with the shared target directory a copy got no TauriActivity.kt.
-  cargo clean -p tauri --target aarch64-linux-android
-  node_modules/.bin/tauri android build --ci --debug --apk --target aarch64
-  [ -f "$apk" ] || die "no APK $apk"
+  if [ "$profile" = release ]; then
+    cargo clean -p tauri --target aarch64-linux-android --release
+    node_modules/.bin/tauri android build --ci --apk --target aarch64
+  else
+    cargo clean -p tauri --target aarch64-linux-android
+    node_modules/.bin/tauri android build --ci --debug --apk --target aarch64
+  fi
+  [ -f "$APK" ] || die "no APK $APK"
   local changed
   changed=$(git status --porcelain --untracked-files=no -- .)
   [ -z "$changed" ] || { echo "$changed"; die "the build changed committed files"; }
-  ls -l "$apk"
-  sha256sum "$apk"
+  ls -l "$APK"
+  sha256sum "$APK"
+}
 
-  step "the APK: arm64-v8a only, no PDFium"
-  local libs so needed
-  libs=$(unzip -Z1 "$apk" | grep '^lib/') || die "no native libraries in $apk"
+# android_apk_libs [SO]: the APK holds arm64-v8a libraries only; with SO,
+# lib/arm64-v8a/libpdfium.so has the sha256 of SO and is the only PDFium,
+# without, there is no PDFium; libspike_app_lib.so does not need PDFium (it
+# binds it at run time).
+android_apk_libs() {
+  local so=${1:-} libs needed lib=$IDRIS_SPIKE_TMP/libspike_app_lib.so
+  libs=$(unzip -Z1 "$APK" | grep '^lib/') || die "no native libraries in $APK"
   echo "$libs" | sed 's/^/  /'
   if grep -v '^lib/arm64-v8a/' <<<"$libs"; then die "native libraries outside arm64-v8a"; fi
-  if grep -qi pdfium <<<"$libs"; then die "PDFium in the APK"; fi
-  so=$IDRIS_SPIKE_TMP/libspike_app_lib.so
-  unzip -p "$apk" lib/arm64-v8a/libspike_app_lib.so >"$so"
-  needed=$("$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -d "$so" | grep NEEDED) ||
+  if [ -n "$so" ]; then
+    local got want
+    want=$(sha256 "$so")
+    got=$(unzip -p "$APK" lib/arm64-v8a/libpdfium.so | sha256 -)
+    [ "$got" = "$want" ] || die "lib/arm64-v8a/libpdfium.so: sha256 $got, want $want ($so)"
+    echo "lib/arm64-v8a/libpdfium.so: sha256 $got, as $so"
+    if grep -i pdfium <<<"$libs" | grep -vx lib/arm64-v8a/libpdfium.so; then die "another PDFium in the APK"; fi
+  elif grep -qi pdfium <<<"$libs"; then
+    die "PDFium in the APK"
+  fi
+  unzip -p "$APK" lib/arm64-v8a/libspike_app_lib.so >"$lib"
+  needed=$("$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -d "$lib" | grep NEEDED) ||
     die "cannot read the libraries libspike_app_lib.so needs"
-  rm -f "$so"
+  rm -f "$lib"
   echo "$needed" | sed 's/^/  /'
   if grep -qi pdfium <<<"$needed"; then die "libspike_app_lib.so needs PDFium"; fi
+}
 
-  step "Gradle report of the APK's dependencies (license check; android-gradle-deps.txt)"
-  local deps=${json%.json}-gradle-deps.txt
-  (cd app/gen/android && ./gradlew -q --console=plain :app:dependencies \
-    --configuration universalDebugRuntimeClasspath) >"$deps"
-  echo "$(wc -l <"$deps") lines: $deps"
-  diff -u android-gradle-deps.txt "$deps" ||
-    die "the report differs from the committed android-gradle-deps.txt"
-  echo "equal to the committed android-gradle-deps.txt"
-
-  step "install (after an uninstall: a clean app state)"
-  adb uninstall "$ANDROID_PKG" >/dev/null 2>&1 || echo "was not installed"
-  adb install "$apk"
-
-  step "self-test of criteria 1, 3, 4 on the phone"
-  local dev=/sdcard/Android/data/$ANDROID_PKG/files/selftest.json secs=0 front=
+# android_launch MODE FILE TIMEOUT JSON: the app started by am start with the
+# extras mode and out = FILE; once FILE exists in the app's directory it is
+# pulled to JSON and the app stopped. A crash of the app fails the run even
+# after a result.
+android_launch() {
+  local mode=$1 file=$2 timeout=$3 json=$4
+  local dev=$ANDROID_FILES/$file secs=0 front= pid crash
+  adb shell am force-stop "$ANDROID_PKG"
+  adb shell rm -f "$dev"
   adb shell input keyevent KEYCODE_WAKEUP
   adb logcat -b all -c
-  adb shell am start -W -n "$ANDROID_PKG/.MainActivity" --es mode selftest --es out selftest.json
-  local pid
+  adb shell am start -W -n "$ANDROID_PKG/.MainActivity" --es mode "$mode" --es out "$file"
   pid=$(adb shell pidof "$ANDROID_PKG") || die "the app did not start"
   echo "app pid $pid"
   until adb shell test -f "$dev"; do
@@ -329,7 +378,7 @@ android_steps() {
       fi
     fi
     adb shell pidof "$ANDROID_PKG" >/dev/null || { sleep 1; adb shell test -f "$dev" && break; android_log; die "the app exited without a result"; }
-    [ "$secs" -lt "$SELFTEST_TIMEOUT" ] || { android_log; die "no result after ${secs}s"; }
+    [ "$secs" -lt "$timeout" ] || { android_log; die "no result after ${secs}s"; }
     sleep 2
     secs=$((secs + 2))
   done
@@ -337,14 +386,116 @@ android_steps() {
   android_log
   adb pull "$dev" "$json"
   adb shell am force-stop "$ANDROID_PKG"
-  # A crash of the app during the run fails it even after a result.
-  local crash
   crash=$(adb logcat -d -b crash --pid="$pid")
   [ -z "$crash" ] || { echo "$crash" | sed 's/^/  /'; die "the app crashed (logcat -b crash)"; }
   echo "no crash of the app in logcat -b crash"
+}
+
+# Criteria 1, 3, 4 in Android System WebView: the debug APK without PDFium.
+android_steps() {
+  local json=$1
+  android_setup
+
+  step "pinned downloads without PDFium (fetch.sh --no-pdfium)"
+  ./fetch.sh --no-pdfium
+
+  step "npm ci (from the npm cache)"
+  npm ci --prefer-offline --no-audit --no-fund
+
+  step "APK build: debug, arm64-v8a only (Tauri CLI from the lockfile)"
+  android_apk debug
+
+  step "the APK: arm64-v8a only, no PDFium"
+  android_apk_libs
+
+  step "Gradle report of the APK's dependencies (license check; android-gradle-deps.txt)"
+  local deps=${json%.json}-gradle-deps.txt
+  (cd app/gen/android && ./gradlew -q --console=plain :app:dependencies \
+    --configuration universalDebugRuntimeClasspath) >"$deps"
+  echo "$(wc -l <"$deps") lines: $deps"
+  diff -u android-gradle-deps.txt "$deps" ||
+    die "the report differs from the committed android-gradle-deps.txt"
+  echo "equal to the committed android-gradle-deps.txt"
+
+  step "install (after an uninstall: a clean app state)"
+  adb uninstall "$ANDROID_PKG" >/dev/null 2>&1 || echo "was not installed"
+  adb install "$APK"
+
+  step "self-test of criteria 1, 3, 4 on the phone"
+  android_launch selftest selftest.json "$SELFTEST_TIMEOUT" "$json"
   # The phone and its WebView package (dumpsys), into the result.
-  merge_props "$json" device "$props"
+  merge_props "$json" device "$DEVICE_PROPS"
   selftest_verdict "$json"
+}
+
+# android_data DIR: the bench data (DATA_DIR) in DIR on the phone: each file
+# of SHA256SUMS whose sum there differs, or that is missing, is pushed and
+# its sum checked again. Sets PUSHED to the files pushed.
+android_data() {
+  local dir=$1 want f got
+  PUSHED=
+  adb shell mkdir -p "$dir" </dev/null
+  while read -r want f; do
+    got=$(adb shell sha256sum "$dir/$f" 2>/dev/null </dev/null | cut -d' ' -f1) || got=
+    if [ "$got" = "$want" ]; then
+      echo "  same sum: $f"
+      continue
+    fi
+    echo "  push: $f (on the phone: ${got:-missing})"
+    adb push "$DATA_DIR/$f" "$dir/$f" </dev/null
+    got=$(adb shell sha256sum "$dir/$f" </dev/null | cut -d' ' -f1)
+    [ "$got" = "$want" ] || die "$dir/$f: sha256 $got after the push, want $want"
+    PUSHED+="${PUSHED:+ }$f"
+  done <"$DATA_DIR/SHA256SUMS"
+  echo "pushed: ${PUSHED:-none}"
+}
+
+# Criterion 2 on the phone: the release APK with libpdfium.so of the pinned
+# android-arm64 build, the bench data from the cache (as on Linux, generated
+# on the host), pushed to the phone when missing there or a sum differs.
+android_bench_steps() {
+  local json=$1
+  android_setup
+
+  step "pinned downloads: PDFium for the data (linux-x64) and for the APK (android-arm64)"
+  ./fetch.sh linux-x64 android-arm64
+
+  step "bench data (cache by the generator inputs, gen-data.sh)"
+  data
+
+  step "npm ci (from the npm cache)"
+  npm ci --prefer-offline --no-audit --no-fund
+
+  step "APK build: release, arm64-v8a only, libpdfium.so in jniLibs (Tauri CLI from the lockfile)"
+  local so=vendor/pdfium-android-arm64/lib/libpdfium.so
+  mkdir -p app/gen/android/app/src/main/jniLibs/arm64-v8a
+  cp "$so" app/gen/android/app/src/main/jniLibs/arm64-v8a/libpdfium.so
+  android_apk release
+
+  step "the APK: arm64-v8a only, libpdfium.so of the pinned build"
+  android_apk_libs "$so"
+
+  step "install (a replacement keeps the bench data on the phone)"
+  if ! adb install -r "$APK"; then
+    echo "no replacement: uninstall, then install"
+    adb uninstall "$ANDROID_PKG" >/dev/null 2>&1 || true
+    adb install "$APK"
+  fi
+  local libdir
+  libdir=$(adb shell dumpsys package "$ANDROID_PKG" | tr -d '\r' | sed -n 's/^ *legacyNativeLibraryDir=//p' | head -1)
+  [ -n "$libdir" ] || die "no legacyNativeLibraryDir in dumpsys package"
+  libdir=$libdir/arm64
+  echo "nativeLibraryDir $libdir:"
+  adb shell ls -l "$libdir" | sed 's/^/  /'
+  echo "  sha256 $(adb shell sha256sum "$libdir/libpdfium.so" | cut -d' ' -f1)"
+
+  step "bench data on the phone (pushed if missing or a sum differs)"
+  android_data "$ANDROID_FILES/data"
+
+  step "bench of criterion 2 on the phone"
+  android_launch bench bench.json "$BENCH_TIMEOUT" "$json"
+  merge_props "$json" device "$DEVICE_PROPS"
+  bench_summary "$json" "$so" "$libdir/libpdfium.so" "$ANDROID_FILES/data" "$PUSHED"
 }
 
 # The app's lines in the phone's log: progress (stdout of the Rust side) and
@@ -373,7 +524,7 @@ steps() {
     die "node $(node --version), want v$(cat .node-version) (.node-version)"
 
   if [ "$mode" = bench ]; then
-    bench_steps "$json"
+    if [ "$platform" = android ]; then android_bench_steps "$json"; else bench_steps "$json"; fi
     step "all steps passed"
     return
   fi
@@ -450,7 +601,7 @@ case $platform in
 esac
 case $mode in
   selftest) suffix= ;;
-  bench) suffix=-bench; [ "$platform" = linux ] || die "bench runs on linux only so far" ;;
+  bench) suffix=-bench; [ "$platform" = linux ] || [ "$platform" = android ] || die "bench runs on linux and android only so far" ;;
   *) die "unknown mode $mode (selftest, bench)" ;;
 esac
 # Git Bash on Windows: paths in the mixed form C:/..., which bash and the
@@ -479,6 +630,7 @@ git -C "$root" worktree add --quiet --detach "$copy" "$sha"
 [ -f "$copy/$sub/run.sh" ] || die "no $sub/run.sh at $sha"
 [ "$mode" = selftest ] || grep -q '^bench_steps()' "$copy/$sub/run.sh" || die "no bench in run.sh at $sha"
 [ "$platform" != android ] || grep -q '^android_steps()' "$copy/$sub/run.sh" || die "no android in run.sh at $sha"
+[ "$platform-$mode" != android-bench ] || grep -q '^android_bench_steps()' "$copy/$sub/run.sh" || die "no android bench in run.sh at $sha"
 
 start=$(date +%s)
 set +e
