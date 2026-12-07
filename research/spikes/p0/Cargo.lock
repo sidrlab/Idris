@@ -2981,6 +2981,7 @@ dependencies = [
  "pdfium-render",
  "serde",
  "serde_json",
+ "sha2",
  "spike-core",
  "tauri",
  "tauri-build",

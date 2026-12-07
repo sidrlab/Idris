@@ -9,6 +9,7 @@ use std::time::Instant;
 use pdfium_render::prelude::*;
 use serde::Serialize;
 use serde_json::json;
+use sha2::{Digest, Sha256};
 use spike_core::frame::{FrameHeader, with_pixels};
 use spike_core::textlayer;
 use tauri::ipc::Response;
@@ -29,6 +30,27 @@ fn pdfium() -> Result<&'static Pdfium, String> {
         .map_err(Clone::clone)
 }
 
+/// The files of `maps` (the text of /proc/self/maps) whose file name contains
+/// `name`, each once, in the order of their first mapping. The path is what
+/// follows the five fields address, perms, offset, dev, inode; it may hold
+/// spaces. Pseudo mappings ([stack], [anon:…]) and anonymous ones are skipped.
+fn mapped_files(maps: &str, name: &str) -> Vec<String> {
+    let mut files: Vec<String> = Vec::new();
+    for line in maps.lines() {
+        let mut rest = line;
+        for _ in 0..5 {
+            rest = rest.trim_start();
+            rest = rest.find(' ').map_or("", |i| &rest[i..]);
+        }
+        let path = rest.trim();
+        let file = path.rsplit('/').next().unwrap_or_default();
+        if path.starts_with('/') && file.contains(name) && !files.iter().any(|f| f == path) {
+            files.push(path.to_string());
+        }
+    }
+    files
+}
+
 fn us(t: Instant) -> u32 {
     t.elapsed().as_micros().min(u32::MAX as u128) as u32
 }
@@ -44,11 +66,39 @@ fn render_config(width: u32) -> PdfRenderConfig {
         .set_reverse_byte_order(true) // BGRA → RGBA
 }
 
-/// Binds PDFium. The bench calls it before any timed call: criterion 2 times
-/// from "open the document" with the app and the engine already running.
+#[derive(Serialize)]
+pub struct LibraryInfo {
+    /// IDRIS_SPIKE_PDFIUM: on Android the absolute path in the app's native
+    /// library folder (MainActivity), so no other libpdfium.so is taken.
+    path: String,
+    /// SHA-256 of that file, against the pinned build (run.sh).
+    sha256: String,
+    /// The libpdfium files mapped into the process after binding, from
+    /// /proc/self/maps (Linux, Android; none elsewhere): exactly `path` if
+    /// the library bound is that file.
+    mapped: Option<Vec<String>>,
+}
+
+/// Binds PDFium and says which file was bound. The bench calls it before any
+/// timed call: criterion 2 times from "open the document" with the app and
+/// the engine already running.
 #[tauri::command(async)]
-pub fn pdf_init() -> Result<(), String> {
-    pdfium().map(|_| ())
+pub fn pdf_init() -> Result<LibraryInfo, String> {
+    pdfium()?;
+    let path = std::env::var("IDRIS_SPIKE_PDFIUM").map_err(|e| e.to_string())?;
+    let bytes = std::fs::read(&path).map_err(|e| format!("{path}: {e}"))?;
+    let sha256 = Sha256::digest(&bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    let mapped = std::fs::read_to_string("/proc/self/maps")
+        .ok()
+        .map(|m| mapped_files(&m, "pdfium"));
+    Ok(LibraryInfo {
+        path,
+        sha256,
+        mapped,
+    })
 }
 
 #[derive(Serialize)]
@@ -225,4 +275,53 @@ pub fn bench_data() -> Result<BenchData, String> {
             .collect::<Result<_, String>>()?,
         source: at("text.txt")?,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::mapped_files;
+
+    /// Lines of /proc/self/maps as Android prints them: a library mapped in
+    /// several segments, other libraries, anonymous and named pseudo
+    /// mappings, a path with a space.
+    const MAPS: &str = "\
+5c3a1000-5c3a2000 r--p 00000000 fd:05 2711   /system/bin/app_process64
+7a10000000-7a10200000 r--p 00000000 fd:0b 81234   /data/app/~~Qx1==/org.sidrlab.idris.spikep0-Ab2==/lib/arm64/libpdfium.so
+7a10200000-7a10600000 r-xp 00200000 fd:0b 81234   /data/app/~~Qx1==/org.sidrlab.idris.spikep0-Ab2==/lib/arm64/libpdfium.so
+7a10600000-7a10620000 rw-p 00600000 fd:0b 81234   /data/app/~~Qx1==/org.sidrlab.idris.spikep0-Ab2==/lib/arm64/libpdfium.so
+7a20000000-7a20100000 r-xp 00000000 fd:05 1301   /system/lib64/libc.so
+7a30000000-7a30001000 rw-p 00000000 00:00 0      [anon:scudo:primary]
+7a30001000-7a30002000 rw-p 00000000 00:00 0
+7a40000000-7a40100000 r-xp 00000000 fd:05 1702   /system/lib64/libpdfium.so
+7a50000000-7a50100000 r--p 00000000 fd:0b 99   /data/local/tmp/a b/libpdfium.so
+7ffd0000-7ffd1000 rw-p 00000000 00:00 0      [stack]
+";
+
+    #[test]
+    fn each_mapped_file_once_in_order() {
+        assert_eq!(
+            mapped_files(MAPS, "pdfium"),
+            [
+                "/data/app/~~Qx1==/org.sidrlab.idris.spikep0-Ab2==/lib/arm64/libpdfium.so",
+                "/system/lib64/libpdfium.so",
+                "/data/local/tmp/a b/libpdfium.so",
+            ]
+        );
+    }
+
+    /// The name is matched in the file name only, not in the folders.
+    #[test]
+    fn folders_do_not_match() {
+        assert_eq!(mapped_files(MAPS, "spikep0"), Vec::<String>::new());
+        assert_eq!(mapped_files(MAPS, "libc."), ["/system/lib64/libc.so"]);
+    }
+
+    /// A library mapped straight from the APK (extractNativeLibs false) shows
+    /// as the APK, so it is not found under its own name.
+    #[test]
+    fn library_inside_an_apk_is_not_found() {
+        let maps =
+            "7a10000000-7a10200000 r-xp 0abc0000 fd:0b 812   /data/app/~~Q==/org.x-A==/base.apk\n";
+        assert_eq!(mapped_files(maps, "pdfium"), Vec::<String>::new());
+    }
 }

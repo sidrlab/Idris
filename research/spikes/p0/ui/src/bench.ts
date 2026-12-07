@@ -35,6 +35,12 @@ interface BenchData {
   files: [string, string][];
   source: string;
 }
+/** The PDFium file bound (pdf_init): run.sh checks its sum and mapping. */
+interface LibraryInfo {
+  path: string;
+  sha256: string;
+  mapped: string[] | null;
+}
 
 type Shown = Omit<Measured, "totalMs" | "openRtMs" | "parseUs"> & {
   end: number;
@@ -140,7 +146,7 @@ function part(runs: Run[]) {
 
 export async function bench(host: HTMLElement) {
   const data = await invoke<BenchData>("bench_data");
-  await invoke("pdf_init");
+  const pdfium = await invoke<LibraryInfo>("pdf_init");
   const view = new View(host);
   const failures: string[] = [];
   const files = [];
@@ -222,6 +228,7 @@ export async function bench(host: HTMLElement) {
     failureCount: failures.length,
     runs: RUNS,
     limitMs: LIMIT_MS,
+    pdfium,
     files,
     textLayer,
   };
