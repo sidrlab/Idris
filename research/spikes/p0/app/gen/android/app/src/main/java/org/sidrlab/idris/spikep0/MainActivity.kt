@@ -19,6 +19,12 @@ class MainActivity : TauriActivity() {
   //   --es mode M  -> IDRIS_SPIKE_MODE=M (interactive, selftest, bench)
   //   --es out F   -> IDRIS_SPIKE_OUT=<getExternalFilesDir(null)>/F: the app's
   //                   directory on external storage, which adb pull reads
+  // In the bench mode (criterion 2) also, as IDRIS_SPIKE_PDFIUM and
+  // IDRIS_SPIKE_DATA on the desktop:
+  //   libpdfium.so of the APK by its absolute path in nativeLibraryDir
+  //     (extracted at install: useLegacyPackaging), so no other library of
+  //     that name is taken (DEPENDENCIES.md, risk 7);
+  //   <getExternalFilesDir(null)>/data, where run.sh pushes the bench data.
   // A launch without an extra clears its variable: a launch from the home
   // screen is interactive even in a process that ran the self-test. Outside
   // the interactive mode the screen stays on while the app is in front.
@@ -33,11 +39,18 @@ class MainActivity : TauriActivity() {
     if (mode != null && mode != "interactive") {
       window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
+    val files by lazy { getExternalFilesDir(null) ?: error("no app directory on external storage") }
     if (out == null) {
       Os.unsetenv("IDRIS_SPIKE_OUT")
     } else {
-      val dir = getExternalFilesDir(null) ?: error("no app directory on external storage")
-      Os.setenv("IDRIS_SPIKE_OUT", File(dir, out).path, true)
+      Os.setenv("IDRIS_SPIKE_OUT", File(files, out).path, true)
+    }
+    if (mode == "bench") {
+      Os.setenv("IDRIS_SPIKE_PDFIUM", File(applicationInfo.nativeLibraryDir, "libpdfium.so").path, true)
+      Os.setenv("IDRIS_SPIKE_DATA", File(files, "data").path, true)
+    } else {
+      Os.unsetenv("IDRIS_SPIKE_PDFIUM")
+      Os.unsetenv("IDRIS_SPIKE_DATA")
     }
   }
 }

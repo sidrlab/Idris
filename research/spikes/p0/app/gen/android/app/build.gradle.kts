@@ -39,6 +39,9 @@ android {
             }
         }
         getByName("release") {
+            // Spike P0: run.sh android bench installs the release APK, signed
+            // with the debug key of this machine; there is no release key.
+            signingConfig = signingConfigs.getByName("debug")
             optimization {
                enable = true
             }
@@ -48,6 +51,16 @@ android {
                   exclude("build/**")
                 }.files.toTypedArray()
             )
+        }
+    }
+    packaging {
+        jniLibs {
+            // Spike P0: native libraries are extracted at install into
+            // nativeLibraryDir, where MainActivity names libpdfium.so by its
+            // absolute path (bench mode, DEPENDENCIES.md risk 7).
+            useLegacyPackaging = true
+            // libpdfium.so goes in as pinned (run.sh compares its sha256).
+            keepDebugSymbols.add("**/libpdfium.so")
         }
     }
     compileOptions {
