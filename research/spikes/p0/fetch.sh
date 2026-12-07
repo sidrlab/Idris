@@ -3,6 +3,7 @@
 # checked against its sha256 and kept under vendor/ (not in git).
 # Usage: ./fetch.sh [linux-x64|android-arm64|win-x64|mac-arm64]...
 #        (PDFium for the given platforms; default: the host)
+#        ./fetch.sh --no-pdfium   (no PDFium: the self-test of criteria 1, 3, 4)
 # With IDRIS_SPIKE_DOWNLOADS set (run.sh: a cache shared by clean copies),
 # a file is downloaded there once and copied into vendor/; the copy is
 # checked against the same sha256.
@@ -82,6 +83,10 @@ host_platform() {
     *) echo "unsupported host $(uname -s)-$(uname -m)" >&2; exit 1 ;;
   esac
 }
+if [ "${1:-}" = --no-pdfium ]; then
+  echo "fetch.sh: no PDFium"
+  exit
+fi
 for plat in "${@:-$(host_platform)}"; do
   case $plat in
     linux-x64) pdfium linux-x64 b4766a6bf2856efbcc6c3cc7d6ae9022bdc6bb36ddc1acdd92d1f1873f773f4b ;;
