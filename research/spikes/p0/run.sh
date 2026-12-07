@@ -7,7 +7,10 @@
 #   platform: linux | macos | windows | android; rev: default HEAD
 #   selftest (default): pinned downloads without PDFium, Rust tests, interface
 #     tests, the app build and its self-test of criteria 1, 3 and 4 (README);
-#     the app runs without the PDFium library and does not link it.
+#     the app runs without the PDFium library and does not link it. Its
+#     result carries host: the system and, on GitHub Actions, the runner
+#     image. macos and windows run in CI (.github/workflows/spike-p0.yml),
+#     windows in Git Bash.
 #   android (selftest only; Linux host, the phone over adb): the APK, arm64-v8a
 #     only, is built, installed and runs the same self-test in Android System
 #     WebView; the result comes back by adb pull. Rust and interface tests run
@@ -172,6 +175,36 @@ bench_steps() {
   [ "$st" = 0 ] || die "the app exited with $st"
 }
 
+# The host as key=value lines: its system and, on GitHub Actions, the runner
+# image (ImageOS, ImageVersion). The engine's version is env.webview of the
+# result: WebKitGTK, WebView2 Runtime, WebKit.framework (CFBundleVersion).
+host_props() {
+  local platform=$1
+  echo "uname=$(uname -srm)"
+  case $platform in
+    macos)
+      echo "os=$(sw_vers -productName) $(sw_vers -productVersion) ($(sw_vers -buildVersion))"
+      echo "safari=$(defaults read /Applications/Safari.app/Contents/Info CFBundleShortVersionString 2>/dev/null || echo unknown)"
+      ;;
+    windows) echo "os=$(cmd //c ver | tr -d '\r' | sed '/^$/d')" ;;
+    linux) echo "os=$(. /etc/os-release && echo "$PRETTY_NAME")" ;;
+  esac
+  [ -z "${ImageOS:-}" ] || echo "runnerImage=$ImageOS ${ImageVersion:-}"
+}
+
+# merge_props JSON KEY FILE: the key=value lines of FILE into the result as
+# the object KEY (device: the phone; host: the desktop host).
+merge_props() {
+  node -e '
+    const fs = require("fs");
+    const [json, key, props] = process.argv.slice(1);
+    const r = JSON.parse(fs.readFileSync(json, "utf8"));
+    r[key] = Object.fromEntries(fs.readFileSync(props, "utf8").trim().split("\n")
+      .map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]));
+    fs.writeFileSync(json, JSON.stringify(r, null, 1) + "\n");
+  ' "$1" "$2" "$3"
+}
+
 # A self-test result counts only with all three suites present and ok, and
 # without PDFium.
 selftest_verdict() {
@@ -180,6 +213,7 @@ selftest_verdict() {
   node -e '
     const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
     console.log(`webview ${r.env.webview}, Unicode ${r.env.unicode}, ${r.env.os}, PDFium ${r.env.pdfium}`);
+    if (r.host) console.log(`host ${Object.entries(r.host).map(([k, v]) => `${k}=${v}`).join("; ")}`);
     let ok = r.ok === true && r.env.pdfium === null;
     for (const k of ["criterion1", "criterion3", "criterion4"]) {
       const s = r.suites[k];
@@ -304,14 +338,7 @@ android_steps() {
   [ -z "$crash" ] || { echo "$crash" | sed 's/^/  /'; die "the app crashed (logcat -b crash)"; }
   echo "no crash of the app in logcat -b crash"
   # The phone and its WebView package (dumpsys), into the result.
-  node -e '
-    const fs = require("fs");
-    const [json, props] = process.argv.slice(1);
-    const r = JSON.parse(fs.readFileSync(json, "utf8"));
-    r.device = Object.fromEntries(fs.readFileSync(props, "utf8").trim().split("\n")
-      .map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]));
-    fs.writeFileSync(json, JSON.stringify(r, null, 1) + "\n");
-  ' "$json" "$props"
+  merge_props "$json" device "$props"
   selftest_verdict "$json"
 }
 
@@ -350,6 +377,11 @@ steps() {
     step "all steps passed"
     return
   fi
+
+  step "host and runner image (into the result as host)"
+  local hostinfo=$IDRIS_SPIKE_TMP/host.txt
+  host_props "$platform" >"$hostinfo"
+  sed 's/^/  /' "$hostinfo"
 
   step "pinned downloads without PDFium (fetch.sh --no-pdfium)"
   ./fetch.sh --no-pdfium
@@ -391,6 +423,7 @@ steps() {
   IDRIS_SPIKE_MODE=selftest IDRIS_SPIKE_OUT=$json \
     run_with_timeout "$SELFTEST_TIMEOUT" env -u IDRIS_SPIKE_PDFIUM "$bin" || st=$?
   echo "app exit status $st"
+  if [ -f "$json" ]; then merge_props "$json" host "$hostinfo"; fi
   selftest_verdict "$json"
   [ "$st" = 0 ] || die "the app exited with $st"
   step "all steps passed"
@@ -415,11 +448,15 @@ case $mode in
   bench) suffix=-bench; [ "$platform" = linux ] || die "bench runs on linux only so far" ;;
   *) die "unknown mode $mode (selftest, bench)" ;;
 esac
-here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# Git Bash on Windows: paths in the mixed form C:/..., which bash and the
+# native programs (git, cargo, node, the app) read alike.
+hostpath() { if [ "$(host_os)" = windows ]; then cygpath -m "$1"; else echo "$1"; fi; }
+here=$(hostpath "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)")
 root=$(git -C "$here" rev-parse --show-toplevel)
-sub=${here#"$root"/}
+sub=$(git -C "$here" rev-parse --show-prefix)
+sub=${sub%/}
 sha=$(git -C "$root" rev-parse --verify "$rev^{commit}")
-cache=${IDRIS_SPIKE_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/idris-spike-p0}
+cache=$(hostpath "${IDRIS_SPIKE_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/idris-spike-p0}")
 mkdir -p "$here/out" "$cache"
 log=$here/out/$platform-$sha$suffix.log
 json=$here/out/$platform-$sha$suffix.json
@@ -430,7 +467,7 @@ if [ -n "$(git -C "$root" status --porcelain)" ]; then
   echo "Note: uncommitted changes in the working folder are not checked"
 fi
 
-tmp=$(mktemp -d)
+tmp=$(hostpath "$(mktemp -d)")
 copy=$tmp/copy
 trap 'git -C "$root" worktree remove --force "$copy" >/dev/null 2>&1 || true; rm -rf "$tmp"' EXIT
 git -C "$root" worktree add --quiet --detach "$copy" "$sha"
