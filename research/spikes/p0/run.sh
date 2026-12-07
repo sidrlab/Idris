@@ -4,14 +4,21 @@
 # Uncommitted edits are never run.
 #
 # Usage: ./run.sh <platform> [<rev> [selftest|bench]]
-#   platform: linux | macos | windows; rev: default HEAD
+#   platform: linux | macos | windows | android; rev: default HEAD
 #   selftest (default): pinned downloads without PDFium, Rust tests, interface
 #     tests, the app build and its self-test of criteria 1, 3 and 4 (README);
 #     the app runs without the PDFium library and does not link it.
+#   android (selftest only; Linux host, the phone over adb): the APK, arm64-v8a
+#     only, is built, installed and runs the same self-test in Android System
+#     WebView; the result comes back by adb pull. Rust and interface tests run
+#     on the host and belong to the linux run. Needs ANDROID_HOME (default
+#     ~/Android/Sdk) with NDK $NDK_VERSION, JDK 17 (IDRIS_SPIKE_JDK17, default
+#     /usr/lib/jvm/java-17-openjdk), the Rust target aarch64-linux-android of the
+#     pinned toolchain and one phone in adb devices (or ANDROID_SERIAL).
 #   bench (Linux only so far): criterion 2 in the release app on the synthetic
 #     PDFs of gen-data.sh, taken from the data cache (below).
 # Result: out/<platform>-<sha>[-bench].json and .log (the whole run) in this
-# folder. Exit status 0 only if every step passed; bench times over 1 s do not
+# folder; android adds out/android-<sha>-gradle-deps.txt. Exit status 0 only if every step passed; bench times over 1 s do not
 # fail a Linux run (criterion 2 is measured on the phone).
 #
 # Heavy state lives outside the copy, in $IDRIS_SPIKE_CACHE (default
@@ -24,6 +31,8 @@
 set -euo pipefail
 
 SELFTEST_TIMEOUT=900 # seconds; the self-test takes a few seconds on Linux
+ANDROID_PKG=org.sidrlab.idris.spikep0 # identifier in app/tauri.conf.json
+NDK_VERSION=30.0.16248370             # DEPENDENCIES.md
 BENCH_TIMEOUT=1800   # seconds
 DATA_PAGES=500       # pages of the bench PDFs
 
@@ -163,6 +172,156 @@ bench_steps() {
   [ "$st" = 0 ] || die "the app exited with $st"
 }
 
+# A self-test result counts only with all three suites present and ok, and
+# without PDFium.
+selftest_verdict() {
+  local json=$1
+  [ -f "$json" ] || die "no self-test result $json"
+  node -e '
+    const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+    console.log(`webview ${r.env.webview}, Unicode ${r.env.unicode}, ${r.env.os}, PDFium ${r.env.pdfium}`);
+    let ok = r.ok === true && r.env.pdfium === null;
+    for (const k of ["criterion1", "criterion3", "criterion4"]) {
+      const s = r.suites[k];
+      console.log(`${k}: ${s ? (s.ok ? "ok" : "FAIL") + ` (${s.cases} cases)` : "MISSING"}`);
+      if (!s || s.ok !== true) ok = false;
+      for (const f of (s?.failures ?? []).slice(0, 5)) console.log(`  ${f}`);
+    }
+    process.exit(ok ? 0 : 1);
+  ' "$json"
+}
+
+# Android (Linux host): the debug APK, arm64-v8a only, on the phone over adb
+# and its self-test of criteria 1, 3, 4 in Android System WebView.
+# MainActivity (app/gen/android) turns the extras of am start into
+# IDRIS_SPIKE_MODE and IDRIS_SPIKE_OUT, a file in the app's directory on
+# external storage, from where adb pull takes it.
+android_steps() {
+  local json=$1
+  step "Android toolchain: JDK 17, NDK $NDK_VERSION, Rust target"
+  export ANDROID_HOME=${ANDROID_HOME:-$HOME/Android/Sdk}
+  export JAVA_HOME=${IDRIS_SPIKE_JDK17:-/usr/lib/jvm/java-17-openjdk}
+  export NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION
+  echo "ANDROID_HOME=$ANDROID_HOME"; echo "JAVA_HOME=$JAVA_HOME"; echo "NDK_HOME=$NDK_HOME"
+  [ -d "$NDK_HOME" ] || die "no NDK $NDK_VERSION in $NDK_HOME"
+  local jv
+  jv=$("$JAVA_HOME/bin/java" -version 2>&1) || die "no java in $JAVA_HOME"
+  echo "$jv" | sed 's/^/  /'
+  grep -q ' version "17\.' <<<"$jv" || die "JAVA_HOME is not a JDK 17 (IDRIS_SPIKE_JDK17)"
+  rustup target list --installed | grep -qx aarch64-linux-android ||
+    die "no Rust target aarch64-linux-android; rustup target add aarch64-linux-android --toolchain $(rustc --version | cut -d' ' -f2)"
+  echo "Rust target aarch64-linux-android: installed"
+
+  step "phone (adb)"
+  adb() { "$ANDROID_HOME/platform-tools/adb" "$@"; }
+  adb version | head -2
+  [ "$(adb get-state 2>/dev/null)" = device ] ||
+    { adb devices -l; die "no phone ready in adb: connect one, or set ANDROID_SERIAL"; }
+  local props=$IDRIS_SPIKE_TMP/device.txt
+  {
+    for p in ro.product.manufacturer ro.product.model ro.soc.model ro.build.version.release \
+      ro.build.version.sdk ro.build.version.incremental; do
+      echo "$p=$(adb shell getprop "$p" | tr -d '\r')"
+    done
+    adb shell dumpsys webviewupdate | tr -d '\r' | grep -m1 'Current WebView package' |
+      sed 's/^ *Current WebView package (name, version): /webview=/'
+  } >"$props"
+  sed 's/^/  /' "$props"
+  grep -q '^webview=(' "$props" || die "no WebView package in dumpsys webviewupdate"
+
+  step "pinned downloads without PDFium (fetch.sh --no-pdfium)"
+  ./fetch.sh --no-pdfium
+
+  step "npm ci (from the npm cache)"
+  npm ci --prefer-offline --no-audit --no-fund
+
+  step "APK build: debug, arm64-v8a only (Tauri CLI from the lockfile)"
+  local apk=app/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
+  node_modules/.bin/tauri android build --ci --debug --apk --target aarch64
+  [ -f "$apk" ] || die "no APK $apk"
+  local changed
+  changed=$(git status --porcelain --untracked-files=no -- .)
+  [ -z "$changed" ] || { echo "$changed"; die "the build changed committed files"; }
+  ls -l "$apk"
+  sha256sum "$apk"
+
+  step "the APK: arm64-v8a only, no PDFium"
+  local libs so needed
+  libs=$(unzip -Z1 "$apk" | grep '^lib/') || die "no native libraries in $apk"
+  echo "$libs" | sed 's/^/  /'
+  if grep -v '^lib/arm64-v8a/' <<<"$libs"; then die "native libraries outside arm64-v8a"; fi
+  if grep -qi pdfium <<<"$libs"; then die "PDFium in the APK"; fi
+  so=$IDRIS_SPIKE_TMP/libspike_app_lib.so
+  unzip -p "$apk" lib/arm64-v8a/libspike_app_lib.so >"$so"
+  needed=$("$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -d "$so" | grep NEEDED) ||
+    die "cannot read the libraries libspike_app_lib.so needs"
+  rm -f "$so"
+  echo "$needed" | sed 's/^/  /'
+  if grep -qi pdfium <<<"$needed"; then die "libspike_app_lib.so needs PDFium"; fi
+
+  step "Gradle report of the APK's dependencies (license check; android-gradle-deps.txt)"
+  local deps=${json%.json}-gradle-deps.txt
+  (cd app/gen/android && ./gradlew -q --console=plain :app:dependencies \
+    --configuration universalDebugRuntimeClasspath) >"$deps"
+  echo "$(wc -l <"$deps") lines: $deps"
+  diff -u android-gradle-deps.txt "$deps" ||
+    die "the report differs from the committed android-gradle-deps.txt"
+  echo "equal to the committed android-gradle-deps.txt"
+
+  step "install (after an uninstall: a clean app state)"
+  adb uninstall "$ANDROID_PKG" >/dev/null 2>&1 || echo "was not installed"
+  adb install "$apk"
+
+  step "self-test of criteria 1, 3, 4 on the phone"
+  local dev=/sdcard/Android/data/$ANDROID_PKG/files/selftest.json secs=0 front=
+  adb shell input keyevent KEYCODE_WAKEUP
+  adb logcat -b all -c
+  adb shell am start -W -n "$ANDROID_PKG/.MainActivity" --es mode selftest --es out selftest.json
+  local pid
+  pid=$(adb shell pidof "$ANDROID_PKG") || die "the app did not start"
+  echo "app pid $pid"
+  until adb shell test -f "$dev"; do
+    if [ -z "$front" ]; then
+      if adb shell dumpsys activity activities | grep -q "topResumedActivity=.*$ANDROID_PKG/"; then
+        front=yes
+      elif [ "$secs" -ge 20 ]; then
+        adb shell dumpsys activity activities | grep -m3 -i resumed || true
+        die "the app is not in front after ${secs}s: unlock the phone and run again"
+      fi
+    fi
+    adb shell pidof "$ANDROID_PKG" >/dev/null || { sleep 1; adb shell test -f "$dev" && break; android_log; die "the app exited without a result"; }
+    [ "$secs" -lt "$SELFTEST_TIMEOUT" ] || { android_log; die "no result after ${secs}s"; }
+    sleep 2
+    secs=$((secs + 2))
+  done
+  echo "result on the phone after about ${secs}s: $dev"
+  android_log
+  adb pull "$dev" "$json"
+  adb shell am force-stop "$ANDROID_PKG"
+  # A crash of the app during the run fails it even after a result.
+  local crash
+  crash=$(adb logcat -d -b crash --pid="$pid")
+  [ -z "$crash" ] || { echo "$crash" | sed 's/^/  /'; die "the app crashed (logcat -b crash)"; }
+  echo "no crash of the app in logcat -b crash"
+  # The phone and its WebView package (dumpsys), into the result.
+  node -e '
+    const fs = require("fs");
+    const [json, props] = process.argv.slice(1);
+    const r = JSON.parse(fs.readFileSync(json, "utf8"));
+    r.device = Object.fromEntries(fs.readFileSync(props, "utf8").trim().split("\n")
+      .map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]));
+    fs.writeFileSync(json, JSON.stringify(r, null, 1) + "\n");
+  ' "$json" "$props"
+  selftest_verdict "$json"
+}
+
+# The app's lines in the phone's log: progress (stdout of the Rust side) and
+# crashes.
+android_log() {
+  echo "logcat (RustStdoutStderr, AndroidRuntime, Tauri):"
+  adb logcat -d -v time -s RustStdoutStderr:V AndroidRuntime:E 'Tauri/Console:V' Tauri:V | sed 's/^/  /'
+}
+
 # Steps in the clean copy; these functions are read from the checked revision.
 steps() {
   local platform=$1 json=$2 mode=${3:-selftest} t0
@@ -171,7 +330,9 @@ steps() {
   cd "$(dirname "$0")"
 
   step "revision $(git rev-parse HEAD), platform $platform, $mode"
-  [ "$(host_os)" = "$platform" ] || die "platform $platform on a $(host_os) host"
+  local host=$platform
+  [ "$platform" = android ] && host=linux
+  [ "$(host_os)" = "$host" ] || die "platform $platform on a $(host_os) host"
   if [ "$platform" = linux ] && [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
     die "no display for the app window (DISPLAY, WAYLAND_DISPLAY); try xvfb-run"
   fi
@@ -181,6 +342,11 @@ steps() {
 
   if [ "$mode" = bench ]; then
     bench_steps "$json"
+    step "all steps passed"
+    return
+  fi
+  if [ "$platform" = android ]; then
+    android_steps "$json"
     step "all steps passed"
     return
   fi
@@ -225,20 +391,7 @@ steps() {
   IDRIS_SPIKE_MODE=selftest IDRIS_SPIKE_OUT=$json \
     run_with_timeout "$SELFTEST_TIMEOUT" env -u IDRIS_SPIKE_PDFIUM "$bin" || st=$?
   echo "app exit status $st"
-  [ -f "$json" ] || die "no self-test result $json"
-  # The result counts only with all three suites present and ok.
-  node -e '
-    const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
-    console.log(`webview ${r.env.webview}, Unicode ${r.env.unicode}, ${r.env.os}, PDFium ${r.env.pdfium}`);
-    let ok = r.ok === true && r.env.pdfium === null;
-    for (const k of ["criterion1", "criterion3", "criterion4"]) {
-      const s = r.suites[k];
-      console.log(`${k}: ${s ? (s.ok ? "ok" : "FAIL") + ` (${s.cases} cases)` : "MISSING"}`);
-      if (!s || s.ok !== true) ok = false;
-      for (const f of (s?.failures ?? []).slice(0, 5)) console.log(`  ${f}`);
-    }
-    process.exit(ok ? 0 : 1);
-  ' "$json"
+  selftest_verdict "$json"
   [ "$st" = 0 ] || die "the app exited with $st"
   step "all steps passed"
 }
@@ -254,9 +407,8 @@ platform=${1:?usage: run.sh <platform> [<rev> [selftest|bench]]}
 rev=${2:-HEAD}
 mode=${3:-selftest}
 case $platform in
-  linux | macos | windows) ;;
-  android) die "android is not supported yet" ;;
-  *) die "unknown platform $platform (linux, macos, windows)" ;;
+  linux | macos | windows | android) ;;
+  *) die "unknown platform $platform (linux, macos, windows, android)" ;;
 esac
 case $mode in
   selftest) suffix= ;;
@@ -284,11 +436,12 @@ trap 'git -C "$root" worktree remove --force "$copy" >/dev/null 2>&1 || true; rm
 git -C "$root" worktree add --quiet --detach "$copy" "$sha"
 [ -f "$copy/$sub/run.sh" ] || die "no $sub/run.sh at $sha"
 [ "$mode" = selftest ] || grep -q '^bench_steps()' "$copy/$sub/run.sh" || die "no bench in run.sh at $sha"
+[ "$platform" != android ] || grep -q '^android_steps()' "$copy/$sub/run.sh" || die "no android in run.sh at $sha"
 
 start=$(date +%s)
 set +e
 CARGO_TARGET_DIR=$cache/target IDRIS_SPIKE_DOWNLOADS=$cache/downloads \
-  IDRIS_SPIKE_DATA_CACHE=$cache/data \
+  IDRIS_SPIKE_DATA_CACHE=$cache/data IDRIS_SPIKE_TMP=$tmp \
   bash "$copy/$sub/run.sh" --steps "$platform" "$json" "$mode" 2>&1 | tee "$log"
 st=${PIPESTATUS[0]}
 set -e
