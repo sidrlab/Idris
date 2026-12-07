@@ -1,0 +1,55 @@
+# Spike P0 (research/spikes/p0/README.md), not the product CI: the same run.sh
+# on windows-latest and macos-latest. Rust tests (without FriBidi), interface
+# tests, the app build and its self-test of criteria 1, 3, 4 in WebView2 and
+# WKWebView. Only on pushes of the spike branch that change the spike folder.
+# Actions pinned by SHA: research/spikes/p0/DEPENDENCIES.md.
+name: spike-p0
+
+on:
+  push:
+    branches: [spike/p0-pdf-rtl-ffi]
+    paths: ["research/spikes/p0/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  selftest:
+    name: run.sh ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: windows-latest, platform: windows }
+          - { runner: macos-latest, platform: macos }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+        working-directory: research/spikes/p0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: research/spikes/p0/.node-version
+
+      - name: Rust toolchain of rust-toolchain.toml
+        run: |
+          rustup toolchain install
+          rustc --version
+
+      - name: run.sh ${{ matrix.platform }}
+        run: ./run.sh "${{ matrix.platform }}" "$GITHUB_SHA"
+
+      - name: Result and log as an artifact
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: spike-p0-${{ matrix.platform }}-${{ github.sha }}
+          path: |
+            research/spikes/p0/out/${{ matrix.platform }}-${{ github.sha }}.json
+            research/spikes/p0/out/${{ matrix.platform }}-${{ github.sha }}.log
