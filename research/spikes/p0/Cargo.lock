@@ -2978,6 +2978,7 @@ dependencies = [
 name = "spike-app"
 version = "0.0.0"
 dependencies = [
+ "pdfium-render",
  "serde",
  "serde_json",
  "spike-core",

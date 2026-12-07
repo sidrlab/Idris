@@ -17,6 +17,8 @@ export interface ModeInfo {
   os: string;
   unicode: string;
   webview: string;
+  /** IDRIS_SPIKE_PDFIUM; null for the self-test of criteria 1, 3, 4. */
+  pdfium: string | null;
 }
 
 export interface SuiteResult {

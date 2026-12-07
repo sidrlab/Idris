@@ -11,12 +11,17 @@ use spike_core::codec::{decode_entry, decode_quote, digest, encode_entry, encode
 use spike_core::{graphemes, passage, revisions, vectors};
 use tauri::ipc::{InvokeBody, Request, Response};
 
+mod pdf;
+
 #[derive(Serialize)]
 struct ModeInfo {
     mode: String,
     os: &'static str,
     unicode: &'static str,
     webview: String,
+    /// IDRIS_SPIKE_PDFIUM: the PDFium library criterion 2 binds on its first
+    /// PDF call; none for the self-test of criteria 1, 3, 4.
+    pdfium: Option<String>,
 }
 
 #[tauri::command]
@@ -26,6 +31,7 @@ fn mode() -> ModeInfo {
         os: std::env::consts::OS,
         unicode: graphemes::UNICODE_VERSION,
         webview: tauri::webview_version().unwrap_or_else(|e| format!("unknown: {e}")),
+        pdfium: std::env::var("IDRIS_SPIKE_PDFIUM").ok(),
     }
 }
 
@@ -137,8 +143,9 @@ fn progress(msg: String) {
     println!("idris-spike: {msg}");
 }
 
-/// The interface reports its results as JSON with a top-level `ok`; in
-/// selftest mode the app writes them to IDRIS_SPIKE_OUT and exits 0 or 1.
+/// The interface reports its results as JSON with a top-level `ok`; the app
+/// writes them to IDRIS_SPIKE_OUT and, in selftest and bench modes, exits 0
+/// or 1.
 #[tauri::command]
 fn report(app: tauri::AppHandle, request: Request<'_>) -> Result<(), String> {
     let InvokeBody::Raw(body) = request.body() else {
@@ -150,7 +157,10 @@ fn report(app: tauri::AppHandle, request: Request<'_>) -> Result<(), String> {
         std::fs::write(&out, body).map_err(|e| format!("{out}: {e}"))?;
     }
     println!("idris-spike: report ok={ok}");
-    if std::env::var("IDRIS_SPIKE_MODE").as_deref() == Ok("selftest") {
+    if matches!(
+        std::env::var("IDRIS_SPIKE_MODE").as_deref(),
+        Ok("selftest" | "bench")
+    ) {
         app.exit(if ok { 0 } else { 1 });
     }
     Ok(())
@@ -169,7 +179,13 @@ pub fn run() {
             boundaries16,
             passage,
             progress,
-            report
+            report,
+            pdf::pdf_open,
+            pdf::pdf_close,
+            pdf::pdf_render,
+            pdf::pdf_decode,
+            pdf::pdf_text_layer,
+            pdf::bench_data
         ])
         .run(tauri::generate_context!())
         .expect("error while running the spike app");

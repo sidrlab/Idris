@@ -1,3 +1,4 @@
+import { bench } from "./bench.ts";
 import { criterion1 } from "./criterion1.ts";
 import { criterion3 } from "./criterion3.ts";
 import { criterion4 } from "./criterion4.ts";
@@ -31,10 +32,31 @@ async function selftest(info: ModeInfo): Promise<void> {
   await invoke("report", new TextEncoder().encode(JSON.stringify(report)));
 }
 
+/** Criterion 2 (bench.ts); the report's `ok` says the bench ran and every
+ * page shown passed its check, not that the times are under 1 s. */
+async function runBench(info: ModeInfo): Promise<void> {
+  const env = {
+    ...info,
+    userAgent: navigator.userAgent,
+    devicePixelRatio,
+    window: [innerWidth, innerHeight],
+  };
+  let report: object;
+  try {
+    const b = await bench(host);
+    report = { ok: b.ok, env, bench: b };
+  } catch (e) {
+    report = { ok: false, env, failures: [`threw: ${String(e)}`] };
+  }
+  progress("bench done");
+  await invoke("report", new TextEncoder().encode(JSON.stringify(report)));
+}
+
 async function main(): Promise<void> {
   const info = await invoke<ModeInfo>("mode");
   log(`mode ${info.mode}, ${info.os}, webview ${info.webview}, Unicode ${info.unicode}`);
   if (info.mode === "selftest") await selftest(info);
+  if (info.mode === "bench") await runBench(info);
 }
 
 main().catch((e) => log(`error: ${String(e)}`));
