@@ -19,16 +19,19 @@
 #     NDK $NDK_VERSION, JDK 17 (IDRIS_SPIKE_JDK17, default
 #     /usr/lib/jvm/java-17-openjdk), the Rust target aarch64-linux-android of the
 #     pinned toolchain and one phone in adb devices (or ANDROID_SERIAL).
-#   bench (linux, android): criterion 2 in the release app on the synthetic
-#     PDFs of gen-data.sh, taken from the data cache (below); the PDFium bound
-#     must be the pinned file. On android the release APK carries
+#   bench (linux, macos, android): criterion 2 in the release app on the
+#     synthetic PDFs of gen-data.sh, taken from the data cache (below); the
+#     PDFium bound must be the pinned file. macos runs in CI: the data are
+#     generated on the runner (generators from Homebrew), and the result
+#     carries host, as the self-test's does. On android the release APK carries
 #     libpdfium.so of the pinned android-arm64 build, bound by its absolute
 #     path in the app's native library folder, and the data are pushed to the
 #     app's directory on the phone when missing there or a sum differs.
 # Result: out/<platform>-<sha>[-bench].json and .log (the whole run) in this
 #   folder; android selftest adds out/android-<sha>-gradle-deps.txt. Exit
 #   status 0 only if every step passed; bench times over 1 s do not fail a
-#   run (criterion 2 is judged on the phone the owner names, README).
+#   run (criterion 2 is judged on the phone the owner names and, for macOS,
+#   on the runner, README).
 #
 # Heavy state lives outside the copy, in $IDRIS_SPIKE_CACHE (default
 # ~/.cache/idris-spike-p0): the Cargo target directory (Cargo rebuilds what
@@ -77,7 +80,36 @@ run_with_timeout() {
   return "$st"
 }
 
-sha256() { sha256sum "$@" | cut -d' ' -f1; }
+# sha256 FILE (- for stdin): its sum; macOS may lack sha256sum.
+sha256() {
+  if command -v sha256sum >/dev/null; then sha256sum "$1" | cut -d' ' -f1
+  else shasum -a 256 "$1" | cut -d' ' -f1; fi
+}
+
+# sums_write: SHA256SUMS of the files in this folder, in the format of
+# sha256sum. sums_check: each file of SHA256SUMS has its sum.
+sums_write() {
+  local f out=
+  for f in *; do out+="$(sha256 "$f")  $f"$'\n'; done
+  printf '%s' "$out" >SHA256SUMS
+}
+sums_check() {
+  local want f got
+  while read -r want f; do
+    got=$(sha256 "$f")
+    [ "$got" = "$want" ] || { echo "$f: sha256 $got, want $want" >&2; return 1; }
+  done <SHA256SUMS
+}
+
+# The PDFium build of this host: it rasters the scans (gen-data.sh) and
+# binds in the desktop bench.
+host_pdfium() {
+  case "$(host_os)" in
+    linux) echo linux-x64 ;;
+    macos) echo mac-arm64 ;;
+    *) die "no bench data on a $(host_os) host" ;;
+  esac
+}
 
 # Sets KEY_TEXT to the inputs the bench data depend on, one per line; its
 # sha256 names the cache entry. Generator and script sources by git object id.
@@ -91,7 +123,7 @@ data_key() {
     KEY_TEXT+="$f $id"$'\n'
   done
   amiri=$(sha256 vendor/Amiri-1.003.zip)
-  pdfium=$(sha256 vendor/pdfium-linux-x64.tgz)
+  pdfium=$(sha256 "vendor/pdfium-$(host_pdfium).tgz")
   rustc=$(rustc --version)
   tools=$(./gen-data.sh --tools)
   KEY_TEXT+="pages $DATA_PAGES"$'\n'"amiri $amiri"$'\n'"pdfium $pdfium"$'\n'"tool $rustc"$'\n'
@@ -111,7 +143,7 @@ data() {
   if [ -d "$dir" ]; then
     echo "cache hit: $dir"
     [ "$(cat "$dir/key.txt")" = "$keytext" ] || die "data cache $dir: key.txt differs from the key"
-    (cd "$dir" && sha256sum --quiet --strict -c SHA256SUMS) ||
+    (cd "$dir" && sums_check) ||
       die "data cache $dir: a sum does not match; remove the directory to generate the data again"
     DATA_CACHE=hit
   else
@@ -119,7 +151,7 @@ data() {
     rm -rf "$dir.part"
     ./gen-data.sh "$DATA_PAGES" "$dir.part"
     printf '%s\n' "$keytext" >"$dir.part/key.txt"
-    (cd "$dir.part" && sha256sum -- * >SHA256SUMS)
+    (cd "$dir.part" && sums_write)
     mv "$dir.part" "$dir"
     DATA_CACHE=miss
   fi
@@ -127,9 +159,10 @@ data() {
   DATA_DIR=$dir
 }
 
-# Criterion 2 on the synthetic PDFs on the desktop (Linux), release build.
+# Criterion 2 on the synthetic PDFs on the desktop (Linux, macOS), release
+# build; HOSTINFO (host_props) goes into the result as host.
 bench_steps() {
-  local json=$1
+  local json=$1 hostinfo=$2
   step "pinned downloads (fetch.sh)"
   ./fetch.sh
 
@@ -145,10 +178,12 @@ bench_steps() {
   node_modules/.bin/tauri build --ci --no-bundle -- --locked
 
   step "bench of criterion 2"
-  local st=0 so=$PWD/vendor/pdfium-linux-x64/lib/libpdfium.so
+  local st=0 so=$PWD/vendor/pdfium-$(host_pdfium)/lib/libpdfium.so
+  [ "$(host_os)" = macos ] && so=${so%.so}.dylib
   IDRIS_SPIKE_MODE=bench IDRIS_SPIKE_OUT=$json IDRIS_SPIKE_PDFIUM=$so \
     IDRIS_SPIKE_DATA=$DATA_DIR run_with_timeout "$BENCH_TIMEOUT" "$bin" || st=$?
   echo "app exit status $st"
+  if [ -f "$json" ]; then merge_props "$json" host "$hostinfo"; fi
   bench_summary "$json" "$so" "$so"
   [ "$st" = 0 ] || die "the app exited with $st"
 }
@@ -178,6 +213,8 @@ bench_summary() {
     fs.writeFileSync(json, JSON.stringify(r, null, 1) + "\n");
     console.log(`webview ${r.env.webview}, ${r.env.os}, window ${r.env.window}, dpr ${r.env.devicePixelRatio}`);
     if (r.device) console.log(`device ${Object.entries(r.device).map(([k, v]) => `${k}=${v}`).join("; ")}`);
+    if (r.host) console.log(`host ${Object.entries(r.host).map(([k, v]) => `${k}=${v}`).join("; ")}`);
+    console.log(`data ${status}: ${r.data.key.filter((l) => l.startsWith("tool ")).map((l) => l.slice(5)).join("; ")}`);
     if (r.data.phone) console.log(`data on the phone: ${phoneDir}, pushed: ${r.data.phone.pushed.join(", ") || "none"}`);
     const ms = (s) => `median ${s.median?.toFixed(1)} max ${s.max?.toFixed(1)} ms, ${s.under}/${s.n} < ${r.bench?.limitMs} ms`;
     for (const f of r.bench?.files ?? []) {
@@ -530,13 +567,8 @@ steps() {
   [ "$(node --version)" = "v$(cat .node-version)" ] ||
     die "node $(node --version), want v$(cat .node-version) (.node-version)"
 
-  if [ "$mode" = bench ]; then
-    if [ "$platform" = android ]; then android_bench_steps "$json"; else bench_steps "$json"; fi
-    step "all steps passed"
-    return
-  fi
   if [ "$platform" = android ]; then
-    android_steps "$json"
+    if [ "$mode" = bench ]; then android_bench_steps "$json"; else android_steps "$json"; fi
     step "all steps passed"
     return
   fi
@@ -545,6 +577,12 @@ steps() {
   local hostinfo=$IDRIS_SPIKE_TMP/host.txt
   host_props "$platform" >"$hostinfo"
   sed 's/^/  /' "$hostinfo"
+
+  if [ "$mode" = bench ]; then
+    bench_steps "$json" "$hostinfo"
+    step "all steps passed"
+    return
+  fi
 
   step "pinned downloads without PDFium (fetch.sh --no-pdfium)"
   ./fetch.sh --no-pdfium
@@ -608,7 +646,7 @@ case $platform in
 esac
 case $mode in
   selftest) suffix= ;;
-  bench) suffix=-bench; [ "$platform" = linux ] || [ "$platform" = android ] || die "bench runs on linux and android only so far" ;;
+  bench) suffix=-bench; [ "$platform" != windows ] || die "bench runs on linux, macos and android" ;;
   *) die "unknown mode $mode (selftest, bench)" ;;
 esac
 # Git Bash on Windows: paths in the mixed form C:/..., which bash and the
