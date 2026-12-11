@@ -3,7 +3,7 @@
 // (Android). Expected commands are written out by hand.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { adbScript, xdotoolArgs } from "../../input-driver.mjs";
+import { adbScript, checkInside, xdotoolArgs } from "../../input-driver.mjs";
 
 const drag = {
   t: "drag",
@@ -58,4 +58,14 @@ test("adb: Shift and an arrow, n times", () => {
 test("an unknown action is refused", () => {
   assert.throws(() => xdotoolArgs({ t: "swipe" }));
   assert.throws(() => adbScript({ t: "keys", key: "Up", n: 1 }));
+});
+
+test("a point outside the safe area is refused before any input", () => {
+  // Safe area x 0..99, y 10..89 (a phone: away from the status and navigation bars).
+  const box = { x0: 0, y0: 10, x1: 99, y1: 89 };
+  assert.doesNotThrow(() => checkInside(drag, box));
+  assert.doesNotThrow(() => checkInside({ t: "keys", key: "Left", n: 1 }, box));
+  assert.throws(() => checkInside({ t: "click", x: 5, y: 9 }, box));
+  assert.throws(() => checkInside({ t: "click", x: 100, y: 50 }, box));
+  assert.throws(() => checkInside({ ...drag, path: [...drag.path, { x: 12, y: 90 }] }, box));
 });

@@ -102,11 +102,18 @@ function lines(p: HTMLElement): { y: number; left: number; right: number }[] {
   return out.sort((a, b) => a.y - b.y);
 }
 
-/** Scrolls a document y to 40% of the window; its client y after that. */
+/** Scrolls a document y to 40% of the window; its client y after that,
+ * which must lie in the middle half of the window: on the phone the app
+ * draws edge to edge, and a touch near the top or the bottom would land on
+ * the status or the navigation bar (the driver refuses such points too). */
 async function show(y: number): Promise<number> {
   window.scrollTo(0, Math.max(0, y - 0.4 * window.innerHeight));
   await frames();
-  return y - window.scrollY;
+  const c = y - window.scrollY;
+  if (c < 0.25 * window.innerHeight || c > 0.75 * window.innerHeight) {
+    throw new Error(`line at client y ${c.toFixed(1)} outside the middle of the window`);
+  }
+  return c;
 }
 
 function clear(): void {
@@ -130,6 +137,10 @@ export async function inputMode(host: HTMLElement, info: ModeInfo): Promise<void
     await document.fonts.load('22px "Amiri"');
     await document.fonts.ready;
     host.replaceChildren();
+    // Room above and below the text, so that every line scrolls to the
+    // middle of the window (show).
+    host.style.paddingTop = "45vh";
+    document.body.style.paddingBottom = "100vh";
     await frames();
     progress("input: calibration");
     rec.downs = [];

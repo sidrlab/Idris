@@ -30,6 +30,18 @@ function checkKey(a) {
   if (!(a.key in KEYS) || !(a.n > 0)) throw new Error(`keys: ${JSON.stringify(a)}`);
 }
 
+/** Throws unless every point of the action lies in box {x0, y0, x1, y1}
+ * (inclusive): no input ever lands outside the app's window, or on a phone
+ * on the status or navigation bar. */
+export function checkInside(a, box) {
+  const pts = a.t === "click" ? [a] : a.t === "drag" ? a.path : [];
+  for (const p of pts) {
+    if (!(p.x >= box.x0 && p.x <= box.x1 && p.y >= box.y0 && p.y <= box.y1)) {
+      throw new Error(`point ${p.x},${p.y} outside the safe area ${JSON.stringify(box)}`);
+    }
+  }
+}
+
 /** xdotool arguments of one action (XTEST: the input of the X server). */
 export function xdotoolArgs(a) {
   switch (a.t) {
@@ -80,6 +92,11 @@ function calibrationPoints(x, y, w, h) {
   ];
 }
 
+/** Linux: the window. Phone: the middle 70% of the screen's height, away
+ * from the status and navigation bars (the app draws edge to edge). */
+const linuxBox = (x, y, w, h) => ({ x0: x, y0: y, x1: x + w - 1, y1: y + h - 1 });
+const phoneBox = (w, h) => ({ x0: 0, y0: Math.ceil(0.15 * h), x1: w - 1, y1: Math.floor(0.85 * h) });
+
 function linux(dir, win) {
   const xdo = (args) => execFileSync("xdotool", args, { encoding: "utf8" });
   return {
@@ -93,11 +110,11 @@ function linux(dir, win) {
       fs.renameSync(`${f}.part`, f);
     },
     run: (a) => xdo(xdotoolArgs(a)),
-    points() {
+    geometry() {
       const g = Object.fromEntries(
         xdo(["getwindowgeometry", "--shell", win]).trim().split("\n").map((l) => l.split("=")),
       );
-      return calibrationPoints(+g.X, +g.Y, +g.WIDTH, +g.HEIGHT);
+      return { points: calibrationPoints(+g.X, +g.Y, +g.WIDTH, +g.HEIGHT), box: linuxBox(+g.X, +g.Y, +g.WIDTH, +g.HEIGHT) };
     },
   };
 }
@@ -113,11 +130,11 @@ function android(dir) {
       adb(`echo '${s}' > ${dir}/${name}.part && mv ${dir}/${name}.part ${dir}/${name}`);
     },
     run: (a) => adb(adbScript(a)),
-    points() {
+    geometry() {
       const out = adb("wm size");
       const m = /Override size: (\d+)x(\d+)/.exec(out) ?? /Physical size: (\d+)x(\d+)/.exec(out);
       if (!m) throw new Error(`wm size: ${out}`);
-      return calibrationPoints(0, 0, +m[1], +m[2]);
+      return { points: calibrationPoints(0, 0, +m[1], +m[2]), box: phoneBox(+m[1], +m[2]) };
     },
   };
 }
@@ -129,6 +146,12 @@ async function main([platform, dir, win]) {
   if (!io || !dir || (platform === "linux" && !win)) {
     throw new Error("usage: input-driver.mjs linux <folder> <window> | android <folder>");
   }
+  const { points, box } = io.geometry();
+  console.log(`driver: safe area ${JSON.stringify(box)}`);
+  const run = (a) => {
+    checkInside(a, box);
+    io.run(a);
+  };
   for (let k = 0; ; k++) {
     const name = `input-plan-${k}.json`;
     const t0 = Date.now();
@@ -144,11 +167,10 @@ async function main([platform, dir, win]) {
     }
     let answer = {};
     if (plan.calibrate) {
-      const sent = io.points();
-      for (const p of sent) io.run({ t: "click", ...p });
-      answer = { sent };
+      for (const p of points) run({ t: "click", ...p });
+      answer = { sent: points };
     } else {
-      for (const a of plan.actions) io.run(a);
+      for (const a of plan.actions) run(a);
     }
     if (k % 20 === 0) console.log(`driver: plan ${k} done (${plan.note ?? ""})`);
     io.write(`input-done-${k}.json`, JSON.stringify(answer));
