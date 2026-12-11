@@ -3,6 +3,7 @@ import { criterion1 } from "./criterion1.ts";
 import { criterion3 } from "./criterion3.ts";
 import { criterion4 } from "./criterion4.ts";
 import { inputMode } from "./inputmode.ts";
+import { interactive } from "./interactive.ts";
 import { invoke, progress, type ModeInfo, type SuiteResult } from "./ipc.ts";
 
 const out = document.getElementById("log")!;
@@ -59,6 +60,7 @@ async function main(): Promise<void> {
   if (info.mode === "selftest") await selftest(info);
   if (info.mode === "bench") await runBench(info);
   if (info.mode === "input") await inputMode(host, info);
+  if (info.mode === "interactive") await interactive(host, info);
 }
 
 main().catch((e) => log(`error: ${String(e)}`));

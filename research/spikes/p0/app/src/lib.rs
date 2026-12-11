@@ -9,7 +9,7 @@
 use serde::Serialize;
 use spike_core::codec::Entry;
 use spike_core::codec::{decode_entry, decode_quote, digest, encode_entry, encode_quote};
-use spike_core::{graphemes, passage, revisions, vectors};
+use spike_core::{graphemes, passage, qblocks, revisions, vectors};
 use std::borrow::Cow;
 use tauri::ipc::{InvokeBody, Request, Response};
 
@@ -160,6 +160,36 @@ fn passage(i: usize, start16: usize, end16: usize) -> Result<Option<(u64, u64)>,
     ))
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct QSample {
+    what: &'static str,
+    expect_dirs: &'static [&'static str],
+    inline_safe: bool,
+}
+
+/// Interactive mode: what each Q-block sample checks (spike_core::qblocks).
+#[tauri::command]
+fn qblock_samples() -> Vec<QSample> {
+    qblocks::samples()
+        .into_iter()
+        .map(|s| QSample {
+            what: s.what,
+            expect_dirs: s.expect_dirs,
+            inline_safe: s.inline_safe,
+        })
+        .collect()
+}
+
+/// Interactive mode: Q-block sample `i` as a Quote in the canonical encoding.
+#[tauri::command]
+fn qblock(i: usize) -> Result<Response, String> {
+    qblocks::qblocks()
+        .get(i)
+        .map(|q| Response::new(encode_quote(q)))
+        .ok_or_else(|| format!("no Q-block {i}"))
+}
+
 /// A progress line from the interface on stdout: a stalled run shows where.
 #[tauri::command]
 fn progress(msg: String) {
@@ -249,6 +279,8 @@ pub fn run() {
             revision,
             boundaries16,
             passage,
+            qblock_samples,
+            qblock,
             progress,
             report,
             input_put,
