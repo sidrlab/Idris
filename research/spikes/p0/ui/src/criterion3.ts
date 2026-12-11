@@ -1,27 +1,16 @@
-// Criterion 3 (а), (б) on the engine at hand. (а): every caret position the
-// engine returns for a point on a line, over every horizontal position of every
-// line, is a grapheme boundary of the Rust oracle, by raw DOM offset.
+// Criterion 3 (а), (б) on the engine at hand. (а), as reworded by the owner
+// (DECISION §33): every caret position the interface takes for a point on a
+// line (caret.ts: the engine's offset, corrected to an end of the cluster it
+// falls in), over every horizontal position of every line, is a grapheme
+// boundary of the Rust oracle; the engine's raw offsets inside a cluster are
+// counted and reported for information.
 // (б): moving by character through the engine's own caret movement
 // (Selection.modify, the path of the arrow keys in WebKit and Blink) visits
 // exactly the Rust boundaries.
+import { caretFromPoint } from "./caret.ts";
 import { decodeEntry } from "./codec.ts";
 import { invoke, progress, type SuiteResult } from "./ipc.ts";
 import { renderRevision, revisionOffset } from "./text.ts";
-
-type Caret = { node: Node; offset: number } | null;
-
-function caretAt(x: number, y: number): Caret {
-  const d = document as Document & {
-    caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
-    caretRangeFromPoint?: (x: number, y: number) => Range | null;
-  };
-  if (d.caretPositionFromPoint) {
-    const c = d.caretPositionFromPoint(x, y);
-    return c ? { node: c.offsetNode, offset: c.offset } : null;
-  }
-  const r = d.caretRangeFromPoint?.(x, y);
-  return r ? { node: r.startContainer, offset: r.startOffset } : null;
-}
 
 /** Vertical centres of the line boxes of a block's text. */
 function lineCentres(p: HTMLElement): number[] {
@@ -56,28 +45,37 @@ export async function criterion3(host: HTMLElement): Promise<SuiteResult> {
   let probes = 0;
   let lines = 0;
   const visual: Record<string, unknown> = {};
+  const raw: string[] = [];
+  let rawInside = 0;
   for (let i = 0; i < n; i++) {
     const { blocks, boundaries } = await loadRevision(host, i);
     progress(`c3 rev ${i}: ${blocks.length} blocks, (а)`);
+    const sorted = [...boundaries].sort((a, b) => a - b);
     const hit = new Set<number>();
+    let inside = 0;
     // (а) caret from every horizontal position of every line.
     for (const p of blocks) {
       const box = p.getBoundingClientRect();
       for (const y of lineCentres(p)) {
         lines++;
         for (let x = box.left - 4; x <= box.right + 4; x += step) {
-          const c = caretAt(x, y);
-          if (!c || !p.contains(c.node)) continue;
-          const off = revisionOffset(c.node, c.offset);
-          if (off === null) continue;
+          const c = caretFromPoint(x, y, sorted);
+          if (!c || !p.contains(c.block)) continue;
           probes++;
-          hit.add(off);
-          if (!boundaries.has(off) && failures.length < 50) {
-            failures.push(`(а) rev ${i} x=${x.toFixed(2)} y=${y.toFixed(1)}: offset ${off} is not a boundary`);
+          hit.add(c.off);
+          const at = `rev ${i} x=${x.toFixed(2)} y=${y.toFixed(1)}`;
+          if (!boundaries.has(c.raw)) {
+            inside++;
+            if (raw.length < 50) raw.push(`${at}: engine offset ${c.raw} inside a cluster → ${c.off}`);
+          }
+          if (!boundaries.has(c.off) && failures.length < 50) {
+            failures.push(`(а) ${at}: offset ${c.off} is not a boundary`);
           }
         }
       }
     }
+    rawInside += inside;
+    if (inside > 0) visual[`rev ${i} (а) engine offsets inside a cluster`] = inside;
     progress(`c3 rev ${i}: (а) done, ${probes} probes so far; (б)`);
     // (б) logical movement by character over the whole revision: it crosses
     // from block to block (the separator is a boundary on both sides).
@@ -126,5 +124,12 @@ export async function criterion3(host: HTMLElement): Promise<SuiteResult> {
     const all = [...boundaries].length;
     visual[`rev ${i} (а) reached`] = `${[...hit].filter((h) => boundaries.has(h)).length} of ${all} boundaries`;
   }
-  return { ok: failures.length === 0 && probes > 0, cases: probes, failures, notes: { lines, step, ...visual } };
+  const notes = {
+    lines,
+    step,
+    "(а) engine offsets inside a cluster": rawInside,
+    ...visual,
+    "(а) engine offsets inside a cluster, first 50": raw,
+  };
+  return { ok: failures.length === 0 && probes > 0, cases: probes, failures, notes };
 }

@@ -326,6 +326,13 @@ selftest_verdict() {
       console.log(`${k}: ${s ? (s.ok ? "ok" : "FAIL") + ` (${s.cases} cases)` : "MISSING"}`);
       if (!s || s.ok !== true) ok = false;
       for (const f of (s?.failures ?? []).slice(0, 5)) console.log(`  ${f}`);
+      // Criterion 3 (а), DECISION §33: raw offsets of the engine inside a
+      // cluster, corrected by the interface, for information.
+      const inside = s?.notes?.["(а) engine offsets inside a cluster"];
+      if (inside) {
+        console.log(`  for information: ${inside} engine offsets inside a cluster, corrected`);
+        for (const f of s.notes["(а) engine offsets inside a cluster, first 50"].slice(0, 3)) console.log(`    ${f}`);
+      }
     }
     process.exit(ok ? 0 : 1);
   ' "$json"
