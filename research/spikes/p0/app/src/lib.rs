@@ -2,8 +2,9 @@
 //!
 //! Mode and output come from the environment, so desktop runs and Android runs
 //! (where MainActivity copies `am start` extras into the environment) take the
-//! same path: IDRIS_SPIKE_MODE = interactive | selftest | bench,
-//! IDRIS_SPIKE_OUT = file for the results the interface reports.
+//! same path: IDRIS_SPIKE_MODE = interactive | selftest | bench | input,
+//! IDRIS_SPIKE_OUT = file for the results the interface reports; in the input
+//! mode its folder also holds the files of the driver protocol (input_put).
 
 use serde::Serialize;
 use spike_core::codec::Entry;
@@ -165,6 +166,47 @@ fn progress(msg: String) {
     println!("idris-spike: {msg}");
 }
 
+/// Input mode (#46): a file of the driver protocol, input-plan-<k>.json or
+/// input-done-<k>.json (input-driver.mjs), in the folder of IDRIS_SPIKE_OUT.
+fn input_name(name: &str) -> Result<&str, String> {
+    let k = name
+        .strip_prefix("input-plan-")
+        .or_else(|| name.strip_prefix("input-done-"))
+        .and_then(|r| r.strip_suffix(".json"));
+    match k {
+        Some(k) if !k.is_empty() && k.bytes().all(|b| b.is_ascii_digit()) => Ok(name),
+        _ => Err(format!("not a file of the input protocol: {name}")),
+    }
+}
+
+fn input_path(name: &str) -> Result<std::path::PathBuf, String> {
+    let out = std::env::var("IDRIS_SPIKE_OUT").map_err(|_| "no IDRIS_SPIKE_OUT")?;
+    let dir = std::path::Path::new(&out)
+        .parent()
+        .ok_or("IDRIS_SPIKE_OUT has no folder")?;
+    Ok(dir.join(input_name(name)?))
+}
+
+/// Input mode: a plan for the driver, whole or absent (.part, then rename).
+#[tauri::command]
+fn input_put(name: String, body: String) -> Result<(), String> {
+    let path = input_path(&name)?;
+    let part = path.with_extension("json.part");
+    std::fs::write(&part, body).map_err(|e| format!("{}: {e}", part.display()))?;
+    std::fs::rename(&part, &path).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// Input mode: the driver's answer, if it is there yet.
+#[tauri::command]
+fn input_get(name: String) -> Result<Option<String>, String> {
+    let path = input_path(&name)?;
+    match std::fs::read_to_string(&path) {
+        Ok(s) => Ok(Some(s)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(format!("{}: {e}", path.display())),
+    }
+}
+
 /// The interface reports its results as JSON with a top-level `ok`; the app
 /// writes them to IDRIS_SPIKE_OUT and, in selftest and bench modes, exits 0
 /// or 1 on the desktop. On Android it stays open and run.sh stops it: after
@@ -187,7 +229,7 @@ fn report(app: tauri::AppHandle, request: Request<'_>) -> Result<(), String> {
     if cfg!(not(target_os = "android"))
         && matches!(
             std::env::var("IDRIS_SPIKE_MODE").as_deref(),
-            Ok("selftest" | "bench")
+            Ok("selftest" | "bench" | "input")
         )
     {
         app.exit(if ok { 0 } else { 1 });
@@ -209,6 +251,8 @@ pub fn run() {
             passage,
             progress,
             report,
+            input_put,
+            input_get,
             pdf::pdf_init,
             pdf::pdf_open,
             pdf::pdf_close,
@@ -223,7 +267,7 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::body_bytes;
+    use super::{body_bytes, input_name};
     use serde_json::json;
     use tauri::ipc::InvokeBody;
 
@@ -254,6 +298,25 @@ mod tests {
             json!(7),
         ] {
             assert!(body_bytes(&InvokeBody::Json(v.clone())).is_err(), "{v}");
+        }
+    }
+
+    /// Input mode: only the plan and answer files of the driver protocol.
+    #[test]
+    fn input_files_are_plans_and_answers_only() {
+        for ok in ["input-plan-0.json", "input-done-17.json"] {
+            assert!(input_name(ok).is_ok(), "{ok}");
+        }
+        for bad in [
+            "input-plan-.json",
+            "input-plan-1.json.part",
+            "input-plan-x.json",
+            "../input-plan-1.json",
+            "input-plan-1/x.json",
+            "input-result-1.json",
+            "selftest.json",
+        ] {
+            assert!(input_name(bad).is_err(), "{bad}");
         }
     }
 }

@@ -13,7 +13,7 @@ export const invoke: InvokeFn = (cmd, args, options) =>
   window.__TAURI__.core.invoke(cmd, args, options);
 
 export interface ModeInfo {
-  mode: "interactive" | "selftest" | "bench";
+  mode: "interactive" | "selftest" | "bench" | "input";
   os: string;
   unicode: string;
   webview: string;

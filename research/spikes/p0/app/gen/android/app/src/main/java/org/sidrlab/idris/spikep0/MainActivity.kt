@@ -16,7 +16,7 @@ class MainActivity : TauriActivity() {
   // Spike P0 (run.sh android): the extras of `am start` become the variables
   // the Rust side reads (app/src/lib.rs), as on the desktop, before
   // super.onCreate starts the Rust side.
-  //   --es mode M  -> IDRIS_SPIKE_MODE=M (interactive, selftest, bench)
+  //   --es mode M  -> IDRIS_SPIKE_MODE=M (interactive, selftest, bench, input)
   //   --es out F   -> IDRIS_SPIKE_OUT=<getExternalFilesDir(null)>/F: the app's
   //                   directory on external storage, which adb pull reads
   // In the bench mode (criterion 2) also, as IDRIS_SPIKE_PDFIUM and
@@ -31,7 +31,7 @@ class MainActivity : TauriActivity() {
   private fun spikeEnvironment() {
     val mode = intent?.getStringExtra("mode")
     val out = intent?.getStringExtra("out")
-    require(mode == null || mode in setOf("interactive", "selftest", "bench")) { "mode: $mode" }
+    require(mode == null || mode in setOf("interactive", "selftest", "bench", "input")) { "mode: $mode" }
     require(out == null || (Regex("[A-Za-z0-9_-][A-Za-z0-9._-]*").matches(out))) {
       "out: a file name, got $out"
     }

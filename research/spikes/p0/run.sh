@@ -10,7 +10,12 @@
 #     the app runs without the PDFium library and does not link it. Its
 #     result carries host: the system and, on GitHub Actions, the runner
 #     image. macos and windows run in CI (.github/workflows/spike-p0.yml),
-#     windows in Git Bash.
+#     windows in Git Bash. On linux and android, after the self-test,
+#     criterion 3 by real input (#46): the app's input mode, driven by
+#     input-driver.mjs — on linux xdotool on a private Xvfb (needs Xvfb and
+#     xdotool), on android adb input on the phone, which must stay unlocked
+#     and untouched. Its result is out/<platform>-<sha>-input.json; a failed
+#     self-test does not skip it.
 #   android (Linux host, the phone over adb): the APK, arm64-v8a only, is
 #     built, installed and runs the same self-test in Android System WebView;
 #     the result comes back by adb pull, with the phone's model, SoC, RAM,
@@ -43,6 +48,7 @@
 set -euo pipefail
 
 SELFTEST_TIMEOUT=900 # seconds; the self-test takes a few seconds on Linux
+INPUT_TIMEOUT=3600   # seconds; criterion 3 by real input (#46)
 ANDROID_PKG=org.sidrlab.idris.spikep0 # identifier in app/tauri.conf.json
 NDK_VERSION=30.0.16248370             # DEPENDENCIES.md
 BENCH_TIMEOUT=1800   # seconds
@@ -298,6 +304,76 @@ selftest_verdict() {
   ' "$json"
 }
 
+# Criterion 3 by real input (#46): the result of the input mode counts only
+# with both suites present and ok: (а) gestures, (б) Shift+arrows.
+input_verdict() {
+  local json=$1
+  [ -f "$json" ] || die "no input result $json"
+  node -e '
+    const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+    console.log(`webview ${r.env.webview}, ${r.env.os}, window ${r.env.window}, devicePixelRatio ${r.env.devicePixelRatio}`);
+    let ok = r.ok === true;
+    for (const k of ["gestures", "keys"]) {
+      const s = r.suites?.[k];
+      console.log(`${k}: ${s ? (s.ok ? "ok" : "FAIL") + ` (${s.cases} ${k === "keys" ? "stops" : "ends"})` : "MISSING"}`);
+      if (!s || s.ok !== true) ok = false;
+      for (const f of (s?.failures ?? []).slice(0, 5)) console.log(`  ${f}`);
+    }
+    const n = r.notes ?? {};
+    for (const [k, v] of Object.entries(n)) {
+      if (/reached$/.test(k)) console.log(`  ${k}: ${v}`);
+      else if (k.includes("Shift+")) console.log(`  ${k}: ${v.keys.length} stops, same as Selection.modify: ${v.sameAsSelectionModify}`);
+    }
+    for (const l of r.ligatures ?? []) {
+      console.log(`  ligature ${l.name} rev ${l.rev} [${l.start}, ${l.end}): inner ${JSON.stringify(l.inner)}, by gesture ${JSON.stringify(l.byGesture)}, by keys ${JSON.stringify(l.byKeys)}`);
+    }
+    process.exit(ok ? 0 : 1);
+  ' "$json"
+}
+
+# Criterion 3 (а), (б) by real input on Linux (#46): the input mode of the app
+# (ui/src/inputmode.ts) on a private X server (Xvfb), so the pointer and the
+# keyboard of the owner's display are never touched; input-driver.mjs moves
+# the pointer and presses keys by xdotool (XTEST). Result: JSON. Fails unless
+# both suites pass (input_verdict).
+linux_input() {
+  local bin=$1 json=$2 hostinfo=$3
+  local dir=$IDRIS_SPIKE_TMP/input fd xpid apid wid disp st=0 dst=0
+  rm -f "$json"
+  command -v Xvfb >/dev/null || die "no Xvfb (Arch: xorg-server-xvfb): the input runs on a private X server"
+  command -v xdotool >/dev/null || die "no xdotool"
+  echo "xdotool $(xdotool version | sed 's/^xdotool version //')"
+  # Xvfb has no option that prints its version; the package's, where pacman is.
+  echo "Xvfb $(pacman -Q xorg-server-xvfb 2>/dev/null || echo "(version unknown: no pacman)")"
+  mkdir -p "$dir"
+  exec {fd}>"$dir/display"
+  Xvfb -displayfd "$fd" -screen 0 1280x1024x24 -nolisten tcp >"$dir/xvfb.log" 2>&1 &
+  xpid=$!
+  exec {fd}>&-
+  for ((i = 0; i < 100; i++)); do [ -s "$dir/display" ] && break; sleep 0.1; done
+  [ -s "$dir/display" ] || { kill "$xpid"; die "Xvfb did not start: $(cat "$dir/xvfb.log")"; }
+  disp=:$(cat "$dir/display")
+  echo "Xvfb on $disp, screen 1280x1024x24"
+  DISPLAY=$disp IDRIS_SPIKE_MODE=input IDRIS_SPIKE_OUT=$dir/result.json \
+    run_with_timeout "$INPUT_TIMEOUT" env -u IDRIS_SPIKE_PDFIUM -u WAYLAND_DISPLAY "$bin" &
+  apid=$!
+  wid=$(DISPLAY=$disp timeout 60 xdotool search --sync --onlyvisible --name '^Idris spike P0$' | head -1) || true
+  if [ -z "$wid" ]; then kill "$apid" "$xpid" 2>/dev/null; die "no app window on $disp"; fi
+  echo "window $wid: $(DISPLAY=$disp xdotool getwindowgeometry "$wid" | tr '\n' ' ')"
+  # No window manager: focus the window for the keys.
+  DISPLAY=$disp xdotool windowfocus --sync "$wid"
+  DISPLAY=$disp node input-driver.mjs linux "$dir" "$wid" || dst=$?
+  [ "$dst" = 0 ] || kill "$apid" 2>/dev/null || true
+  wait "$apid" || st=$?
+  kill "$xpid" 2>/dev/null || true
+  wait "$xpid" 2>/dev/null || true
+  echo "driver exit status $dst, app exit status $st"
+  [ -f "$dir/result.json" ] && cp "$dir/result.json" "$json" && merge_props "$json" host "$hostinfo"
+  input_verdict "$json"
+  [ "$dst" = 0 ] || die "the driver exited with $dst"
+  [ "$st" = 0 ] || die "the app exited with $st"
+}
+
 # Android (Linux host): the APK, arm64-v8a only, on the phone over adb.
 # MainActivity (app/gen/android) turns the extras of am start into
 # IDRIS_SPIKE_MODE and IDRIS_SPIKE_OUT, a file in the app's directory on
@@ -469,7 +545,32 @@ android_steps() {
   android_launch selftest selftest.json "$SELFTEST_TIMEOUT" "$json"
   # The phone and its WebView package (dumpsys), into the result.
   merge_props "$json" device "$DEVICE_PROPS"
-  selftest_verdict "$json"
+  # A failed criterion does not skip the input run below; the run fails at the end.
+  local failed=
+  selftest_verdict "$json" || failed="the self-test"
+
+  step "criterion 3 by real input: long presses, drags, Shift+arrows (adb input)"
+  (android_input "${json%.json}-input.json") || failed="${failed:+$failed; }the input run"
+  [ -z "$failed" ] || die "failed: $failed"
+}
+
+# Criterion 3 (а), (б) by real input on the phone (#46): the input mode of the
+# app driven by input-driver.mjs over adb (input motionevent, keycombination),
+# the protocol files in the app's directory. The phone must stay unlocked and
+# untouched while it runs.
+android_input() {
+  local json=$1 dpid dst=0
+  rm -f "$json"
+  adb shell "rm -f $ANDROID_FILES/input-*.json $ANDROID_FILES/input-*.part $ANDROID_FILES/input.json"
+  ADB=$ANDROID_HOME/platform-tools/adb node input-driver.mjs android "$ANDROID_FILES" &
+  dpid=$!
+  trap 'kill "$dpid" 2>/dev/null || true' EXIT
+  android_launch input input.json "$INPUT_TIMEOUT" "$json"
+  wait "$dpid" || dst=$?
+  echo "driver exit status $dst"
+  merge_props "$json" device "$DEVICE_PROPS"
+  input_verdict "$json"
+  [ "$dst" = 0 ] || die "the driver exited with $dst"
 }
 
 # android_data DIR: the bench data (DATA_DIR) in DIR on the phone: each file
@@ -625,8 +726,16 @@ steps() {
     run_with_timeout "$SELFTEST_TIMEOUT" env -u IDRIS_SPIKE_PDFIUM "$bin" || st=$?
   echo "app exit status $st"
   if [ -f "$json" ]; then merge_props "$json" host "$hostinfo"; fi
-  selftest_verdict "$json"
-  [ "$st" = 0 ] || die "the app exited with $st"
+  # A failed criterion does not skip the input run below; the run fails at the end.
+  local failed=
+  selftest_verdict "$json" || failed="the self-test"
+  [ "$st" = 0 ] || failed="${failed:+$failed; }the app exited with $st"
+
+  if [ "$platform" = linux ]; then
+    step "criterion 3 by real input: drags and Shift+arrows (xdotool on Xvfb)"
+    (linux_input "$bin" "${json%.json}-input.json" "$hostinfo") || failed="${failed:+$failed; }the input run"
+  fi
+  [ -z "$failed" ] || die "failed: $failed"
   step "all steps passed"
 }
 
