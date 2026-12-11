@@ -40,8 +40,9 @@
 #     the release APK is installed, the data pushed and the app started, and
 #     the run ends at once: the app stays on the phone, and a start from the
 #     home screen is interactive too.
-# Result: out/<platform>-<sha>[-bench].json and .log (the whole run) in this
-#   folder; android selftest adds out/android-<sha>-gradle-deps.txt. Exit
+# Result: out/<platform>-<sha>[-bench|-interactive].json and .log (the whole
+#   run) in this folder; real input adds out/<platform>-<sha>-input.json,
+#   android selftest out/android-<sha>-gradle-deps.txt. Exit
 #   status 0 only if every step passed; bench times over 1 s do not fail a
 #   run (criterion 2 is judged on the phone the owner names and, for macOS,
 #   on the runner, README).
