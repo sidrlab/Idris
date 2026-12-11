@@ -501,6 +501,15 @@ android_apk_libs() {
   if grep -qi pdfium <<<"$needed"; then die "libspike_app_lib.so needs PDFium"; fi
 }
 
+# APK installed as a replacement (install -r), never after an uninstall: an
+# uninstall deletes the app's directory on external storage and with it the
+# bench data pushed there (913 MB, 2026-12-11). Each mode removes its own
+# result files before its run (android_launch, android_input). If the phone
+# refuses the replacement, the run stops; the owner decides on an uninstall.
+android_install() {
+  adb install -r "$APK" || die "install -r refused (above); the app is not uninstalled: that deletes the bench data"
+}
+
 # android_launch MODE FILE TIMEOUT JSON: the app started by am start with the
 # extras mode and out = FILE; once FILE exists in the app's directory it is
 # pulled to JSON and the app stopped. A crash of the app fails the run even
@@ -573,9 +582,8 @@ android_steps() {
     die "the report differs from the committed android-gradle-deps.txt"
   echo "equal to the committed android-gradle-deps.txt"
 
-  step "install (after an uninstall: a clean app state)"
-  adb uninstall "$ANDROID_PKG" >/dev/null 2>&1 || echo "was not installed"
-  adb install "$APK"
+  step "install (a replacement: the app's directory and the bench data stay)"
+  android_install
 
   step "self-test of criteria 1, 3, 4 on the phone"
   android_launch selftest selftest.json "$SELFTEST_TIMEOUT" "$json"
@@ -662,12 +670,8 @@ android_release() {
   step "the APK: arm64-v8a only, libpdfium.so of the pinned build"
   android_apk_libs "$so"
 
-  step "install (a replacement keeps the bench data on the phone)"
-  if ! adb install -r "$APK"; then
-    echo "no replacement: uninstall, then install"
-    adb uninstall "$ANDROID_PKG" >/dev/null 2>&1 || true
-    adb install "$APK"
-  fi
+  step "install (a replacement: the app's directory and the bench data stay)"
+  android_install
   LIBDIR=$(adb shell dumpsys package "$ANDROID_PKG" | tr -d '\r' | sed -n 's/^ *legacyNativeLibraryDir=//p' | head -1)
   [ -n "$LIBDIR" ] || die "no legacyNativeLibraryDir in dumpsys package"
   LIBDIR=$LIBDIR/arm64
