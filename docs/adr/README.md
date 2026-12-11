@@ -1,10 +1,10 @@
 # Реестр архитектурных решений
 
-Статус v0.2: ADR-0003…0010 приняты владельцем 2026-11-30 ([решение](../architecture-v0.2/DECISION.md)); ADR-0001 proposed до технических испытаний; ADR-0002 superseded by ADR-0005. Исследовательская цель R6 и визуальная концепция одобрены ранее.
+Статус v0.2: ADR-0003…0010 приняты владельцем 2026-11-30 ([решение](../architecture-v0.2/DECISION.md)); ADR-0001 accepted 2026-12-12 по отчёту spike PDF/RTL/FFI (DECISION §36); ADR-0002 superseded by ADR-0005. Исследовательская цель R6 и визуальная концепция одобрены ранее.
 
 | ADR | Содержание | Статус |
 |---|---|---|
-| [0001](0001-architecture.md) | Rust/Tauri и модульный монолит | proposed до spike PDF/RTL/FFI (D02) |
+| [0001](0001-architecture.md) | Rust/Tauri и модульный монолит | accepted 2026-12-12 по spike PDF/RTL/FFI (D02, DECISION §36) |
 | [0002](0002-evidence-gate.md) | Исходная постановка независимого ядра | superseded by 0005, 2026-11-30 |
 | [0003](0003-domain-identity.md) | Идентичность источника | accepted 2026-11-30 |
 | [0004](0004-provenance-frames.md) | Два происхождения, рамки | accepted 2026-11-30 |
