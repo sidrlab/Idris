@@ -1,0 +1,5 @@
+# Every file is checked out exactly as committed, on every OS. Git for Windows
+# installs with core.autocrlf=true by default (the windows-latest image keeps
+# it), which would give run.sh CRLF line ends that bash rejects and change the
+# bytes the run is about.
+* -text

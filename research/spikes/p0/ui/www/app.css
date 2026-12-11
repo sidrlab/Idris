@@ -1,0 +1,35 @@
+/* Text font is Amiri (OFL), bundled, so results do not depend on system fonts. */
+@font-face {
+  font-family: "Amiri";
+  src: url("fonts/Amiri-Regular.ttf") format("truetype");
+  font-display: block;
+}
+body { margin: 0; font-family: "Amiri", serif; }
+#log { font: 12px monospace; white-space: pre-wrap; margin: 8px; }
+#app { font-size: 22px; line-height: 1.9; margin: 8px 16px; }
+p.rev { white-space: pre-wrap; margin: 0 0 12px; }
+/* Criterion 2: the page fills the window width; scrollbars always take their
+   place, so the width does not change when the page appears. */
+#viewer { position: fixed; inset: 0; overflow: scroll; background: #777; }
+#viewer canvas { display: block; }
+/* Interactive mode (#48). */
+nav { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0;
+  font: 15px sans-serif; position: sticky; top: 0; background: #fff; z-index: 1; padding: 4px 0; }
+nav button[aria-pressed="true"] { font-weight: bold; }
+nav .env { font-size: 11px; color: #555; }
+section.revision { border-top: 1px solid #aaa; }
+section.revision h2, .qb-type { font: bold 14px sans-serif; margin: 8px 0 4px; }
+/* Out of the flow and of fixed height: a new Passage does not move the text
+   under a selection being made. */
+#tab-revisions .status { position: fixed; left: 0; right: 0; bottom: 0; height: 84px; overflow: auto;
+  z-index: 1; border-top: 1px solid #99a; }
+#tab-revisions { padding-bottom: 96px; }
+.status { font: 14px sans-serif; background: #eef; padding: 4px 6px; margin-bottom: 8px; }
+.status .passage { font: 22px "Amiri", serif; white-space: pre-wrap; }
+.status .codes { font: 11px monospace; overflow-wrap: anywhere; }
+section.qb { border: 1px solid #888; border-radius: 4px; padding: 4px 10px; margin: 0 0 12px; }
+.qb-text p { white-space: pre-wrap; margin: 0 0 6px; }
+.qb-info { font: 12px sans-serif; color: #444; margin: 2px 0; }
+.pdfbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font: 15px sans-serif; margin-bottom: 4px; }
+.pdfview { overflow: scroll; background: #777; }
+.pdfview canvas { display: block; }
