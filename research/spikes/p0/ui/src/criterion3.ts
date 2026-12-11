@@ -66,7 +66,7 @@ export async function criterion3(host: HTMLElement): Promise<SuiteResult> {
           const at = `rev ${i} x=${x.toFixed(2)} y=${y.toFixed(1)}`;
           if (!boundaries.has(c.raw)) {
             inside++;
-            if (raw.length < 50) raw.push(`${at}: engine offset ${c.raw} inside a cluster → ${c.off}`);
+            if (raw.length < 50) raw.push(`${at}: engine offset ${c.raw} inside a cluster → ${c.off} (${c.geometry})`);
           }
           if (!boundaries.has(c.off) && failures.length < 50) {
             failures.push(`(а) ${at}: offset ${c.off} is not a boundary`);

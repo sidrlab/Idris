@@ -42,6 +42,8 @@ export interface Hit {
   off: number;
   /** The block (paragraph element) the caret is in. */
   block: HTMLElement;
+  /** When raw is inside a cluster, for the report: the caret positions of its ends and its boxes on the line. */
+  geometry?: string;
 }
 
 /** The engine's caret at (x, y): a DOM position, or null. */
@@ -82,5 +84,21 @@ export function caretFromPoint(x: number, y: number, sorted: readonly number[]):
   const raw = revisionOffset(c.node, c.offset);
   if (raw === null) return null;
   const block = (c.node.nodeType === Node.TEXT_NODE ? c.node.parentElement : c.node) as HTMLElement;
-  return { raw, off: snapCaret(raw, sorted, (b) => caretX(block, b, y), x), block };
+  const off = snapCaret(raw, sorted, (b) => caretX(block, b, y), x);
+  if (sorted.includes(raw)) return { raw, off, block };
+  const hi = sorted.find((b) => b > raw)!;
+  const lo = sorted[sorted.indexOf(hi) - 1]!;
+  const at = (b: number) => caretX(block, b, y)?.toFixed(2) ?? "none";
+  return { raw, off, block, geometry: `${lo} at ${at(lo)}, ${hi} at ${at(hi)}, cluster ${clusterBoxes(block, lo, hi, y)}` };
+}
+
+/** The boxes of the text between revision offsets lo and hi in `p` on the line through y, as "[left, right]". */
+function clusterBoxes(p: HTMLElement, lo: number, hi: number, y: number): string {
+  const t = p.firstChild!;
+  const base = Number(p.dataset.start16);
+  const r = document.createRange();
+  r.setStart(t, lo - base);
+  r.setEnd(t, hi - base);
+  const boxes = [...r.getClientRects()].filter((q) => y >= q.top && y <= q.bottom);
+  return boxes.map((q) => `[${q.left.toFixed(2)}, ${q.right.toFixed(2)}]`).join(" ") || "none";
 }
