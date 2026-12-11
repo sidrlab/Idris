@@ -15,7 +15,8 @@
 #     input-driver.mjs — on linux xdotool on a private Xvfb (needs Xvfb and
 #     xdotool), on android adb input on the phone, which must stay unlocked
 #     and untouched. Its result is out/<platform>-<sha>-input.json; a failed
-#     self-test does not skip it.
+#     self-test does not skip it, IDRIS_SPIKE_INPUT=0 does (a SKIP line in
+#     the log).
 #   android (Linux host, the phone over adb): the APK, arm64-v8a only, is
 #     built, installed and runs the same self-test in Android System WebView;
 #     the result comes back by adb pull, with the phone's model, SoC, RAM,
@@ -585,7 +586,11 @@ android_steps() {
   selftest_verdict "$json" || failed="the self-test"
 
   step "criterion 3 by real input: long presses, drags, Shift+arrows (adb input)"
-  (android_input "${json%.json}-input.json") || failed="${failed:+$failed; }the input run"
+  if [ "${IDRIS_SPIKE_INPUT:-1}" = 0 ]; then
+    echo "SKIP criterion 3 by real input: IDRIS_SPIKE_INPUT=0"
+  else
+    (android_input "${json%.json}-input.json") || failed="${failed:+$failed; }the input run"
+  fi
   [ -z "$failed" ] || die "failed: $failed"
 }
 
@@ -797,7 +802,11 @@ steps() {
 
   if [ "$platform" = linux ]; then
     step "criterion 3 by real input: drags and Shift+arrows (xdotool on Xvfb)"
-    (linux_input "$bin" "${json%.json}-input.json" "$hostinfo") || failed="${failed:+$failed; }the input run"
+    if [ "${IDRIS_SPIKE_INPUT:-1}" = 0 ]; then
+      echo "SKIP criterion 3 by real input: IDRIS_SPIKE_INPUT=0"
+    else
+      (linux_input "$bin" "${json%.json}-input.json" "$hostinfo") || failed="${failed:+$failed; }the input run"
+    fi
   fi
   [ -z "$failed" ] || die "failed: $failed"
   step "all steps passed"
