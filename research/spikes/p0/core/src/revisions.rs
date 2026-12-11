@@ -1,7 +1,8 @@
 //! Synthetic TextRevisions shown by the interface for criteria 3 and 4:
 //! Arabic with harakat, Latin and digit inserts, direction controls (balanced
 //! and not), marks, ligatures, ZWJ/ZWNJ, BOM, scalars outside the BMP, line
-//! breaks. Made-up phrases, not quotations of a book.
+//! breaks and every other paragraph separator (Bidi_Class = B). Made-up
+//! phrases, not quotations of a book.
 
 pub fn revisions() -> Vec<String> {
     let mut v: Vec<String> = [
@@ -34,6 +35,12 @@ pub fn revisions() -> Vec<String> {
             .map(|i| words[i % words.len()])
             .collect::<Vec<_>>()
             .join(" "),
+    );
+    // 6: every Bidi_Class = B separator of A1-r5 Def. 4.3, CR LF among them:
+    // eight paragraphs of mixed direction (ui/src/text.ts).
+    v.push(
+        "\u{0628}\u{064E}\u{0627}\u{0628}\u{064C}\r\nLatin line\r\u{0633}\u{064E}\u{0637}\u{0652}\u{0631}\u{064C}\u{2029}line 4\u{0085}\u{0646}\u{064E}\u{0635}\u{0651}\u{064C}\u{001C}x\u{001D}\u{0628}\u{001E}end"
+            .into(),
     );
     v
 }

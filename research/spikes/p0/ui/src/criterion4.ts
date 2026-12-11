@@ -22,6 +22,8 @@ interface Case {
 // Revision 3, scalars → UTF-16: FEFF0 ب1 ZWJ2 ب3 _4 ب5 ZWNJ6 ب7 _8 ك9 … ٌ16 FEFF17 _18
 // U+0600₁₉ ١20 ٢21 ٣22 _23 𞸀(24,25) 𞸁(26,27) _28 👨(29,30) ZWJ31 👩(32,33) ZWJ34 👧(35,36) _37
 // in scalars: 𞸀24 𞸁25 _26 👨27 ZWJ28 👩29 ZWJ30 👧31.
+// Revision 6, block 0 at 0, block 1 at 7 (CR LF is one separator):
+// ب0 َ1 ا2 ب3 ٌ4 CR5 LF6 L7 a8 t9 …
 const CASES: Case[] = [
   { name: "letter without its fatha", rev: 4, start: [0, 0], end: [0, 1], want: [0, 2] },
   { name: "inside shadda cluster to inside damma cluster", rev: 4, start: [0, 10], end: [0, 13], want: [9, 5] },
@@ -35,6 +37,7 @@ const CASES: Case[] = [
   { name: "Prepend U+0600 alone", rev: 3, start: [0, 19], end: [0, 20], want: [19, 2] },
   { name: "ZWJ alone", rev: 3, start: [0, 2], end: [0, 3], want: [1, 2] },
   { name: "leading BOM alone", rev: 3, start: [0, 0], end: [0, 1], want: [0, 1] },
+  { name: "across CR LF, start inside a cluster", rev: 6, start: [0, 4], end: [1, 2], want: [3, 6] },
   { name: "collapsed selection", rev: 4, start: [0, 3], end: [0, 3], want: null },
 ];
 
