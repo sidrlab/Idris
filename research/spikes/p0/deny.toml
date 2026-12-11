@@ -1,0 +1,43 @@
+# cargo-deny for the spike's shipped Rust graph (#51): the app crate and the
+# core it links, on the four targets of the spike. datagen (data generator)
+# and fribidi-check (test) are tools and are excluded on the command line:
+#   cargo deny --locked --exclude datagen --exclude fribidi-check \
+#     check licenses advisories
+# DECISION §27: no GPL, AGPL or LGPL in what ships; the allow list below has
+# none of them. MPL-2.0 is allowed by §27 and is an open risk (notice, MPL
+# §3.2; DEPENDENCIES.md). Advisories come from the RustSec database; the Tauri
+# lower bound GHSA-w28w-mhc8-qvjv is not in it and is checked by hand.
+
+[graph]
+targets = [
+    "x86_64-unknown-linux-gnu",
+    "aarch64-linux-android",
+    "x86_64-pc-windows-msvc",
+    "aarch64-apple-darwin",
+]
+exclude-dev = true
+
+[advisories]
+unmaintained = "all"
+unsound = "all"
+yanked = "deny"
+ignore = []
+
+[licenses]
+confidence-threshold = 0.93
+# Our own crates are AGPL-3.0-or-later and publish = false: they are the
+# product's code, not a third-party dependency.
+private = { ignore = true }
+allow = [
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-3-Clause",
+    "CC0-1.0",
+    "ISC",
+    "MIT",
+    "MIT-0",
+    "MPL-2.0",
+    "Unicode-3.0",
+    "Unlicense",
+    "Zlib",
+]
