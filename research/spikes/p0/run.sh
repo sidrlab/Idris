@@ -573,7 +573,8 @@ android_input() {
   adb shell "rm -f $ANDROID_FILES/input-*.json $ANDROID_FILES/input-*.part $ANDROID_FILES/input.json"
   ADB=$ANDROID_HOME/platform-tools/adb node input-driver.mjs android "$ANDROID_FILES" &
   dpid=$!
-  trap 'kill "$dpid" 2>/dev/null || true' EXIT
+  # The pid now: the trap runs after this function's locals are gone.
+  trap "kill $dpid 2>/dev/null || true" EXIT
   android_launch input input.json "$INPUT_TIMEOUT" "$json"
   wait "$dpid" || dst=$?
   echo "driver exit status $dst"
