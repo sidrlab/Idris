@@ -497,7 +497,16 @@ android_launch() {
         die "the app is not in front after ${secs}s: unlock the phone and run again"
       fi
     fi
-    adb shell pidof "$ANDROID_PKG" >/dev/null || { sleep 1; adb shell test -f "$dev" && break; android_log; die "the app exited without a result"; }
+    if ! adb shell pidof "$ANDROID_PKG" >/dev/null; then
+      # The A32 drops off USB now and then (kernel: "device not responding
+      # to setup address", 2026-12-11): a lost phone is not an app exit.
+      if [ "$(adb get-state 2>/dev/null)" != device ]; then
+        echo "the phone left adb after about ${secs}s; waiting up to 120 s"
+        timeout 120 "$ANDROID_HOME/platform-tools/adb" wait-for-device || die "the phone did not come back to adb"
+        continue
+      fi
+      sleep 1; adb shell test -f "$dev" && break; android_log; die "the app exited without a result"
+    fi
     [ "$secs" -lt "$timeout" ] || { android_log; die "no result after ${secs}s"; }
     sleep 2
     secs=$((secs + 2))

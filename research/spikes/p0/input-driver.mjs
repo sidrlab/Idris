@@ -120,18 +120,32 @@ function linux(dir, win) {
 }
 
 function android(dir) {
-  const adb = (script) =>
-    execFileSync(process.env.ADB || "adb", ["shell", script], { encoding: "utf8", maxBuffer: 1 << 26 });
+  const bin = process.env.ADB || "adb";
+  const adb = (script) => execFileSync(bin, ["shell", script], { encoding: "utf8", maxBuffer: 1 << 26 });
+  // The A32 drops off USB now and then: reads and writes of the protocol
+  // files wait for it (up to 120 s) and run again; an input action does not,
+  // since half of a gesture may have reached the phone.
+  const again = (script) => {
+    for (let k = 0; ; k++) {
+      try {
+        return adb(script);
+      } catch (e) {
+        if (k >= 2 || !/no devices|device offline|device '.*' not found/.test(String(e.stderr ?? e.message))) throw e;
+        console.log(`driver: the phone left adb; waiting for it (${String(e.stderr ?? "").trim()})`);
+        execFileSync(bin, ["wait-for-device"], { timeout: 120_000 });
+      }
+    }
+  };
   if (!/^[A-Za-z0-9/._-]+$/.test(dir)) throw new Error(`folder: ${dir}`);
   return {
-    read: (name) => adb(`cat ${dir}/${name} 2>/dev/null || true`),
+    read: (name) => again(`cat ${dir}/${name} 2>/dev/null || true`),
     write(name, s) {
       if (s.includes("'")) throw new Error("a quote in the answer");
-      adb(`echo '${s}' > ${dir}/${name}.part && mv ${dir}/${name}.part ${dir}/${name}`);
+      again(`echo '${s}' > ${dir}/${name}.part && mv ${dir}/${name}.part ${dir}/${name}`);
     },
     run: (a) => adb(adbScript(a)),
     geometry() {
-      const out = adb("wm size");
+      const out = again("wm size");
       const m = /Override size: (\d+)x(\d+)/.exec(out) ?? /Physical size: (\d+)x(\d+)/.exec(out);
       if (!m) throw new Error(`wm size: ${out}`);
       return { points: calibrationPoints(0, 0, +m[1], +m[2]), box: phoneBox(+m[1], +m[2]) };
