@@ -3,7 +3,7 @@
 # (git worktree, as tools/reproduce-at.sh of the mechanization does).
 # Uncommitted edits are never run.
 #
-# Usage: ./run.sh <platform> [<rev> [selftest|bench]]
+# Usage: ./run.sh <platform> [<rev> [selftest|bench|interactive]]
 #   platform: linux | macos | windows | android; rev: default HEAD
 #   selftest (default): pinned downloads without PDFium, Rust tests, interface
 #     tests, the app build and its self-test of criteria 1, 3 and 4 (README);
@@ -32,6 +32,13 @@
 #     libpdfium.so of the pinned android-arm64 build, bound by its absolute
 #     path in the app's native library folder, and the data are pushed to the
 #     app's directory on the phone when missing there or a sum differs.
+#   interactive (linux, android; #48): the app for the owner's manual check
+#     (MANUAL_CHECKS.md): revisions, Q-blocks and a page of the bench PDFs
+#     with page turns and zoom; the build and data as for bench. On linux the
+#     window opens on DISPLAY and the run ends when it is closed; on android
+#     the release APK is installed, the data pushed and the app started, and
+#     the run ends at once: the app stays on the phone, and a start from the
+#     home screen is interactive too.
 # Result: out/<platform>-<sha>[-bench].json and .log (the whole run) in this
 #   folder; android selftest adds out/android-<sha>-gradle-deps.txt. Exit
 #   status 0 only if every step passed; bench times over 1 s do not fail a
@@ -165,10 +172,9 @@ data() {
   DATA_DIR=$dir
 }
 
-# Criterion 2 on the synthetic PDFs on the desktop (Linux, macOS), release
-# build; HOSTINFO (host_props) goes into the result as host.
-bench_steps() {
-  local json=$1 hostinfo=$2
+# The release app on the desktop (Linux, macOS) with the PDFium of the pinned
+# download and the bench data: sets BIN, SO (the library) and DATA_DIR.
+release_build() {
   step "pinned downloads (fetch.sh)"
   ./fetch.sh
 
@@ -179,18 +185,38 @@ bench_steps() {
   npm ci --prefer-offline --no-audit --no-fund
 
   step "app build, release (Tauri CLI from the lockfile)"
-  local bin=$CARGO_TARGET_DIR/release/spike-app
-  rm -f "$bin"
+  BIN=$CARGO_TARGET_DIR/release/spike-app
+  rm -f "$BIN"
   node_modules/.bin/tauri build --ci --no-bundle -- --locked
+  SO=$PWD/vendor/pdfium-$(host_pdfium)/lib/libpdfium.so
+  [ "$(host_os)" = macos ] && SO=${SO%.so}.dylib
+  return 0
+}
 
+# Criterion 2 on the synthetic PDFs on the desktop (Linux, macOS), release
+# build; HOSTINFO (host_props) goes into the result as host.
+bench_steps() {
+  local json=$1 hostinfo=$2
+  release_build
   step "bench of criterion 2"
-  local st=0 so=$PWD/vendor/pdfium-$(host_pdfium)/lib/libpdfium.so
-  [ "$(host_os)" = macos ] && so=${so%.so}.dylib
+  local st=0 bin=$BIN so=$SO
   IDRIS_SPIKE_MODE=bench IDRIS_SPIKE_OUT=$json IDRIS_SPIKE_PDFIUM=$so \
     IDRIS_SPIKE_DATA=$DATA_DIR run_with_timeout "$BENCH_TIMEOUT" "$bin" || st=$?
   echo "app exit status $st"
   if [ -f "$json" ]; then merge_props "$json" host "$hostinfo"; fi
   bench_summary "$json" "$so" "$so"
+  [ "$st" = 0 ] || die "the app exited with $st"
+}
+
+# The interactive mode on Linux (#48): the release app as for bench, its
+# window on DISPLAY until the owner closes it.
+interactive_steps() {
+  release_build
+  step "interactive mode: the window stays until it is closed (MANUAL_CHECKS.md)"
+  local st=0
+  IDRIS_SPIKE_MODE=interactive IDRIS_SPIKE_PDFIUM=$SO IDRIS_SPIKE_DATA=$DATA_DIR \
+    env -u IDRIS_SPIKE_OUT "$BIN" || st=$?
+  echo "app exit status $st"
   [ "$st" = 0 ] || die "the app exited with $st"
 }
 
@@ -605,11 +631,12 @@ android_data() {
   echo "pushed: ${PUSHED:-none}"
 }
 
-# Criterion 2 on the phone: the release APK with libpdfium.so of the pinned
-# android-arm64 build, the bench data from the cache (as on Linux, generated
-# on the host), pushed to the phone when missing there or a sum differs.
-android_bench_steps() {
-  local json=$1
+# The release APK with libpdfium.so of the pinned android-arm64 build
+# installed, and the bench data from the cache (as on Linux, generated on the
+# host) pushed to the phone when missing there or a sum differs: for bench
+# and interactive. Sets SO (the library in the APK), LIBDIR (its folder on
+# the phone) and PUSHED.
+android_release() {
   android_setup
 
   step "pinned downloads: PDFium for the data (linux-x64) and for the APK (android-arm64)"
@@ -636,21 +663,38 @@ android_bench_steps() {
     adb uninstall "$ANDROID_PKG" >/dev/null 2>&1 || true
     adb install "$APK"
   fi
-  local libdir
-  libdir=$(adb shell dumpsys package "$ANDROID_PKG" | tr -d '\r' | sed -n 's/^ *legacyNativeLibraryDir=//p' | head -1)
-  [ -n "$libdir" ] || die "no legacyNativeLibraryDir in dumpsys package"
-  libdir=$libdir/arm64
-  echo "nativeLibraryDir $libdir:"
-  adb shell ls -l "$libdir" | sed 's/^/  /'
-  echo "  sha256 $(adb shell sha256sum "$libdir/libpdfium.so" | cut -d' ' -f1)"
+  LIBDIR=$(adb shell dumpsys package "$ANDROID_PKG" | tr -d '\r' | sed -n 's/^ *legacyNativeLibraryDir=//p' | head -1)
+  [ -n "$LIBDIR" ] || die "no legacyNativeLibraryDir in dumpsys package"
+  LIBDIR=$LIBDIR/arm64
+  echo "nativeLibraryDir $LIBDIR:"
+  adb shell ls -l "$LIBDIR" | sed 's/^/  /'
+  echo "  sha256 $(adb shell sha256sum "$LIBDIR/libpdfium.so" | cut -d' ' -f1)"
 
   step "bench data on the phone (pushed if missing or a sum differs)"
   android_data "$ANDROID_FILES/data"
+  SO=$so
+}
 
+# Criterion 2 on the phone (android_release).
+android_bench_steps() {
+  local json=$1
+  android_release
   step "bench of criterion 2 on the phone"
   android_launch bench bench.json "$BENCH_TIMEOUT" "$json"
   merge_props "$json" device "$DEVICE_PROPS"
-  bench_summary "$json" "$so" "$libdir/libpdfium.so" "$ANDROID_FILES/data" "$PUSHED"
+  bench_summary "$json" "$SO" "$LIBDIR/libpdfium.so" "$ANDROID_FILES/data" "$PUSHED"
+}
+
+# The interactive mode on the phone (#48): android_release, then the app
+# started; it stays for the owner's check (MANUAL_CHECKS.md).
+android_interactive_steps() {
+  android_release
+  step "interactive mode started on the phone (MANUAL_CHECKS.md)"
+  adb shell am force-stop "$ANDROID_PKG"
+  adb shell input keyevent KEYCODE_WAKEUP
+  adb shell am start -W -n "$ANDROID_PKG/.MainActivity" --es mode interactive
+  adb shell pidof "$ANDROID_PKG" >/dev/null || die "the app did not start"
+  echo "the app runs on the phone; this run ends here"
 }
 
 # The app's lines in the phone's log: progress (stdout of the Rust side) and
@@ -679,7 +723,17 @@ steps() {
     die "node $(node --version), want v$(cat .node-version) (.node-version)"
 
   if [ "$platform" = android ]; then
-    if [ "$mode" = bench ]; then android_bench_steps "$json"; else android_steps "$json"; fi
+    case $mode in
+      bench) android_bench_steps "$json" ;;
+      interactive) android_interactive_steps ;;
+      *) android_steps "$json" ;;
+    esac
+    step "all steps passed"
+    return
+  fi
+
+  if [ "$mode" = interactive ]; then
+    interactive_steps
     step "all steps passed"
     return
   fi
@@ -756,7 +810,7 @@ if [ "${1:-}" = --steps ]; then
 fi
 
 # Bootstrap, from the working folder: the copy, the log and the exit status.
-platform=${1:?usage: run.sh <platform> [<rev> [selftest|bench]]}
+platform=${1:?usage: run.sh <platform> [<rev> [selftest|bench|interactive]]}
 rev=${2:-HEAD}
 mode=${3:-selftest}
 case $platform in
@@ -766,7 +820,8 @@ esac
 case $mode in
   selftest) suffix= ;;
   bench) suffix=-bench; [ "$platform" != windows ] || die "bench runs on linux, macos and android" ;;
-  *) die "unknown mode $mode (selftest, bench)" ;;
+  interactive) suffix=-interactive; [ "$platform" = linux ] || [ "$platform" = android ] || die "interactive runs on linux and android" ;;
+  *) die "unknown mode $mode (selftest, bench, interactive)" ;;
 esac
 # Git Bash on Windows: paths in the mixed form C:/..., which bash and the
 # native programs (git, cargo, node, the app) read alike.
@@ -795,6 +850,7 @@ git -C "$root" worktree add --quiet --detach "$copy" "$sha"
 [ "$mode" = selftest ] || grep -q '^bench_steps()' "$copy/$sub/run.sh" || die "no bench in run.sh at $sha"
 [ "$platform" != android ] || grep -q '^android_steps()' "$copy/$sub/run.sh" || die "no android in run.sh at $sha"
 [ "$platform-$mode" != android-bench ] || grep -q '^android_bench_steps()' "$copy/$sub/run.sh" || die "no android bench in run.sh at $sha"
+[ "$mode" != interactive ] || grep -q '^interactive_steps()' "$copy/$sub/run.sh" || die "no interactive in run.sh at $sha"
 
 start=$(date +%s)
 set +e
