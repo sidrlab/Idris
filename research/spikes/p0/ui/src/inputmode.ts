@@ -154,9 +154,9 @@ export async function inputMode(host: HTMLElement, info: ModeInfo): Promise<void
           const y = await show(l.y);
           if (touch) {
             // A long press must start on the text.
-            gestures.push(["long press, drag →", { t: "drag", path: dragPath(cal, y, l.left + 2, l.right + 4, 2), hold: 800, pause: 0 }]);
-            gestures.push(["long press, drag ←", { t: "drag", path: dragPath(cal, y, l.right - 2, l.left - 4, 2), hold: 800, pause: 0 }]);
-            for (let x = l.left + 3; x < l.right; x += 16) {
+            gestures.push(["long press, drag →", { t: "drag", path: dragPath(cal, y, l.left + 2, l.right + 4, 3), hold: 800, pause: 0 }]);
+            gestures.push(["long press, drag ←", { t: "drag", path: dragPath(cal, y, l.right - 2, l.left - 4, 3), hold: 800, pause: 0 }]);
+            for (let x = l.left + 3; x < l.right; x += 32) {
               gestures.push([`long press x=${x.toFixed(0)}`, { t: "drag", path: dragPath(cal, y, x, x, 1), hold: 800, pause: 0 }]);
             }
           } else {
