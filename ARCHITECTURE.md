@@ -65,7 +65,7 @@ Discovery/read-through: разрешенный поиск, каталожные 
 | knowledge | Рамки высказываний, отношения, разметка, генеалогия; PostgreSQL, графовый экспорт позже | [knowledge](docs/specs/knowledge.md) |
 | reader | Отображение исходной страницы/текста, локаторы, метки, RTL/LTR; не вычисляет alignment | [reader](docs/specs/reader.md) |
 | annotations | Приватные слои, журнал, конфликт, экспорт; не мутирует исходник | [annotations](docs/specs/annotations.md) |
-| apps/server | Композиция, сетевые порты, авторизация, журнал, изолированные полномочия подписи; доменные правила не в HTTP-обработчиках | [api](docs/specs/api.md), [security](docs/specs/security.md) |
+| apps/server | Композиция, сетевые порты, авторизация, журнал; подпись выпуска — только для серверного корпуса ([ADR-0012](docs/adr/0012-open-core-web.md)), подпись пользовательских выпусков — в ядре на устройстве ([ADR-0013](docs/adr/0013-device-signing.md)); доменные правила не в HTTP-обработчиках | [api](docs/specs/api.md), [security](docs/specs/security.md) |
 | apps/client | Утвержденные три режима, валидация формата/подписи, локальный reader, хаваши | [reader](docs/specs/reader.md), [дизайн](docs/design/README.md) |
 
 Зависимости направлены к core и узким интерфейсам evidence-core. Последний не импортирует модули discovery, search, intelligence или UI. Физическая изоляция ключа и предотвращение обхода — свойства развертывания, не следствия Rust visibility. Доказанная модель не доказывает код и UI.
