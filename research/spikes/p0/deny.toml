@@ -25,7 +25,7 @@ ignore = []
 
 [licenses]
 confidence-threshold = 0.93
-# Our own crates are AGPL-3.0-or-later and publish = false: they are the
+# Our own crates are MPL-2.0 and publish = false: they are the
 # product's code, not a third-party dependency.
 private = { ignore = true }
 allow = [
