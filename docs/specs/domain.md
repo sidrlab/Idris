@@ -1,4 +1,6 @@
-# Доменная модель v0.2 (proposed)
+# Доменная модель v0.2
+
+Статус: утверждена владельцем 2026-12-12 ([DECISION §40](../architecture-v0.2/DECISION.md#40-2026-12-12--p0-design-закрыт)).
 
 Нормативные типы-кандидаты; конкретная схема БД после ADR-0003. Смысл терминов — [GLOSSARY](../../GLOSSARY.md); здесь поля, обязательные связи и правила идентичности. Все идентификаторы opaque, стабильны в пределах указанной ревизии; никакого автоматического слияния по заглавию.
 
@@ -14,7 +16,7 @@
 | Facsimile | Конкретный Item; способ: съемка физического Item или постраничный цифровой Item (born-digital); происхождение |
 | FacsimileRevision | Facsimile; DigitalObjectRevision |
 | Page | FacsimileRevision + volume/file index (0-based), printed_label, folio/side, dimensions, Canvas при наличии; label не уникальный ключ |
-| Passage | TextRevision + half-open Unicode scalar span [start,end), context locator; текст — срез, не редактируемый дубликат. Каноническое кодирование диапазона — (offset, length) в скалярах, [start,end) — производное обозначение (A1 §2, proposed, AV-15) |
+| Passage | TextRevision + half-open Unicode scalar span [start,end), context locator; текст — срез, не редактируемый дубликат. Каноническое кодирование диапазона — (offset, length) в скалярах, [start,end) — производное обозначение (A1-r5 §2, AV-15) |
 | Anchor | Passage ↔ Page/Zone, polygon в исходной системе координат, метод, статус verified/candidate/unavailable, provenance и reviewer; many-to-many; для доказательного выпуска — только verified Anchor из манифеста, покрывающий диапазон цитаты |
 | Entry | EvId внутри Manifest, TextRevision, base_offset при фрагменте, locator, exact range, manifest binding, origin; права проверяются отдельно |
 | Frame | Утверждение с путем голосов, содержанием, modality, stance, conditions, context, anchor и ревизией разметки |

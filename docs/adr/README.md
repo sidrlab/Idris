@@ -1,6 +1,6 @@
 # Реестр архитектурных решений
 
-Статус v0.2: ADR-0003…0010 приняты владельцем 2026-11-30 ([решение](../architecture-v0.2/DECISION.md)); ADR-0001 accepted 2026-12-12 по отчёту spike PDF/RTL/FFI (DECISION §36); ADR-0002 superseded by ADR-0005. Исследовательская цель R6 и визуальная концепция одобрены ранее.
+Статус v0.2: ADR-0003…0010 приняты владельцем 2026-11-30 ([решение](../architecture-v0.2/DECISION.md)); ADR-0001 accepted 2026-12-12 по отчёту spike PDF/RTL/FFI (DECISION §36); ADR-0011…0013 accepted 2026-12-12 (DECISION §38, §40); ADR-0002 superseded by ADR-0005. Исследовательская цель R6 и визуальная концепция одобрены ранее.
 
 | ADR | Содержание | Статус |
 |---|---|---|
@@ -14,8 +14,8 @@
 | [0008](0008-snapshots-rights.md) | Снимки, discovery, права | accepted 2026-11-30 |
 | [0009](0009-formal-refinement.md) | Rocq и refinement Rust | accepted 2026-11-30 |
 | [0010](0010-defer-complexity.md) | Отложенные технологии | accepted 2026-11-30 |
-| [0011](0011-local-acquisition.md) | Локальное получение источников | proposed 2026-12-06 |
-| [0012](0012-open-core-web.md) | Открытое ядро evidence-core и веб | proposed 2026-12-06 |
+| [0011](0011-local-acquisition.md) | Локальное получение источников | accepted 2026-12-12 (DECISION §40) |
+| [0012](0012-open-core-web.md) | Открытое ядро evidence-core и веб | accepted 2026-12-12 (DECISION §40) |
 | [0013](0013-device-signing.md) | Подпись выпуска на устройстве | accepted 2026-12-12 |
 
 Принятие происходит отдельным решением и коммитом с изменением статусов; запрещено считать исследование доказательством или реализацией. Принятие ADR не означает реализации, механизированного доказательства или закрытия P0. Матрица F3: [согласование](../architecture-v0.2/ACCEPTANCE.md).
