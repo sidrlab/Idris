@@ -1,12 +1,15 @@
 # Лицензии Idris: что чем покрывается
 
-Решение владельца — [DECISION §26](docs/architecture-v0.2/DECISION.md#26-2026-12-06--лицензии-юрисдикция-права-на-контент). Idris — некоммерческий проект: это политика проекта, а не ограничение лицензии кода.
+Решения владельца — [DECISION §26](docs/architecture-v0.2/DECISION.md#26-2026-12-06--лицензии-юрисдикция-права-на-контент), [§31](docs/architecture-v0.2/DECISION.md#31-2026-12-06--лицензия-проверяющего-модуля-серверный-корпус-d05) и [§39](docs/architecture-v0.2/DECISION.md#39-2026-12-12--лицензии-mpl-20-для-кода-cc-by-40-для-документации-и-данных). Idris — некоммерческий проект: это политика проекта, а не условие лицензий.
 
 | Что | Лицензия |
 |---|---|
-| Исходный код, доказательства Rocq, сценарии, конфигурация сборки | [GNU AGPL-3.0-or-later](LICENSE) с [дополнительным разрешением для магазинов приложений](LICENSE-EXCEPTION.md) |
-| Документация (файлы Markdown, кроме `LICENSE*`, и изображения в `docs/`) | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode) |
-| Данные и разметка, созданные проектом: **Frame**, **Anchor**, результаты **Alignment**, глоссарии перевода, синтетические fixtures | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode) |
+| Исходный код, доказательства Rocq, сценарии, конфигурация сборки | [MPL-2.0](LICENSE) |
+| Крейт проверяющего модуля evidence-core ([ADR-0012](docs/adr/0012-open-core-web.md)) | [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) |
+| Документация (файлы Markdown, кроме `LICENSE*`, и изображения в `docs/`) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/legalcode) |
+| Данные и разметка, созданные проектом: **Frame**, **Anchor**, результаты **Alignment**, глоссарии перевода, синтетические fixtures | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/legalcode) |
+
+Уведомление MPL-2.0 для кода — этот корневой `LICENSE`; новые файлы продуктового кода несут строку `SPDX-License-Identifier: MPL-2.0`.
 
 Не покрываются ни одной из лицензий Idris:
 
