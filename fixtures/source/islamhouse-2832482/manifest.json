@@ -1,0 +1,27 @@
+{
+  "pair": "islamhouse-2832482",
+  "facsimile_revision": {
+    "path": "facsimile/ar-almuqadimat-alajrumia.pdf",
+    "url": "https://d1.islamhouse.com/data/ar/ih_books/single_010/ar-almuqadimat-alajrumia.pdf",
+    "fetched_at": "2026-12-12T17:24:44Z",
+    "http_last_modified": "Wed, 27 Oct 2021 12:26:53 GMT",
+    "http_etag": "\"6179458d-c261c\"",
+    "bytes": 796188,
+    "sha256": "55137f0f68f77ce63541286e6cedf934a9bf20c6aa7ceeb21a13a146f1a3a8e0",
+    "pages": 30,
+    "matn_pages": {"first": 3, "last": 29}
+  },
+  "rights": [
+    {"operation": "discovery", "decision": "allow", "basis": "B1", "conditions": []},
+    {"operation": "remote view", "decision": "allow", "basis": "B1", "conditions": []},
+    {"operation": "citation", "decision": "allow", "basis": "B1", "conditions": ["attribution"]},
+    {"operation": "storage", "decision": "allow", "basis": "B1", "conditions": ["unchanged"]},
+    {"operation": "index", "decision": "allow", "basis": "B1", "conditions": []},
+    {"operation": "OCR", "decision": "allow", "basis": "B1", "conditions": ["attribution"]},
+    {"operation": "external model", "decision": "allow", "basis": "B1", "conditions": ["attribution", "no training"]},
+    {"operation": "translation", "decision": "allow", "basis": "B1", "conditions": ["attribution", "original shown unchanged"]},
+    {"operation": "offline", "decision": "allow", "basis": "B1", "conditions": []},
+    {"operation": "export", "decision": "allow", "basis": "B1", "conditions": ["attribution", "unchanged"]},
+    {"operation": "redistribution", "decision": "allow", "basis": "B1", "conditions": ["attribution", "unchanged"]}
+  ]
+}
