@@ -9,6 +9,8 @@
 | Документация (файлы Markdown, кроме `LICENSE*`, и изображения в `docs/`) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/legalcode) |
 | Данные и разметка, созданные проектом: **Frame**, **Anchor**, результаты **Alignment**, глоссарии перевода, синтетические fixtures | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/legalcode) |
 
+Если данные получены из источника, лицензия которого ставит условия, действуют и условия источника: например, данные по текстам корпуса OpenITI подпадают под NC и SA его лицензии CC BY-NC-SA 4.0 ([условия библиотек](research/libraries/TERMS_2026-12-06.md)).
+
 Уведомление MPL-2.0 для кода — этот корневой `LICENSE`; новые файлы продуктового кода несут строку `SPDX-License-Identifier: MPL-2.0`.
 
 Не покрываются ни одной из лицензий Idris:
