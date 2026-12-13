@@ -21,6 +21,10 @@ Rules (ARCHITECTURE §3, ADR-0012, DECISION §31, §39, §42):
   6. PDFium only in the pdf process (DECISION §42, ADR-0016): pdfium-render
      is in the closure of idris-pdf-worker and of no other member, and no
      member depends on idris-pdf-worker.
+  7. Unsafe code (ADR-0016): the workspace forbids it; every member takes
+     the workspace lints except idris-pdf-worker, whose lints are the same
+     with unsafe_code = "deny"; product code outside tests has exactly one
+     allow(unsafe_code), in UNSAFE_FILE (close_range).
 Non-vacuity: rule 2 applied to idris-client must fail on tauri, and rule 6
 must find pdfium-render under idris-pdf-worker, or the closure walk sees
 nothing. Exit code 0 only if all hold.
@@ -28,6 +32,7 @@ nothing. Exit code 0 only if all hold.
 
 import json
 import subprocess
+import tomllib
 import sys
 from pathlib import Path
 
@@ -48,6 +53,7 @@ EVIDENCE_CORE_EXTERNAL: set[str] = set()
 STANDALONE = {"idris-core", "idris-verifier"}
 PDF_PROCESS = "idris-pdf-worker"
 PDFIUM = "pdfium-render"
+UNSAFE_FILE = "crates/pdf-worker/src/sandbox.rs"
 LICENCE = {name: "MPL-2.0" for name in MEMBERS} | {"idris-verifier": "Apache-2.0"}
 
 SPDX_ROOTS = ["crates", "apps", "tools/check-workspace.py", "tools/fetch-pdfium.sh", "Cargo.toml",
@@ -154,6 +160,9 @@ def main() -> int:
     if PDFIUM not in {pkgs[p]["name"] for p in closure(meta, ids[PDF_PROCESS])}:
         errors.append(f"non-vacuity: rule 6 finds no {PDFIUM} under {PDF_PROCESS}")
 
+    # Rule 7.
+    errors += unsafe_violations(root)
+
     # Rule 5.
     files = spdx_files()
     if not files:
@@ -169,6 +178,29 @@ def main() -> int:
           f"non-vacuity probe on idris-client: {len(probe)} violations; "
           f"SPDX files {len(files)}")
     return report(errors)
+
+
+def unsafe_violations(root: Path) -> list[str]:
+    bad = []
+    ws = tomllib.loads((root / "Cargo.toml").read_text(encoding="utf-8"))
+    ws_lints = ws.get("workspace", {}).get("lints", {})
+    if ws_lints.get("rust", {}).get("unsafe_code") != "forbid":
+        bad.append(f"rule 7: workspace lints {ws_lints} do not forbid unsafe_code")
+    want_worker = {k: dict(v) for k, v in ws_lints.items()}
+    want_worker.setdefault("rust", {})["unsafe_code"] = "deny"
+    for name, path in sorted(MEMBERS.items()):
+        lints = tomllib.loads((root / path / "Cargo.toml").read_text(encoding="utf-8")).get("lints")
+        want = want_worker if name == PDF_PROCESS else {"workspace": True}
+        if lints != want:
+            bad.append(f"rule 7: {name} lints {lints}, expected {want}")
+    allows = []
+    for f in spdx_files():
+        if f.endswith(".rs") and "/tests/" not in f:
+            n = (ROOT / f).read_text(encoding="utf-8").count("allow(unsafe_code)")
+            allows += [f] * n
+    if allows != [UNSAFE_FILE]:
+        bad.append(f"rule 7: allow(unsafe_code) in {allows}, expected once in {UNSAFE_FILE}")
+    return bad
 
 
 def report(errors: list[str]) -> int:

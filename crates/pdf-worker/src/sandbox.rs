@@ -15,15 +15,16 @@
 //! - seccomp: a deny list of system calls that reach other processes (their
 //!   memory, signals, limits, priority, SysV IPC), the network, the kernel
 //!   keyring, file metadata and size that Landlock does not cover (mode,
-//!   owner, times, extended attributes; truncate below Landlock ABI 3), and
-//!   the riskiest kernel interfaces. Calls that name a process are allowed
+//!   owner, times, extended attributes, inode flags; truncate below Landlock
+//!   ABI 3), signals through descriptor ownership (fcntl F_SETOWN, F_SETSIG),
+//!   and the riskiest kernel interfaces. Calls that name a process are allowed
 //!   only for the process itself.
 //!
 //! Why a deny list, not an allow list: the process runs on the user's glibc,
 //! whose system calls differ between distributions and versions; an allow
 //! list would break on some of them. A deny list can miss a call; ADR-0016
-//! names this residual risk, and each class found so far is in the list and
-//! in a probe of `tests/sandbox.rs`.
+//! names this residual risk. Each class found so far is in the list and in
+//! the seccomp-only probe of `tests/sandbox.rs`.
 
 use std::collections::BTreeMap;
 
@@ -47,8 +48,16 @@ use seccompiler::{
 /// the sandbox, which only stops new opens. Safe Rust cannot close a
 /// descriptor it does not own, so this is the one `unsafe` call of the
 /// product (ADR-0016).
-pub fn close_inherited_descriptors() -> bool {
-    close_above_stderr() && only_standard_descriptors()
+pub fn close_inherited_descriptors() -> Result<(), SandboxError> {
+    if !close_above_stderr() {
+        // No close_range (Linux before 5.9) or a seccomp profile around us
+        // that denies it.
+        return Err(SandboxError::CloseRange);
+    }
+    if !only_standard_descriptors() {
+        return Err(SandboxError::ExtraDescriptor);
+    }
+    Ok(())
 }
 
 #[allow(unsafe_code)]
@@ -92,6 +101,10 @@ pub enum SandboxError {
     Seccomp,
     /// More than one thread before the sandbox.
     Threads,
+    /// close_range failed.
+    CloseRange,
+    /// A descriptor above 2 is still open after close_range.
+    ExtraDescriptor,
     /// The death signal of the parent could not be set.
     Parent,
 }
@@ -165,6 +178,13 @@ fn landlock() -> Result<(), SandboxError> {
 const SYS_FCHMODAT2: i64 = 452;
 const SYS_SETXATTRAT: i64 = 463;
 const SYS_REMOVEXATTRAT: i64 = 466;
+// The same on x86_64 and aarch64 (asm-generic fcntl.h, linux/fs.h); libc
+// 0.2.191 does not have them for these targets.
+const F_SETOWN_: u64 = 8;
+const F_SETSIG_: u64 = 10;
+const F_SETOWN_EX_: u64 = 15;
+/// _IOW('X', 32, struct fsxattr), 28 bytes.
+const FS_IOC_FSSETXATTR_: u64 = 0x401c_5820;
 
 /// The system calls denied whatever their arguments.
 fn denied() -> Vec<i64> {
@@ -306,6 +326,34 @@ fn rules(own: u32) -> Result<BTreeMap<i64, Vec<SeccompRule>>, SandboxError> {
         map.insert(nr, vec![rule(vec![ne(0)?, ne(own)?])?]);
     }
     map.insert(SYS_tgkill, vec![rule(vec![ne(own)?])?]);
+    // fcntl and ioctl by command (arg 1); each rule one command, any of them
+    // denies. F_SETOWN with F_SETSIG makes the kernel signal another
+    // process when the descriptor is ready: on stdout, read by the core,
+    // that is SIGKILL to the core (75-R2-01); Landlock scopes signals only
+    // from ABI 6. A lease would hold up the core opening the input file.
+    // The ioctls change the inode flags of the input file (75-R2-03).
+    let cmd = |v: u64| {
+        SeccompCondition::new(1, SeccompCmpArgLen::Dword, SeccompCmpOp::Eq, v)
+            .map_err(|_| SandboxError::Seccomp)
+            .and_then(|c| rule(vec![c]))
+    };
+    map.insert(
+        SYS_fcntl,
+        [F_SETOWN_, F_SETSIG_, F_SETOWN_EX_, F_SETLEASE as u64]
+            .into_iter()
+            .map(cmd)
+            .collect::<Result<_, _>>()?,
+    );
+    // Ioctl is c_ulong on glibc and c_int on musl.
+    #[allow(clippy::unnecessary_cast)]
+    let setflags = FS_IOC_SETFLAGS as u64;
+    map.insert(
+        SYS_ioctl,
+        [setflags, FS_IOC_FSSETXATTR_]
+            .into_iter()
+            .map(cmd)
+            .collect::<Result<_, _>>()?,
+    );
     Ok(map)
 }
 

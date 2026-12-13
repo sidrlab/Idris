@@ -42,8 +42,12 @@ fn serve(args: &[std::ffi::OsString]) -> Reply {
         return Reply::Unavailable(Unavailable::BadRequest);
     };
     // Before anything else opens a descriptor (sandbox.rs).
-    if !sandbox::close_inherited_descriptors() {
-        return Reply::Unavailable(Unavailable::ExtraDescriptor);
+    match sandbox::close_inherited_descriptors() {
+        Ok(()) => {}
+        Err(sandbox::SandboxError::ExtraDescriptor) => {
+            return Reply::Unavailable(Unavailable::ExtraDescriptor);
+        }
+        Err(_) => return Reply::Unavailable(Unavailable::Sandbox),
     }
     // Loading needs the file system, so it comes before the sandbox; the
     // library is ours (pinned build), the document is not read yet.

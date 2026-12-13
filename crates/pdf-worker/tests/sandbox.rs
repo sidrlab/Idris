@@ -28,6 +28,8 @@ const TCP: &str = "IDRIS_SANDBOX_PROBE_TCP";
 const VICTIM: &str = "IDRIS_SANDBOX_PROBE_VICTIM";
 const ENTER: &str = "IDRIS_SANDBOX_PROBE_ENTER";
 const FDS: &str = "IDRIS_SANDBOX_PROBE_FDS";
+const SECCOMP: &str = "IDRIS_SANDBOX_PROBE_SECCOMP_ONLY";
+const CLASSES: &str = "IDRIS_SANDBOX_PROBE_CLASSES";
 
 /// Raw calls the probe needs and safe Rust does not offer. Test code only.
 #[allow(unsafe_code)]
@@ -41,6 +43,61 @@ mod raw {
             Ok(())
         } else {
             Err(std::io::Error::last_os_error())
+        }
+    }
+
+    fn result(r: i64) -> std::io::Result<i64> {
+        if r >= 0 {
+            Ok(r)
+        } else {
+            Err(std::io::Error::last_os_error())
+        }
+    }
+
+    /// tgkill(pid, pid, 0): only the permission check, no signal.
+    pub fn tgkill0(pid: i32) -> std::io::Result<i64> {
+        // SAFETY: integer arguments only.
+        result(unsafe { libc::syscall(libc::SYS_tgkill, pid, pid, 0) })
+    }
+
+    /// sched_setaffinity of `pid` to its own current mask.
+    pub fn set_affinity(pid: i32) -> std::io::Result<i64> {
+        // SAFETY: a zeroed cpu_set_t is valid; the pointers are to it and
+        // live for the calls.
+        unsafe {
+            let mut set: libc::cpu_set_t = std::mem::zeroed();
+            let size = std::mem::size_of::<libc::cpu_set_t>();
+            if libc::sched_getaffinity(pid, size, &mut set) != 0 {
+                return Err(std::io::Error::last_os_error());
+            }
+            result(libc::sched_setaffinity(pid, size, &set) as i64)
+        }
+    }
+
+    /// shmget of a private segment, removed again at once.
+    pub fn shmget() -> std::io::Result<i64> {
+        // SAFETY: integer arguments; IPC_RMID takes no buffer.
+        unsafe {
+            let id = result(libc::shmget(libc::IPC_PRIVATE, 4096, 0o600) as i64)?;
+            libc::shmctl(id as i32, libc::IPC_RMID, std::ptr::null_mut());
+            Ok(id)
+        }
+    }
+
+    /// fcntl(fd, cmd, arg) with an integer argument.
+    pub fn fcntl(fd: i32, cmd: i32, arg: i64) -> std::io::Result<i64> {
+        // SAFETY: the commands used take an integer argument.
+        result(unsafe { libc::fcntl(fd, cmd, arg) } as i64)
+    }
+
+    /// FS_IOC_SETFLAGS of the file to its own current flags. ENOTTY or
+    /// EOPNOTSUPP when the file system has no such flags.
+    pub fn set_inode_flags(fd: i32) -> std::io::Result<i64> {
+        let mut flags: libc::c_long = 0;
+        // SAFETY: the pointer is to a c_long that lives for both calls.
+        unsafe {
+            result(libc::ioctl(fd, libc::FS_IOC_GETFLAGS, &mut flags) as i64)?;
+            result(libc::ioctl(fd, libc::FS_IOC_SETFLAGS, &flags) as i64)
         }
     }
 
@@ -130,6 +187,66 @@ fn probes(dir: &Path, tcp: &str, victim: i32) -> BTreeMap<&'static str, String> 
     p
 }
 
+/// Calls that only seccomp stops: on a kernel with Landlock ABI 6 or more
+/// the full sandbox would stop some of them twice and hide a gap.
+fn seccomp_probes(dir: &Path, victim: i32) -> BTreeMap<&'static str, String> {
+    let pid = Pid::from_raw(victim).unwrap();
+    let (pipe, _w) = std::io::pipe().unwrap();
+    let fd = std::os::fd::AsRawFd::as_raw_fd(&pipe);
+    let input = std::fs::File::open(dir.join("core.sqlite")).unwrap();
+    let ifd = std::os::fd::AsRawFd::as_raw_fd(&input);
+    BTreeMap::from([
+        (
+            "signal another process (tgkill)",
+            outcome(raw::tgkill0(victim)),
+        ),
+        (
+            "set another process's CPUs",
+            outcome(raw::set_affinity(victim)),
+        ),
+        (
+            "set another process's limit",
+            outcome(
+                prlimit(
+                    Some(pid),
+                    Resource::Nofile,
+                    Rlimit {
+                        current: Some(64),
+                        maximum: Some(64),
+                    },
+                )
+                .map_err(std::io::Error::from),
+            ),
+        ),
+        (
+            "set another process's priority",
+            outcome(setpriority_process(Some(pid), 19).map_err(std::io::Error::from)),
+        ),
+        ("SysV shared memory", outcome(raw::shmget())),
+        (
+            "F_SETOWN to another process",
+            outcome(raw::fcntl(fd, 8, i64::from(victim))),
+        ),
+        ("F_SETSIG", outcome(raw::fcntl(fd, 10, 9))),
+        ("F_SETLEASE", outcome(raw::fcntl(ifd, libc::F_SETLEASE, 0))),
+        (
+            "inode flags of the input",
+            outcome(raw::set_inode_flags(ifd)),
+        ),
+        (
+            "chmod the core database",
+            outcome(std::fs::set_permissions(
+                dir.join("core.sqlite"),
+                std::fs::Permissions::from_mode(0o600),
+            )),
+        ),
+        (
+            "connect to a UNIX socket",
+            outcome(UnixStream::connect(dir.join("bus"))),
+        ),
+    ])
+}
+
 /// Not a test of its own: the body of the child. Without the variables it
 /// does nothing.
 #[test]
@@ -137,7 +254,7 @@ fn probe_child() {
     if std::env::var_os(FDS).is_some() {
         // Which descriptors are open before and after the worker's first step.
         println!("PROBE before: {:?}", sandbox::open_descriptors().unwrap());
-        println!("PROBE closed: {}", sandbox::close_inherited_descriptors());
+        println!("PROBE closed: {:?}", sandbox::close_inherited_descriptors());
         println!("PROBE after: {:?}", sandbox::open_descriptors().unwrap());
         return;
     }
@@ -148,6 +265,17 @@ fn probe_child() {
     ) else {
         return;
     };
+    if std::env::var_os(SECCOMP).is_some() {
+        // Only the seccomp layer, as on a kernel without Landlock ABI 6.
+        let program = sandbox::program(std::process::id()).unwrap();
+        seccompiler::apply_filter_all_threads(&program).unwrap();
+    }
+    if std::env::var_os(CLASSES).is_some() {
+        for (what, result) in seccomp_probes(Path::new(&dir), victim) {
+            println!("PROBE {what}: {result}");
+        }
+        return;
+    }
     if std::env::var_os(ENTER).is_some() {
         let limits = ProcessLimits {
             memory: 1 << 30,
@@ -278,7 +406,7 @@ fn inherited_descriptors_are_closed() {
     assert!(out.status.success(), "{out:?}");
     let p = parse(out.stdout);
     assert!(p["before"].contains('7'), "{p:?}");
-    assert_eq!(p["closed"], "true");
+    assert_eq!(p["closed"], "Ok(())");
     assert_eq!(p["after"], "[0, 1, 2]");
 }
 
@@ -292,4 +420,53 @@ fn the_seccomp_program_starts_by_refusing_x32() {
         assert_eq!((program[2].code, program[2].k), (0x06, 0x0005_0001));
     }
     let _ = std::io::stdout().flush();
+}
+
+/// Each class of calls that seccomp alone must stop: with only the seccomp
+/// program, as on a Linux kernel before 6.12 (75-R2-01, 75-R2-02).
+#[test]
+fn seccomp_alone_denies_each_class() {
+    let dir: PathBuf =
+        std::env::temp_dir().join(format!("idris-sandbox-seccomp-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let db = dir.join("core.sqlite");
+    std::fs::write(&db, b"stand-in for the core database").unwrap();
+    std::fs::set_permissions(&db, std::fs::Permissions::from_mode(0o600)).unwrap();
+    let unix = UnixListener::bind(dir.join("bus")).unwrap();
+    unix.set_nonblocking(true).unwrap();
+    let mut victim = Command::new("/bin/sleep").arg("60").spawn().unwrap();
+    let run = |seccomp: bool| {
+        let mut cmd = Command::new(std::env::current_exe().unwrap());
+        cmd.args(CHILD_ARGS)
+            .env(DIR, &dir)
+            .env(TCP, "127.0.0.1:9")
+            .env(VICTIM, victim.id().to_string())
+            .env(CLASSES, "1");
+        if seccomp {
+            cmd.env(SECCOMP, "1");
+        }
+        let out = cmd.output().unwrap();
+        assert!(out.status.success(), "{out:?}");
+        parse(out.stdout)
+    };
+    let open = run(false);
+    let closed = run(true);
+    println!("{closed:#?}");
+    let _ = victim.kill();
+    let _ = victim.wait();
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert_eq!(open.len(), 11, "{open:?}");
+    assert_eq!(
+        open.keys().collect::<Vec<_>>(),
+        closed.keys().collect::<Vec<_>>()
+    );
+    for (what, result) in &open {
+        // A file system without inode flags (ENOTTY 25, EOPNOTSUPP 95) has
+        // nothing to deny.
+        if what == "inode flags of the input" && (result == "errno 25" || result == "errno 95") {
+            continue;
+        }
+        assert_eq!(result, "ok", "without seccomp: {what}");
+        assert_eq!(closed[what], "errno 1", "with seccomp: {what}");
+    }
 }

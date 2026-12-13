@@ -80,6 +80,8 @@ pub enum PdfError {
     /// The request is outside [`Limits`]: page 0, a raster side of 0 or above
     /// the limit.
     Rejected,
+    /// The process could not be waited for (its exit was not ours to see).
+    Wait(std::io::Error),
 }
 
 /// Starts the pdf process for each request.
@@ -186,14 +188,24 @@ impl PdfProcess {
                 let r = (&mut stdout).take(cap + 1).read_to_end(&mut buf);
                 let _ = tx.send(r.map(|_| buf));
             });
+            // Invariant: the core does not ignore SIGCHLD, so an exited
+            // process stays a zombie until it is reaped here. If the core
+            // did, waiting fails (Wait::Lost) and the group is not killed
+            // on that path; on a timeout the group would be killed after
+            // the system had reaped the process (ADR-0016).
             let mut reaped = false;
             let outcome = match rx.recv_timeout(deadline.saturating_duration_since(Instant::now()))
             {
                 Err(_) => Err(PdfError::Timeout),
                 Ok(Ok(buf)) if buf.len() as u64 > cap => Err(PdfError::TooLong),
                 Ok(read) => match wait_until(&mut child, deadline) {
-                    None => Err(PdfError::Timeout),
-                    Some(status) => {
+                    Wait::Running => Err(PdfError::Timeout),
+                    Wait::Lost(e) => {
+                        // No group to kill: its ID may be someone else's.
+                        reaped = true;
+                        Err(PdfError::Wait(e))
+                    }
+                    Wait::Exited(status) => {
                         reaped = true;
                         if status.success() {
                             // Stdout failed but the process says it
@@ -237,13 +249,22 @@ fn kill_group(child: &Child) {
 #[cfg(not(unix))]
 fn kill_group(_: &Child) {}
 
-/// Waits for the process to exit until `deadline`; `None` if it did not.
-fn wait_until(child: &mut Child, deadline: Instant) -> Option<ExitStatus> {
+enum Wait {
+    Exited(ExitStatus),
+    Running,
+    /// waitpid failed: the process is not ours to wait for any more (for
+    /// example, SIGCHLD ignored in the core), so its PID may be reused.
+    Lost(std::io::Error),
+}
+
+/// Waits for the process to exit until `deadline`.
+fn wait_until(child: &mut Child, deadline: Instant) -> Wait {
     loop {
         match child.try_wait() {
-            Ok(Some(status)) => return Some(status),
+            Ok(Some(status)) => return Wait::Exited(status),
             Ok(None) if Instant::now() < deadline => thread::sleep(Duration::from_millis(2)),
-            _ => return None,
+            Ok(None) => return Wait::Running,
+            Err(e) => return Wait::Lost(e),
         }
     }
 }
