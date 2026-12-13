@@ -4,6 +4,7 @@
 //! be lifted afterwards. All parts are required: if one cannot be applied,
 //! the process does not touch the document.
 //!
+//! - the process has one thread and dies with its parent;
 //! - rlimits: address space, CPU time, no files written, no new processes,
 //!   few descriptors, no core dump; the process is not dumpable, so neither
 //!   a core file nor a same-user ptrace sees the document;
@@ -11,20 +12,75 @@
 //!   no exceptions (the process has its stdin and stdout and needs nothing
 //!   else); abstract UNIX sockets and signals outside the sandbox are scoped
 //!   where the kernel has them. Landlock ABI 1 (Linux 5.13) is the minimum;
-//! - seccomp: a deny list of system calls that reach other processes, the
-//!   network, the kernel keyring and the riskiest kernel interfaces.
+//! - seccomp: a deny list of system calls that reach other processes (their
+//!   memory, signals, limits, priority, SysV IPC), the network, the kernel
+//!   keyring, file metadata and size that Landlock does not cover (mode,
+//!   owner, times, extended attributes; truncate below Landlock ABI 3), and
+//!   the riskiest kernel interfaces. Calls that name a process are allowed
+//!   only for the process itself.
 //!
 //! Why a deny list, not an allow list: the process runs on the user's glibc,
 //! whose system calls differ between distributions and versions; an allow
-//! list would break on some of them. What a deny list misses, Landlock and
-//! the rlimits still bound (ADR-0016, residual risks).
+//! list would break on some of them. A deny list can miss a call; ADR-0016
+//! names this residual risk, and each class found so far is in the list and
+//! in a probe of `tests/sandbox.rs`.
 
 use std::collections::BTreeMap;
 
 use idris_pdf::protocol::ProcessLimits;
 use landlock::{ABI, Access, AccessFs, AccessNet, Ruleset, RulesetAttr, RulesetStatus, Scope};
-use rustix::process::{DumpableBehavior, Resource, Rlimit, set_dumpable_behavior, setrlimit};
-use seccompiler::{BpfProgram, SeccompAction, SeccompFilter, TargetArch, sock_filter};
+use rustix::process::{
+    DumpableBehavior, Resource, Rlimit, Signal, set_dumpable_behavior,
+    set_parent_process_death_signal, setrlimit,
+};
+use seccompiler::{
+    BpfProgram, SeccompAction, SeccompCmpArgLen, SeccompCmpOp, SeccompCondition, SeccompFilter,
+    SeccompRule, TargetArch, sock_filter,
+};
+
+/// Closes every descriptor above 2, then checks that only 0, 1 and 2 are
+/// open. Call it first in `main`, before anything opens a descriptor.
+///
+/// A launcher can leave a descriptor open without CLOEXEC — the CI runner
+/// did (2026-12-13) — and the core's own process may leak one (its
+/// database, a D-Bus connection). Such a descriptor would pass every rule of
+/// the sandbox, which only stops new opens. Safe Rust cannot close a
+/// descriptor it does not own, so this is the one `unsafe` call of the
+/// product (ADR-0016).
+pub fn close_inherited_descriptors() -> bool {
+    close_above_stderr() && only_standard_descriptors()
+}
+
+#[allow(unsafe_code)]
+fn close_above_stderr() -> bool {
+    // SAFETY: called at the start of `main`, when nothing in this process
+    // owns a descriptor above 2: std opens none before `main` (it may only
+    // reopen 0–2 on /dev/null), and no File, OwnedFd or library handle
+    // exists yet. So no owner is left with a closed or reused descriptor.
+    // close_range(2) is in Linux 5.9; the sandbox needs 5.13 for Landlock.
+    let r = unsafe { libc::syscall(libc::SYS_close_range, 3u32, u32::MAX, 0u32) };
+    r == 0
+}
+
+/// Only 0, 1 and 2 are open (besides the directory being listed).
+pub fn only_standard_descriptors() -> bool {
+    open_descriptors().is_some_and(|fds| fds == [0, 1, 2])
+}
+
+/// The open descriptors of this process, without the one that lists them.
+pub fn open_descriptors() -> Option<Vec<u32>> {
+    let own = format!("/proc/{}/fd", std::process::id());
+    let mut fds = Vec::new();
+    for e in std::fs::read_dir("/proc/self/fd").ok()? {
+        let e = e.ok()?;
+        if std::fs::read_link(e.path()).is_ok_and(|t| t.as_os_str() == own.as_str()) {
+            continue;
+        }
+        fds.push(e.file_name().to_str()?.parse().ok()?);
+    }
+    fds.sort_unstable();
+    Some(fds)
+}
 
 /// Which part of the sandbox failed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -34,16 +90,36 @@ pub enum SandboxError {
     /// Landlock is missing, disabled, or enforced nothing.
     Landlock,
     Seccomp,
+    /// More than one thread before the sandbox.
+    Threads,
+    /// The death signal of the parent could not be set.
+    Parent,
 }
 
-/// Applies the whole sandbox to the calling process. Call it while the
-/// process has one thread: seccomp and Landlock bind the calling thread and
-/// the threads it creates later.
+/// Applies the whole sandbox to the calling process. The process must have
+/// one thread: Landlock and seccomp bind the calling thread and the threads
+/// it creates later, so this is checked first.
 pub fn enter(limits: &ProcessLimits) -> Result<(), SandboxError> {
+    if !single_thread() {
+        return Err(SandboxError::Threads);
+    }
+    restrict(limits)
+}
+
+/// The sandbox without the check for one thread: Landlock binds only the
+/// calling thread. [`enter`] is the worker's way in; the tests call this one
+/// from a thread of the test harness.
+pub fn restrict(limits: &ProcessLimits) -> Result<(), SandboxError> {
+    // The process dies with the core and never outlives it.
+    set_parent_process_death_signal(Some(Signal::KILL)).map_err(|_| SandboxError::Parent)?;
     rlimits(limits)?;
     set_dumpable_behavior(DumpableBehavior::NotDumpable).map_err(|_| SandboxError::Dumpable)?;
     landlock()?;
-    seccomp()
+    seccomp(std::process::id())
+}
+
+fn single_thread() -> bool {
+    std::fs::read_dir("/proc/self/task").is_ok_and(|d| d.count() == 1)
 }
 
 fn rlimits(limits: &ProcessLimits) -> Result<(), SandboxError> {
@@ -84,9 +160,16 @@ fn landlock() -> Result<(), SandboxError> {
     Ok(())
 }
 
-/// The denied system calls of this architecture.
+// Numbers from 424 on are the same on every architecture; libc 0.2.191 has
+// them only for some.
+const SYS_FCHMODAT2: i64 = 452;
+const SYS_SETXATTRAT: i64 = 463;
+const SYS_REMOVEXATTRAT: i64 = 466;
+
+/// The system calls denied whatever their arguments.
 fn denied() -> Vec<i64> {
     use libc::*;
+    #[cfg_attr(not(target_arch = "x86_64"), allow(unused_mut))]
     let mut calls = vec![
         // Network and IPC: the Secret Service is reached over D-Bus, a UNIX
         // socket; the process has no socket and cannot make one.
@@ -97,10 +180,26 @@ fn denied() -> Vec<i64> {
         SYS_listen,
         SYS_accept,
         SYS_accept4,
-        // Other processes: their memory, descriptors and signals.
+        // SysV IPC: segments, queues and semaphores of other processes of the
+        // user (X11 MIT-SHM holds window pixels).
+        SYS_shmget,
+        SYS_shmat,
+        SYS_shmctl,
+        SYS_shmdt,
+        SYS_msgget,
+        SYS_msgsnd,
+        SYS_msgrcv,
+        SYS_msgctl,
+        SYS_semget,
+        SYS_semop,
+        SYS_semtimedop,
+        SYS_semctl,
+        // Other processes: their memory, descriptors, signals, priority and
+        // placement. prlimit64, sched_set* and tgkill are in `rules`.
         SYS_ptrace,
         SYS_process_vm_readv,
         SYS_process_vm_writev,
+        SYS_process_madvise,
         SYS_pidfd_open,
         SYS_pidfd_getfd,
         SYS_pidfd_send_signal,
@@ -108,6 +207,35 @@ fn denied() -> Vec<i64> {
         SYS_tkill,
         SYS_rt_sigqueueinfo,
         SYS_rt_tgsigqueueinfo,
+        SYS_setpriority,
+        SYS_ioprio_set,
+        SYS_migrate_pages,
+        SYS_move_pages,
+        SYS_kcmp,
+        // File metadata and size, which Landlock does not cover (mode, owner,
+        // times, extended attributes in every ABI; truncate below ABI 3) —
+        // the core's database must not change through them. Also watching
+        // files.
+        SYS_fchmod,
+        SYS_fchmodat,
+        SYS_FCHMODAT2,
+        SYS_fchown,
+        SYS_fchownat,
+        SYS_utimensat,
+        SYS_setxattr,
+        SYS_lsetxattr,
+        SYS_fsetxattr,
+        SYS_removexattr,
+        SYS_lremovexattr,
+        SYS_fremovexattr,
+        SYS_SETXATTRAT,
+        SYS_REMOVEXATTRAT,
+        SYS_truncate,
+        SYS_ftruncate,
+        SYS_fallocate,
+        SYS_inotify_add_watch,
+        SYS_fanotify_init,
+        SYS_fanotify_mark,
         // New programs and namespaces.
         SYS_execve,
         SYS_execveat,
@@ -140,8 +268,45 @@ fn denied() -> Vec<i64> {
         SYS_swapoff,
     ];
     #[cfg(target_arch = "x86_64")]
-    calls.extend([SYS_fork, SYS_vfork]);
+    calls.extend([
+        SYS_fork,
+        SYS_vfork,
+        SYS_chmod,
+        SYS_chown,
+        SYS_lchown,
+        SYS_utime,
+        SYS_utimes,
+        SYS_futimesat,
+    ]);
     calls
+}
+
+/// All seccomp rules for a process whose PID is `own`: the calls of
+/// [`denied`] always, and calls that name a process only when it is another
+/// one. glibc calls `prlimit64(0, …)` and `abort` calls `tgkill(own, …)`;
+/// another PID reaches a process of the same user — `prlimit` with a CPU
+/// limit of 0 kills the core (75-R-01).
+fn rules(own: u32) -> Result<BTreeMap<i64, Vec<SeccompRule>>, SandboxError> {
+    use libc::*;
+    let ne = |v: u32| {
+        SeccompCondition::new(0, SeccompCmpArgLen::Dword, SeccompCmpOp::Ne, u64::from(v))
+            .map_err(|_| SandboxError::Seccomp)
+    };
+    let rule = |c| SeccompRule::new(c).map_err(|_| SandboxError::Seccomp);
+    let mut map: BTreeMap<i64, Vec<SeccompRule>> =
+        denied().into_iter().map(|nr| (nr, vec![])).collect();
+    for nr in [
+        SYS_prlimit64,
+        SYS_sched_setaffinity,
+        SYS_sched_setscheduler,
+        SYS_sched_setparam,
+        SYS_sched_setattr,
+    ] {
+        // Denied when pid != 0 and pid != own.
+        map.insert(nr, vec![rule(vec![ne(0)?, ne(own)?])?]);
+    }
+    map.insert(SYS_tgkill, vec![rule(vec![ne(own)?])?]);
+    Ok(map)
 }
 
 #[cfg(target_arch = "x86_64")]
@@ -152,16 +317,15 @@ const ARCH: TargetArch = TargetArch::aarch64;
 /// EPERM for a denied call: PDFium and glibc see an ordinary error.
 const DENY: SeccompAction = SeccompAction::Errno(libc::EPERM as u32);
 
-/// The seccomp program: the deny list compiled by seccompiler, on x86_64
-/// preceded by a refusal of every x32 call. x32 calls carry the x86_64
-/// audit architecture and the numbers with bit 30 set, so a deny list by
-/// number alone would let `socket` through as `socket | 0x4000_0000` on a
-/// kernel with x32 enabled. Other architectures (i386 on x86_64, AArch32 on
-/// aarch64) fail the architecture check of seccompiler and kill the process.
-pub fn program() -> Result<BpfProgram, SandboxError> {
-    let rules: BTreeMap<i64, Vec<seccompiler::SeccompRule>> =
-        denied().into_iter().map(|nr| (nr, vec![])).collect();
-    let filter = SeccompFilter::new(rules, SeccompAction::Allow, DENY, ARCH)
+/// The seccomp program for a process whose PID is `own`: the rules compiled
+/// by seccompiler, on x86_64 preceded by a refusal of every x32 call. x32
+/// calls carry the x86_64 audit architecture and the numbers with bit 30
+/// set, so rules by number alone would let `socket` through as
+/// `socket | 0x4000_0000` on a kernel with x32 enabled. Other architectures
+/// (i386 on x86_64, AArch32 on aarch64) fail the architecture check of
+/// seccompiler and kill the process.
+pub fn program(own: u32) -> Result<BpfProgram, SandboxError> {
+    let filter = SeccompFilter::new(rules(own)?, SeccompAction::Allow, DENY, ARCH)
         .map_err(|_| SandboxError::Seccomp)?;
     let program: BpfProgram = filter.try_into().map_err(|_| SandboxError::Seccomp)?;
     if cfg!(target_arch = "x86_64") {
@@ -183,6 +347,7 @@ pub fn program() -> Result<BpfProgram, SandboxError> {
     Ok(program)
 }
 
-fn seccomp() -> Result<(), SandboxError> {
-    seccompiler::apply_filter(&program()?).map_err(|_| SandboxError::Seccomp)
+fn seccomp(own: u32) -> Result<(), SandboxError> {
+    // TSYNC as well, although there is one thread (checked in `enter`).
+    seccompiler::apply_filter_all_threads(&program(own)?).map_err(|_| SandboxError::Seccomp)
 }

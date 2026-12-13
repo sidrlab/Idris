@@ -41,9 +41,8 @@ fn serve(args: &[std::ffi::OsString]) -> Reply {
     let Some(req) = Request::from_args(args) else {
         return Reply::Unavailable(Unavailable::BadRequest);
     };
-    // A descriptor the core leaked (its database, a D-Bus connection) would
-    // pass every rule below, so the process refuses to work with one open.
-    if !only_standard_descriptors() {
+    // Before anything else opens a descriptor (sandbox.rs).
+    if !sandbox::close_inherited_descriptors() {
         return Reply::Unavailable(Unavailable::ExtraDescriptor);
     }
     // Loading needs the file system, so it comes before the sandbox; the
@@ -62,6 +61,14 @@ fn serve(args: &[std::ffi::OsString]) -> Reply {
     else {
         return Reply::Unavailable(Unavailable::Input);
     };
+    // The core opens the file read-only (ADR-0016); a writable descriptor
+    // would let the process change the file, so it is refused.
+    let Ok(flags) = rustix::fs::fcntl_getfl(&input) else {
+        return Reply::Unavailable(Unavailable::Input);
+    };
+    if flags & rustix::fs::OFlags::RWMODE != rustix::fs::OFlags::RDONLY {
+        return Reply::Unavailable(Unavailable::Input);
+    }
     match input.metadata() {
         // A file: PDFium reads only what it needs.
         Ok(m) if m.is_file() => {
@@ -83,19 +90,4 @@ fn serve(args: &[std::ffi::OsString]) -> Reply {
         }
         Err(_) => Reply::Unavailable(Unavailable::Input),
     }
-}
-
-/// Only 0, 1 and 2 are open (besides the directory being listed).
-#[cfg(target_os = "linux")]
-fn only_standard_descriptors() -> bool {
-    let own = format!("/proc/{}/fd", std::process::id());
-    let Ok(dir) = std::fs::read_dir("/proc/self/fd") else {
-        return false;
-    };
-    dir.into_iter().all(|e| {
-        let Ok(e) = e else { return false };
-        let name = e.file_name();
-        matches!(name.to_str(), Some("0" | "1" | "2"))
-            || std::fs::read_link(e.path()).is_ok_and(|t| t.as_os_str() == own.as_str())
-    })
 }

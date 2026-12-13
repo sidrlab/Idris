@@ -291,3 +291,27 @@ fn a_missing_library_is_reported() {
         "{r:?}"
     );
 }
+
+#[test]
+fn a_writable_input_is_refused() {
+    // The core hands the file over read-only (ADR-0016); a writable
+    // descriptor would let the process change it.
+    let path = std::env::temp_dir().join(format!("idris-pdf-rw-{}.pdf", std::process::id()));
+    std::fs::write(&path, valid(1)).unwrap();
+    let open = |write| {
+        std::fs::OpenOptions::new()
+            .read(true)
+            .write(write)
+            .open(&path)
+            .unwrap()
+    };
+    let p = process();
+    let r = p.info(Input::File(open(true)));
+    assert!(
+        matches!(r, Err(PdfError::Unavailable(Unavailable::Input))),
+        "{r:?}"
+    );
+    assert_eq!(p.info(Input::File(open(false))).unwrap().len(), 1);
+    assert_eq!(std::fs::read(&path).unwrap(), valid(1));
+    std::fs::remove_file(&path).unwrap();
+}

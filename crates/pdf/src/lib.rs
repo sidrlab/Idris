@@ -41,7 +41,9 @@ impl Default for Limits {
             process: ProcessLimits {
                 memory: 2 << 30,
                 cpu_seconds: 20,
-                input: 1 << 30,
+                // A pipe is read into memory, which grows by doubling
+                // within the 2 GiB of the process; files are not limited.
+                input: 256 << 20,
             },
             max_raster_side: 8192,
             max_text: 16 << 20,
@@ -154,7 +156,11 @@ impl PdfProcess {
         let deadline = Instant::now() + self.limits.timeout;
         // No environment, no inherited directory: the process needs neither,
         // and the session bus address of the environment stays out of it.
-        let mut child = Command::new(&self.worker)
+        let mut command = Command::new(&self.worker);
+        // Its own process group, so a timeout kills what it started too.
+        #[cfg(unix)]
+        std::os::unix::process::CommandExt::process_group(&mut command, 0);
+        let mut child = command
             .args(request.to_args())
             .env_clear()
             .current_dir("/")
@@ -167,7 +173,8 @@ impl PdfProcess {
         let outcome = thread::scope(|s| {
             if let (Some(bytes), Some(mut pipe)) = (bytes, child.stdin.take()) {
                 // A process that stops reading gets EPIPE once it is killed;
-                // the error is the process's, not ours.
+                // the error is the process's, not ours. EPIPE, not SIGPIPE:
+                // Rust programs ignore SIGPIPE, and the core is one.
                 s.spawn(move || {
                     let _ = pipe.write_all(bytes);
                 });
@@ -179,21 +186,31 @@ impl PdfProcess {
                 let r = (&mut stdout).take(cap + 1).read_to_end(&mut buf);
                 let _ = tx.send(r.map(|_| buf));
             });
+            let mut reaped = false;
             let outcome = match rx.recv_timeout(deadline.saturating_duration_since(Instant::now()))
             {
                 Err(_) => Err(PdfError::Timeout),
                 Ok(Ok(buf)) if buf.len() as u64 > cap => Err(PdfError::TooLong),
                 Ok(read) => match wait_until(&mut child, deadline) {
                     None => Err(PdfError::Timeout),
-                    Some(status) if !status.success() => Err(PdfError::Crashed(status)),
-                    // Stdout failed but the process says it succeeded: an
-                    // answer we did not get.
-                    Some(status) => read.map_err(|_| PdfError::Crashed(status)),
+                    Some(status) => {
+                        reaped = true;
+                        if status.success() {
+                            // Stdout failed but the process says it
+                            // succeeded: an answer we did not get.
+                            read.map_err(|_| PdfError::Crashed(status))
+                        } else {
+                            Err(PdfError::Crashed(status))
+                        }
+                    }
                 },
             };
-            if outcome.is_err() {
-                // Killing closes the pipes, so both threads end. A process
-                // that has already exited is only reaped.
+            if !reaped {
+                // Not reaped yet, so its PID — the ID of its process group —
+                // cannot belong to anyone else: kill the group, which takes
+                // anything the process started and that holds its stdout.
+                // Killing closes the pipes, so both threads end.
+                kill_group(&child);
                 let _ = child.kill();
                 let _ = child.wait();
             }
@@ -208,6 +225,17 @@ impl PdfProcess {
         }
     }
 }
+
+#[cfg(unix)]
+fn kill_group(child: &Child) {
+    use rustix::process::{Pid, Signal, kill_process_group};
+    if let Some(pid) = i32::try_from(child.id()).ok().and_then(Pid::from_raw) {
+        let _ = kill_process_group(pid, Signal::KILL);
+    }
+}
+
+#[cfg(not(unix))]
+fn kill_group(_: &Child) {}
 
 /// Waits for the process to exit until `deadline`; `None` if it did not.
 fn wait_until(child: &mut Child, deadline: Instant) -> Option<ExitStatus> {

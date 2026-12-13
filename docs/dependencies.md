@@ -37,9 +37,9 @@
 | PDFium `chromium/8179` из `bblanchon/pdfium-binaries` | П | `linux-x64` sha256 `b4766a6b…3f4b`, `android-arm64` `e74f8d3d…9753` — как в spike, `tools/fetch-pdfium.sh` | BSD-3-Clause + Apache-2.0 и компоненты архива ([DEPENDENCIES spike](../research/spikes/p0/DEPENDENCIES.md), строка PDFium) | sha256 при каждой загрузке. Attestation сборщика и `licenses/` рядом с библиотекой — [#84](https://github.com/sidrlab/Idris/issues/84) | разбор PDF (§42) |
 | `landlock` | П (Linux) | `=0.4.8` | MIT OR Apache-2.0 | `cargo deny` — то же | песочница процесса pdf: запрет файловой системы и сети (ADR-0016) |
 | `seccompiler` | П (Linux) | `=0.5.0` | Apache-2.0 OR BSD-3-Clause | то же | список запрещённых системных вызовов (ADR-0016); код rust-vmm (Firecracker) без C-библиотеки `libseccomp` |
-| `rustix` с `process` | П (Linux) | `=1.1.6`; `linux-raw-sys` 0.12.1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | то же | rlimits и `PR_SET_DUMPABLE` без `unsafe` в нашем коде (`unsafe_code = "forbid"`) |
-| `libc` | П (Linux) | `=0.2.191`, уже в графе | MIT OR Apache-2.0 | то же | номера системных вызовов для списка seccomp |
-| `enumflags2`, `thiserror`, `errno` | П (Linux) | 0.7.12, 2.0.21, 0.3.15 | MIT OR Apache-2.0 | то же | транзитивно от `landlock` и `rustix` |
+| `rustix` с `process`, `fs` | П | `=1.1.6`; на Linux `linux-raw-sys` 0.12.1, на Android `errno` 0.3.15 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | то же | в процессе pdf (Linux) — rlimits, `PR_SET_DUMPABLE`, `PR_SET_PDEATHSIG`, режим stdin; в `pdf` (unix) — убийство группы процесса pdf. Без своего `unsafe`: единственный вызов `unsafe` продукта — `close_range` (ADR-0016) |
+| `libc` | П (Linux) | `=0.2.191`, уже в графе | MIT OR Apache-2.0 | то же | номера системных вызовов для списка seccomp и вызов `close_range` |
+| `enumflags2`, `thiserror` | П (Linux) | 0.7.12, 2.0.21 | MIT OR Apache-2.0 | то же | транзитивно от `landlock` |
 | `serde_json` | dev | `=1.0.157`, уже в графе (Tauri) | MIT OR Apache-2.0 | — | тест читает `manifest.json` пары |
 
 ## Открыто

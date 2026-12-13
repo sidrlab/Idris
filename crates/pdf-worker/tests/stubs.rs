@@ -56,6 +56,14 @@ fn hangs_crashes_and_garbage_are_errors_of_the_request() {
             &big,
             |r| matches!(r, Err(PdfError::Timeout)),
         ),
+        // Exits at once but leaves a child holding stdout: the core kills
+        // the process group, not just the process (75-R-07).
+        (
+            "a child keeps stdout open",
+            "/bin/sleep 8 & exit 0",
+            &small,
+            |r| matches!(r, Err(PdfError::Timeout)),
+        ),
         ("SIGSEGV", "kill -SEGV $$", &small, |r| {
             matches!(r, Err(PdfError::Crashed(_)))
         }),
@@ -91,6 +99,21 @@ fn hangs_crashes_and_garbage_are_errors_of_the_request() {
         // The time limit is kept: 1 s plus the kill and the wait.
         assert!(took < Duration::from_secs(3), "{name}: {took:?}");
     }
+    // The real worker started with a descriptor open without CLOEXEC (the
+    // CI runner leaked one): it closes it and answers.
+    let db = dir.join("core.sqlite");
+    std::fs::write(&db, b"stand-in for the core database").unwrap();
+    let leak = script(
+        &dir,
+        "leaked-descriptor",
+        &format!(
+            r#"exec 7<"{}"; exec "{}" "$@""#,
+            db.display(),
+            common::worker().display()
+        ),
+    );
+    let p = PdfProcess::new(leak, pdfium(), common::limits());
+    assert_eq!(p.info(Input::Bytes(&small)).unwrap().len(), 1);
     let missing = PdfProcess::new(dir.join("missing"), pdfium(), l);
     assert!(matches!(
         missing.info(Input::Bytes(&small)),
