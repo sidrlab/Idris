@@ -57,7 +57,7 @@ exports=$(nm -D --defined-only "$out/apk/lib/arm64-v8a/libidris_pdf_worker.so" |
 [ "$exports" = Java_org_sidrlab_idris_pdf_PdfWorker_run ] || die "libidris_pdf_worker.so exports JNI: $exports"
 echo "libidris_pdf_worker.so: JNI entry $exports"
 # PDFium functions are bound by name (dlsym): look for the names as strings.
-names() { LC_ALL=C grep -a -o 'FPDF_[A-Za-z_]*' "$1" | sort -u | wc -l; }
+names() { { LC_ALL=C grep -a -o 'FPDF_[A-Za-z_]*' "$1" || true; } | sort -u | wc -l; }
 worker=$(names "$out/apk/lib/arm64-v8a/libidris_pdf_worker.so")
 LC_ALL=C grep -a -q FPDF_InitLibrary "$out/apk/lib/arm64-v8a/libidris_pdf_worker.so" ||
   die "non-vacuity: libidris_pdf_worker.so does not name FPDF_InitLibrary"
