@@ -27,7 +27,8 @@ const OUTCOMES: [Outcome; 4] = [
 ];
 
 /// Decide of the PEP for a protected operation (A1-r5 §16.4): the request
-/// ⟨c, obj, op⟩, the revision of Π it was evaluated by, and the result.
+/// ⟨c, obj, op⟩, the revision of Π it was evaluated by, the result and its
+/// lease (A1-r5 Def. 5.4), which bounds the executions it covers.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Decision {
     pub op: Op,
@@ -35,6 +36,7 @@ pub struct Decision {
     pub obj: RevId,
     pub ppid: PolicyId,
     pub outcome: Outcome,
+    pub lease: Time,
 }
 
 /// Number of the Decide record in AuditLog (did).
@@ -56,6 +58,7 @@ pub enum Shown {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Execution {
     pub decision: DecisionId,
+    pub ctx: Context,
     pub op: Op,
     pub obj: RevId,
     pub ppid: PolicyId,
@@ -100,12 +103,12 @@ impl Transition<'_> {
     }
 
     /// Record Decide at the moment of this transition. Refused if `ppid` is
-    /// not Cur or the operation is not protected.
+    /// not Cur, the operation is not protected or the lease is not after t.
     pub fn decide(&mut self, d: &Decision) -> Result<DecisionId, Error> {
         self.step(|tx, t| {
             tx.execute(
-                "INSERT INTO audit_log (t, event, op, outcome, ppid, subj, ter, pur, obj) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                "INSERT INTO audit_log (t, event, op, outcome, ppid, subj, ter, pur, obj, lease) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
                 params![
                     time_to_sql(t)?,
                     DECIDE,
@@ -116,6 +119,7 @@ impl Transition<'_> {
                     &d.ctx.ter.0.to_be_bytes()[..],
                     &d.ctx.pur.0.to_be_bytes()[..],
                     &d.obj.0.0[..],
+                    time_to_sql(d.lease)?,
                 ],
             )?;
             Ok(DecisionId(tx.last_insert_rowid() as u64))
@@ -123,7 +127,8 @@ impl Transition<'_> {
     }
 
     /// Record Exec. Refused unless it refers to an Allow decision of the same
-    /// operation and object under the same Cur (PEP-1).
+    /// operation, object and context under the same Cur, and t is before the
+    /// lease of that decision (PEP-1).
     pub fn execute(&mut self, e: &Execution) -> Result<(), Error> {
         self.step(|tx, t| {
             let (unit, off, len, page) = match e.shown {
@@ -133,13 +138,17 @@ impl Transition<'_> {
                 Shown::Page(p) => (None, None, None, Some(int(p)?)),
             };
             tx.execute(
-                "INSERT INTO audit_log (t, event, op, ppid, obj, unit, off, len, page, decision) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                "INSERT INTO audit_log \
+                 (t, event, op, ppid, subj, ter, pur, obj, unit, off, len, page, decision) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
                 params![
                     time_to_sql(t)?,
                     EXEC,
                     e.op.code(),
                     &e.ppid.0.0[..],
+                    &e.ctx.subj.0.to_be_bytes()[..],
+                    &e.ctx.ter.0.to_be_bytes()[..],
+                    &e.ctx.pur.0.to_be_bytes()[..],
                     &e.obj.0.0[..],
                     unit.as_ref().map(|u| &u[..]),
                     off,
@@ -159,7 +168,7 @@ impl Store {
     pub fn audit_records(&self) -> Result<Vec<AuditRecord>, Error> {
         let mut st = self.conn.prepare(
             "SELECT seq, t, event, op, outcome, ppid, subj, ter, pur, obj, unit, off, len, page, \
-             decision FROM audit_log ORDER BY seq",
+             decision, lease FROM audit_log ORDER BY seq",
         )?;
         let rows = st.query_map([], |r| Ok(read_record(r)))?;
         rows.map(|r| r?).collect()
@@ -179,6 +188,13 @@ fn read_record(r: &Row<'_>) -> Result<AuditRecord, Error> {
     let uint = |i: usize| -> Result<u64, Error> {
         u64::try_from(r.get::<_, i64>(i)?).map_err(|_| Error::Corrupt("integer"))
     };
+    let ctx = || -> Result<Context, Error> {
+        Ok(Context {
+            subj: SubjId(scalar(6)?),
+            ter: TerrId(scalar(7)?),
+            pur: PurpId(scalar(8)?),
+        })
+    };
     let op = || -> Result<Op, Error> {
         u8::try_from(r.get::<_, i64>(3)?)
             .ok()
@@ -193,16 +209,13 @@ fn read_record(r: &Row<'_>) -> Result<AuditRecord, Error> {
             id: DecisionId(seq as u64),
             decision: Decision {
                 op: op()?,
-                ctx: Context {
-                    subj: SubjId(scalar(6)?),
-                    ter: TerrId(scalar(7)?),
-                    pur: PurpId(scalar(8)?),
-                },
+                ctx: ctx()?,
                 obj: RevId(digest(9)?),
                 ppid: PolicyId(digest(5)?),
                 outcome: *OUTCOMES
                     .get(uint(4)? as usize)
                     .ok_or(Error::Corrupt("outcome"))?,
+                lease: Time(uint(15)?),
             },
         },
         EXEC => {
@@ -220,6 +233,7 @@ fn read_record(r: &Row<'_>) -> Result<AuditRecord, Error> {
             };
             AuditEvent::Exec(Execution {
                 decision: DecisionId(uint(14)?),
+                ctx: ctx()?,
                 op: op()?,
                 obj: RevId(digest(9)?),
                 ppid: PolicyId(digest(5)?),

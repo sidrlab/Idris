@@ -8,7 +8,7 @@ mod common;
 use std::path::Path;
 use std::process::{Command, ExitStatus, Stdio};
 
-use common::{TempDir, policy};
+use common::{EPS, TempDir, policy};
 use idris_core::{Context, Digest, Op, PurpId, RevId, SubjId, TerrId, Time};
 use idris_storage::{Decision, Error, Execution, Outcome, Shown, Store, Transition};
 
@@ -27,10 +27,16 @@ fn offline(tr: &mut Transition<'_>) {
             obj: RevId(Digest([7; 32])),
             ppid,
             outcome: Outcome::Allow,
+            lease: Time(10_000),
         })
         .unwrap();
     tr.execute(&Execution {
         decision: did,
+        ctx: Context {
+            subj: SubjId(1),
+            ter: TerrId(0),
+            pur: PurpId(1),
+        },
         op: Op::Offline,
         obj: RevId(Digest([7; 32])),
         ppid,
@@ -55,9 +61,9 @@ fn child() {
         });
     }
     let mut store = Store::open(db).unwrap();
-    let mut tr = store.begin(Time(500)).unwrap();
+    let mut tr = store.begin(|| Time(500)).unwrap();
     match scenario {
-        "publish" => tr.publish_policy(&policy(600, &[], &[])).unwrap(),
+        "publish" => tr.publish_policy(&policy(600, &[], &[]), EPS).unwrap(),
         "decide" => {
             tr.decide(&Decision {
                 op: Op::Storage,
@@ -69,6 +75,7 @@ fn child() {
                 obj: RevId(Digest([7; 32])),
                 ppid: policy(100, &[], &[]).pid,
                 outcome: Outcome::Allow,
+                lease: Time(10_000),
             })
             .unwrap();
         }
@@ -96,8 +103,8 @@ fn run_child(scenario: &str, db: &Path) -> ExitStatus {
 fn prepared(name: &str) -> TempDir {
     let dir = TempDir::new(name);
     let mut store = Store::open(&dir.db()).unwrap();
-    let mut tr = store.begin(Time(100)).unwrap();
-    tr.publish_policy(&policy(100, &[], &[])).unwrap();
+    let mut tr = store.begin(|| Time(100)).unwrap();
+    tr.publish_policy(&policy(100, &[], &[]), EPS).unwrap();
     tr.commit().unwrap();
     dir
 }
@@ -122,8 +129,8 @@ fn crash_inside_publication_leaves_cur() {
     let (_dir, mut store) = after_crash("publish");
     unchanged(&store);
     // The revision itself was not kept either: it can be published now.
-    let mut tr = store.begin(Time(600)).unwrap();
-    tr.publish_policy(&policy(600, &[], &[])).unwrap();
+    let mut tr = store.begin(|| Time(600)).unwrap();
+    tr.publish_policy(&policy(600, &[], &[]), EPS).unwrap();
     tr.commit().unwrap();
 }
 

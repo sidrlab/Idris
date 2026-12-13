@@ -58,10 +58,18 @@ fn foreign_sqlite_file_is_not_opened() {
         conn.execute_batch("CREATE TABLE notes (body TEXT);")
             .unwrap();
     }
+    let before = std::fs::read(dir.db()).unwrap();
     assert!(matches!(
         Store::open(&dir.db()),
         Err(Error::ForeignDatabase)
     ));
+    // Refused before anything is written: same bytes, still not in WAL.
+    assert_eq!(std::fs::read(dir.db()).unwrap(), before);
+    let conn = rusqlite::Connection::open(dir.db()).unwrap();
+    let mode: String = conn
+        .pragma_query_value(None, "journal_mode", |r| r.get(0))
+        .unwrap();
+    assert_eq!(mode, "delete");
 }
 
 #[test]

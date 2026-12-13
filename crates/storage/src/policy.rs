@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 //! Publication of Π (ADR-0014 «Проверки при публикации», ADR-0015). Before
-//! the transition the codec and evidence-core check the schema, WF_Π and
-//! iss ≤ t + ε and decode rve and rva from the bytes. In the transition the
-//! store checks the address (S2) and that iss is newer than Cur, writes the
-//! revision and makes it Cur; the schema refuses a Cur that breaks S9.
+//! the transition the codec and evidence-core check the schema and WF_Π and
+//! decode rve and rva from the bytes. In the transition the store checks the
+//! address (S2), iss ≤ t + ε with the moment t of the transition and that iss
+//! is newer than Cur, writes the revision and makes it Cur; the schema
+//! refuses a Cur that breaks S9.
 
 use std::collections::BTreeSet;
 
@@ -50,12 +51,16 @@ fn int(v: u64) -> Result<i64, Error> {
 
 impl Transition<'_> {
     /// Publish a revision of Π and make it Cur. Refused, with the whole
-    /// transition, if the address does not match, iss is not newer than Cur
-    /// or a revocation of Cur is dropped or moved later (S9).
-    pub fn publish_policy(&mut self, rev: &PolicyRevision) -> Result<(), Error> {
-        self.step(|tx, _| {
+    /// transition, if the address does not match, iss is after t + `eps`
+    /// (ε in ticks), iss is not newer than Cur or a revocation of Cur is
+    /// dropped or moved later (S9).
+    pub fn publish_policy(&mut self, rev: &PolicyRevision, eps: u64) -> Result<(), Error> {
+        self.step(|tx, t| {
             if !address_matches(POLICY_TAG, rev.schema, &rev.body, &rev.pid.0.0) {
                 return Err(Error::AddressMismatch);
+            }
+            if rev.iss.0 > t.0.saturating_add(eps) {
+                return Err(Error::PolicyFromFuture);
             }
             let cur = read_current_policy(tx)?;
             if cur.is_some_and(|c| rev.iss <= c.iss) {

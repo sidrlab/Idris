@@ -12,10 +12,10 @@ use idris_storage::{Error, Store};
 fn committed_transition_sets_the_watermark() {
     let dir = TempDir::new("wm-set");
     let mut store = Store::open(&dir.db()).unwrap();
-    store.begin(Time(100)).unwrap().commit().unwrap();
+    store.begin(|| Time(100)).unwrap().commit().unwrap();
     assert_eq!(store.watermark().unwrap(), Some(Time(100)));
-    store.begin(Time(100)).unwrap().commit().unwrap();
-    store.begin(Time(250)).unwrap().commit().unwrap();
+    store.begin(|| Time(100)).unwrap().commit().unwrap();
+    store.begin(|| Time(250)).unwrap().commit().unwrap();
     assert_eq!(store.watermark().unwrap(), Some(Time(250)));
 }
 
@@ -24,9 +24,9 @@ fn moment_before_the_watermark_is_refused_also_after_restart() {
     let dir = TempDir::new("wm-behind");
     {
         let mut store = Store::open(&dir.db()).unwrap();
-        store.begin(Time(500)).unwrap().commit().unwrap();
+        store.begin(|| Time(500)).unwrap().commit().unwrap();
         assert!(matches!(
-            store.begin(Time(499)),
+            store.begin(|| Time(499)),
             Err(Error::ClockBehindWatermark)
         ));
         assert_eq!(store.watermark().unwrap(), Some(Time(500)));
@@ -34,7 +34,7 @@ fn moment_before_the_watermark_is_refused_also_after_restart() {
     let mut store = Store::open(&dir.db()).unwrap();
     assert_eq!(store.watermark().unwrap(), Some(Time(500)));
     assert!(matches!(
-        store.begin(Time(0)),
+        store.begin(|| Time(0)),
         Err(Error::ClockBehindWatermark)
     ));
 }
@@ -43,8 +43,8 @@ fn moment_before_the_watermark_is_refused_also_after_restart() {
 fn dropped_transition_does_not_move_the_watermark() {
     let dir = TempDir::new("wm-drop");
     let mut store = Store::open(&dir.db()).unwrap();
-    store.begin(Time(10)).unwrap().commit().unwrap();
-    drop(store.begin(Time(20)).unwrap());
+    store.begin(|| Time(10)).unwrap().commit().unwrap();
+    drop(store.begin(|| Time(20)).unwrap());
     assert_eq!(store.watermark().unwrap(), Some(Time(10)));
 }
 
@@ -52,6 +52,9 @@ fn dropped_transition_does_not_move_the_watermark() {
 fn moment_beyond_i64_is_refused() {
     let dir = TempDir::new("wm-range");
     let mut store = Store::open(&dir.db()).unwrap();
-    assert!(matches!(store.begin(Time(1 << 63)), Err(Error::OutOfRange)));
+    assert!(matches!(
+        store.begin(|| Time(1 << 63)),
+        Err(Error::OutOfRange)
+    ));
     assert_eq!(store.watermark().unwrap(), None);
 }

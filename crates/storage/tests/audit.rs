@@ -5,7 +5,7 @@
 
 mod common;
 
-use common::{TempDir, policy};
+use common::{EPS, TempDir, policy};
 use idris_core::{Context, Digest, Op, PolicyId, PurpId, RevId, SubjId, TerrId, Time};
 use idris_storage::{
     AuditEvent, AuditRecord, Decision, Error, Execution, Outcome, PolicyRevision, Shown, Store,
@@ -24,12 +24,13 @@ fn rev(n: u8) -> RevId {
 fn published(dir: &TempDir) -> (Store, PolicyRevision) {
     let mut store = Store::open(&dir.db()).unwrap();
     let p1 = policy(100, &[], &[]);
-    let mut tr = store.begin(Time(100)).unwrap();
-    tr.publish_policy(&p1).unwrap();
+    let mut tr = store.begin(|| Time(100)).unwrap();
+    tr.publish_policy(&p1, EPS).unwrap();
     tr.commit().unwrap();
     (store, p1)
 }
 
+/// A decision whose lease (A1-r5 Def. 5.4) ends at 1000.
 fn decision(op: Op, obj: RevId, ppid: PolicyId, outcome: Outcome) -> Decision {
     Decision {
         op,
@@ -37,6 +38,7 @@ fn decision(op: Op, obj: RevId, ppid: PolicyId, outcome: Outcome) -> Decision {
         obj,
         ppid,
         outcome,
+        lease: Time(1000),
     }
 }
 
@@ -57,10 +59,11 @@ fn decide_and_execute_in_one_transition() {
     let d = decision(Op::Offline, rev(7), p1.pid, Outcome::Allow);
     let e;
     {
-        let mut tr = store.begin(Time(150)).unwrap();
+        let mut tr = store.begin(|| Time(150)).unwrap();
         let did = tr.decide(&d).unwrap();
         e = Execution {
             decision: did,
+            ctx: CTX,
             op: Op::Offline,
             obj: rev(7),
             ppid: p1.pid,
@@ -81,14 +84,15 @@ fn decide_and_execute_in_one_transition() {
 fn one_decision_covers_a_repeated_execution_under_the_same_cur() {
     let dir = TempDir::new("audit-repeat");
     let (mut store, p1) = published(&dir);
-    let mut tr = store.begin(Time(150)).unwrap();
+    let mut tr = store.begin(|| Time(150)).unwrap();
     let did = tr
         .decide(&decision(Op::Offline, rev(7), p1.pid, Outcome::Allow))
         .unwrap();
     tr.commit().unwrap();
-    let mut tr = store.begin(Time(160)).unwrap();
+    let mut tr = store.begin(|| Time(160)).unwrap();
     tr.execute(&Execution {
         decision: did,
+        ctx: CTX,
         op: Op::Offline,
         obj: rev(7),
         ppid: p1.pid,
@@ -103,7 +107,7 @@ fn one_decision_covers_a_repeated_execution_under_the_same_cur() {
 fn decision_without_cur_is_refused() {
     let dir = TempDir::new("audit-no-cur");
     let mut store = Store::open(&dir.db()).unwrap();
-    let mut tr = store.begin(Time(10)).unwrap();
+    let mut tr = store.begin(|| Time(10)).unwrap();
     let stray = PolicyId(Digest([9; 32]));
     assert!(matches!(
         tr.decide(&decision(Op::Offline, rev(7), stray, Outcome::Allow)),
@@ -115,7 +119,7 @@ fn decision_without_cur_is_refused() {
 fn decision_must_be_made_under_cur() {
     let dir = TempDir::new("audit-ppid");
     let (mut store, _) = published(&dir);
-    let mut tr = store.begin(Time(150)).unwrap();
+    let mut tr = store.begin(|| Time(150)).unwrap();
     let stray = PolicyId(Digest([9; 32]));
     assert!(matches!(
         tr.decide(&decision(Op::Offline, rev(7), stray, Outcome::Allow)),
@@ -127,7 +131,7 @@ fn decision_must_be_made_under_cur() {
 fn execution_needs_an_allow_decision_of_the_same_operation_and_object() {
     let dir = TempDir::new("audit-allow");
     let (mut store, p1) = published(&dir);
-    let mut tr = store.begin(Time(150)).unwrap();
+    let mut tr = store.begin(|| Time(150)).unwrap();
     let allow = tr
         .decide(&decision(Op::Offline, rev(7), p1.pid, Outcome::Allow))
         .unwrap();
@@ -137,6 +141,7 @@ fn execution_needs_an_allow_decision_of_the_same_operation_and_object() {
     tr.commit().unwrap();
     let exec = |decision, op, obj| Execution {
         decision,
+        ctx: CTX,
         op,
         obj,
         ppid: p1.pid,
@@ -147,7 +152,7 @@ fn execution_needs_an_allow_decision_of_the_same_operation_and_object() {
         exec(allow, Op::Export, rev(7)),
         exec(allow, Op::Offline, rev(8)),
     ] {
-        let mut tr = store.begin(Time(160)).unwrap();
+        let mut tr = store.begin(|| Time(160)).unwrap();
         assert!(
             matches!(tr.execute(&e), Err(Error::ExecWithoutAllow)),
             "{e:?}"
@@ -160,19 +165,20 @@ fn execution_needs_an_allow_decision_of_the_same_operation_and_object() {
 fn decision_under_an_older_cur_does_not_cover_an_execution() {
     let dir = TempDir::new("audit-old-cur");
     let (mut store, p1) = published(&dir);
-    let mut tr = store.begin(Time(150)).unwrap();
+    let mut tr = store.begin(|| Time(150)).unwrap();
     let did = tr
         .decide(&decision(Op::Offline, rev(7), p1.pid, Outcome::Allow))
         .unwrap();
     tr.commit().unwrap();
     let p2 = policy(200, &[], &[]);
-    let mut tr = store.begin(Time(200)).unwrap();
-    tr.publish_policy(&p2).unwrap();
+    let mut tr = store.begin(|| Time(200)).unwrap();
+    tr.publish_policy(&p2, EPS).unwrap();
     tr.commit().unwrap();
     for (ppid, expected) in [(p1.pid, "PolicyMismatch"), (p2.pid, "ExecWithoutAllow")] {
-        let mut tr = store.begin(Time(210)).unwrap();
+        let mut tr = store.begin(|| Time(210)).unwrap();
         let r = tr.execute(&Execution {
             decision: did,
+            ctx: CTX,
             op: Op::Offline,
             obj: rev(7),
             ppid,
@@ -187,10 +193,81 @@ fn release_operations_are_not_pep_decisions() {
     let dir = TempDir::new("audit-relop");
     let (mut store, p1) = published(&dir);
     for op in [Op::Citation, Op::Translation, Op::DerivedDisplay] {
-        let mut tr = store.begin(Time(150)).unwrap();
+        let mut tr = store.begin(|| Time(150)).unwrap();
         assert!(
             tr.decide(&decision(op, rev(7), p1.pid, Outcome::Allow))
                 .is_err()
         );
     }
+}
+
+#[test]
+fn execution_after_the_lease_of_its_decision_is_refused() {
+    let dir = TempDir::new("audit-lease");
+    let (mut store, p1) = published(&dir);
+    let mut tr = store.begin(|| Time(150)).unwrap();
+    let did = tr
+        .decide(&decision(Op::Offline, rev(7), p1.pid, Outcome::Allow))
+        .unwrap();
+    tr.commit().unwrap();
+    let exec = Execution {
+        decision: did,
+        ctx: CTX,
+        op: Op::Offline,
+        obj: rev(7),
+        ppid: p1.pid,
+        shown: Shown::Object,
+    };
+    let mut tr = store.begin(|| Time(1000)).unwrap();
+    assert!(matches!(tr.execute(&exec), Err(Error::ExecWithoutAllow)));
+    drop(tr);
+    let mut tr = store.begin(|| Time(999)).unwrap();
+    tr.execute(&exec).unwrap();
+}
+
+#[test]
+fn execution_in_another_context_is_refused() {
+    let dir = TempDir::new("audit-ctx");
+    let (mut store, p1) = published(&dir);
+    let mut tr = store.begin(|| Time(150)).unwrap();
+    let did = tr
+        .decide(&decision(Op::Offline, rev(7), p1.pid, Outcome::Allow))
+        .unwrap();
+    tr.commit().unwrap();
+    for ctx in [
+        Context {
+            subj: SubjId(2),
+            ..CTX
+        },
+        Context {
+            ter: TerrId(5),
+            ..CTX
+        },
+        Context {
+            pur: PurpId(0),
+            ..CTX
+        },
+    ] {
+        let mut tr = store.begin(|| Time(160)).unwrap();
+        let r = tr.execute(&Execution {
+            decision: did,
+            ctx,
+            op: Op::Offline,
+            obj: rev(7),
+            ppid: p1.pid,
+            shown: Shown::Object,
+        });
+        assert!(matches!(r, Err(Error::ExecWithoutAllow)), "{ctx:?}: {r:?}");
+    }
+}
+
+#[test]
+fn decision_lease_must_be_after_its_moment() {
+    let dir = TempDir::new("audit-lease-shape");
+    let (mut store, p1) = published(&dir);
+    let mut tr = store.begin(|| Time(1000)).unwrap();
+    assert!(
+        tr.decide(&decision(Op::Offline, rev(7), p1.pid, Outcome::Allow))
+            .is_err()
+    );
 }

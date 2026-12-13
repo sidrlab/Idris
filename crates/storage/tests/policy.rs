@@ -5,13 +5,13 @@
 
 mod common;
 
-use common::{SCHEMA, TempDir, anchor, ev, obj_prefix, policy, sha256};
+use common::{EPS, SCHEMA, TempDir, anchor, ev, obj_prefix, policy, sha256};
 use idris_core::{PolicyId, Time};
 use idris_storage::{Error, PolicyHead, PolicyRevision, Store};
 
 fn publish(store: &mut Store, t: u64, rev: &PolicyRevision) -> Result<(), Error> {
-    let mut tr = store.begin(Time(t))?;
-    tr.publish_policy(rev)?;
+    let mut tr = store.begin(|| Time(t))?;
+    tr.publish_policy(rev, EPS)?;
     tr.commit()
 }
 
@@ -156,8 +156,26 @@ fn transition_that_hit_an_error_cannot_be_committed() {
     let dir = TempDir::new("pol-poison");
     let mut store = Store::open(&dir.db()).unwrap();
     publish(&mut store, 100, &policy(100, &[(ev(1), 20)], &[])).unwrap();
-    let mut tr = store.begin(Time(200)).unwrap();
-    assert!(tr.publish_policy(&policy(200, &[], &[])).is_err());
+    let mut tr = store.begin(|| Time(200)).unwrap();
+    assert!(tr.publish_policy(&policy(200, &[], &[]), EPS).is_err());
     assert!(matches!(tr.commit(), Err(Error::Poisoned)));
     assert_eq!(store.watermark().unwrap(), Some(Time(100)));
+}
+
+#[test]
+fn revision_from_the_future_is_refused_with_the_moment_of_the_transition() {
+    let dir = TempDir::new("pol-future");
+    let mut store = Store::open(&dir.db()).unwrap();
+    // ε = 10: iss = t + ε is accepted, iss = t + ε + 1 is not.
+    let mut tr = store.begin(|| Time(100)).unwrap();
+    assert!(matches!(
+        tr.publish_policy(&policy(111, &[], &[]), 10),
+        Err(Error::PolicyFromFuture)
+    ));
+    drop(tr);
+    assert_eq!(store.current_policy().unwrap(), None);
+    let mut tr = store.begin(|| Time(100)).unwrap();
+    tr.publish_policy(&policy(110, &[], &[]), 10).unwrap();
+    tr.commit().unwrap();
+    assert_eq!(store.current_policy().unwrap().unwrap().iss, Time(110));
 }

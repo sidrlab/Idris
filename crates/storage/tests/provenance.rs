@@ -20,7 +20,7 @@ fn text_revision(declared: &[u8]) -> Provenance {
 }
 
 fn record(store: &mut Store, t: u64, p: &Provenance) -> Result<(), Error> {
-    let mut tr = store.begin(Time(t))?;
+    let mut tr = store.begin(|| Time(t))?;
     tr.record_provenance(p)?;
     tr.commit()
 }

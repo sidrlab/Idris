@@ -17,14 +17,16 @@ pub struct Transition<'a> {
 }
 
 impl Store {
-    /// Begin a transition at moment `t` (device clock). Refused with
-    /// [`Error::ClockBehindWatermark`] if `t` is before the watermark; the
-    /// database is then left as it was.
-    pub fn begin(&mut self, t: Time) -> Result<Transition<'_>, Error> {
-        let ts = time_to_sql(t)?;
+    /// Begin a transition. Its moment t is read from `clock` after
+    /// `BEGIN IMMEDIATE`, so waiting for the store cannot make t stale.
+    /// Refused with [`Error::ClockBehindWatermark`] if t is before the
+    /// watermark; the database is then left as it was.
+    pub fn begin(&mut self, clock: impl FnOnce() -> Time) -> Result<Transition<'_>, Error> {
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let t = clock();
+        let ts = time_to_sql(t)?;
         match read_watermark(&tx)? {
             Some(w) if t < w => return Err(Error::ClockBehindWatermark),
             Some(_) => tx.execute("UPDATE watermark SET t = ?1", [ts])?,

@@ -6,6 +6,8 @@ use std::path::PathBuf;
 
 use super::*;
 
+const EPS: u64 = 1_000_000;
+
 pub(crate) struct TempDir(PathBuf);
 
 impl TempDir {
@@ -78,7 +80,7 @@ fn refused_by(result: Result<usize, rusqlite::Error>, message: &str) {
 fn schema_keeps_the_watermark_from_going_back() {
     let dir = TempDir::new("wm-schema");
     let mut store = Store::open(&dir.db()).unwrap();
-    store.begin(Time(100)).unwrap().commit().unwrap();
+    store.begin(|| Time(100)).unwrap().commit().unwrap();
     refused_by(
         raw(&store, "UPDATE watermark SET t = 99"),
         "idris:watermark",
@@ -128,8 +130,8 @@ fn store_with_policies(dir: &TempDir) -> (Store, [PolicyRevision; 3]) {
         policy_rev(300, &[]),
     ];
     for (t, rev) in [(100, &p[0]), (200, &p[1])] {
-        let mut tr = store.begin(Time(t)).unwrap();
-        tr.publish_policy(rev).unwrap();
+        let mut tr = store.begin(|| Time(t)).unwrap();
+        tr.publish_policy(rev, EPS).unwrap();
         tr.commit().unwrap();
     }
     store
@@ -234,7 +236,7 @@ fn audit_log_has_no_column_that_holds_text() {
         .unwrap()
         .map(Result::unwrap)
         .collect();
-    assert_eq!(columns.len(), 15);
+    assert_eq!(columns.len(), 16);
     for (name, ty) in &columns {
         assert!(ty == "INTEGER" || ty == "BLOB", "{name}: {ty}");
     }
@@ -244,7 +246,7 @@ fn audit_log_has_no_column_that_holds_text() {
 fn schema_keeps_audit_log_append_only_and_in_time() {
     let dir = TempDir::new("audit-schema");
     let (mut store, p) = store_with_policies(&dir);
-    store.begin(Time(300)).unwrap().commit().unwrap();
+    store.begin(|| Time(300)).unwrap().commit().unwrap();
     let cur = hex(&p[1].pid.0.0);
     refused_by(
         raw(&store, "UPDATE audit_log SET t = 0"),
@@ -296,7 +298,7 @@ fn schema_keeps_audit_log_append_only_and_in_time() {
 fn schema_keeps_provenance_append_only() {
     let dir = TempDir::new("prov-schema");
     let mut store = Store::open(&dir.db()).unwrap();
-    let mut tr = store.begin(Time(100)).unwrap();
+    let mut tr = store.begin(|| Time(100)).unwrap();
     tr.record_provenance(&Provenance {
         obj: idris_core::Digest([1; 32]),
         kind: ObjectKind::Entry,
@@ -365,7 +367,7 @@ fn schema_keeps_the_closed_lists() {
 fn schema_checks_the_shape_of_audit_records() {
     let dir = TempDir::new("audit-shape");
     let (mut store, p) = store_with_policies(&dir);
-    let mut tr = store.begin(Time(300)).unwrap();
+    let mut tr = store.begin(|| Time(300)).unwrap();
     let did = tr
         .decide(&Decision {
             op: idris_core::Op::Offline,
@@ -377,6 +379,7 @@ fn schema_checks_the_shape_of_audit_records() {
             obj: idris_core::RevId(idris_core::Digest([7; 32])),
             ppid: p[1].pid,
             outcome: Outcome::Allow,
+            lease: Time(1000),
         })
         .unwrap();
     tr.commit().unwrap();
@@ -390,13 +393,14 @@ fn schema_checks_the_shape_of_audit_records() {
     );
     let exec = |extra_cols: &str, extra_vals: &str| {
         format!(
-            "INSERT INTO audit_log (t, event, op, ppid, obj, decision{extra_cols}) \
-             VALUES (300, 3, 14, x'{cur}', x'{obj}', {}{extra_vals})",
+            "INSERT INTO audit_log (t, event, op, ppid, subj, ter, pur, obj, decision{extra_cols}) \
+             VALUES (300, 3, 14, x'{cur}', x'0000000000000001', x'0000000000000000', \
+             x'0000000000000001', x'{obj}', {}{extra_vals})",
             did.0
         )
     };
     for (cols, vals) in [
-        (", subj", ", x'0000000000000001'"),
+        (", lease", ", 1000"),
         (", outcome", ", 0"),
         (", unit, page", &format!(", x'{obj}', 3")[..]),
         (", off", ", 4"),
@@ -404,4 +408,83 @@ fn schema_checks_the_shape_of_audit_records() {
         refused_by(raw(&store, &exec(cols, vals)), "idris:audit-shape");
     }
     raw(&store, &exec(", off, len", ", 4, 2")).unwrap();
+}
+
+#[test]
+fn connection_settings_of_adr_0015() {
+    let dir = TempDir::new("pragmas");
+    let store = Store::open(&dir.db()).unwrap();
+    let get = |p: &str| -> String {
+        store
+            .conn
+            .pragma_query_value(None, p, |r| r.get::<_, rusqlite::types::Value>(0))
+            .map(|v| match v {
+                rusqlite::types::Value::Integer(i) => i.to_string(),
+                rusqlite::types::Value::Text(s) => s,
+                other => format!("{other:?}"),
+            })
+            .unwrap()
+    };
+    assert_eq!(get("locking_mode"), "exclusive");
+    assert_eq!(get("journal_mode"), "wal");
+    assert_eq!(get("synchronous"), "2"); // FULL
+    assert_eq!(get("foreign_keys"), "1");
+    assert_eq!(get("recursive_triggers"), "1");
+    assert_eq!(get("secure_delete"), "1");
+    assert!(!dir.db().with_extension("sqlite-shm").exists());
+}
+
+#[test]
+fn replace_is_refused_also_without_recursive_triggers() {
+    // The *_once triggers do not depend on the connection setting.
+    let dir = TempDir::new("replace-plain");
+    let (mut store, p) = store_with_policies(&dir);
+    let mut tr = store.begin(|| Time(300)).unwrap();
+    tr.record_provenance(&Provenance {
+        obj: idris_core::Digest([1; 32]),
+        kind: ObjectKind::Entry,
+        method: Method::Acquisition,
+        source: idris_core::Digest([2; 32]),
+        declared: None,
+    })
+    .unwrap();
+    tr.commit().unwrap();
+    store
+        .conn
+        .pragma_update(None, "recursive_triggers", "OFF")
+        .unwrap();
+    let (old, cur) = (hex(&p[0].pid.0.0), hex(&p[1].pid.0.0));
+    let (one, two) = (hex(&[1; 32]), hex(&[2; 32]));
+    for (sql, message) in [
+        (
+            "REPLACE INTO watermark (one, t) VALUES (1, 5)".to_string(),
+            "idris:watermark",
+        ),
+        (
+            format!("REPLACE INTO current_policy (one, pid) VALUES (1, x'{old}')"),
+            "idris:cur",
+        ),
+        (
+            format!(
+                "REPLACE INTO policy_revision (pid, schema, iss, delta, body) \
+                 VALUES (x'{cur}', 1, 900, 30, x'00')"
+            ),
+            "idris:append-only",
+        ),
+        (
+            format!("REPLACE INTO audit_log (seq, t, event, ppid) VALUES (1, 300, 1, x'{cur}')"),
+            "idris:append-only",
+        ),
+        (
+            format!(
+                "REPLACE INTO provenance (obj, kind, method, source, core_version, t) \
+                 VALUES (x'{one}', 4, 2, x'{two}', 'forged', 300)"
+            ),
+            "idris:append-only",
+        ),
+    ] {
+        refused_by(raw(&store, &sql), message);
+    }
+    assert_eq!(store.watermark().unwrap(), Some(Time(300)));
+    assert_eq!(store.current_policy().unwrap().unwrap().pid, p[1].pid);
 }

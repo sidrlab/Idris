@@ -53,13 +53,15 @@ impl Store {
     fn open_with(path: &Path, migrations: &[&str]) -> Result<Store, Error> {
         let mut conn = Connection::open(path)?;
         conn.busy_timeout(Duration::ZERO)?;
-        // ADR-0015: EXCLUSIVE before the first access, then WAL, so the file
-        // stays locked while this connection is open and no -shm is made.
+        // ADR-0015: EXCLUSIVE before the first access, so the file stays
+        // locked while this connection is open and WAL makes no -shm file.
         let mode: String =
             conn.pragma_update_and_check(None, "locking_mode", "EXCLUSIVE", |r| r.get(0))?;
         if !mode.eq_ignore_ascii_case("exclusive") {
             return Err(Error::Pragma("locking_mode"));
         }
+        // Recognise the file before writing anything to it.
+        let found = migrate::identify(&mut conn, migrations.len() as u32)?;
         let journal: String =
             conn.pragma_update_and_check(None, "journal_mode", "WAL", |r| r.get(0))?;
         if !journal.eq_ignore_ascii_case("wal") {
@@ -67,7 +69,11 @@ impl Store {
         }
         conn.pragma_update(None, "synchronous", "FULL")?;
         conn.pragma_update(None, "foreign_keys", "ON")?;
-        migrate::migrate(&mut conn, migrations)?;
+        // REPLACE deletes fire DELETE triggers (they refuse) as well.
+        conn.pragma_update(None, "recursive_triggers", "ON")?;
+        // Deleted content is overwritten in the file (not in WAL frames).
+        conn.pragma_update(None, "secure_delete", "ON")?;
+        migrate::apply(&mut conn, migrations, found)?;
         Ok(Store { conn })
     }
 

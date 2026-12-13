@@ -78,3 +78,6 @@ pub fn policy(iss: u64, rve: &[(EvId, u64)], rva: &[(AnchorId, u64)]) -> PolicyR
         rva: rva.iter().map(|&(a, t)| (a, Time(t))).collect(),
     }
 }
+
+/// ε of the tests (ticks): large, so only the dedicated test hits it.
+pub const EPS: u64 = 1_000_000;

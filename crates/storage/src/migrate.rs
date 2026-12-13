@@ -21,10 +21,11 @@ pub(crate) fn user_version(conn: &Connection) -> Result<u32, Error> {
     u32::try_from(v).map_err(|_| Error::Corrupt("user_version"))
 }
 
-pub(crate) fn migrate(conn: &mut Connection, migrations: &[&str]) -> Result<(), Error> {
-    let known = migrations.len() as u32;
-    // The first IMMEDIATE transaction also takes the exclusive lock of the
-    // file at open, before anything is read.
+/// Recognise the file: a new or empty database (schema 0) or a core
+/// database of a schema this build knows. Reads only, so a foreign or newer
+/// file is refused unchanged. Its IMMEDIATE transaction takes the lock of the
+/// file at open, before anything else is read.
+pub(crate) fn identify(conn: &mut Connection, known: u32) -> Result<u32, Error> {
     let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let app: i32 = tx.pragma_query_value(None, "application_id", |r| r.get(0))?;
     let found = user_version(&tx)?;
@@ -40,6 +41,12 @@ pub(crate) fn migrate(conn: &mut Connection, migrations: &[&str]) -> Result<(), 
         return Err(Error::SchemaTooNew { found, known });
     }
     tx.commit()?;
+    Ok(found)
+}
+
+/// Apply the migrations after `found`, each in one transaction together with
+/// its number.
+pub(crate) fn apply(conn: &mut Connection, migrations: &[&str], found: u32) -> Result<(), Error> {
     for (i, sql) in migrations.iter().enumerate().skip(found as usize) {
         let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
         tx.execute_batch(sql)?;

@@ -128,7 +128,8 @@ CREATE TABLE audit_log (
     off      INTEGER CHECK (off >= 0),
     len      INTEGER CHECK (len >= 1),
     page     INTEGER CHECK (page >= 0),
-    decision INTEGER REFERENCES audit_log (seq)
+    decision INTEGER REFERENCES audit_log (seq),
+    lease    INTEGER CHECK (lease >= 0)
 ) STRICT;
 
 CREATE TRIGGER audit_log_once BEFORE INSERT ON audit_log
@@ -157,35 +158,39 @@ WHEN NEW.event = 1 AND NOT (
     NEW.ppid IS NOT NULL AND NEW.op IS NULL AND NEW.outcome IS NULL
     AND NEW.subj IS NULL AND NEW.ter IS NULL AND NEW.pur IS NULL AND NEW.obj IS NULL
     AND NEW.unit IS NULL AND NEW.off IS NULL AND NEW.len IS NULL AND NEW.page IS NULL
-    AND NEW.decision IS NULL)
+    AND NEW.decision IS NULL AND NEW.lease IS NULL)
 BEGIN SELECT RAISE(ABORT, 'idris:audit-shape'); END;
 
--- Decide of the PEP: only protected operations (Prot = Op ∖ RelOp, codes 3–15).
+-- Decide of the PEP: only protected operations (Prot = Op ∖ RelOp, codes 3–15),
+-- with the lease of the decision (A1-r5 Def. 5.4), which is after its moment.
 CREATE TRIGGER audit_decide_shape BEFORE INSERT ON audit_log
 WHEN NEW.event = 2 AND NOT (
     NEW.op BETWEEN 3 AND 15 AND NEW.outcome IS NOT NULL AND NEW.ppid IS NOT NULL
     AND NEW.subj IS NOT NULL AND NEW.ter IS NOT NULL AND NEW.pur IS NOT NULL
     AND NEW.obj IS NOT NULL AND NEW.unit IS NULL AND NEW.off IS NULL AND NEW.len IS NULL
-    AND NEW.page IS NULL AND NEW.decision IS NULL)
+    AND NEW.page IS NULL AND NEW.decision IS NULL AND NEW.lease > NEW.t)
 BEGIN SELECT RAISE(ABORT, 'idris:audit-shape'); END;
 
 -- Exec: what was shown is the object, a unit digest, a range or a page.
 CREATE TRIGGER audit_exec_shape BEFORE INSERT ON audit_log
 WHEN NEW.event = 3 AND NOT (
     NEW.op BETWEEN 3 AND 15 AND NEW.outcome IS NULL AND NEW.ppid IS NOT NULL
-    AND NEW.subj IS NULL AND NEW.ter IS NULL AND NEW.pur IS NULL
-    AND NEW.obj IS NOT NULL AND NEW.decision IS NOT NULL
+    AND NEW.subj IS NOT NULL AND NEW.ter IS NOT NULL AND NEW.pur IS NOT NULL
+    AND NEW.obj IS NOT NULL AND NEW.decision IS NOT NULL AND NEW.lease IS NULL
     AND (NEW.off IS NULL) = (NEW.len IS NULL)
     AND (NEW.unit IS NOT NULL) + (NEW.off IS NOT NULL) + (NEW.page IS NOT NULL) <= 1)
 BEGIN SELECT RAISE(ABORT, 'idris:audit-shape'); END;
 
--- PEP-1: an execution refers to an Allow decision of the same operation and
--- object under the same Cur.
+-- PEP-1: an execution refers to an Allow decision of the same request — operation,
+-- object, context c — under the same Cur, and comes before its lease; a later
+-- execution under one decision is the repeated display of ADR-0014 (L5.2).
 CREATE TRIGGER audit_exec_allowed BEFORE INSERT ON audit_log
 WHEN NEW.event = 3 AND NOT EXISTS (
     SELECT 1 FROM audit_log d
     WHERE d.seq = NEW.decision AND d.event = 2 AND d.outcome = 0
-      AND d.op = NEW.op AND d.obj = NEW.obj AND d.ppid = NEW.ppid)
+      AND d.op = NEW.op AND d.obj = NEW.obj AND d.ppid = NEW.ppid
+      AND d.subj = NEW.subj AND d.ter = NEW.ter AND d.pur = NEW.pur
+      AND NEW.t < d.lease)
 BEGIN SELECT RAISE(ABORT, 'idris:exec'); END;
 
 -- Provenance of objects (ADR-0015, I11): observed by the core — source, method,

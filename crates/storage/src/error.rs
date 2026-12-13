@@ -22,6 +22,8 @@ pub enum Error {
     AddressMismatch,
     /// The revision of Π is not newer than Cur (ADR-0014).
     PolicyNotNewer,
+    /// iss of the revision of Π is after t + ε (ADR-0014).
+    PolicyFromFuture,
     /// A revocation of Entry or Anchor in Cur is missing or later in the new
     /// revision (S9).
     RevocationsNotMonotone,
@@ -58,6 +60,7 @@ impl fmt::Display for Error {
             Error::OutOfRange => write!(f, "number out of the stored range"),
             Error::AddressMismatch => write!(f, "content address does not match the bytes"),
             Error::PolicyNotNewer => write!(f, "policy revision is not newer than Cur"),
+            Error::PolicyFromFuture => write!(f, "policy revision is issued after t + ε"),
             Error::RevocationsNotMonotone => write!(f, "revocations of Cur are not kept (S9)"),
             Error::PolicyMismatch => write!(f, "policy revision is not Cur"),
             Error::ExecWithoutAllow => write!(f, "execution without an Allow decision"),
