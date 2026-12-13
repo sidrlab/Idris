@@ -72,7 +72,7 @@ pub fn policy(iss: u64, rve: &[(EvId, u64)], rva: &[(AnchorId, u64)]) -> PolicyR
         pid: PolicyId(sha256(&body)),
         schema: SCHEMA,
         iss: Time(iss),
-        delta: 30,
+        delta: 100_000,
         body,
         rve: rve.iter().map(|&(e, t)| (e, Time(t))).collect(),
         rva: rva.iter().map(|&(a, t)| (a, Time(t))).collect(),

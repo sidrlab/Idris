@@ -29,6 +29,9 @@ pub enum Error {
     RevocationsNotMonotone,
     /// A decision or execution names a revision of Π that is not Cur.
     PolicyMismatch,
+    /// A decision outside Fresh of its revision, or with a lease after
+    /// Π.iss + Π.Δ (PEP-1, A1-r5 Def. 5.4).
+    NotFresh,
     /// An execution without an Allow decision of the same operation and
     /// object under the same Cur (PEP-1).
     ExecWithoutAllow,
@@ -63,6 +66,7 @@ impl fmt::Display for Error {
             Error::PolicyFromFuture => write!(f, "policy revision is issued after t + ε"),
             Error::RevocationsNotMonotone => write!(f, "revocations of Cur are not kept (S9)"),
             Error::PolicyMismatch => write!(f, "policy revision is not Cur"),
+            Error::NotFresh => write!(f, "decision outside the freshness of its policy"),
             Error::ExecWithoutAllow => write!(f, "execution without an Allow decision"),
             Error::ProvenanceConflict => write!(f, "conflicting provenance record"),
             Error::Refused(why) => write!(f, "refused by the schema: {why}"),
@@ -84,8 +88,10 @@ fn raised(msg: &str) -> Option<Error> {
         "idris:append-only" => Error::Refused("append-only record"),
         "idris:sealed" => Error::Refused("revocations of an accepted revision"),
         "idris:cur" => Error::Refused("Cur"),
+        "idris:closed-list" => Error::Refused("closed list"),
         "idris:watermark" => Error::Refused("watermark"),
         "idris:ppid" => Error::PolicyMismatch,
+        "idris:fresh" => Error::NotFresh,
         "idris:exec" => Error::ExecWithoutAllow,
         "idris:audit-time" => Error::Refused("audit record time"),
         "idris:audit-shape" => Error::Refused("audit record shape"),

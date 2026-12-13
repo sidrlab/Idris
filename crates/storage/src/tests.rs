@@ -106,7 +106,7 @@ fn policy_rev(iss: u64, rve: &[([u8; 32], u64)]) -> PolicyRevision {
         pid: PolicyId(Digest(Sha256::digest(&body).into())),
         schema: 1,
         iss: Time(iss),
-        delta: 30,
+        delta: 100_000,
         body,
         rve: rve
             .iter()
@@ -359,6 +359,14 @@ fn schema_keeps_the_closed_lists() {
                 &format!("DELETE FROM {table} WHERE id = (SELECT max(id) FROM {table})"),
             ),
             "idris:append-only",
+        );
+        // A new value comes only with a migration that also checks its shape.
+        refused_by(
+            raw(
+                &store,
+                &format!("INSERT INTO {table} (id, name) VALUES (99, 'anything')"),
+            ),
+            "idris:closed-list",
         );
     }
 }

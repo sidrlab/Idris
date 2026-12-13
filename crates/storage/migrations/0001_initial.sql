@@ -107,6 +107,11 @@ INSERT INTO audit_event (id, name) VALUES
     (2, 'decide'),
     (3, 'exec');
 
+-- The list is closed: a migration that adds an event drops this trigger,
+-- inserts the event with the trigger of its shape and creates it again.
+CREATE TRIGGER audit_event_closed BEFORE INSERT ON audit_event
+BEGIN SELECT RAISE(ABORT, 'idris:closed-list'); END;
+
 CREATE TRIGGER audit_event_no_update BEFORE UPDATE ON audit_event
 BEGIN SELECT RAISE(ABORT, 'idris:append-only'); END;
 
@@ -171,6 +176,14 @@ WHEN NEW.event = 2 AND NOT (
     AND NEW.page IS NULL AND NEW.decision IS NULL AND NEW.lease > NEW.t)
 BEGIN SELECT RAISE(ABORT, 'idris:audit-shape'); END;
 
+-- PEP-1: Fresh(Π, t₀) for the revision of the decision, and its lease within
+-- Π.iss + Π.Δ (A1-r5 Def. 5.4), so an execution before the lease is Fresh too.
+CREATE TRIGGER audit_decide_fresh BEFORE INSERT ON audit_log
+WHEN NEW.event = 2 AND NEW.ppid IN (SELECT pid FROM policy_revision) AND NOT EXISTS (
+    SELECT 1 FROM policy_revision r
+    WHERE r.pid = NEW.ppid AND r.iss <= NEW.t AND NEW.lease <= r.iss + r.delta)
+BEGIN SELECT RAISE(ABORT, 'idris:fresh'); END;
+
 -- Exec: what was shown is the object, a unit digest, a range or a page.
 CREATE TRIGGER audit_exec_shape BEFORE INSERT ON audit_log
 WHEN NEW.event = 3 AND NOT (
@@ -214,6 +227,13 @@ CREATE TABLE provenance_method (
 INSERT INTO provenance_method (id, name) VALUES
     (1, 'package_import'),
     (2, 'acquisition');
+
+-- Closed lists, as audit_event.
+CREATE TRIGGER object_kind_closed BEFORE INSERT ON object_kind
+BEGIN SELECT RAISE(ABORT, 'idris:closed-list'); END;
+
+CREATE TRIGGER provenance_method_closed BEFORE INSERT ON provenance_method
+BEGIN SELECT RAISE(ABORT, 'idris:closed-list'); END;
 
 CREATE TRIGGER object_kind_no_update BEFORE UPDATE ON object_kind
 BEGIN SELECT RAISE(ABORT, 'idris:append-only'); END;

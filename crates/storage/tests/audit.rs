@@ -271,3 +271,34 @@ fn decision_lease_must_be_after_its_moment() {
             .is_err()
     );
 }
+
+#[test]
+fn decision_outside_the_freshness_of_its_revision_is_refused() {
+    // Π: iss 100, Δ 100 000, so Fresh is [100, 100 100) (A1-r5 Def. 5.1).
+    let dir = TempDir::new("audit-fresh");
+    let (mut store, p1) = published(&dir);
+    let mut late = decision(Op::Offline, rev(7), p1.pid, Outcome::Allow);
+    late.lease = Time(100_101);
+    let mut tr = store.begin(|| Time(150)).unwrap();
+    assert!(matches!(tr.decide(&late), Err(Error::NotFresh)));
+    drop(tr);
+    let mut tr = store.begin(|| Time(100_100)).unwrap();
+    let mut after = decision(Op::Offline, rev(7), p1.pid, Outcome::Allow);
+    after.lease = Time(100_200);
+    assert!(matches!(tr.decide(&after), Err(Error::NotFresh)));
+}
+
+#[test]
+fn decision_before_the_issue_of_its_revision_is_refused() {
+    let dir = TempDir::new("audit-early");
+    let mut store = Store::open(&dir.db()).unwrap();
+    // Published at t = 100 with iss = 150 (within ε): decisions before 150
+    // are not Fresh.
+    let p1 = policy(150, &[], &[]);
+    let mut tr = store.begin(|| Time(100)).unwrap();
+    tr.publish_policy(&p1, EPS).unwrap();
+    assert!(matches!(
+        tr.decide(&decision(Op::Offline, rev(7), p1.pid, Outcome::Allow)),
+        Err(Error::NotFresh)
+    ));
+}

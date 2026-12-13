@@ -103,7 +103,8 @@ impl Transition<'_> {
     }
 
     /// Record Decide at the moment of this transition. Refused if `ppid` is
-    /// not Cur, the operation is not protected or the lease is not after t.
+    /// not Cur, the operation is not protected, the lease is not after t, or
+    /// the decision is outside Fresh of Cur or its lease after Π.iss + Π.Δ.
     pub fn decide(&mut self, d: &Decision) -> Result<DecisionId, Error> {
         self.step(|tx, t| {
             tx.execute(
