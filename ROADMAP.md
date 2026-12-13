@@ -10,7 +10,7 @@
 |---|---|---|
 | Архитектура v0.2 | утверждена 2026-11-30 с условиями C1–C8 | [DECISION §1, §3](docs/architecture-v0.2/DECISION.md) |
 | P0-design | закрыт 2026-12-12 | [DECISION §40](docs/architecture-v0.2/DECISION.md#40-2026-12-12--p0-design-закрыт) |
-| P0-source | открыт | [ACCEPTANCE](docs/architecture-v0.2/ACCEPTANCE.md) |
+| P0-source | закрыт 2026-12-13 | [DECISION §43](docs/architecture-v0.2/DECISION.md#43-2026-12-13--p0-source-закрыт) |
 | P1 | открыт 2026-12-13 | [DECISION §42](docs/architecture-v0.2/DECISION.md#42-2026-12-13--p1-разрешён) |
 | P2–P8 | не начаты | — |
 | A1, спецификация E0a | frozen A1-r5 | тег `e0a-a1-r5-frozen`, DECISION §9–10 |
