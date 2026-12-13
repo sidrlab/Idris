@@ -1,42 +1,24 @@
 # SPDX-License-Identifier: MPL-2.0
-# Product CI (P1 #71, DECISION §42): the Rust workspace and apps/client.
+# Product CI (P1 #71): the Rust workspace and apps/client.
 #   linux:   fmt, clippy, tests, tools/check-workspace.py, cargo deny, the
 #            interface build and tests, the deb package (no AppImage: LGPL
 #            WebKitGTK inside, research/spikes/p0/DEPENDENCIES.md risk 4).
 #   android: debug APK for aarch64 (phones).
+# Runs only on a tag pN-ci-<issue>, pushed when a subtask needs CI
+# (DECISION §44, AGENTS "Продуктовая задача"), never on a plain push.
 # Actions are pinned by SHA, as in spike P0 (research/spikes/p0/DEPENDENCIES.md).
 name: product
 
 on:
   push:
-    branches: ["**"]
-    paths:
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "deny.toml"
-      - "rust-toolchain.toml"
-      - "crates/**"
-      - "apps/**"
-      - "tools/check-workspace.py"
-      - ".github/workflows/product.yml"
-  pull_request:
-    branches: [main]
-    paths:
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "deny.toml"
-      - "rust-toolchain.toml"
-      - "crates/**"
-      - "apps/**"
-      - "tools/check-workspace.py"
-      - ".github/workflows/product.yml"
-
-permissions:
-  contents: read
+    tags: ["p[0-9]-ci-*"]
 
 concurrency:
   group: product-${{ github.ref }}
   cancel-in-progress: true
+
+permissions:
+  contents: read
 
 env:
   CARGO_TERM_COLOR: never

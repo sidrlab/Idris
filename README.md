@@ -12,7 +12,7 @@ Intelligent Islamic Digital Library and Research Environment.
 
 ## Сборка
 
-Rust workspace (`crates/`, `apps/client` на Tauri 2) с инструментами spike P0: Rust из `rust-toolchain.toml`, Node из `apps/client/.node-version`, для Android — SDK и NDK (`NDK_HOME`). Те же шаги выполняет CI [product](.github/workflows/product.yml); зависимости и их проверка — [docs/dependencies.md](docs/dependencies.md).
+Rust workspace (`crates/`, `apps/client` на Tauri 2) с инструментами spike P0: Rust из `rust-toolchain.toml`, Node из `apps/client/.node-version`, для Android — SDK и NDK (`NDK_HOME`). Те же шаги выполняет CI [product](.github/workflows/product.yml) — по тегу, когда подзадаче он нужен (DECISION §44); зависимости и их проверка — [docs/dependencies.md](docs/dependencies.md).
 
 ```sh
 cargo test --workspace --locked
