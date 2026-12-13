@@ -33,6 +33,9 @@ allow = [
     "Apache-2.0 WITH LLVM-exception",
     "BSD-3-Clause",
     "CC0-1.0",
+    # libloading, through pdfium-render (#75); permissive, as in spike P0
+    # (research/spikes/p0/deny.toml, DEPENDENCIES.md).
+    "ISC",
     "MIT",
     "MIT-0",
     "MPL-2.0",

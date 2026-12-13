@@ -12,6 +12,7 @@ members = [
     "crates/storage",
     "crates/search",
     "crates/pdf",
+    "crates/pdf-worker",
     "apps/client/src-tauri",
 ]
 exclude = ["research"]

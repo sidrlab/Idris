@@ -28,6 +28,20 @@
 | `sha2` | П | `=0.11.3` — как в spike | MIT OR Apache-2.0 | то же; выбор SHA-256 — [модель угроз](specs/security.md#алгоритмы-и-ключи) | хранилище заново вычисляет адрес ревизии Π (S2) |
 | `cc`, `pkg-config`, `vcpkg` | С | 1.14.0, 0.3.34, 0.2.15 | MIT OR Apache-2.0 | то же | сборка SQLite из исходников (`libsqlite3-sys`) |
 
+## Введены в #75
+
+| Зависимость | Роль | Версия | Лицензия | Безопасность и проверка | Причина |
+|---|---|---|---|---|---|
+| `pdfium-render` без функций по умолчанию, с `pdfium_8179`, `thread_safe` | П | `=0.9.7` — как в spike | MIT OR Apache-2.0 | `cargo deny` (строка графа #71): `advisories ok, bans ok, licenses ok, sources ok` (2026-12-13); только в `idris-pdf-worker` — `tools/check-workspace.py`, правило 6 | PDFium из Rust в процессе pdf ([ADR-0016](adr/0016-pdf-process.md)). `thread_safe` нужен не ради потоков: в 0.9.7 только с ним `Pdfium::new` вызывает `FPDF_InitLibrary`, без неё первый закрытый документ падает в `CPDF_FontGlobals::Clear` (проверено 2026-12-13) |
+| Транзитивно от `pdfium-render` | П | `libloading` 0.9.1, `bitflags`, `bytemuck`, `bytes`, `itertools`, `either`, `log`, `maybe-owned`, `once_cell`, `utf16string`, `byteorder`, `vecmath`, `piston-float` | ISC (`libloading`, разрешена в `deny.toml` как в spike), MIT, MIT OR Apache-2.0, Zlib OR Apache-2.0 OR MIT, Unlicense OR MIT | то же | загрузка библиотеки и типы обёртки. `console_log`, `console_error_panic_hook` в lock только для WASM, в граф целей не входят |
+| PDFium `chromium/8179` из `bblanchon/pdfium-binaries` | П | `linux-x64` sha256 `b4766a6b…3f4b`, `android-arm64` `e74f8d3d…9753` — как в spike, `tools/fetch-pdfium.sh` | BSD-3-Clause + Apache-2.0 и компоненты архива ([DEPENDENCIES spike](../research/spikes/p0/DEPENDENCIES.md), строка PDFium) | sha256 при каждой загрузке. Attestation сборщика и `licenses/` рядом с библиотекой — [#84](https://github.com/sidrlab/Idris/issues/84) | разбор PDF (§42) |
+| `landlock` | П (Linux) | `=0.4.8` | MIT OR Apache-2.0 | `cargo deny` — то же | песочница процесса pdf: запрет файловой системы и сети (ADR-0016) |
+| `seccompiler` | П (Linux) | `=0.5.0` | Apache-2.0 OR BSD-3-Clause | то же | список запрещённых системных вызовов (ADR-0016); код rust-vmm (Firecracker) без C-библиотеки `libseccomp` |
+| `rustix` с `process` | П (Linux) | `=1.1.6`; `linux-raw-sys` 0.12.1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | то же | rlimits и `PR_SET_DUMPABLE` без `unsafe` в нашем коде (`unsafe_code = "forbid"`) |
+| `libc` | П (Linux) | `=0.2.191`, уже в графе | MIT OR Apache-2.0 | то же | номера системных вызовов для списка seccomp |
+| `enumflags2`, `thiserror`, `errno` | П (Linux) | 0.7.12, 2.0.21, 0.3.15 | MIT OR Apache-2.0 | то же | транзитивно от `landlock` и `rustix` |
+| `serde_json` | dev | `=1.0.157`, уже в графе (Tauri) | MIT OR Apache-2.0 | — | тест читает `manifest.json` пары |
+
 ## Открыто
 
 - **Арабский на Linux зависит от шрифтов системы.** Приложение шрифт не встраивает. На машине владельца WebKitGTK подставлял для арабского GNU FreeFont, и буквы не соединялись. Исправлено только на этой машине: Amiri в `~/.local/share/fonts` и правило fontconfig, которое ставит Noto Arabic и Amiri раньше FreeFont (2026-12-13). Встраивать ли шрифт в приложение (spike встраивал Amiri 1.003, OFL-1.1), решается вместе с отображением текста источника.

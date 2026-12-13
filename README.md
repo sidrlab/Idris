@@ -15,6 +15,7 @@ Intelligent Islamic Digital Library and Research Environment.
 Rust workspace (`crates/`, `apps/client` на Tauri 2) с инструментами spike P0: Rust из `rust-toolchain.toml`, Node из `apps/client/.node-version`, для Android — SDK и NDK (`NDK_HOME`). Те же шаги выполняет CI [product](.github/workflows/product.yml) — по тегу, когда подзадаче он нужен (DECISION §44); зависимости и их проверка — [docs/dependencies.md](docs/dependencies.md).
 
 ```sh
+tools/fetch-pdfium.sh                      # закреплённый PDFium для процесса pdf (ADR-0016)
 cargo test --workspace --locked
 python3 -I tools/check-workspace.py        # направление зависимостей, лицензии крейтов, SPDX
 cargo deny --locked check licenses advisories bans sources
