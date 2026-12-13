@@ -1,0 +1,430 @@
+{
+  "pair": "islamhouse-2832482",
+  "facsimile_revision": {
+    "path": "facsimile/ar-almuqadimat-alajrumia.pdf",
+    "url": "https://d1.islamhouse.com/data/ar/ih_books/single_010/ar-almuqadimat-alajrumia.pdf",
+    "fetched_at": "2026-12-12T17:24:44Z",
+    "http_last_modified": "Wed, 27 Oct 2021 12:26:53 GMT",
+    "http_etag": "\"6179458d-c261c\"",
+    "bytes": 796188,
+    "sha256": "55137f0f68f77ce63541286e6cedf934a9bf20c6aa7ceeb21a13a146f1a3a8e0",
+    "pages": 30,
+    "matn_pages": {
+      "first": 3,
+      "last": 29
+    }
+  },
+  "rights": [
+    {
+      "operation": "discovery",
+      "decision": "allow",
+      "basis": "B1",
+      "conditions": []
+    },
+    {
+      "operation": "remote view",
+      "decision": "allow",
+      "basis": "B1",
+      "conditions": []
+    },
+    {
+      "operation": "citation",
+      "decision": "allow",
+      "basis": "B1",
+      "conditions": [
+        "attribution"
+      ]
+    },
+    {
+      "operation": "storage",
+      "decision": "allow",
+      "basis": "B1",
+      "conditions": [
+        "unchanged"
+      ]
+    },
+    {
+      "operation": "index",
+      "decision": "allow",
+      "basis": "B1",
+      "conditions": []
+    },
+    {
+      "operation": "OCR",
+      "decision": "allow",
+      "basis": "B1",
+      "conditions": [
+        "attribution"
+      ]
+    },
+    {
+      "operation": "external model",
+      "decision": "allow",
+      "basis": "B1",
+      "conditions": [
+        "attribution",
+        "no training"
+      ]
+    },
+    {
+      "operation": "translation",
+      "decision": "allow",
+      "basis": "B1",
+      "conditions": [
+        "attribution",
+        "original shown unchanged"
+      ]
+    },
+    {
+      "operation": "offline",
+      "decision": "allow",
+      "basis": "B1",
+      "conditions": []
+    },
+    {
+      "operation": "export",
+      "decision": "allow",
+      "basis": "B1",
+      "conditions": [
+        "attribution",
+        "unchanged"
+      ]
+    },
+    {
+      "operation": "redistribution",
+      "decision": "allow",
+      "basis": "B1",
+      "conditions": [
+        "attribution",
+        "unchanged"
+      ]
+    }
+  ],
+  "text_revisions": [
+    {
+      "id": "ocr-raw",
+      "path": "transcription/ocr-raw.txt",
+      "sha256": "3838b0349eb0c34cba8b2a19e07ecfc9b713553834e0bd7ad5ae347e723a2aa0",
+      "scalars": 11737,
+      "status": "raw OCR, not verified",
+      "level": "as output by the engine",
+      "page_spans": [
+        {
+          "page": 3,
+          "start": 0,
+          "end": 416
+        },
+        {
+          "page": 4,
+          "start": 417,
+          "end": 678
+        },
+        {
+          "page": 5,
+          "start": 679,
+          "end": 1738
+        },
+        {
+          "page": 6,
+          "start": 1739,
+          "end": 2208
+        },
+        {
+          "page": 7,
+          "start": 2209,
+          "end": 2991
+        },
+        {
+          "page": 8,
+          "start": 2992,
+          "end": 3551
+        },
+        {
+          "page": 9,
+          "start": 3552,
+          "end": 3776
+        },
+        {
+          "page": 10,
+          "start": 3777,
+          "end": 4327
+        },
+        {
+          "page": 11,
+          "start": 4328,
+          "end": 4745
+        },
+        {
+          "page": 12,
+          "start": 4746,
+          "end": 5357
+        },
+        {
+          "page": 13,
+          "start": 5358,
+          "end": 6259
+        },
+        {
+          "page": 14,
+          "start": 6260,
+          "end": 6779
+        },
+        {
+          "page": 15,
+          "start": 6780,
+          "end": 7055
+        },
+        {
+          "page": 16,
+          "start": 7056,
+          "end": 7291
+        },
+        {
+          "page": 17,
+          "start": 7292,
+          "end": 7635
+        },
+        {
+          "page": 18,
+          "start": 7636,
+          "end": 7957
+        },
+        {
+          "page": 19,
+          "start": 7958,
+          "end": 8434
+        },
+        {
+          "page": 20,
+          "start": 8435,
+          "end": 8702
+        },
+        {
+          "page": 21,
+          "start": 8703,
+          "end": 9039
+        },
+        {
+          "page": 22,
+          "start": 9040,
+          "end": 9294
+        },
+        {
+          "page": 23,
+          "start": 9295,
+          "end": 9555
+        },
+        {
+          "page": 24,
+          "start": 9556,
+          "end": 10237
+        },
+        {
+          "page": 25,
+          "start": 10238,
+          "end": 10578
+        },
+        {
+          "page": 26,
+          "start": 10579,
+          "end": 10888
+        },
+        {
+          "page": 27,
+          "start": 10889,
+          "end": 11032
+        },
+        {
+          "page": 28,
+          "start": 11033,
+          "end": 11280
+        },
+        {
+          "page": 29,
+          "start": 11281,
+          "end": 11736
+        }
+      ],
+      "provenance": {
+        "render": "pdftoppm -r 300 -f 3 -l 29 -png (poppler 26.11.0)",
+        "engine": "kraken 7.3, torch 2.14.0+cpu",
+        "command": "kraken -i p-NN.png p-NN.txt segment -bl ocr --reorder --base-dir R -m arabic_best.mlmodel",
+        "model": {
+          "doi": "10.5281/zenodo.7050296",
+          "name": "Printed Arabic Base Model Trained on the OpenITI Corpus",
+          "license": "CC0-1.0",
+          "sha256": "673064a58bde5bb0d5dbbe72c9e4c14cfba97065e8145ea982d64576fe7f89e1"
+        },
+        "joined": "pages 3..29 in order, trailing newlines stripped, joined by one LF, final LF",
+        "date": "2026-12-12"
+      }
+    },
+    {
+      "id": "letters",
+      "path": "transcription/text.txt",
+      "sha256": "de900b45c433775f1589be2f1cb7925601ddcf8078a3f5f89667515501e1b10f",
+      "scalars": 11097,
+      "status": "verified, checked by one person",
+      "level": "letters with hamza, punctuation, brackets, digits; no vowel marks (Q29)",
+      "encoding": "UTF-8, print lines LF-terminated, no NFC; Arabic letters only U+0600-06FF, no presentation forms, no tatweel (Q26); footnotes at the end of their page (Q23)",
+      "page_anchors": {
+        "status": "verified",
+        "unit": "Unicode scalar",
+        "interval": "start inclusive, end exclusive; each page includes its last LF; contiguous from 0 to scalars",
+        "spans": [
+          {
+            "page": 3,
+            "start": 0,
+            "end": 409
+          },
+          {
+            "page": 4,
+            "start": 409,
+            "end": 646
+          },
+          {
+            "page": 5,
+            "start": 646,
+            "end": 1658
+          },
+          {
+            "page": 6,
+            "start": 1658,
+            "end": 2104
+          },
+          {
+            "page": 7,
+            "start": 2104,
+            "end": 2849
+          },
+          {
+            "page": 8,
+            "start": 2849,
+            "end": 3372
+          },
+          {
+            "page": 9,
+            "start": 3372,
+            "end": 3571
+          },
+          {
+            "page": 10,
+            "start": 3571,
+            "end": 4118
+          },
+          {
+            "page": 11,
+            "start": 4118,
+            "end": 4521
+          },
+          {
+            "page": 12,
+            "start": 4521,
+            "end": 5111
+          },
+          {
+            "page": 13,
+            "start": 5111,
+            "end": 5924
+          },
+          {
+            "page": 14,
+            "start": 5924,
+            "end": 6433
+          },
+          {
+            "page": 15,
+            "start": 6433,
+            "end": 6692
+          },
+          {
+            "page": 16,
+            "start": 6692,
+            "end": 6913
+          },
+          {
+            "page": 17,
+            "start": 6913,
+            "end": 7204
+          },
+          {
+            "page": 18,
+            "start": 7204,
+            "end": 7488
+          },
+          {
+            "page": 19,
+            "start": 7488,
+            "end": 7946
+          },
+          {
+            "page": 20,
+            "start": 7946,
+            "end": 8208
+          },
+          {
+            "page": 21,
+            "start": 8208,
+            "end": 8536
+          },
+          {
+            "page": 22,
+            "start": 8536,
+            "end": 8769
+          },
+          {
+            "page": 23,
+            "start": 8769,
+            "end": 9029
+          },
+          {
+            "page": 24,
+            "start": 9029,
+            "end": 9668
+          },
+          {
+            "page": 25,
+            "start": 9668,
+            "end": 9975
+          },
+          {
+            "page": 26,
+            "start": 9975,
+            "end": 10266
+          },
+          {
+            "page": 27,
+            "start": 10266,
+            "end": 10396
+          },
+          {
+            "page": 28,
+            "start": 10396,
+            "end": 10626
+          },
+          {
+            "page": 29,
+            "start": 10626,
+            "end": 11097
+          }
+        ]
+      },
+      "illegible_marks": [],
+      "provenance": {
+        "skeleton": "text_revisions[ocr-raw] (Kraken)",
+        "hint": {
+          "what": "DOC, 2nd edition 1443, used only as a hint during review, not in git",
+          "source": "https://sarhaan.com/",
+          "sha256": "c58fcb27d512c48be423c2ec6073cf965fd393e23077c91bd11adb25eb659358"
+        },
+        "review": {
+          "by": "owner, one reader, line by line against the facsimile",
+          "result_sha256": "de6bbc797655bebbdac8feb0024f69954269d55bd266c5880f786d39f345caf2",
+          "corrections_sha256": "518146d5f45fd180494fac9ca6f2c21826fe1c10a3cecebd139af5cd3f05ce72",
+          "corrections": "41 corrections proposed by the agent from the facsimile and confirmed by the owner (headings, missing red initial words, print-line structure, line-final punctuation, footnote marker form, standalone waw joined)",
+          "date": "2026-12-13"
+        }
+      }
+    }
+  ]
+}
