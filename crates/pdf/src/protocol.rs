@@ -14,7 +14,8 @@ use std::ffi::{OsStr, OsString};
 
 /// First bytes of every reply.
 pub const MAGIC: [u8; 8] = *b"IDPDFRP1";
-const HEADER: usize = 8 + 1 + 8;
+/// Magic, status, body length.
+pub const HEADER: usize = 8 + 1 + 8;
 
 /// The largest number of pages a reply may describe.
 pub const MAX_PAGES: u32 = 100_000;
@@ -319,6 +320,18 @@ pub fn decode_reply(op: Op, max_text: u64, bytes: &[u8]) -> Result<Reply, Malfor
     }
 }
 
+/// Fewer bytes than a reply needs: no whole header, or a header of ours
+/// with a longer body than came. The process ended mid-answer (Android,
+/// where the core does not see its exit status). A whole header with a wrong
+/// magic or a longer body is malformed instead.
+pub fn is_cut_short(bytes: &[u8]) -> bool {
+    if bytes.len() < HEADER {
+        return true;
+    }
+    let len = u64::from_le_bytes(bytes[9..HEADER].try_into().expect("8 bytes"));
+    bytes[..8] == MAGIC && ((bytes.len() - HEADER) as u64) < len
+}
+
 fn u32_at(b: &[u8], at: usize) -> Option<u32> {
     Some(u32::from_le_bytes(b.get(at..at + 4)?.try_into().ok()?))
 }
@@ -453,6 +466,21 @@ mod tests {
             assert!(bytes.len() as u64 <= max_reply_len(op, 64));
             assert_eq!(decode_reply(op, 64, &bytes), Ok(reply));
         }
+    }
+
+    #[test]
+    fn a_reply_cut_short_is_told_from_a_malformed_one() {
+        let full = encode_reply(&Reply::Text("نص".into()));
+        assert!(!is_cut_short(&full));
+        for n in 0..full.len() {
+            assert!(is_cut_short(&full[..n]), "{n}");
+        }
+        let mut other = full.clone();
+        other[0] ^= 1;
+        assert!(!is_cut_short(&other[..HEADER]), "not our magic");
+        let mut longer = full.clone();
+        longer.push(0);
+        assert!(!is_cut_short(&longer), "longer than it says");
     }
 
     fn reply(status: u8, body: &[u8]) -> Vec<u8> {

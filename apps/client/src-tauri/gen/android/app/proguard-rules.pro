@@ -19,3 +19,8 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Idris (ADR-0016): the JNI entry point of PdfService is found by name.
+-keepclasseswithmembernames class org.sidrlab.idris.pdf.PdfWorker {
+    native <methods>;
+}

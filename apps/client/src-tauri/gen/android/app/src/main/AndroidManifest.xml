@@ -28,6 +28,14 @@
             </intent-filter>
         </activity>
 
+        <!-- ADR-0016: the pdf process, a new isolated process per request
+             (bindIsolatedService with its own instanceName). -->
+        <service
+            android:name=".pdf.PdfService"
+            android:isolatedProcess="true"
+            android:process=":pdf"
+            android:exported="false" />
+
         <provider
           android:name="androidx.core.content.FileProvider"
           android:authorities="${applicationId}.fileprovider"

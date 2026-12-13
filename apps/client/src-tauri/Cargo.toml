@@ -21,5 +21,13 @@ tauri-build = { version = "=2.8.0", features = [] }
 [dependencies]
 tauri = { version = "=2.13.0", features = [] }
 
+[target.'cfg(target_os = "android")'.dependencies]
+# The pdf process on Android (#75, ADR-0016): the core's side and the
+# payloads of the Kotlin bridge; serde and serde_json are already in the
+# graph (Tauri).
+idris-pdf = { path = "../../../crates/pdf" }
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
+
 [lints]
 workspace = true

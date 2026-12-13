@@ -3,7 +3,8 @@
 #   linux:   fmt, clippy, tests, tools/check-workspace.py, cargo deny, the
 #            interface build and tests, the deb package (no AppImage: LGPL
 #            WebKitGTK inside, research/spikes/p0/DEPENDENCIES.md risk 4).
-#   android: debug APK for aarch64 (phones).
+#   android: debug APK for aarch64 (phones) with the pdf process (ADR-0016),
+#            clippy of the Android code.
 # Runs only on a tag pN-ci-<issue>, pushed when a subtask needs CI
 # (DECISION §44, AGENTS "Продуктовая задача"), never on a plain push.
 # Actions are pinned by SHA, as in spike P0 (research/spikes/p0/DEPENDENCIES.md).
@@ -139,9 +140,19 @@ jobs:
         working-directory: apps/client
         run: npm ci --no-audit --no-fund
 
+      # Gradle also builds the native libraries of PdfService
+      # (tools/android-pdf-libs.sh: the pdf-worker cdylib, the pinned PDFium).
       - name: Debug APK
         working-directory: apps/client
         run: npx tauri android build --debug --apk --target aarch64 --ci
+
+      # The Android code of the pdf process (ADR-0016): the Linux job's
+      # clippy does not see it. After the APK, which built the interface
+      # the client's context needs.
+      - name: cargo clippy (Android)
+        run: >-
+          cargo clippy --locked --target aarch64-linux-android
+          -p idris-pdf -p idris-pdf-worker -p idris-client -- -D warnings
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

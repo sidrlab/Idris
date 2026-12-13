@@ -14,13 +14,33 @@ val tauriProperties = Properties().apply {
     }
 }
 
+// Idris (ADR-0016): the native libraries of PdfService, arm64-v8a only —
+// the cdylib of crates/pdf-worker and the pinned PDFium — built by
+// tools/android-pdf-libs.sh before the native libraries are merged.
+fun pdfJniLibs(profile: String) = layout.buildDirectory.dir("idris-pdf/$profile/jniLibs").get().asFile
+
+val repoRoot = rootDir.resolve("../../../../..").normalize()
+for (profile in listOf("debug", "release")) {
+    val cap = profile.replaceFirstChar { it.uppercase() }
+    val libs = tasks.register<Exec>("idrisPdfLibs$cap") {
+        group = "idris"
+        description = "Build the native libraries of PdfService ($profile)"
+        workingDir = repoRoot
+        commandLine("bash", "tools/android-pdf-libs.sh", profile, pdfJniLibs(profile).path)
+    }
+    tasks.matching { it.name.startsWith("merge") && it.name.endsWith("${cap}JniLibFolders") }
+        .configureEach { dependsOn(libs) }
+}
+
 android {
     compileSdk = 37
     namespace = "org.sidrlab.idris"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
         applicationId = "org.sidrlab.idris"
-        minSdk = 24
+        // 29: bindIsolatedService, one process per pdf request (ADR-0016,
+        // owner's decision in #75, 2026-12-13).
+        minSdk = 29
         targetSdk = 37
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
@@ -49,6 +69,20 @@ android {
                 }.files.toTypedArray()
             )
         }
+    }
+    packaging {
+        jniLibs {
+            // ADR-0016: the core names libpdfium.so by its absolute path in
+            // nativeLibraryDir, where the installer extracts it and the app
+            // cannot write.
+            useLegacyPackaging = true
+            // libpdfium.so goes in as pinned (tools/fetch-pdfium.sh).
+            keepDebugSymbols.add("**/libpdfium.so")
+        }
+    }
+    sourceSets {
+        getByName("debug").jniLibs.directories.add(pdfJniLibs("debug").path)
+        getByName("release").jniLibs.directories.add(pdfJniLibs("release").path)
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_1_8

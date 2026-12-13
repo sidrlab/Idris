@@ -1435,6 +1435,9 @@ dependencies = [
 name = "idris-client"
 version = "0.0.1"
 dependencies = [
+ "idris-pdf",
+ "serde",
+ "serde_json",
  "tauri",
  "tauri-build",
 ]
@@ -1459,6 +1462,7 @@ name = "idris-pdf-worker"
 version = "0.0.1"
 dependencies = [
  "idris-pdf",
+ "jni",
  "landlock",
  "libc",
  "pdfium-render",

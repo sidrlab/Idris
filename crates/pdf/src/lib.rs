@@ -4,21 +4,28 @@
 //! bounds its time and the size of its answer, and checks the answer. It does
 //! not link PDFium: the process is `idris-pdf-worker`.
 //!
-//! A crash, hang or garbage answer of the process is an [`PdfError`] for the
-//! caller, never a failure of the core.
+//! - Linux and other desktops: [`PdfProcess`] starts the program
+//!   `idris-pdf-worker`.
+//! - Android: [`android::PdfService`] binds a new isolated service per
+//!   request through an [`android::Launcher`] the application provides.
+//!
+//! Both check the same reply ([`protocol::decode_reply`]). A crash, hang or
+//! garbage answer of the process is an [`PdfError`] for the caller, never a
+//! failure of the core.
 
+#[cfg(target_os = "android")]
+pub mod android;
+#[cfg(not(target_os = "android"))]
+mod process;
 pub mod protocol;
 
 use std::fs::File;
-use std::io::{Read, Write};
-use std::path::PathBuf;
-use std::process::{Child, Command, ExitStatus, Stdio};
-use std::sync::mpsc;
-use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-use protocol::{Malformed, Reply, Request};
-pub use protocol::{Op, PageSize, PdfFailure, ProcessLimits, Raster, Unavailable};
+#[cfg(not(target_os = "android"))]
+pub use process::PdfProcess;
+use protocol::{Malformed, Op, Reply};
+pub use protocol::{PageSize, PdfFailure, ProcessLimits, Raster, Unavailable};
 
 /// Limits of one request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -42,7 +49,9 @@ impl Default for Limits {
                 memory: 2 << 30,
                 cpu_seconds: 20,
                 // A pipe is read into memory, which grows by doubling
-                // within the 2 GiB of the process; files are not limited.
+                // within the 2 GiB of the process; files are not limited
+                // on Linux (on Android the service reads them into memory
+                // too, so this bounds them there).
                 input: 256 << 20,
             },
             max_raster_side: 8192,
@@ -55,20 +64,25 @@ impl Default for Limits {
 pub enum Input<'a> {
     /// A file the core opened for reading; the process gets it as stdin.
     File(File),
-    /// Bytes in memory; the process reads them from a pipe.
+    /// Bytes in memory; the process reads them from a pipe (Android: a
+    /// socket, written without SIGPIPE).
     Bytes(&'a [u8]),
 }
 
 /// Why a request gave no answer.
 #[derive(Debug)]
 pub enum PdfError {
-    /// The process could not be started.
+    /// The process could not be started (Android: the service not bound).
     Spawn(std::io::Error),
-    /// The process did not finish within [`Limits::timeout`] and was killed.
+    /// The process did not finish within [`Limits::timeout`] and was killed
+    /// (Android: unbound, and the system ends it).
     Timeout,
     /// The process ended without a complete answer or with a non-zero
     /// status: a crash, a signal, a limit.
-    Crashed(ExitStatus),
+    Crashed(std::process::ExitStatus),
+    /// Android: the process closed its reply before a complete answer — a
+    /// crash, a signal, a limit; the core does not see its exit status.
+    Ended,
     /// The answer was longer than any answer to the request can be.
     TooLong,
     /// The answer does not fit the request.
@@ -80,191 +94,79 @@ pub enum PdfError {
     /// The request is outside [`Limits`]: page 0, a raster side of 0 or above
     /// the limit.
     Rejected,
-    /// The process could not be waited for (its exit was not ours to see).
+    /// The process could not be waited for (its exit was not ours to see;
+    /// Android: reading its reply failed).
     Wait(std::io::Error),
 }
 
-/// Starts the pdf process for each request.
-#[derive(Debug, Clone)]
-pub struct PdfProcess {
-    worker: PathBuf,
-    pdfium: PathBuf,
-    limits: Limits,
+/// The operations, the same on every platform: `run` does one request.
+macro_rules! operations {
+    () => {
+        pub fn info(&self, pdf: $crate::Input) -> Result<Vec<$crate::PageSize>, $crate::PdfError> {
+            match self.run(pdf, $crate::protocol::Op::Info)? {
+                $crate::protocol::Reply::Info(pages) => Ok(pages),
+                _ => Err($crate::PdfError::Malformed(
+                    $crate::protocol::Malformed::Body,
+                )),
+            }
+        }
+
+        /// Page `page` (from 1) no wider than `width` and no higher than
+        /// `max_height` pixels.
+        pub fn render(
+            &self,
+            pdf: $crate::Input,
+            page: u32,
+            width: u32,
+            max_height: u32,
+        ) -> Result<$crate::Raster, $crate::PdfError> {
+            let op = $crate::protocol::Op::Render {
+                page,
+                width,
+                max_height,
+            };
+            match self.run(pdf, op)? {
+                $crate::protocol::Reply::Render(r) => Ok(r),
+                _ => Err($crate::PdfError::Malformed(
+                    $crate::protocol::Malformed::Body,
+                )),
+            }
+        }
+
+        /// The text layer of page `page` (from 1).
+        pub fn text(&self, pdf: $crate::Input, page: u32) -> Result<String, $crate::PdfError> {
+            match self.run(pdf, $crate::protocol::Op::Text { page })? {
+                $crate::protocol::Reply::Text(t) => Ok(t),
+                _ => Err($crate::PdfError::Malformed(
+                    $crate::protocol::Malformed::Body,
+                )),
+            }
+        }
+    };
 }
+pub(crate) use operations;
 
-impl PdfProcess {
-    /// `worker` — the `idris-pdf-worker` program; `pdfium` — the library it
-    /// loads. Both are absolute paths inside the installed application.
-    pub fn new(worker: PathBuf, pdfium: PathBuf, limits: Limits) -> Self {
-        PdfProcess {
-            worker,
-            pdfium,
-            limits,
-        }
-    }
-
-    pub fn info(&self, pdf: Input) -> Result<Vec<PageSize>, PdfError> {
-        match self.run(pdf, Op::Info)? {
-            Reply::Info(pages) => Ok(pages),
-            _ => Err(PdfError::Malformed(Malformed::Body)),
-        }
-    }
-
-    /// Page `page` (from 1) no wider than `width` and no higher than
-    /// `max_height` pixels.
-    pub fn render(
-        &self,
-        pdf: Input,
-        page: u32,
-        width: u32,
-        max_height: u32,
-    ) -> Result<Raster, PdfError> {
-        let side = 1..=self.limits.max_raster_side;
-        if !side.contains(&width) || !side.contains(&max_height) {
-            return Err(PdfError::Rejected);
-        }
-        let op = Op::Render {
+/// A request the core does not send: page 0, a raster side of 0 or above
+/// the limit.
+fn rejected(limits: &Limits, op: Op) -> bool {
+    let side = 1..=limits.max_raster_side;
+    match op {
+        Op::Info => false,
+        Op::Text { page } => page == 0,
+        Op::Render {
             page,
             width,
             max_height,
-        };
-        match self.run(pdf, op)? {
-            Reply::Render(r) => Ok(r),
-            _ => Err(PdfError::Malformed(Malformed::Body)),
-        }
-    }
-
-    /// The text layer of page `page` (from 1).
-    pub fn text(&self, pdf: Input, page: u32) -> Result<String, PdfError> {
-        match self.run(pdf, Op::Text { page })? {
-            Reply::Text(t) => Ok(t),
-            _ => Err(PdfError::Malformed(Malformed::Body)),
-        }
-    }
-
-    fn run(&self, pdf: Input, op: Op) -> Result<Reply, PdfError> {
-        if matches!(op, Op::Render { page: 0, .. } | Op::Text { page: 0 }) {
-            return Err(PdfError::Rejected);
-        }
-        let request = Request {
-            pdfium: self.pdfium.clone().into_os_string(),
-            op,
-            limits: self.limits.process,
-        };
-        let (stdin, bytes) = match pdf {
-            Input::File(f) => (Stdio::from(f), None),
-            Input::Bytes(b) => (Stdio::piped(), Some(b)),
-        };
-        let deadline = Instant::now() + self.limits.timeout;
-        // No environment, no inherited directory: the process needs neither,
-        // and the session bus address of the environment stays out of it.
-        let mut command = Command::new(&self.worker);
-        // Its own process group, so a timeout kills what it started too.
-        #[cfg(unix)]
-        std::os::unix::process::CommandExt::process_group(&mut command, 0);
-        let mut child = command
-            .args(request.to_args())
-            .env_clear()
-            .current_dir("/")
-            .stdin(stdin)
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()
-            .map_err(PdfError::Spawn)?;
-        let cap = protocol::max_reply_len(op, self.limits.max_text);
-        let outcome = thread::scope(|s| {
-            if let (Some(bytes), Some(mut pipe)) = (bytes, child.stdin.take()) {
-                // A process that stops reading gets EPIPE once it is killed;
-                // the error is the process's, not ours. EPIPE, not SIGPIPE:
-                // Rust programs ignore SIGPIPE, and the core is one.
-                s.spawn(move || {
-                    let _ = pipe.write_all(bytes);
-                });
-            }
-            let mut stdout = child.stdout.take().expect("piped stdout");
-            let (tx, rx) = mpsc::channel();
-            s.spawn(move || {
-                let mut buf = Vec::new();
-                let r = (&mut stdout).take(cap + 1).read_to_end(&mut buf);
-                let _ = tx.send(r.map(|_| buf));
-            });
-            // Invariant: the core does not ignore SIGCHLD, so an exited
-            // process stays a zombie until it is reaped here. If the core
-            // did, waiting fails (Wait::Lost) and the group is not killed
-            // on that path; on a timeout the group would be killed after
-            // the system had reaped the process (ADR-0016).
-            let mut reaped = false;
-            let outcome = match rx.recv_timeout(deadline.saturating_duration_since(Instant::now()))
-            {
-                Err(_) => Err(PdfError::Timeout),
-                Ok(Ok(buf)) if buf.len() as u64 > cap => Err(PdfError::TooLong),
-                Ok(read) => match wait_until(&mut child, deadline) {
-                    Wait::Running => Err(PdfError::Timeout),
-                    Wait::Lost(e) => {
-                        // No group to kill: its ID may be someone else's.
-                        reaped = true;
-                        Err(PdfError::Wait(e))
-                    }
-                    Wait::Exited(status) => {
-                        reaped = true;
-                        if status.success() {
-                            // Stdout failed but the process says it
-                            // succeeded: an answer we did not get.
-                            read.map_err(|_| PdfError::Crashed(status))
-                        } else {
-                            Err(PdfError::Crashed(status))
-                        }
-                    }
-                },
-            };
-            if !reaped {
-                // Not reaped yet, so its PID — the ID of its process group —
-                // cannot belong to anyone else: kill the group, which takes
-                // anything the process started and that holds its stdout.
-                // Killing closes the pipes, so both threads end.
-                kill_group(&child);
-                let _ = child.kill();
-                let _ = child.wait();
-            }
-            outcome
-        });
-        let buf = outcome?;
-        match protocol::decode_reply(op, self.limits.max_text, &buf) {
-            Ok(Reply::Failed(f)) => Err(PdfError::Pdf(f)),
-            Ok(Reply::Unavailable(u)) => Err(PdfError::Unavailable(u)),
-            Ok(reply) => Ok(reply),
-            Err(m) => Err(PdfError::Malformed(m)),
-        }
+        } => page == 0 || !side.contains(&width) || !side.contains(&max_height),
     }
 }
 
-#[cfg(unix)]
-fn kill_group(child: &Child) {
-    use rustix::process::{Pid, Signal, kill_process_group};
-    if let Some(pid) = i32::try_from(child.id()).ok().and_then(Pid::from_raw) {
-        let _ = kill_process_group(pid, Signal::KILL);
-    }
-}
-
-#[cfg(not(unix))]
-fn kill_group(_: &Child) {}
-
-enum Wait {
-    Exited(ExitStatus),
-    Running,
-    /// waitpid failed: the process is not ours to wait for any more (for
-    /// example, SIGCHLD ignored in the core), so its PID may be reused.
-    Lost(std::io::Error),
-}
-
-/// Waits for the process to exit until `deadline`.
-fn wait_until(child: &mut Child, deadline: Instant) -> Wait {
-    loop {
-        match child.try_wait() {
-            Ok(Some(status)) => return Wait::Exited(status),
-            Ok(None) if Instant::now() < deadline => thread::sleep(Duration::from_millis(2)),
-            Ok(None) => return Wait::Running,
-            Err(e) => return Wait::Lost(e),
-        }
+/// The checked answer to `op`, from all the bytes the process wrote.
+fn answer(op: Op, limits: &Limits, buf: &[u8]) -> Result<Reply, PdfError> {
+    match protocol::decode_reply(op, limits.max_text, buf) {
+        Ok(Reply::Failed(f)) => Err(PdfError::Pdf(f)),
+        Ok(Reply::Unavailable(u)) => Err(PdfError::Unavailable(u)),
+        Ok(reply) => Ok(reply),
+        Err(m) => Err(PdfError::Malformed(m)),
     }
 }
