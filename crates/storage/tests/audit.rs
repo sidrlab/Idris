@@ -1,0 +1,196 @@
+// SPDX-License-Identifier: MPL-2.0
+//! ADR-0015 «AuditLog» and «Граница необратимого Exec»: Decide and Exec of a
+//! protected operation in one transition; an execution needs an Allow
+//! decision of the same operation and object under the same Cur.
+
+mod common;
+
+use common::{TempDir, policy};
+use idris_core::{Context, Digest, Op, PolicyId, PurpId, RevId, SubjId, TerrId, Time};
+use idris_storage::{
+    AuditEvent, AuditRecord, Decision, Error, Execution, Outcome, PolicyRevision, Shown, Store,
+};
+
+const CTX: Context = Context {
+    subj: SubjId(0xfedc_ba98_7654_3210),
+    ter: TerrId(0),
+    pur: PurpId(1),
+};
+
+fn rev(n: u8) -> RevId {
+    RevId(Digest([n; 32]))
+}
+
+fn published(dir: &TempDir) -> (Store, PolicyRevision) {
+    let mut store = Store::open(&dir.db()).unwrap();
+    let p1 = policy(100, &[], &[]);
+    let mut tr = store.begin(Time(100)).unwrap();
+    tr.publish_policy(&p1).unwrap();
+    tr.commit().unwrap();
+    (store, p1)
+}
+
+fn decision(op: Op, obj: RevId, ppid: PolicyId, outcome: Outcome) -> Decision {
+    Decision {
+        op,
+        ctx: CTX,
+        obj,
+        ppid,
+        outcome,
+    }
+}
+
+#[test]
+fn publication_is_recorded() {
+    let dir = TempDir::new("audit-pub");
+    let (store, p1) = published(&dir);
+    let log = store.audit_records().unwrap();
+    assert_eq!(log.len(), 1);
+    assert_eq!(log[0].t, Time(100));
+    assert_eq!(log[0].event, AuditEvent::PolicyPublished { ppid: p1.pid });
+}
+
+#[test]
+fn decide_and_execute_in_one_transition() {
+    let dir = TempDir::new("audit-exec");
+    let (mut store, p1) = published(&dir);
+    let d = decision(Op::Offline, rev(7), p1.pid, Outcome::Allow);
+    let e;
+    {
+        let mut tr = store.begin(Time(150)).unwrap();
+        let did = tr.decide(&d).unwrap();
+        e = Execution {
+            decision: did,
+            op: Op::Offline,
+            obj: rev(7),
+            ppid: p1.pid,
+            shown: Shown::Range { off: 10, len: 5 },
+        };
+        tr.execute(&e).unwrap();
+        tr.commit().unwrap();
+    }
+    let log: Vec<AuditRecord> = store.audit_records().unwrap();
+    assert_eq!(log.len(), 3);
+    assert_eq!(log[1].t, Time(150));
+    assert_eq!(log[2].t, Time(150));
+    assert!(matches!(&log[1].event, AuditEvent::Decide { decision, .. } if *decision == d));
+    assert_eq!(log[2].event, AuditEvent::Exec(e));
+}
+
+#[test]
+fn one_decision_covers_a_repeated_execution_under_the_same_cur() {
+    let dir = TempDir::new("audit-repeat");
+    let (mut store, p1) = published(&dir);
+    let mut tr = store.begin(Time(150)).unwrap();
+    let did = tr
+        .decide(&decision(Op::Offline, rev(7), p1.pid, Outcome::Allow))
+        .unwrap();
+    tr.commit().unwrap();
+    let mut tr = store.begin(Time(160)).unwrap();
+    tr.execute(&Execution {
+        decision: did,
+        op: Op::Offline,
+        obj: rev(7),
+        ppid: p1.pid,
+        shown: Shown::Unit(Digest([3; 32])),
+    })
+    .unwrap();
+    tr.commit().unwrap();
+    assert_eq!(store.audit_records().unwrap().len(), 3);
+}
+
+#[test]
+fn decision_without_cur_is_refused() {
+    let dir = TempDir::new("audit-no-cur");
+    let mut store = Store::open(&dir.db()).unwrap();
+    let mut tr = store.begin(Time(10)).unwrap();
+    let stray = PolicyId(Digest([9; 32]));
+    assert!(matches!(
+        tr.decide(&decision(Op::Offline, rev(7), stray, Outcome::Allow)),
+        Err(Error::PolicyMismatch)
+    ));
+}
+
+#[test]
+fn decision_must_be_made_under_cur() {
+    let dir = TempDir::new("audit-ppid");
+    let (mut store, _) = published(&dir);
+    let mut tr = store.begin(Time(150)).unwrap();
+    let stray = PolicyId(Digest([9; 32]));
+    assert!(matches!(
+        tr.decide(&decision(Op::Offline, rev(7), stray, Outcome::Allow)),
+        Err(Error::PolicyMismatch)
+    ));
+}
+
+#[test]
+fn execution_needs_an_allow_decision_of_the_same_operation_and_object() {
+    let dir = TempDir::new("audit-allow");
+    let (mut store, p1) = published(&dir);
+    let mut tr = store.begin(Time(150)).unwrap();
+    let allow = tr
+        .decide(&decision(Op::Offline, rev(7), p1.pid, Outcome::Allow))
+        .unwrap();
+    let deny = tr
+        .decide(&decision(Op::Offline, rev(8), p1.pid, Outcome::DenyRule))
+        .unwrap();
+    tr.commit().unwrap();
+    let exec = |decision, op, obj| Execution {
+        decision,
+        op,
+        obj,
+        ppid: p1.pid,
+        shown: Shown::Object,
+    };
+    for e in [
+        exec(deny, Op::Offline, rev(8)),
+        exec(allow, Op::Export, rev(7)),
+        exec(allow, Op::Offline, rev(8)),
+    ] {
+        let mut tr = store.begin(Time(160)).unwrap();
+        assert!(
+            matches!(tr.execute(&e), Err(Error::ExecWithoutAllow)),
+            "{e:?}"
+        );
+    }
+    assert_eq!(store.audit_records().unwrap().len(), 3);
+}
+
+#[test]
+fn decision_under_an_older_cur_does_not_cover_an_execution() {
+    let dir = TempDir::new("audit-old-cur");
+    let (mut store, p1) = published(&dir);
+    let mut tr = store.begin(Time(150)).unwrap();
+    let did = tr
+        .decide(&decision(Op::Offline, rev(7), p1.pid, Outcome::Allow))
+        .unwrap();
+    tr.commit().unwrap();
+    let p2 = policy(200, &[], &[]);
+    let mut tr = store.begin(Time(200)).unwrap();
+    tr.publish_policy(&p2).unwrap();
+    tr.commit().unwrap();
+    for (ppid, expected) in [(p1.pid, "PolicyMismatch"), (p2.pid, "ExecWithoutAllow")] {
+        let mut tr = store.begin(Time(210)).unwrap();
+        let r = tr.execute(&Execution {
+            decision: did,
+            op: Op::Offline,
+            obj: rev(7),
+            ppid,
+            shown: Shown::Object,
+        });
+        assert_eq!(format!("{:?}", r.unwrap_err()), expected);
+    }
+}
+
+#[test]
+fn release_operations_are_not_pep_decisions() {
+    let dir = TempDir::new("audit-relop");
+    let (mut store, p1) = published(&dir);
+    for op in [Op::Citation, Op::Translation, Op::DerivedDisplay] {
+        let mut tr = store.begin(Time(150)).unwrap();
+        assert!(
+            tr.decide(&decision(op, rev(7), p1.pid, Outcome::Allow))
+                .is_err()
+        );
+    }
+}
