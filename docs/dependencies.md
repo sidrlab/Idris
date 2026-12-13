@@ -41,7 +41,7 @@
 | `libc` | П (Linux) | `=0.2.191`, уже в графе | MIT OR Apache-2.0 | то же | номера системных вызовов для списка seccomp и вызов `close_range` |
 | `enumflags2`, `thiserror` | П (Linux) | 0.7.12, 2.0.21 | MIT OR Apache-2.0 | то же | транзитивно от `landlock` |
 | `serde_json` | dev | `=1.0.157`, уже в графе (Tauri) | MIT OR Apache-2.0 | — | тест читает `manifest.json` пары |
-| `jni` | П (Android) | `=0.21.1` без функций по умолчанию, уже в графе (Tauri на Android: `tao`, `wry`); транзитивно `jni-sys` 0.3.1, `cesu8`, `combine`, `log`, `thiserror` 1 | MIT OR Apache-2.0; `combine` MIT | `cargo deny` — то же | точка входа JNI в cdylib `idris-pdf-worker`, через которую `PdfService` вызывает PDFium (ADR-0016). Только безопасный API крейта; `unsafe` — один экспорт `no_mangle` |
+| `jni` | П (Android) | `=0.21.1` без функций по умолчанию, уже в графе (Tauri на Android: `tao`, `wry`); транзитивно `jni-sys` 0.3.1 и 0.4.1 (с proc-macro `jni-sys-macros`: `syn`, `quote`, `proc-macro2`, `unicode-ident`), `cesu8`, `cfg-if`, `combine` (`bytes`, `memchr`), `log`, `thiserror` 1; для сборки `walkdir`, `same-file` | MIT OR Apache-2.0; `combine`, `bytes` MIT; `memchr`, `walkdir`, `same-file` Unlicense OR MIT; `unicode-ident` ещё Unicode-3.0 | `cargo deny` — то же | точка входа JNI в cdylib `idris-pdf-worker`, через которую `PdfService` вызывает PDFium (ADR-0016). Только безопасный API крейта; `unsafe` — один экспорт `no_mangle` |
 | `serde` с `derive`, `serde_json` в `idris-client` | П (Android) | `=1.0.230`, `=1.0.157`, уже в графе (Tauri) | MIT OR Apache-2.0 | то же | данные моста к `PdfPlugin` (ADR-0016) и JSON самопроверки в debug-сборке |
 
 ## Открыто
