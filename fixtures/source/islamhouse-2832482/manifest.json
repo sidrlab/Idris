@@ -258,6 +258,173 @@
         "joined": "pages 3..29 in order, trailing newlines stripped, joined by one LF, final LF",
         "date": "2026-12-12"
       }
+    },
+    {
+      "id": "letters",
+      "path": "transcription/text.txt",
+      "sha256": "de900b45c433775f1589be2f1cb7925601ddcf8078a3f5f89667515501e1b10f",
+      "scalars": 11097,
+      "status": "verified, checked by one person",
+      "level": "letters with hamza, punctuation, brackets, digits; no vowel marks (Q29)",
+      "encoding": "UTF-8, print lines LF-terminated, no NFC; Arabic letters only U+0600-06FF, no presentation forms, no tatweel (Q26); footnotes at the end of their page (Q23)",
+      "page_anchors": {
+        "status": "verified",
+        "unit": "Unicode scalar",
+        "interval": "start inclusive, end exclusive; each page includes its last LF; contiguous from 0 to scalars",
+        "spans": [
+          {
+            "page": 3,
+            "start": 0,
+            "end": 409
+          },
+          {
+            "page": 4,
+            "start": 409,
+            "end": 646
+          },
+          {
+            "page": 5,
+            "start": 646,
+            "end": 1658
+          },
+          {
+            "page": 6,
+            "start": 1658,
+            "end": 2104
+          },
+          {
+            "page": 7,
+            "start": 2104,
+            "end": 2849
+          },
+          {
+            "page": 8,
+            "start": 2849,
+            "end": 3372
+          },
+          {
+            "page": 9,
+            "start": 3372,
+            "end": 3571
+          },
+          {
+            "page": 10,
+            "start": 3571,
+            "end": 4118
+          },
+          {
+            "page": 11,
+            "start": 4118,
+            "end": 4521
+          },
+          {
+            "page": 12,
+            "start": 4521,
+            "end": 5111
+          },
+          {
+            "page": 13,
+            "start": 5111,
+            "end": 5924
+          },
+          {
+            "page": 14,
+            "start": 5924,
+            "end": 6433
+          },
+          {
+            "page": 15,
+            "start": 6433,
+            "end": 6692
+          },
+          {
+            "page": 16,
+            "start": 6692,
+            "end": 6913
+          },
+          {
+            "page": 17,
+            "start": 6913,
+            "end": 7204
+          },
+          {
+            "page": 18,
+            "start": 7204,
+            "end": 7488
+          },
+          {
+            "page": 19,
+            "start": 7488,
+            "end": 7946
+          },
+          {
+            "page": 20,
+            "start": 7946,
+            "end": 8208
+          },
+          {
+            "page": 21,
+            "start": 8208,
+            "end": 8536
+          },
+          {
+            "page": 22,
+            "start": 8536,
+            "end": 8769
+          },
+          {
+            "page": 23,
+            "start": 8769,
+            "end": 9029
+          },
+          {
+            "page": 24,
+            "start": 9029,
+            "end": 9668
+          },
+          {
+            "page": 25,
+            "start": 9668,
+            "end": 9975
+          },
+          {
+            "page": 26,
+            "start": 9975,
+            "end": 10266
+          },
+          {
+            "page": 27,
+            "start": 10266,
+            "end": 10396
+          },
+          {
+            "page": 28,
+            "start": 10396,
+            "end": 10626
+          },
+          {
+            "page": 29,
+            "start": 10626,
+            "end": 11097
+          }
+        ]
+      },
+      "illegible_marks": [],
+      "provenance": {
+        "skeleton": "text_revisions[ocr-raw] (Kraken)",
+        "hint": {
+          "what": "DOC, 2nd edition 1443, used only as a hint during review, not in git",
+          "source": "https://sarhaan.com/",
+          "sha256": "c58fcb27d512c48be423c2ec6073cf965fd393e23077c91bd11adb25eb659358"
+        },
+        "review": {
+          "by": "owner, one reader, line by line against the facsimile",
+          "result_sha256": "de6bbc797655bebbdac8feb0024f69954269d55bd266c5880f786d39f345caf2",
+          "corrections_sha256": "518146d5f45fd180494fac9ca6f2c21826fe1c10a3cecebd139af5cd3f05ce72",
+          "corrections": "41 corrections proposed by the agent from the facsimile and confirmed by the owner (headings, missing red initial words, print-line structure, line-final punctuation, footnote marker form, standalone waw joined)",
+          "date": "2026-12-13"
+        }
+      }
     }
   ]
 }
