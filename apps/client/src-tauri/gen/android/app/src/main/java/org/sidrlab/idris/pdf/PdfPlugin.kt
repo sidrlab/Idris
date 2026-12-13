@@ -44,7 +44,6 @@ class FinishArgs {
 class PdfPlugin(activity: Activity) : Plugin(activity) {
   private val context: Context = activity.applicationContext
   private val bindings = ConcurrentHashMap<Long, Binding>()
-  private val ids = AtomicLong()
 
   /** Where the installer put the native libraries (libpdfium.so). */
   @Command
@@ -57,16 +56,16 @@ class PdfPlugin(activity: Activity) : Plugin(activity) {
   fun start(invoke: Invoke) {
     val a = invoke.parseArgs(StartArgs::class.java)
     val id = ids.incrementAndGet()
+    // Copies of the core's descriptors; closed here if the binding is not made.
+    var pdf: ParcelFileDescriptor? = null
+    var reply: ParcelFileDescriptor? = null
     val binding = try {
-      Binding(
-        ParcelFileDescriptor.fromFd(a.pdf),
-        ParcelFileDescriptor.fromFd(a.reply),
-        a.args,
-        a.inputLimit,
-        a.stub,
-        PdfDebug.prepare(context, a.stub),
-      )
+      pdf = ParcelFileDescriptor.fromFd(a.pdf)
+      reply = ParcelFileDescriptor.fromFd(a.reply)
+      Binding(pdf, reply, a.args, a.inputLimit, a.stub, PdfDebug.prepare(context, a.stub))
     } catch (e: Exception) {
+      runCatching { pdf?.close() }
+      runCatching { reply?.close() }
       invoke.reject("pdf: descriptors: $e")
       return
     }
@@ -102,6 +101,15 @@ class PdfPlugin(activity: Activity) : Plugin(activity) {
     val binding = bindings.remove(id) ?: return
     binding.close()
     runCatching { context.unbindService(binding) }
+  }
+
+  companion object {
+    /**
+     * Instance names of the isolated processes, unique in this process even
+     * if the plugin is created again: a reused name would reach a process
+     * still bound.
+     */
+    private val ids = AtomicLong()
   }
 
   /** One binding: sends the request once connected, then drops its copies. */

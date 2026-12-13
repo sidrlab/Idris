@@ -22,15 +22,18 @@ Rules (ARCHITECTURE §3, ADR-0012, DECISION §31, §39, §42):
      is in the closure of idris-pdf-worker and of no other member, and no
      member depends on idris-pdf-worker. On Android its cdylib is loaded
      only by PdfService: the one Kotlin file with System.loadLibrary of
-     idris_pdf_worker or pdfium is PDF_SERVICE, and the manifest declares
-     that service isolated (isolatedProcess="true") and not exported. No
+     idris_pdf_worker or pdfium is PDF_SERVICE; the native side is
+     `private object PdfWorker` there, private to that file, and no other
+     Kotlin or Java file names PdfWorker; the manifest declares the service
+     isolated (isolatedProcess="true") and not exported. No
      capability file names the plugin idris-pdf, whose commands take the
      core's descriptors: the WebView must not reach them.
   7. Unsafe code (ADR-0016): the workspace forbids it; every member takes
      the workspace lints except idris-pdf-worker, whose lints are the same
-     with unsafe_code = "deny"; product code outside tests has exactly one
-     allow(unsafe_code) in each of UNSAFE_FILES (close_range on Linux, the
-     JNI entry point on Android) and none elsewhere.
+     with unsafe_code = "deny"; product code outside tests lowers that lint
+     (allow, expect or warn naming unsafe_code, alone or in a list) exactly
+     once in each of UNSAFE_FILES (close_range on Linux, the JNI entry point
+     on Android) and nowhere else.
 Non-vacuity: rule 2 applied to idris-client must fail on tauri, and rule 6
 must find pdfium-render under idris-pdf-worker, or the closure walk sees
 nothing; the Kotlin and manifest checks of rule 6 must find their files.
@@ -61,6 +64,8 @@ EVIDENCE_CORE_EXTERNAL: set[str] = set()
 STANDALONE = {"idris-core", "idris-verifier"}
 PDF_PROCESS = "idris-pdf-worker"
 PDFIUM = "pdfium-render"
+# allow, expect or warn of unsafe_code, alone or in a list of lints.
+LOWER_UNSAFE = re.compile(r"\b(?:allow|expect|warn)\s*\([^)]*\bunsafe_code\b")
 UNSAFE_FILES = ["crates/pdf-worker/src/android.rs", "crates/pdf-worker/src/sandbox.rs"]
 ANDROID_APP = "apps/client/src-tauri/gen/android/app/src"
 PDF_SERVICE = f"{ANDROID_APP}/main/java/org/sidrlab/idris/pdf/PdfService.kt"
@@ -211,10 +216,10 @@ def unsafe_violations(root: Path) -> list[str]:
     allows = []
     for f in spdx_files():
         if f.endswith(".rs") and "/tests/" not in f:
-            n = (ROOT / f).read_text(encoding="utf-8").count("allow(unsafe_code)")
+            n = len(LOWER_UNSAFE.findall((ROOT / f).read_text(encoding="utf-8")))
             allows += [f] * n
     if sorted(allows) != UNSAFE_FILES:
-        bad.append(f"rule 7: allow(unsafe_code) in {allows}, expected once in each of {UNSAFE_FILES}")
+        bad.append(f"rule 7: unsafe_code lowered in {allows}, expected once in each of {UNSAFE_FILES}")
     return bad
 
 
@@ -227,6 +232,13 @@ def android_pdf_violations() -> list[str]:
                      if f.suffix in {".kt", ".java"} and load.search(f.read_text(encoding="utf-8")))
     if loaders != [PDF_SERVICE]:
         bad.append(f"rule 6: pdf libraries loaded in {loaders}, expected only in {PDF_SERVICE}")
+    if not re.search(r"^private object PdfWorker\b", (ROOT / PDF_SERVICE).read_text(encoding="utf-8"), re.M):
+        bad.append(f"rule 6: {PDF_SERVICE} does not declare `private object PdfWorker`")
+    callers = sorted(str(f.relative_to(ROOT)) for f in (ROOT / ANDROID_APP).rglob("*")
+                     if f.suffix in {".kt", ".java"} and str(f.relative_to(ROOT)) != PDF_SERVICE
+                     and re.search(r"\bPdfWorker\b", f.read_text(encoding="utf-8")))
+    if callers:
+        bad.append(f"rule 6: PdfWorker named outside {PDF_SERVICE}: {callers}")
     services = [m.group(0) for m in re.finditer(r"<service\b[^>]*>", (ROOT / MANIFEST).read_text(encoding="utf-8"))]
     pdf = [s for s in services if 'android:name=".pdf.PdfService"' in s]
     if len(pdf) != 1:

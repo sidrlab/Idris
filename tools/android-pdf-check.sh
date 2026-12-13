@@ -12,8 +12,10 @@
 # Checks:
 #   1. the APK: libpdfium.so is the pinned build; libidris_pdf_worker.so is
 #      there and exports one symbol, the JNI entry point; the core's library
-#      libidris_client_lib.so names no PDFium symbol; PdfService is isolated,
-#      in its own process, not exported;
+#      libidris_client_lib.so names no PDFium function (pdfium-render binds
+#      them by name with dlsym, so they are strings, not symbols; the
+#      worker's library must name FPDF_InitLibrary, or the check sees
+#      nothing); PdfService is isolated, in its own process, not exported;
 #   2. the self-test on the phone (pair, stubs, probes) — every case ok;
 #   3. the app: the same main process before and after, no crash of it in
 #      logcat; each pdf process took exactly one request; no pdf process
@@ -54,10 +56,14 @@ echo "libpdfium.so: the pinned build, sha256 $got"
 exports=$(nm -D --defined-only "$out/apk/lib/arm64-v8a/libidris_pdf_worker.so" | awk '$2 == "T" {print $3}' | grep '^Java_' || true)
 [ "$exports" = Java_org_sidrlab_idris_pdf_PdfWorker_run ] || die "libidris_pdf_worker.so exports JNI: $exports"
 echo "libidris_pdf_worker.so: JNI entry $exports"
-if nm -D "$out/apk/lib/arm64-v8a/libidris_client_lib.so" | grep -q 'FPDF'; then
-  die "libidris_client_lib.so (the core) names PDFium symbols"
-fi
-echo "libidris_client_lib.so: no PDFium symbol"
+# PDFium functions are bound by name (dlsym): look for the names as strings.
+names() { LC_ALL=C grep -a -o 'FPDF_[A-Za-z_]*' "$1" | sort -u | wc -l; }
+worker=$(names "$out/apk/lib/arm64-v8a/libidris_pdf_worker.so")
+LC_ALL=C grep -a -q FPDF_InitLibrary "$out/apk/lib/arm64-v8a/libidris_pdf_worker.so" ||
+  die "non-vacuity: libidris_pdf_worker.so does not name FPDF_InitLibrary"
+core=$(names "$out/apk/lib/arm64-v8a/libidris_client_lib.so")
+[ "$core" = 0 ] || die "libidris_client_lib.so (the core) names $core PDFium functions"
+echo "libidris_client_lib.so: no PDFium function name (the worker names $worker)"
 "$aapt2" dump xmltree --file AndroidManifest.xml "$apk" > "$out/manifest.txt"
 python3 -I - "$out/manifest.txt" <<'EOF'
 import re, sys

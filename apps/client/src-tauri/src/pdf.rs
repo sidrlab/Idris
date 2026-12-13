@@ -13,7 +13,7 @@
 mod selftest;
 
 use std::io;
-use std::os::fd::RawFd;
+use std::os::fd::{AsRawFd, BorrowedFd, RawFd};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -109,14 +109,15 @@ struct Bridge<R: Runtime> {
 impl<R: Runtime> Launcher for Bridge<R> {
     fn start(
         &self,
-        pdf: RawFd,
-        reply: RawFd,
+        pdf: BorrowedFd<'_>,
+        reply: BorrowedFd<'_>,
         args: Vec<String>,
         input_limit: u64,
     ) -> io::Result<u64> {
+        // By number: the bridge duplicates them before `start` returns.
         let start = Start {
-            pdf,
-            reply,
+            pdf: pdf.as_raw_fd(),
+            reply: reply.as_raw_fd(),
             args,
             input_limit,
             stub: self.stub.as_deref(),

@@ -13,7 +13,9 @@
 //! garbage answer of the process is an [`PdfError`] for the caller, never a
 //! failure of the core.
 
-#[cfg(target_os = "android")]
+// Also in tests on Linux: the core's side needs only POSIX calls, and a fake
+// launcher stands in for the service (ADR-0016).
+#[cfg(any(target_os = "android", all(test, target_os = "linux")))]
 pub mod android;
 #[cfg(not(target_os = "android"))]
 mod process;

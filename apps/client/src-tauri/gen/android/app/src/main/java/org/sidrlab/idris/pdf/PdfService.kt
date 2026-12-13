@@ -147,8 +147,12 @@ open class PdfService : Service() {
   }
 }
 
-/** The native side of [PdfService] (crates/pdf-worker, ADR-0016). */
-internal object PdfWorker {
+/**
+ * The native side of [PdfService] (crates/pdf-worker, ADR-0016). Private to
+ * this file, so only the isolated service can load PDFium (rule 6 of
+ * tools/check-workspace.py).
+ */
+private object PdfWorker {
   init {
     System.loadLibrary("idris_pdf_worker")
   }
