@@ -21,5 +21,6 @@ python3 -I tools/check-workspace.py        # направление зависи
 cargo deny --locked check licenses advisories bans sources
 cd apps/client && npm ci && npm run build:ui && npm run test:ui
 npx tauri dev                              # Linux
-npx tauri android build --debug --apk      # Android
+npx tauri android build --debug --apk      # Android; Gradle собирает и библиотеки процесса pdf (tools/android-pdf-libs.sh)
+tools/android-pdf-check.sh                 # процесс pdf на телефоне arm64 по adb (ADR-0016)
 ```
