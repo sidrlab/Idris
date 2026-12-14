@@ -226,9 +226,9 @@ mod tests {
     use std::collections::HashMap;
     use std::fs::File;
     use std::io::{Read, Write};
-    use std::sync::Mutex;
     use std::sync::atomic::{AtomicU64, Ordering};
     use std::sync::mpsc::{Receiver, Sender, channel};
+    use std::sync::{LazyLock, Mutex};
     use std::thread::{self, JoinHandle};
     use std::time::Duration;
 
@@ -320,14 +320,18 @@ mod tests {
         }
     }
 
+    /// The limit of the tests that expect a timeout.
     const TIMEOUT: Duration = Duration::from_millis(400);
+    /// The limit of the others: far above what they take on a loaded
+    /// machine, so they do not fail by timing.
+    const PATIENT: Duration = Duration::from_secs(30);
     /// A fake service ends by itself after this, so a core that never times
     /// out fails the test instead of hanging it.
     const GIVE_UP: Duration = Duration::from_secs(5);
 
-    fn limits() -> Limits {
+    fn limits(timeout: Duration) -> Limits {
         Limits {
-            timeout: TIMEOUT,
+            timeout,
             process: ProcessLimits {
                 memory: 1 << 30,
                 cpu_seconds: 5,
@@ -338,10 +342,14 @@ mod tests {
     }
 
     fn pdf(fake: &Arc<Fake>) -> PdfService {
+        pdf_with(fake, limits(PATIENT))
+    }
+
+    fn pdf_with(fake: &Arc<Fake>, limits: Limits) -> PdfService {
         PdfService::new(
             Arc::new(Arc::clone(fake)),
             "/lib/libpdfium.so".into(),
-            limits(),
+            limits,
         )
     }
 
@@ -357,23 +365,21 @@ mod tests {
     }
 
     /// More than a socket buffer, so the core writes it over several polls.
-    fn big_input() -> Vec<u8> {
-        (0..8u32 << 20).map(|i| (i % 251) as u8).collect()
-    }
+    static BIG_INPUT: LazyLock<Vec<u8>> =
+        LazyLock::new(|| (0..8u32 << 20).map(|i| (i % 251) as u8).collect());
 
     /// Reads the whole input and answers.
     fn answer_after_input(mut s: Service) {
         let mut got = Vec::new();
         s.pdf.read_to_end(&mut got).unwrap();
-        assert_eq!(got, big_input(), "the input as the core sent it");
+        assert!(got == *BIG_INPUT, "the input as the core sent it");
         s.reply.write_all(&info_reply()).unwrap();
     }
 
     #[test]
     fn a_reply_through_the_pipe_is_checked_and_returned() {
         let fake = Fake::new(answer_after_input);
-        let bytes = big_input();
-        assert_eq!(pdf(&fake).info(Input::Bytes(&bytes)).unwrap(), pages());
+        assert_eq!(pdf(&fake).info(Input::Bytes(&BIG_INPUT)).unwrap(), pages());
         fake.join();
         fake.assert_finished_once();
     }
@@ -410,13 +416,13 @@ mod tests {
             let _ = s.unbound.recv_timeout(GIVE_UP);
             drop(s.reply);
         });
-        let bytes = big_input();
         let t = Instant::now();
-        let r = pdf(&fake).info(Input::Bytes(&bytes));
+        let r = pdf_with(&fake, limits(TIMEOUT)).info(Input::Bytes(&BIG_INPUT));
         let took = t.elapsed();
         assert!(matches!(r, Err(PdfError::Timeout)), "{r:?}");
+        // Well before GIVE_UP, when the fake would end by itself.
         assert!(
-            took >= TIMEOUT && took < TIMEOUT + Duration::from_secs(1),
+            took >= TIMEOUT && took < TIMEOUT + Duration::from_secs(2),
             "{took:?}"
         );
         fake.join();
@@ -442,8 +448,7 @@ mod tests {
         // Closes the input unread and the reply empty: the core's writes
         // fail and it stops writing; the reply ends.
         let fake = Fake::new(drop);
-        let bytes = big_input();
-        let r = pdf(&fake).info(Input::Bytes(&bytes));
+        let r = pdf(&fake).info(Input::Bytes(&BIG_INPUT));
         assert!(matches!(r, Err(PdfError::Ended)), "{r:?}");
         fake.join();
         fake.assert_finished_once();
@@ -469,6 +474,33 @@ mod tests {
     }
 
     #[test]
+    fn a_reply_of_exactly_the_most_bytes_is_read() {
+        // The most a Text reply can have is HEADER + max_text bytes: that
+        // passes, one byte more is TooLong.
+        for (len, too_long) in [(16, false), (17, true)] {
+            let fake = Fake::new(move |mut s: Service| {
+                let mut reply = protocol::encode_reply(&Reply::Text("x".repeat(16)));
+                if len == 17 {
+                    reply.push(b'x');
+                }
+                let _ = s.reply.write_all(&reply);
+            });
+            let limits = Limits {
+                max_text: 16,
+                ..limits(PATIENT)
+            };
+            let r = pdf_with(&fake, limits).text(Input::Bytes(b"%PDF"), 1);
+            if too_long {
+                assert!(matches!(r, Err(PdfError::TooLong)), "{r:?}");
+            } else {
+                assert_eq!(r.unwrap(), "x".repeat(16));
+            }
+            fake.join();
+            fake.assert_finished_once();
+        }
+    }
+
+    #[test]
     fn a_reply_after_unbinding_is_not_read() {
         // The service answers only once unbound: too late, the core has
         // returned its timeout and closed the pipe.
@@ -476,7 +508,7 @@ mod tests {
             let _ = s.unbound.recv_timeout(GIVE_UP);
             let _ = s.reply.write_all(&info_reply());
         });
-        let r = pdf(&fake).info(Input::Bytes(b"%PDF"));
+        let r = pdf_with(&fake, limits(TIMEOUT)).info(Input::Bytes(b"%PDF"));
         assert!(matches!(r, Err(PdfError::Timeout)), "{r:?}");
         fake.join();
         fake.assert_finished_once();

@@ -7,6 +7,7 @@ import android.os.Binder
 import android.os.IBinder
 import android.os.Parcel
 import android.os.ParcelFileDescriptor
+import android.os.Process
 import android.system.Os
 import android.system.OsConstants
 import java.io.ByteArrayOutputStream
@@ -149,11 +150,13 @@ open class PdfService : Service() {
 
 /**
  * The native side of [PdfService] (crates/pdf-worker, ADR-0016). Private to
- * this file, so only the isolated service can load PDFium (rule 6 of
+ * this file, and refuses to load outside an isolated process: PDFium never
+ * enters a process with the application's UID (rule 6 of
  * tools/check-workspace.py).
  */
 private object PdfWorker {
   init {
+    check(Process.isIsolated()) { "pdf: not an isolated process" }
     System.loadLibrary("idris_pdf_worker")
   }
 

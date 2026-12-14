@@ -21,11 +21,16 @@ Rules (ARCHITECTURE §3, ADR-0012, DECISION §31, §39, §42):
   6. PDFium only in the pdf process (DECISION §42, ADR-0016): pdfium-render
      is in the closure of idris-pdf-worker and of no other member, and no
      member depends on idris-pdf-worker. On Android its cdylib is loaded
-     only by PdfService: the one Kotlin file with System.loadLibrary of
-     idris_pdf_worker or pdfium is PDF_SERVICE; the native side is
-     `private object PdfWorker` there, private to that file, and no other
-     Kotlin or Java file names PdfWorker; the manifest declares the service
-     isolated (isolatedProcess="true") and not exported. No
+     only in the isolated PdfService: the app's Kotlin and Java load
+     libraries (System or Runtime, load or loadLibrary) exactly as in
+     LIBRARY_LOADS — the core's library in the generated Rust.kt and
+     idris_pdf_worker in PDF_SERVICE; there the native side is
+     `private object PdfWorker`, private to that file, whose init checks
+     Process.isIsolated() before loading; no other Kotlin or Java file names
+     PdfWorker; the manifest declares the service isolated
+     (isolatedProcess="true") and not exported. What this cannot see — a
+     public wrapper in PDF_SERVICE called from the main process — the
+     isolation check stops at run time. No
      capability file names the plugin idris-pdf, whose commands take the
      core's descriptors: the WebView must not reach them.
   7. Unsafe code (ADR-0016): the workspace forbids it; every member takes
@@ -69,6 +74,15 @@ LOWER_UNSAFE = re.compile(r"\b(?:allow|expect|warn)\s*\([^)]*\bunsafe_code\b")
 UNSAFE_FILES = ["crates/pdf-worker/src/android.rs", "crates/pdf-worker/src/sandbox.rs"]
 ANDROID_APP = "apps/client/src-tauri/gen/android/app/src"
 PDF_SERVICE = f"{ANDROID_APP}/main/java/org/sidrlab/idris/pdf/PdfService.kt"
+LIBRARY_LOADS = sorted([
+    (f"{ANDROID_APP}/main/java/org/sidrlab/idris/generated/Rust.kt", 'loadLibrary("idris_client_lib")'),
+    (PDF_SERVICE, 'loadLibrary("idris_pdf_worker")'),
+])
+# Any way Kotlin or Java loads a native library by name or path.
+LOAD = re.compile(r"\b(?:System|Runtime\s*\.\s*getRuntime\s*\(\s*\))\s*(?:\.|::)\s*(load(?:Library)?)\b\s*(\([^)]*\))?")
+ISOLATED_LOAD = re.compile(
+    r'^private object PdfWorker \{\s*init \{\s*check\(Process\.isIsolated\(\)\)[^\n]*\n'
+    r'\s*System\.loadLibrary\("idris_pdf_worker"\)', re.M)
 MANIFEST = f"{ANDROID_APP}/main/AndroidManifest.xml"
 CAPABILITIES = "apps/client/src-tauri/capabilities"
 LICENCE = {name: "MPL-2.0" for name in MEMBERS} | {"idris-verifier": "Apache-2.0"}
@@ -227,13 +241,14 @@ def android_pdf_violations() -> list[str]:
     """Rule 6 on Android: who loads the pdf process's libraries, and how the
     service that does is declared."""
     bad = []
-    load = re.compile(r'System\.loadLibrary\(\s*"(idris_pdf_worker|pdfium)"')
-    loaders = sorted(str(f.relative_to(ROOT)) for f in (ROOT / ANDROID_APP).rglob("*")
-                     if f.suffix in {".kt", ".java"} and load.search(f.read_text(encoding="utf-8")))
-    if loaders != [PDF_SERVICE]:
-        bad.append(f"rule 6: pdf libraries loaded in {loaders}, expected only in {PDF_SERVICE}")
-    if not re.search(r"^private object PdfWorker\b", (ROOT / PDF_SERVICE).read_text(encoding="utf-8"), re.M):
-        bad.append(f"rule 6: {PDF_SERVICE} does not declare `private object PdfWorker`")
+    sources = sorted(f for f in (ROOT / ANDROID_APP).rglob("*") if f.suffix in {".kt", ".java"})
+    loads = sorted((str(f.relative_to(ROOT)), m.group(1) + re.sub(r"\s+", "", m.group(2) or ""))
+                   for f in sources for m in LOAD.finditer(f.read_text(encoding="utf-8")))
+    if loads != LIBRARY_LOADS:
+        bad.append(f"rule 6: native libraries loaded as {loads}, expected exactly {LIBRARY_LOADS}")
+    if not ISOLATED_LOAD.search((ROOT / PDF_SERVICE).read_text(encoding="utf-8")):
+        bad.append(f"rule 6: {PDF_SERVICE}: `private object PdfWorker` must check "
+                   "Process.isIsolated() before System.loadLibrary(\"idris_pdf_worker\")")
     callers = sorted(str(f.relative_to(ROOT)) for f in (ROOT / ANDROID_APP).rglob("*")
                      if f.suffix in {".kt", ".java"} and str(f.relative_to(ROOT)) != PDF_SERVICE
                      and re.search(r"\bPdfWorker\b", f.read_text(encoding="utf-8")))
