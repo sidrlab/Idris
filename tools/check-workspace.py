@@ -22,9 +22,10 @@ Rules (ARCHITECTURE §3, ADR-0012, DECISION §31, §39, §42):
      is in the closure of idris-pdf-worker and of no other member, and no
      member depends on idris-pdf-worker. On Android its cdylib is loaded
      only in the isolated PdfService: the app's Kotlin and Java load
-     libraries (System or Runtime, load or loadLibrary) exactly as in
-     LIBRARY_LOADS — the core's library in the generated Rust.kt and
-     idris_pdf_worker in PDF_SERVICE; there the native side is
+     libraries (System or Runtime, load or loadLibrary) only as in
+     LIBRARY_LOADS — idris_pdf_worker in PDF_SERVICE — and GENERATED_LOADS
+     — the core's library in Rust.kt, which the Tauri CLI generates at build
+     time and git ignores; in PDF_SERVICE the native side is
      `private object PdfWorker`, private to that file, whose init checks
      Process.isIsolated() before loading; no other Kotlin or Java file names
      PdfWorker; the manifest declares the service isolated
@@ -74,10 +75,12 @@ LOWER_UNSAFE = re.compile(r"\b(?:allow|expect|warn)\s*\([^)]*\bunsafe_code\b")
 UNSAFE_FILES = ["crates/pdf-worker/src/android.rs", "crates/pdf-worker/src/sandbox.rs"]
 ANDROID_APP = "apps/client/src-tauri/gen/android/app/src"
 PDF_SERVICE = f"{ANDROID_APP}/main/java/org/sidrlab/idris/pdf/PdfService.kt"
-LIBRARY_LOADS = sorted([
-    (f"{ANDROID_APP}/main/java/org/sidrlab/idris/generated/Rust.kt", 'loadLibrary("idris_client_lib")'),
-    (PDF_SERVICE, 'loadLibrary("idris_pdf_worker")'),
-])
+# The worker's library, loaded in the isolated service; required.
+LIBRARY_LOADS = [(PDF_SERVICE, 'loadLibrary("idris_pdf_worker")')]
+# The core's library, loaded by Rust.kt, which the Tauri CLI generates at
+# build time (git-ignored, absent in a clean checkout); allowed, not required.
+GENERATED_LOADS = {(f"{ANDROID_APP}/main/java/org/sidrlab/idris/generated/Rust.kt",
+                    'loadLibrary("idris_client_lib")')}
 # Any way Kotlin or Java loads a native library by name or path.
 LOAD = re.compile(r"\b(?:System|Runtime\s*\.\s*getRuntime\s*\(\s*\))\s*(?:\.|::)\s*(load(?:Library)?)\b\s*(\([^)]*\))?")
 ISOLATED_LOAD = re.compile(
@@ -244,8 +247,10 @@ def android_pdf_violations() -> list[str]:
     sources = sorted(f for f in (ROOT / ANDROID_APP).rglob("*") if f.suffix in {".kt", ".java"})
     loads = sorted((str(f.relative_to(ROOT)), m.group(1) + re.sub(r"\s+", "", m.group(2) or ""))
                    for f in sources for m in LOAD.finditer(f.read_text(encoding="utf-8")))
-    if loads != LIBRARY_LOADS:
-        bad.append(f"rule 6: native libraries loaded as {loads}, expected exactly {LIBRARY_LOADS}")
+    own = [x for x in loads if x not in GENERATED_LOADS]
+    if own != LIBRARY_LOADS:
+        bad.append(f"rule 6: native libraries loaded as {own}, expected exactly {LIBRARY_LOADS} "
+                   f"(and, if generated, {sorted(GENERATED_LOADS)})")
     if not ISOLATED_LOAD.search((ROOT / PDF_SERVICE).read_text(encoding="utf-8")):
         bad.append(f"rule 6: {PDF_SERVICE}: `private object PdfWorker` must check "
                    "Process.isIsolated() before System.loadLibrary(\"idris_pdf_worker\")")
