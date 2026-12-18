@@ -15,7 +15,7 @@
 
 ## Нормативная база
 
-- E0a: [frozen A1-r5](https://github.com/sidrlab/Idris/blob/e0a-a1-r5-frozen/research/evidence-agent/A1_SPECIFICATION_R5_CANDIDATE.md) с уточнениями DECISION §10.1–10.2. `A1_SPECIFICATION.md` (r4) — история.
+- E0a: [frozen A1-r5](https://github.com/sidrlab/Idris/blob/e0a-a1-r5-frozen/research/evidence-agent/A1_SPECIFICATION_R5_CANDIDATE.md) с уточнениями DECISION §10.1–10.2 и [§49](docs/architecture-v0.2/DECISION.md#49-2026-12-19--нормативные-уточнения-пояснений-a1-r5). `A1_SPECIFICATION.md` (r4) — история.
 - Цели W0–W8 — [PROOF_PLAN §6](verification/evidence-agent/PROOF_PLAN.md); задание этапа уточняет их в `WN_STATUS.md`.
 - Новое архитектурное решение оформляется ADR со статусом proposed. Статусы ADR, freeze, приёмку и разрешение этапов меняет только владелец.
 - Рецензия документа — по содержанию. Запись решения владельца и смену статусов проверяют самопроверка ссылок, якорей и статусов и чтение PR владельцем. Новое нормативное содержание — ADR, модель угроз, новый раздел контракта — до PR рецензирует субагент с чистым контекстом.

@@ -15,7 +15,7 @@
 **Прочитай сначала:**
 1. `AGENTS.md` — правила проекта. Твоя роль — рецензент. Из навыков superpowers применяй verification-before-completion и systematic-debugging.
 2. Раздел «Задание» в `verification/evidence-agent/rocq/W{N}_STATUS.md`.
-3. Нормативный текст: `research/evidence-agent/A1_SPECIFICATION_R5_CANDIDATE.md` на теге `e0a-a1-r5-frozen` — разделы, указанные в задании, и все определения, на которые они ссылаются; уточнения DECISION §10.1–10.2 и записи DECISION об этом этапе.
+3. Нормативный текст: `research/evidence-agent/A1_SPECIFICATION_R5_CANDIDATE.md` на теге `e0a-a1-r5-frozen` — разделы, указанные в задании, и все определения, на которые они ссылаются; уточнения из DECISION §10.1–10.2 и [§49](../../docs/architecture-v0.2/DECISION.md#49-2026-12-19--нормативные-уточнения-пояснений-a1-r5), а также записи DECISION об этом этапе.
 
 **Объект:** ревизия `{SHA}` в ветке `formal/a2-e0a-w{N}`. Режим: **{РЕЖИМ}**.
 

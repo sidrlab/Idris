@@ -1,6 +1,6 @@
 # Evidence gate — формальные методы R6
 
-Механизация модели доказательного шлюза E0a в Rocq. Нормативная база — [frozen A1-r5](../../research/evidence-agent/A1_SPECIFICATION_R5_CANDIDATE.md) (тег `e0a-a1-r5-frozen`, DECISION §9) с уточнениями DECISION §10.1–10.2. Статус этапов — [ROADMAP](../../ROADMAP.md#статус). Доказательства относятся к модели, а не к реализации; связь будущего Rust с моделью — отдельная задача (ADR-0009).
+Механизация модели доказательного шлюза E0a в Rocq. Нормативная база — [frozen A1-r5](../../research/evidence-agent/A1_SPECIFICATION_R5_CANDIDATE.md) (тег `e0a-a1-r5-frozen`, DECISION §9) с уточнениями DECISION §10.1–10.2 и [§49](../../docs/architecture-v0.2/DECISION.md#49-2026-12-19--нормативные-уточнения-пояснений-a1-r5). Статус этапов — [ROADMAP](../../ROADMAP.md#статус). Доказательства относятся к модели, а не к реализации; связь будущего Rust с моделью — отдельная задача (ADR-0009).
 
 ## Содержимое
 
