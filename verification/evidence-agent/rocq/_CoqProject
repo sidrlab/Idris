@@ -78,3 +78,6 @@ MutantCopiesW8.v
 AuditW8.v
 AuditE0a.v
 GateAComplete.v
+ExamplesW10.v
+OmissionsW10.v
+AuditW10.v
