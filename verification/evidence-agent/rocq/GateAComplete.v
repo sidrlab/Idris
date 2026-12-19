@@ -110,3 +110,62 @@ Proof.
   exists x. split; [exact AT|]. intros q AQ. rewrite D.
   apply admitQ_complete; [exact (proj1 (proj1 ADM))|exact AQ].
 Qed.
+
+(* G7. Only SQ contributes a row, so its index in QR need not be its
+   skeleton index. No earlier row with the same pid can hide it, even DW. *)
+Lemma find_qr_row : forall p m pi c t ss qr ev off len pr,
+  NoDup (map pid ss) ->
+  In (SQ qr ev off len pr) ss ->
+  find (fun x => id_eqb (fst x) qr)
+    (flat_map qr_row (map (plan_item p m pi c t) ss)) =
+  Some (qr, admitQ p m pi c t qr ev off len pr).
+Proof.
+  intros p m pi c t ss qr ev off len pr.
+  induction ss as [|s ss IH]; intros ND IN; [contradiction|].
+  destruct IN as [->|IN].
+  - cbn [map flat_map plan_item qr_row app find fst].
+    now rewrite (proj2 (id_eqb_spec _ qr qr) eq_refl).
+  - apply NoDup_cons_iff in ND as [FRESH ND]. specialize (IH ND IN).
+    destruct s as [id ev' off' len' pr'|id base|id tag bytes]; [|exact IH|exact IH].
+    cbn [map flat_map plan_item qr_row app find fst].
+    destruct (id_eqb id qr) eqn:E; [|exact IH].
+    apply id_eqb_spec in E. subst id. exfalso.
+    apply FRESH. exact (in_map pid _ _ IN).
+Qed.
+
+(* G7–G8. Recover the entire list used by AT1 from this gate result. *)
+Lemma gate_items : forall p e u sk h items,
+  gp_dec_sk p (sb u) = Some sk ->
+  AdmUnit p (env_m e) (env_policy e) (env_c e) (env_t e) sk ->
+  gate_a p e u = UnitOk h items ->
+  let planned := map (plan_item p (env_m e) (env_policy e) (env_c e) (env_t e))
+    (sk_items sk) in
+  items = map (release_item p e (pay u) (flat_map qr_row planned)) planned.
+Proof.
+  intros p e u sk h items DEC ADM OUT. apply preflight_complete in ADM.
+  unfold gate_a in OUT. rewrite DEC, ADM in OUT. now injection OUT.
+Qed.
+
+(* TS1 iff AT1, independently of the decision at the translation slot. *)
+Theorem T4c_basis : forall p e u sk h items i id qr q,
+  gp_dec_sk p (sb u) = Some sk ->
+  AdmUnit p (env_m e) (env_policy e) (env_c e) (env_t e) sk ->
+  gate_a p e u = UnitOk h items ->
+  nth_error (sk_items sk) i = Some (ST id qr) ->
+  let planned := map (plan_item p (env_m e) (env_policy e) (env_c e) (env_t e))
+    (sk_items sk) in
+  find_basis qr (flat_map qr_row planned) = Some q <->
+    exists j, AT1 items i j qr q.
+Proof.
+  intros p e u sk h items i id qr q DEC ADM OUT POS.
+  rewrite (gate_items p e u sk h items DEC ADM OUT).
+  destruct ADM as (_ & _ & _ & _ & ND & _ & _ & EAR).
+  split.
+  - exact (earlier_basis_sound p e (pay u) (sk_items sk) i id qr q ND EAR POS).
+  - intros (j & _ & AT). rewrite !nth_error_map in AT.
+    destruct (nth_error (sk_items sk) j) as [[key ev off len pr| |]|] eqn:J;
+      try discriminate AT.
+    cbn [option_map plan_item release_item] in AT. injection AT as -> D.
+    apply nth_error_In in J. unfold find_basis.
+    erewrite find_qr_row by eassumption. now rewrite D.
+Qed.
