@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# Exercise the package workflow with synthetic histories. No remote and no proof claims.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+unset GIT_DIR GIT_COMMON_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
+export TMPDIR=$tmp GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_ALLOW_PROTOCOL=
+ea=verification/evidence-agent
+tools=$ea/tools
+src=$ea/rocq
+check=$tools/check-package.sh
+
+save() { git add . && git commit -qm "$1"; }
+reject() {
+  local reason=$1
+  shift
+  if "$@" >"$tmp/out" 2>&1 || ! grep -Fq "$reason" "$tmp/out"; then
+    cat "$tmp/out" >&2
+    echo "Expected failure: $reason" >&2
+    exit 1
+  fi
+}
+
+fixture() {
+  git init -q -b formal/e0-complete "$tmp/$1"
+  cd "$tmp/$1"
+  git config user.name 'Synthetic test'
+  git config user.email test@example.invalid
+  mkdir -p "$tools" "$src" research/evidence-agent
+  cp "$here"/{check-package,reproduce-at,lemma-index}.sh "$tools/"
+  echo r4 > research/evidence-agent/A1_SPECIFICATION.md
+  echo r5 > research/evidence-agent/A1_SPECIFICATION_R5_CANDIDATE.md
+  echo W8 > "$src/W8_STATUS.md"
+  echo Base.v > "$src/_CoqProject"
+  echo 'Lemma base : True.' > "$src/Base.v"
+  save W8
+  git tag e0a-a1-r5-frozen
+  git tag e0a-w8-accepted
+}
+
+stage() {
+  local n=$1 review=$ea/reviews/w$1-review dir=$ea/reviews/w$1 cand
+  echo "W$n ${2:-}" > "$src/W${n}_STATUS.md"
+  save "W$n base"
+  git tag "e0a-w$n-base"
+  mkdir -p "$dir"
+  echo "Lemma sample$n : True." > "$src/Test$n.v"
+  echo "Test$n.v" >> "$src/_CoqProject"
+  printf 'test -f "$1/%s/Test%s.v"\n' "$src" "$n" > "$dir/reproduce.sh"
+  save "W$n candidate"
+  cand=$(git rev-parse HEAD)
+  "$tools/reproduce-at.sh" --record "$n" >"$tmp/run"
+  git tag "e0a-w$n-candidate"
+  echo "$cand" >> "$src/W${n}_STATUS.md"
+  echo 'Verdict: test' > "$review/FINDINGS.md"
+  save "W$n report"
+}
+
+accept() {
+  "$check" "$1" >"$tmp/package" || { cat "$tmp/package"; exit 1; }
+  git tag "e0a-w$1-accepted" "e0a-w$1-candidate"
+  echo "e0a-w$1-accepted" >> "$src/W${1}_STATUS.md"
+  save "W$1 accepted"
+}
+
+fixture good
+stage 10
+reject 'base differs' "$check" 10 HEAD e0a-w8-accepted
+accept 10
+end10=$(git rev-parse HEAD)
+stage 13 T4r
+accept 13
+stage 11
+accept 11
+# A separate synthetic history for changes between stages, before the next base.
+cp -R "$tmp/good" "$tmp/broken"
+echo E0b > research/evidence-agent/example.md
+save 'Between stages'
+stage 9
+reject 'missing or unrelated refs/tags/e0a-w9-accepted' "$check" --final
+echo 'Revision 2' > "$ea/reviews/w9/notes.md"
+save 'Second W9 candidate'
+second=$(git rev-parse HEAD)
+git tag e0a-w9-candidate-2
+echo "$second" >> "$src/W9_STATUS.md"
+save 'W9 updated report'
+reject 'no local run' "$check" 9
+"$tools/reproduce-at.sh" --record 9 "$second" >"$tmp/run"
+save 'Record exact second candidate'
+"$check" 9 >"$tmp/package"
+git tag e0a-w9-accepted "$second"
+echo 'e0a-w9-accepted' >> "$src/W9_STATUS.md"
+save 'W9 accepted'
+"$check" --final >"$tmp/final" || { cat "$tmp/final"; exit 1; }
+"$check" 10 "$end10" >"$tmp/earlier"
+"$tools/lemma-index.sh" >"$tmp/index"
+grep -q $'^w13\tTest13.v:' "$tmp/index"
+grep -q $'^w10\tTest10.v:' "$tmp/index"
+
+echo 'repeat' > "$ea/reviews/w9-review/FINDINGS-2.md"
+save 'Repeat review'
+echo 'edited' >> "$ea/reviews/w9-review/FINDINGS-2.md"
+save 'Edit review'
+reject 'FINDINGS-2.md changed' "$check" 9
+echo tampered >> "$src/Test9.v"
+save 'Edit after candidate'
+reject 'changed after the candidate' "$check" 9
+echo tampered >> research/evidence-agent/A1_SPECIFICATION_R5_CANDIDATE.md
+save 'Edit frozen'
+reject 'differs from e0a-a1-r5-frozen' "$check" 9
+
+cd "$tmp/broken"
+echo changed >> "$src/Test13.v"
+save 'Change W13 before W9 base'
+stage 9
+reject 'accepted sources from e0a-w13-accepted changed' "$check" 9
+git tag -d e0a-w11-accepted >/dev/null
+reject 'W11 has no acceptance' "$check" 9
+echo 'LOCAL PASS wrong' >> "$ea"/reviews/w9-review/LOCAL-*.log
+save 'Wrong run'
+reject 'wrong revision or incomplete local run' "$check" 9
+echo 'exit 1' > "$ea/reviews/w9/reproduce.sh"
+save 'Failed script'
+reject 'Run failed' "$tools/reproduce-at.sh" --record 9
+test ! -e "$ea/reviews/w9-review/LOCAL-$(git rev-parse HEAD).log"
+git tag e0a-w9-candidate-2
+reject 'does not name' "$check" 9
+echo 'Local E0 package tests passed.'

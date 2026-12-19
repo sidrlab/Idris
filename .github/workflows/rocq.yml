@@ -1,7 +1,7 @@
-name: Rocq stage verification
+name: Rocq E0 verification
 on:
   push:
-    tags: ['e0a-w*-candidate*']
+    branches: ['formal/e0-complete']
   workflow_dispatch:
     inputs:
       script:
@@ -17,29 +17,21 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           fetch-depth: 0
-      - name: Select stage script
-        id: stage
+      - name: Check accepted E0 packages at the published revision
+        if: github.event_name == 'push'
         shell: bash
-        env:
-          INPUT_SCRIPT: ${{ inputs.script }}
         run: |
           set -euo pipefail
-          if [ -n "${INPUT_SCRIPT:-}" ]; then
-            script=$INPUT_SCRIPT
-          else
-            stage=$(printf '%s' "$GITHUB_REF_NAME" | sed -nE 's/^e0a-(w[0-9]+)-candidate(-[0-9]+)?$/\1/p')
-            test -n "$stage"
-            script=verification/evidence-agent/reviews/$stage/reproduce.sh
-          fi
-          test -f "$script"
-          git log -1 --format='Revision %H %s'
-          echo "script=$script" >> "$GITHUB_OUTPUT"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          verification/evidence-agent/tools/check-package.sh --final "$GITHUB_SHA"
       - name: Verify with pinned Rocq 9.1.1
         shell: bash
         env:
-          SCRIPT: ${{ steps.stage.outputs.script }}
+          SCRIPT: ${{ inputs.script || 'verification/evidence-agent/reviews/w9/reproduce.sh' }}
         run: |
           set -euo pipefail
+          test -f "$SCRIPT"
+          git log -1 --format='Revision %H %s'
           image=rocq/rocq-prover@sha256:9a1e969649a3cc3c6f310d5be5a842e2187384560337c6c0807aba9f8565efba
           docker pull "$image"
           docker run --rm -e SCRIPT -v "$PWD:/source:ro" --entrypoint bash "$image" \

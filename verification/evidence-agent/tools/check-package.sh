@@ -1,65 +1,109 @@
 #!/usr/bin/env bash
-# Package check of stage N before the owner's acceptance (AGENTS.md, stage cycle, step 4).
-# Checks the package only, not the proofs:
-#   - the latest e0a-wN-candidate* tag: same commit on origin, named in WN_STATUS.md, ancestor of head;
-#   - the CI run of that tag passed on that commit;
-#   - FINDINGS*.md of the stage were committed once and never edited;
-#   - frozen A1 files and every .v of the accepted tags are unchanged at the candidate and at head;
-#   - since the stage base only new stage files, _CoqProject (prefix kept), WN_STATUS.md and,
-#     in the acceptance commit, DECISION.md and ROADMAP.md changed;
-#   - after the candidate only WN_STATUS.md, reviews/wN-review/, DECISION.md and ROADMAP.md changed,
-#     and the text of reviews/wN/AUDIT.md with the same Rocq names in its tables.
-# Usage: tools/check-package.sh N [head] [base]
-#   head — stage branch head (default HEAD); base — stage base (default: merge-base of head and origin/main).
+# Local package checks only. Proofs run separately via reproduce-at.sh.
+#   check-package.sh N [head] [base]   # HEAD, e0a-wN-base by default
+#   check-package.sh --final [head]    # accepted E0 series before publication
 set -euo pipefail
-n=${1:?usage: check-package.sh N [head] [base]}
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 root=$(git -C "$here" rev-parse --show-toplevel)
 cd "$root"
-git fetch -q --tags origin
-head=$(git rev-parse --verify "${2:-HEAD}^{commit}")
-base=$(git rev-parse --verify "${3:-$(git merge-base "$head" origin/main)}^{commit}")
 ea=verification/evidence-agent
+die() { echo "FAIL  $*" >&2; exit 1; }
+usage() { echo "usage: check-package.sh N [head] [base] | --final [head]" >&2; exit 2; }
+[[ $# -ge 1 && $# -le 3 ]] || usage
+head=$(git rev-parse --verify "${2:-HEAD}^{commit}")
+
+# Recheck each package at its own acceptance, in the order of DECISION §50.
+# The owner chooses the number for T4r. It is the stage between W10 and W11.
+if [[ $1 == --final ]]; then
+  [[ $# -le 2 ]] || usage
+  t4r=
+  for t in $(git tag --merged "$head" -l 'e0a-w*-base'); do
+    [[ $t =~ ^e0a-w([0-9]+)-base$ ]] || continue
+    k=${BASH_REMATCH[1]}
+    [[ $k != 11 ]] || continue
+    git merge-base --is-ancestor refs/tags/e0a-w10-accepted "$t" || continue
+    git merge-base --is-ancestor "$t" refs/tags/e0a-w11-base || continue
+    [[ -z $t4r ]] || die "multiple stages between W10 and W11"
+    t4r=$k
+  done
+  [[ -n $t4r ]] || die "no T4r base between W10 and W11"
+  previous=refs/tags/e0a-w8-accepted
+  for n in 10 "$t4r" 11 9; do
+    status=$ea/rocq/W${n}_STATUS.md
+    base=refs/tags/e0a-w$n-base
+    accepted=refs/tags/e0a-w$n-accepted
+    git merge-base --is-ancestor "$previous" "$base" || die "W$n base precedes $previous"
+    end=$(git log -1 --format=%H "$head" -- "$status")
+    [[ -n $end ]] || die "missing $status"
+    git merge-base --is-ancestor "$accepted" "$end" || die "missing or unrelated $accepted"
+    if [[ $n == "$t4r" ]]; then
+      summary=$(git show "$end:$status")
+      [[ $summary == *T4r* ]] || die "$status does not identify T4r"
+    fi
+    git diff --quiet "$end" "$head" -- "$ea/reviews/w$n" "$ea/reviews/w$n-review" ||
+      die "W$n review materials changed after acceptance"
+    [[ $n != 9 ]] || end=$head
+    bash "$here/check-package.sh" "$n" "$end"
+    previous=$end
+  done
+  echo "FINAL PACKAGE OK: $head (proofs not checked)"
+  exit 0
+fi
+
+n=$1
+[[ $n =~ ^(0|[1-9][0-9]*)$ ]] || usage
+base_tag=refs/tags/e0a-w$n-base
+base=$(git rev-parse -q --verify "${3:-$base_tag}^{commit}") ||
+  die "missing W$n base: use the authorization tag $base_tag or pass the base explicitly"
+if git show-ref --verify --quiet "$base_tag"; then
+  [[ $base == "$(git rev-parse "$base_tag^{commit}")" ]] || die "base differs from $base_tag"
+fi
 status=$ea/rocq/W${n}_STATUS.md
 rdir=$ea/reviews/w$n-review
 fail=0 sec=0
 ok() { echo "OK    $*"; }
 bad() { echo "FAIL  $*"; fail=1; sec=1; }
 
-# Candidate tag.
 tag=$(git tag -l "e0a-w$n-candidate*" --sort=v:refname | tail -n 1)
-if [ -z "$tag" ]; then echo "FAIL  no tag e0a-w$n-candidate*"; exit 1; fi
-cand=$(git rev-parse "$tag^{commit}")
-remote=$(git ls-remote origin "refs/tags/$tag" "refs/tags/$tag^{}" | awk 'END { print $1 }')
-if [ "$remote" = "$cand" ]; then ok "$tag → $cand, same on origin"; else bad "$tag: local $cand, origin ${remote:-none}"; fi
-if git merge-base --is-ancestor "$cand" "$head"; then ok "candidate is an ancestor of head ${head:0:7}"; else bad "candidate is not an ancestor of head ${head:0:7}"; fi
-if git merge-base --is-ancestor "$base" "$cand"; then ok "candidate builds on base ${base:0:7}"; else bad "base ${base:0:7} is not an ancestor of the candidate"; fi
+[[ $tag =~ ^e0a-w$n-candidate(-([2-9]|[1-9][0-9]+))?$ ]] || die "missing or malformed W$n candidate: $tag"
+cand=$(git rev-parse "refs/tags/$tag^{commit}")
+git merge-base --is-ancestor "$cand" "$head" || die "$tag is not an ancestor of $head"
+git merge-base --is-ancestor "$base" "$cand" || die "$cand does not build on $base"
+[[ $base != "$cand" ]] || die "the authorization commit cannot be the candidate"
+accepted=refs/tags/e0a-w$n-accepted
+if git show-ref --verify --quiet "$accepted"; then
+  [[ $(git rev-parse "$accepted^{commit}") == "$cand" ]] || die "$accepted differs from $tag"
+fi
+ok "$base → $tag ($cand) → $head"
 summary=$(git show "$head:$status" 2>/dev/null || true)
 if [[ $summary == *"$cand"* ]]; then ok "$status names the candidate"; else bad "$status does not name $cand"; fi
 
-# CI of the tag.
-ci=$(gh run list --workflow rocq.yml --limit 100 --json databaseId,headSha,headBranch,status,conclusion \
-  --jq "[.[] | select(.headBranch == \"$tag\" and .headSha == \"$cand\")] | if length > 0 then .[0] | \"\(.databaseId) \(.status) \(.conclusion)\" else \"\" end")
-case "$ci" in
-  *" completed success") ok "CI run ${ci%% *} of $tag: success" ;;
-  "") bad "no CI run of $tag on $cand" ;;
-  *) bad "CI run of $tag: $ci" ;;
-esac
+# W0–W8 used the former CI procedure. Do not require new artifacts in their history.
+if (( n >= 9 )); then
+  script=$ea/reviews/w$n/reproduce.sh
+  git cat-file -e "$cand:$script" || die "missing $script at candidate"
+  log=$rdir/LOCAL-$cand.log
+  git cat-file -e "$head:$log" || die "no local run for $cand in $head"
+  git show "$head:$log" | awk -v sha="$cand" -v script="$script" '
+    $0 == "Revision " sha " = " sha { revision = 1 }
+    END { exit !(revision && $0 == "LOCAL PASS " sha " " script) }' ||
+    die "wrong revision or incomplete local run: $log"
+  [[ $(git rev-list --count "$head" -- "$log") == 1 ]] || die "$log was edited"
+  ok "local run recorded for $cand"
+fi
 
-# Reviews.
-for f in FINDINGS-definitions.md FINDINGS.md; do
-  p=$rdir/$f
-  if ! git cat-file -e "$head:$p" 2>/dev/null; then
-    if [ "$f" = FINDINGS.md ]; then bad "$p is missing"; else echo "INFO  no $f"; fi
-    continue
-  fi
+# Include repeated reviews. A deleted review is still part of the history.
+git cat-file -e "$head:$rdir/FINDINGS.md" || die "missing $rdir/FINDINGS.md"
+findings=$(git log --format= --name-only "$head" -- "$rdir/FINDINGS*.md" | sort -u)
+while read -r p; do
+  [[ -n $p ]] || continue
   count=$(git rev-list --count "$head" -- "$p")
-  if [ "$count" = 1 ]; then ok "$f committed once ($(git log -1 --format=%h "$head" -- "$p")), not edited since"
-  else bad "$f changed after it was recorded ($count commits)"; fi
-  text=$(git show "$head:$p")
-  verdict=$(grep -m 1 -E 'Вердикт|Verdict' <<<"$text" || true)
+  if [[ $count == 1 ]]; then ok "$p committed once"
+  else bad "$p changed after it was recorded ($count commits)"; fi
+  git cat-file -e "$head:$p" || { bad "$p was removed"; continue; }
+  verdict=$(git show "$head:$p" | grep -m 1 -E 'Вердикт|Verdict' || true)
   echo "      ${verdict:0:160}"
-done
+done <<<"$findings"
 
 # Frozen specification.
 sec=0
@@ -71,21 +115,27 @@ for f in research/evidence-agent/A1_SPECIFICATION_R5_CANDIDATE.md research/evide
 done
 [ $sec = 1 ] || ok "frozen A1-r4 and A1-r5 unchanged"
 
-# Accepted sources.
-declare -A at_cand at_head
-while read -r _ _ blob path; do at_cand[$path]=$blob; done < <(git ls-tree -r "$cand" -- "$ea")
-while read -r _ _ blob path; do at_head[$path]=$blob; done < <(git ls-tree -r "$head" -- "$ea")
-checked=0 sec=0
-for t in $(git tag -l 'e0a-w*-accepted' --sort=v:refname); do
-  k=${t#e0a-w}; k=${k%-accepted}
-  [ "$k" -lt "$n" ] || continue
-  while read -r _ _ blob path; do
-    checked=$((checked + 1))
-    [ "${at_cand[$path]:-}" = "$blob" ] || bad "$path from $t differs at the candidate"
-    [ "${at_head[$path]:-}" = "$blob" ] || bad "$path from $t differs at head"
-  done < <(git ls-tree -r "$t" -- "$ea" | awk '$4 ~ /\.v$/')
+# The base, not the number, determines the predecessors. Check both directions:
+# no missing acceptance for a prior W and no change to any accepted source.
+sec=0
+statuses=$(git ls-tree --name-only "$base:$ea/rocq")
+while read -r filename; do
+  [[ $filename =~ ^W([0-9]+)_STATUS\.md$ ]] || continue
+  k=${BASH_REMATCH[1]}
+  [[ $k != "$n" ]] || continue
+  git merge-base --is-ancestor "refs/tags/e0a-w$k-accepted" "$base" ||
+    bad "W$k has no acceptance in the W$n base"
+done <<<"$statuses"
+tags=$(git tag --merged "$base" -l 'e0a-w*-accepted')
+[[ -n $tags ]] || die "no accepted predecessors at $base"
+for t in $tags; do
+  [[ $t =~ ^e0a-w[0-9]+-accepted$ ]] || die "unexpected tag $t"
+  for r in "$cand" "$head"; do
+    changed=$(git diff --name-only --no-renames --diff-filter=MDT "$t" "$r" -- "$ea/*.v")
+    [[ -z $changed ]] || bad "accepted sources from $t changed at $r: $changed"
+  done
 done
-[ $sec = 1 ] || ok "$checked .v of the accepted tags unchanged"
+[ $sec = 1 ] || ok "accepted sources at the stage base unchanged"
 
 # Changes since the stage base.
 sec=0
@@ -96,7 +146,9 @@ while IFS=$'\t' read -r st path; do
     *) bad "unexpected change since base ${base:0:7}: $st $path" ;;
   esac
 done < <(git diff --name-status --no-renames "$base" "$head")
-b=$(git show "$base:$ea/rocq/_CoqProject"); h=$(git show "$head:$ea/rocq/_CoqProject")
+b=$(git show "$base:$ea/rocq/_CoqProject" && printf .)
+h=$(git show "$head:$ea/rocq/_CoqProject" && printf .)
+b=${b%.}
 [[ $h == "$b"* ]] || bad "_CoqProject: the base part changed"
 [ $sec = 1 ] || ok "since base ${base:0:7}: only new stage files, appended _CoqProject, $status, DECISION, ROADMAP"
 
@@ -113,13 +165,14 @@ audit_names() {
         s = substr(line, RSTART + 1, RLENGTH - 2); line = substr(line, RSTART + RLENGTH)
         if (s ~ /^[A-Z][A-Za-z0-9]*\./) print s } }' | sort -u
 }
-after=$(git diff --name-only "$cand" "$head")
+after=$(git diff --name-only --no-renames "$cand" "$head")
 while read -r path; do
   [ -n "$path" ] || continue
   case "$path" in
     "$status"|"$rdir/"*|docs/architecture-v0.2/DECISION.md|ROADMAP.md) ;;
     "$audit")
-      if [ "$(audit_names "$cand")" = "$(audit_names "$head")" ]; then ok "$audit: text changed, names of the tables as at the candidate"
+      if git cat-file -e "$cand:$audit" && git cat-file -e "$head:$audit" &&
+         [ "$(audit_names "$cand")" = "$(audit_names "$head")" ]; then ok "$audit: text changed, names of the tables as at the candidate"
       else bad "$audit: names of the tables changed after the candidate"; fi ;;
     *) bad "changed after the candidate: $path" ;;
   esac
