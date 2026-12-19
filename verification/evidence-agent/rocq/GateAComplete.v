@@ -236,3 +236,101 @@ Proof.
     + intro q. exact (proj2 (T4c_basis p e u sk h items i id qr q DEC ADM OUT POS)).
     + exact AT.
 Qed.
+
+(* §13.2. Fix the header and the whole list before quantifying over positions.
+   Each successful nth_error on the skeleton also fixes the output slot. *)
+Theorem T4c : forall p e u sk,
+  gp_dec_sk p (sb u) = Some sk ->
+  AdmUnit p (env_m e) (env_policy e) (env_c e) (env_t e) sk ->
+  exists h items,
+    gate_a p e u = UnitOk h items /\
+    h = mkHeader (sk_uid sk) (gp_kid p (env_m e)) (policy_id (env_policy e))
+      (env_c e) (env_t e) /\
+    map (fun x => (item_pid x, item_kind x)) items =
+      map (fun s => (pid s, kind s)) (sk_items sk) /\
+    (forall i id ev off len pr,
+      nth_error (sk_items sk) i = Some (SQ id ev off len pr) ->
+      exists x, nth_error items i = Some x /\
+        forall q, AdmQ p (env_m e) (env_policy e) (env_c e) (env_t e)
+          (SQ id ev off len pr) q -> item_dec x = DQ q) /\
+    (forall i id qr,
+      nth_error (sk_items sk) i = Some (ST id qr) ->
+      exists x, nth_error items i = Some x /\
+        forall tr, AdmT_a p e (pay u) items i (ST id qr) tr -> item_dec x = DT tr).
+Proof.
+  intros p e u sk DEC ADM.
+  destruct (T4c_unit p e u sk DEC ADM) as (h & items & OUT & HDR & AL).
+  exists h, items. split; [exact OUT|]. split; [exact HDR|]. split; [exact AL|].
+  split.
+  - intros i id ev off len pr.
+    exact (T4c_Q p e u sk h items i id ev off len pr DEC ADM OUT).
+  - intros i id qr. exact (T4c_T p e u sk h items i id qr DEC ADM OUT).
+Qed.
+
+Corollary T4c_unit_iff : forall p e u,
+  (exists h items, gate_a p e u = UnitOk h items) <->
+  exists sk, gp_dec_sk p (sb u) = Some sk /\
+    AdmUnit p (env_m e) (env_policy e) (env_c e) (env_t e) sk.
+Proof.
+  intros p e u. split.
+  - intros (h & items & OUT).
+    destruct (T4 p e u h items OUT) as (sk & DEC & ADM & _).
+    exists sk. exact (conj DEC ADM).
+  - intros (sk & DEC & ADM).
+    destruct (T4c p e u sk DEC ADM) as (h & items & OUT & _).
+    exists h, items. exact OUT.
+Qed.
+
+(* T4 and §11.2 give uniqueness of an issued value (DECISION §49).
+   For T, both witnesses refer to the same payload, list and index. *)
+Lemma T4_issued_unique : forall p e u sk h items i s x,
+  gp_dec_sk p (sb u) = Some sk ->
+  gate_a p e u = UnitOk h items ->
+  nth_error (sk_items sk) i = Some s ->
+  nth_error items i = Some x ->
+  (forall q, item_dec x = DQ q ->
+    unique (AdmQ p (env_m e) (env_policy e) (env_c e) (env_t e) s) q) /\
+  (forall tr, item_dec x = DT tr -> unique (AdmT_a p e (pay u) items i s) tr).
+Proof.
+  intros p e u sk h items i s x DEC OUT POS AT.
+  pose proof (T4 p e u) as A. rewrite OUT in A.
+  destruct (A h items eq_refl) as (sk' & DEC' & _ & _ & _ & CHECK).
+  rewrite DEC in DEC'. injection DEC' as <-.
+  destruct (CHECK i x s AT POS) as (Q & T & _). split.
+  - intros q D. specialize (Q q D). split; [exact Q|].
+    intros q' Q'. exact (L11_2_Q p _ _ _ _ s q q' Q Q').
+  - intros tr D. specialize (T tr D). split; [exact T|].
+    intros tr' T'. exact (L11_2_T p e (pay u) items i s tr tr'
+      (admissible_items_nodup p e u h items A) T T').
+Qed.
+
+Corollary T4c_Q_iff : forall p e u sk h items i id ev off len pr,
+  gp_dec_sk p (sb u) = Some sk ->
+  AdmUnit p (env_m e) (env_policy e) (env_c e) (env_t e) sk ->
+  gate_a p e u = UnitOk h items ->
+  nth_error (sk_items sk) i = Some (SQ id ev off len pr) ->
+  exists x, nth_error items i = Some x /\
+    forall q, item_dec x = DQ q <-> AdmQ p (env_m e) (env_policy e) (env_c e)
+      (env_t e) (SQ id ev off len pr) q.
+Proof.
+  intros p e u sk h items i id ev off len pr DEC ADM OUT POS.
+  destruct (T4c_Q p e u sk h items i id ev off len pr DEC ADM OUT POS) as (x & AT & Q).
+  exists x. split; [exact AT|]. intro q. split; [|exact (Q q)].
+  destruct (T4_issued_unique p e u sk h items i _ x DEC OUT POS AT) as [ISSUED _].
+  intro D. exact (proj1 (ISSUED q D)).
+Qed.
+
+Corollary T4c_T_iff : forall p e u sk h items i id qr,
+  gp_dec_sk p (sb u) = Some sk ->
+  AdmUnit p (env_m e) (env_policy e) (env_c e) (env_t e) sk ->
+  gate_a p e u = UnitOk h items ->
+  nth_error (sk_items sk) i = Some (ST id qr) ->
+  exists x, nth_error items i = Some x /\
+    forall tr, item_dec x = DT tr <-> AdmT_a p e (pay u) items i (ST id qr) tr.
+Proof.
+  intros p e u sk h items i id qr DEC ADM OUT POS.
+  destruct (T4c_T p e u sk h items i id qr DEC ADM OUT POS) as (x & AT & T).
+  exists x. split; [exact AT|]. intro tr. split; [|exact (T tr)].
+  destruct (T4_issued_unique p e u sk h items i _ x DEC OUT POS AT) as [_ ISSUED].
+  intro D. exact (proj1 (ISSUED tr D)).
+Qed.
