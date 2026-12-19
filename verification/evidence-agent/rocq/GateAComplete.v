@@ -2,7 +2,8 @@
 From Stdlib Require Import List Arith Lia.
 From Idris Require Import Types PolicyTypes W2Types ManifestSpec InputSpec
   AdmissibleA AdmissibleAUnique ManifestAlg ManifestRefl LookupRefl
-  BoundaryRefl PolicyAlg PolicyRefl PageRefl InputRefl GateA GateASound TheoremsT7.
+  BoundaryRefl PolicyAlg PolicyRefl PageRefl InputAlg InputRefl PepAlg PepRefl
+  GateA GateARefl GateASound TheoremsT7.
 Import ListNotations.
 
 (* G2–G6. L5_4 includes the representation bounds on auth (DECISION §10.1). *)
@@ -168,4 +169,70 @@ Proof.
     cbn [option_map plan_item release_item] in AT. injection AT as -> D.
     apply nth_error_In in J. unfold find_basis.
     erewrite find_qr_row by eassumption. now rewrite D.
+Qed.
+
+Lemma finishT_complete : forall p e id qr q tp r src vT vD tr,
+  K1 (env_m e) ->
+  AT4 p e q tp r -> AT5 p r tr -> AT6 p e q src tr ->
+  AT7 e q r vT vD -> AT8 id qr q r vT vD tr ->
+  finishT p e id qr q tp r = DT tr.
+Proof.
+  intros p e id qr q tp r src vT vD tr K [[BIND POL] LANG] PAR
+    (PART & IN & ID & BOUND) (PT & LT & PD & LD) FIELDS.
+  (* TS5. RecPol includes WF_Policy for the historical policy. *)
+  assert (MATCH : rec_matchb r (env_c e) q (env_t e) tp = true).
+  { apply L8_1_match. exact (conj BIND LANG). }
+  apply L8_1_pol in POL.
+  (* TS6–TS7. K1 makes the AT6 witness the entry used at q.off + g.off. *)
+  unfold AT5 in PAR.
+  assert (SEG : segmentsb p (env_m e) q (tr_segs tr) = true).
+  { apply segments_ref. exists src. split; [|exact (conj PART BOUND)].
+    apply (L10_3 _ _ _ K). split; [exact IN|]. split; [exact ID|].
+    intros src' IN' ID'.
+    apply (nodup_map_unique _ _ eid _ _ _ (proj1 K) IN' IN).
+    now rewrite ID', ID. }
+  (* TS8–TS9. Both rights and both leases use the requests from AT7.
+     AT8 fixes all fields, including Unreviewed and the cap from q.vu. *)
+  apply L5_1 in PT, PD. apply L5_3 in LT, LD. subst vT vD.
+  unfold translation_req in PT. unfold display_req in PD.
+  unfold finishT, release_req. rewrite MATCH, POL, PAR, SEG, PT, PD.
+  exact (f_equal DT (eq_sym FIELDS)).
+Qed.
+
+(* TS1–TS4. The only link needed from the output to QR is the earlier DQ. *)
+Lemma admitT_complete : forall p e payload qs items i id qr tr,
+  K1 (env_m e) ->
+  (forall q, (exists j, AT1 items i j qr q) -> find_basis qr qs = Some q) ->
+  AdmT_a p e payload items i (ST id qr) tr ->
+  admitT p e payload qs id qr = DT tr.
+Proof.
+  intros p e payload qs items i id qr tr K BASIS AT.
+  cbn [AdmT_a] in AT.
+  destruct AT as (j & q & b & tp & r & src & vT & vD & J & (N & IN & DEC) &
+    REC & R4 & R5 & R6 & R7 & R8).
+  assert (PAY : payload_rows id payload = [(id,b)]).
+  { apply L10_4_payload. exact (conj N (conj IN eq_refl)). }
+  apply L10_4_record in REC.
+  unfold admitT. rewrite (BASIS q (ex_intro _ j J)), PAY, DEC, REC.
+  exact (finishT_complete p e id qr q tp r src vT vD tr K R4 R5 R6 R7 R8).
+Qed.
+
+(* G8 fixes the slot before tr is chosen. AT1 reads the same items as OUT. *)
+Theorem T4c_T : forall p e u sk h items i id qr,
+  gp_dec_sk p (sb u) = Some sk ->
+  AdmUnit p (env_m e) (env_policy e) (env_c e) (env_t e) sk ->
+  gate_a p e u = UnitOk h items ->
+  nth_error (sk_items sk) i = Some (ST id qr) ->
+  exists x, nth_error items i = Some x /\
+    forall tr, AdmT_a p e (pay u) items i (ST id qr) tr -> item_dec x = DT tr.
+Proof.
+  intros p e u sk h items i id qr DEC ADM OUT POS.
+  eexists. split.
+  - rewrite (gate_items p e u sk h items DEC ADM OUT), !nth_error_map, POS.
+    reflexivity.
+  - intros tr AT. cbn [option_map plan_item release_item item_dec].
+    apply (admitT_complete p e (pay u) _ items i id qr tr).
+    + exact (proj1 (proj1 ADM)).
+    + intro q. exact (proj2 (T4c_basis p e u sk h items i id qr q DEC ADM OUT POS)).
+    + exact AT.
 Qed.
