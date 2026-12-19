@@ -1,7 +1,8 @@
 (* A1-r5 §§10–11, 13.2. T4c, completeness of the E0a gate. *)
-From Stdlib Require Import List.
-From Idris Require Import PolicyTypes W2Types InputSpec AdmissibleA
-  ManifestRefl PolicyRefl InputRefl GateA GateASound.
+From Stdlib Require Import List Arith Lia.
+From Idris Require Import Types PolicyTypes W2Types ManifestSpec InputSpec
+  AdmissibleA AdmissibleAUnique ManifestAlg ManifestRefl LookupRefl
+  BoundaryRefl PolicyAlg PolicyRefl PageRefl InputRefl GateA GateASound TheoremsT7.
 Import ListNotations.
 
 (* G2–G6. L5_4 includes the representation bounds on auth (DECISION §10.1). *)
@@ -42,4 +43,70 @@ Proof.
   intros p e u sk DEC ADM EMPTY.
   destruct (T4c_unit p e u sk DEC ADM) as (h & items & OUT & -> & AL).
   rewrite EMPTY in AL. destruct items; [exact OUT|discriminate AL].
+Qed.
+
+(* QS6. For a requested facsimile, TextOnly requires both fallback and
+   failure of the joint coverage and coherence condition. *)
+Lemma page_claim_complete : forall m pi t rv start len pr pg,
+  PageOK m pi t pr rv start len pg ->
+  page_claim m pi t rv start len pr = Some pg.
+Proof.
+  intros m pi t rv start len [pr|] pg OK.
+  - cbn [PageOK] in OK. cbn [page_claim].
+    destruct OK as [(ps & ids & -> & [C P] & R & S) | (-> & F & N)].
+    + rewrite (proj2 (L10_2_some m pi t rv (requested_fac pr) start len ps ids)
+        (conj C (conj P (conj R S)))). reflexivity.
+    + rewrite (proj2 (L10_2_none m pi t rv (requested_fac pr) start len) N), F.
+      reflexivity.
+  - cbn [PageOK] in OK. now subst pg.
+Qed.
+
+Lemma admitQ_complete : forall p m pi c t id ev off len pr q,
+  K1 m ->
+  AdmQ p m pi c t (SQ id ev off len pr) q ->
+  admitQ p m pi c t id ev off len pr = DQ q.
+Proof.
+  intros p m pi c t id ev off len pr q K AQ.
+  (* QS7. Soundness supplies AQ3 and AQ9 for the computed value, including
+     the requested anchors even for TextOnly. L11.2 identifies all fields. *)
+  enough (exists q', admitQ p m pi c t id ev off len pr = DQ q') as [q' EQ].
+  { rewrite EQ. f_equal.
+    exact (L11_2_Q p m pi c t _ q' q
+      (admitQ_sound p m pi c t id ev off len pr q' K EQ) AQ). }
+  cbn [AdmQ] in AQ.
+  destruct AQ as (src & (I & ID & U & REV) & (L & B) & _ & (BL & BR) &
+    SEL & PERM & FIELDS & PAGE & _).
+  (* QS1–QS5 *)
+  assert (LOOK : lookup ev m = Some src).
+  { apply (L10_3 m ev src K). exact (conj I (conj ID U)). }
+  assert (LIVE : revEb pi (eid src) t = false).
+  { rewrite ID. apply (false_ref _ _ (revEb_ref pi ev t)). exact REV. }
+  assert (NZ : (len =? 0) = false) by (apply Nat.eqb_neq; lia).
+  apply Nat.ltb_ge in B. apply L4_1 in BL, BR.
+  assert (MATCH : opt_b (id_eqb (erev src)) (c_sel c) = true).
+  { destruct SEL as [-> | ->]; [reflexivity|apply id_eqb_spec; reflexivity]. }
+  assert (ALLOW : eval pi (release_req c (erev src) citation None t) = Allow).
+  { apply L5_1. exact PERM. }
+  (* AQ8 uses the absolute start from AQ7. *)
+  destruct FIELDS as (_ & _ & _ & _ & _ & _ & _ & START & _).
+  unfold AQ8 in PAGE. rewrite START in PAGE. apply page_claim_complete in PAGE.
+  unfold admitQ. rewrite LOOK, LIVE, NZ, B, BL, BR, MATCH, ALLOW, PAGE.
+  eexists. reflexivity.
+Qed.
+
+(* The output position is fixed before choosing q. No T need refer to it. *)
+Theorem T4c_Q : forall p e u sk h items i id ev off len pr,
+  gp_dec_sk p (sb u) = Some sk ->
+  AdmUnit p (env_m e) (env_policy e) (env_c e) (env_t e) sk ->
+  gate_a p e u = UnitOk h items ->
+  nth_error (sk_items sk) i = Some (SQ id ev off len pr) ->
+  exists x, nth_error items i = Some x /\
+    forall q, AdmQ p (env_m e) (env_policy e) (env_c e) (env_t e)
+      (SQ id ev off len pr) q -> item_dec x = DQ q.
+Proof.
+  intros p [m pi hs os c t] u sk h items i id ev off len pr DEC ADM OUT POS.
+  destruct (L13_4_1 p m pi hs os c t u h items sk i id ev off len pr OUT DEC POS)
+    as (x & AT & D).
+  exists x. split; [exact AT|]. intros q AQ. rewrite D.
+  apply admitQ_complete; [exact (proj1 (proj1 ADM))|exact AQ].
 Qed.
