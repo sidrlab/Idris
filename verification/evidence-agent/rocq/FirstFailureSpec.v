@@ -1,5 +1,6 @@
 (* W13, T4r. First failure at release, A1-r5 §§9.2, 10.
-   Row order and witnesses follow research/evidence-agent/T4R.md. *)
+   Row order and witnesses follow research/evidence-agent/T4R.md
+   at f2a22e54f3bda6df878f4c7d63aed42b68da1e9d (DECISION §54). *)
 From Stdlib Require Import List Arith.
 From Idris Require Import Types PolicyTypes W2Types TextSpec ManifestSpec
   BoundarySpec PolicySpec PageSpec InputSpec PepSpec SegSpec AdmissibleA.
@@ -84,8 +85,9 @@ Definition permission_row (w : PrefixData) (pi : Policy) (rq : Req) : Row :=
 Definition EntryAt (m : Manifest) (ev : EvId) (x : Entry) : Prop :=
   In x (entries m) /\ eid x = ev.
 
-(* QS3a and QS3b each range over both endpoints. The oracle uses a
-   window-relative offset and attestations use absolute offsets. *)
+(* QS3a and QS3b check both endpoints a relative to txt x.
+   boundary_oracle passes length (cl x) + a to gbw for the window.
+   Attestations use the absolute position base x + a. *)
 Definition NoEndpoint (p : GateParams) (x : Entry) (off len : nat) : Prop :=
   exists a, In a [off; off + len] /\ boundary_oracle (gp_gbw p) x a = Some false.
 Definition UnknownEndpoint (p : GateParams) (x : Entry) (off len : nat) : Prop :=
