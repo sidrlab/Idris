@@ -1,8 +1,6 @@
 # T4r. Первый отказ в E0a
 
-Проект теоремы к [A1-r5 §9.2](A1_SPECIFICATION_R5_CANDIDATE.md#9-выход-gate) и [§10](A1_SPECIFICATION_R5_CANDIDATE.md#10-функция-допуска-gate_a). При нескольких нарушениях код отказа должен точно соответствовать **первому** нарушению в порядке §10. Проверяем код в момент выпуска. Границу между [полнотой допуска T4c](../../verification/evidence-agent/rocq/W10_STATUS.md#задание) и точностью кода задаёт [DECISION §49](../../docs/architecture-v0.2/DECISION.md#49-2026-12-19--нормативные-уточнения-пояснений-a1-r5). Подмены кода при сохранении допуска разобраны в [F-002](a1-r5-review/counterexamples/F-002/CHECK.md#контроль-на-фиксированных-входах).
-
-Для механизации предлагается **W13**. W9–W12 уже имеют свои задачи, а [самопроверка комплекта](../../verification/evidence-agent/tools/test-check-package.sh) использует 13 для T4r в синтетической истории. Номер выбирает владелец по [DECISION §50](../../docs/architecture-v0.2/DECISION.md#50-2026-12-19--приоритет-математической-модели-e0).
+Формулировка к [A1-r5 §9.2](A1_SPECIFICATION_R5_CANDIDATE.md#9-выход-gate) и [§10](A1_SPECIFICATION_R5_CANDIDATE.md#10-функция-допуска-gate_a) по [DECISION §54](../../docs/architecture-v0.2/DECISION.md#54-2026-12-20--формула-t4r-и-номер-w13). При нескольких нарушениях код отказа должен точно соответствовать **первому** нарушению в порядке §10. Проверяем код в момент выпуска. Границу между [полнотой допуска T4c](../../verification/evidence-agent/rocq/W10_STATUS.md#задание) и точностью кода задаёт [DECISION §49](../../docs/architecture-v0.2/DECISION.md#49-2026-12-19--нормативные-уточнения-пояснений-a1-r5).
 
 ## Формула и область наблюдения
 
@@ -135,12 +133,38 @@ G6 гарантирует более раннюю SQ с нужным pid. Она
 
 Для каждой применимой цепочки при `Prefix(C,k,w)` и `k < n` требуется ровно одна возможность — Pass с однозначными следующими данными либо Fail с единственным кодом. Единственность данных не требует единственности разрешающего правила. Для всей цепочки должен выполняться ровно один из двух случаев — `Success(C)` или `∃! ω, First(C,ω)`. При полном успехе `First(C,ω)` ложно для всех ω. При отказе код может совпадать у разных подшагов, поэтому по одному коду нельзя восстановить внутреннюю трассу.
 
-Контрольные следствия для [конфликтов F-002 и TS8](VERIFICATION_PROGRAM.md#t4r-и-первый-отказ) при успешном префиксе до указанного шага приведены ниже.
+Для [контролей F-002](a1-r5-review/counterexamples/F-002/CHECK.md#контроль-на-фиксированных-входах) и других конфликтов сравниваем два входа. На первом замена причины отказа на указанную справа при сохранении остального ответа должна нарушать R. На втором меняем вход, чтобы следующий отказ стал достижим. Имена входов взяты из [CheckF002.v](a1-r5-review/counterexamples/F-002/CheckF002.v) и [ExamplesA.v](../../verification/evidence-agent/rocq/ExamplesA.v).
 
-| Условия | Первый отказ | Исключённая подмена |
+| Вход | Первый отказ | Изменение и ожидаемый отказ |
 |---|---|---|
-| G2 и G3 нарушены | G2 → `invalid_snapshot` | `invalid_policy` |
-| QS2, нулевая длина и Unknown для citation | QS2 → `bad_span` | `permission_unknown` |
-| TS2, при допущенной основе нет строки payload | TS2 → `missing_payload` | `malformed_payload`, для TS3 нет байтов |
-| TS8, Unknown для translation и Deny(rule) для derived_display | TS8a → `permission_unknown` | `permission_denied` |
-| SX при любом отказе соседнего ST | SX → `unsupported_type` | Любой другой код |
+| `p0, ge, raw` с дублями якоря и правила | G2 → `invalid_snapshot` | Заменить `broken` на `manifest`. G3 → `invalid_policy` |
+| `qp, qe, raw` с нулевой длиной и пустым списком правил | QS2 → `bad_span` | Положить `len = 4`. QS5 → `permission_unknown` |
+| `p0, te, raw` с DQ и пустым pay | TS2 → `missing_payload` | Дать одну строку `(tid,[byte1])`. TS3 → `malformed_payload`. При пустом pay у TS3 нет байтов для разбора |
+| `skeleton`, нет подтверждений, на концах 0 и 4 ответы `None` и `Some false` в обоих порядках | QS3a → `bad_span` | Заменить `Some false` на `None`. QS3b → `unverified_boundary` |
+| К `manifest` добавить `conflicting`, оставить `page_request` без fallback и убрать все правила | QS5 → `permission_unknown` | Вернуть только `cite`. QS6 → `unverified_page` |
+| В `current` и `old_policy` добавить `auth` с ключом 256 из `auth_representability_changes_g3` | G3 → `invalid_policy` | Вернуть исходную `current`. TS5b → `invalid_record` |
+| Та же повреждённая история при исходной `current`, в `record0` язык 5 вместо 4 | TS5a → `record_mismatch` | Вернуть язык 4. TS5b → `invalid_record` |
+
+Для строк без явной тройки входов исходный вызов — `with_t p0 current [old_policy] [record0] body`. При отказе SQ зависимый ST получает `missing_basis` на TS1. В каждой единице с `unknown_item` проверяем также SX → `unsupported_type`, включая оба варианта TS2/TS3. Подмена кода SX при сохранении соседнего ST нарушает R.
+
+**Два права TS8.** В том же исходном вызове меняем только текущую политику. Для каждой операции независимо выбираем одну строку следующей таблицы. Список правил состоит из `cite` и выбранных правил в порядке операций. В `rvb` включаем только указанные пары в том же порядке. Остальные списки отзывов пусты.
+
+| Результат отдельного запроса | Для translation с `None` | Для derived_display с `Some test_provider` |
+|---|---|---|
+| Allow | `trans` | `display` |
+| Unknown | Нет правила | Нет правила |
+| Deny(rule) | `assume_deny 4 translation Any 19` | `assume_deny 5 derived_display (OneOf [test_provider]) 19` |
+| Deny(revoked) | `trans` и отзыв `(mkId 2,10)` | `display` и отзыв `(mkId 3,10)` |
+
+Во всех 16 случаях ожидаем `ok_quote` и успешные TS1–TS7. В ячейках указаны суффиксы кодов `DW permission_…` для ST либо успешный перевод `DT (trans0 test_provider 14)`. Столбец задаёт результат отдельного запроса даже тогда, когда TS8a прерывает цепочку.
+
+| TS8a ↓ / TS8b → | Allow | Unknown | Deny(rule) | Deny(revoked) |
+|---|---|---|---|---|
+| Allow | DT | unknown | denied | revoked |
+| Unknown | unknown | unknown | unknown | unknown |
+| Deny(rule) | denied | denied | denied | denied |
+| Deny(revoked) | revoked | revoked | revoked | revoked |
+
+Перестановку прав выявляют шесть клеток с двумя **разными** отказами. Например, при `[cite; assume_deny 5 derived_display (OneOf [test_provider]) 19]` ожидаем `permission_unknown` на TS8a. Добавление `trans` открывает TS8b с `permission_denied`. Для одинаковых кодов различить шаги по выходу нельзя.
+
+По [T4r-01](t4r-review/README.md#решение-по-t4r-01) из T4 и AQ6–AQ7 для фактической DQ следует `¬RevO(Π,q.rev,t)`. Поэтому в таблице отзывается основание отдельного Allow. Для контраста в исходной `current` задаём только `rvo = [(test_rev,10)]`. Тогда получаем `result (DW permission_revoked) (DW missing_basis)` на QS5 и TS1, до TS8 дело не доходит.
