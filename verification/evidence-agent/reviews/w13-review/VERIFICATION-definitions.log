@@ -1,0 +1,44 @@
+W13 definitions review, candidate 08781f46fcc8425af927909e827afcb6be643e7c, 2026-12-20.
+Rocq 9.1.1 (OCaml 5.4.1), opam switch default (eval "$(opam env --switch=default --set-switch)").
+Mode: definitions (T4r.D). No e0a-w13-candidate tag exists; only e0a-w13-base. Branch tip = candidate.
+
+1. tools/build.sh in the working folder: exit 0, "Build OK", 83 modules in _CoqProject
+   compiled in the cache outside the repository, FirstFailureSpec.vo present; worktree
+   verification/evidence-agent/rocq identical to 08781f4 (git diff --quiet).
+2. Sources: git diff --name-only e0a-w10-accepted (75e9b268) 08781f4 -- rocq: the only .v
+   change is FirstFailureSpec.v (new); _CoqProject +1 line FirstFailureSpec.v at the end.
+   A1-r5 blob at 08781f4 and at e0a-a1-r5-frozen: ac7cbdbecb2ff2bf871a76edd3e95ea0c8abbec5.
+   T4R.md at f2a22e54 (DECISION §54): blob 0e7be15d…; f2a22e54 is an ancestor of 08781f4.
+   git diff f2a22e54 08781f4 -- T4R.md: only the preamble and the examples section after
+   «Проверяемые следствия порядка»; formula, G/QS/TS/SX tables and the permission table unchanged.
+3. Independence: rocq dep closure of FirstFailureSpec = Types GenericSpec OrderInstances
+   PolicyTypes W2Types TextSpec ManifestSpec BoundarySpec PolicySpec PageSpec InputSpec PepSpec
+   SegSpec AdmissibleA; no *Alg, *Refl, GateA*, GateB*. FirstFailureSpec compiles in an isolated
+   directory containing only these 15 files; FirstFailureSpec.log empty. No Axiom/Parameter/
+   Admitted/admit/Conjecture/Hypothesis/Variable/Context/Arguments/Notation/Opaque/Local/Export/
+   Hint/Set/Section in FirstFailureSpec.v. No module imports FirstFailureSpec yet.
+4. reviews/w13-review/IndependentW13.v (844 lines, sha1 acac74bf…) on top of the candidate
+   library: 29 Print Assumptions, 29 "Closed under the global context".
+   rocq check -o -silent -Q . Idris Idris.IndependentW13 Idris.FirstFailureSpec: exit 0, 36 s,
+   "* Axioms: <none>", type-in-type, unsafe fixpoints, assumed positivity: <none>.
+   Contents: flat transcription of the T4R tables (own count fixpoint, permission table by
+   RevO/LiveDeny/LiveAllow/RevokedAllow, RecBind/RecPol from §8.2, BoundaryOK from §4.2);
+   G_first, G_full_prefix, G_success, QS_first, QS_success, TS_first, TS_success, SX_first,
+   SX_no_success (both directions, every reason); R_equiv (R <-> second transcription of the
+   T4R formula with «∀ i < length S», nth and three implications); conflict_G2_G3 (incl.
+   ~ R … (UnitW invalid_policy)), conflict_QS2_QS5, conflict_QS3 (both endpoint orders),
+   control_QS3b, conflict_TS2, conflict_TS8 (Unknown/Deny(rule) -> permission_unknown,
+   Allow/Deny(rule) -> permission_denied); G_reads (G p e u = G p e' u' when sb, M, Π, c, t
+   agree), TS_reads_earlier (First/Success of TS depend on I only through I[j], j < i);
+   qs_needs_K1 (two first failures of QS without K1); observation_ignores_success_value.
+5. reviews/w13-review/reproduce-independent.sh (steps 0-2 from git archive of the fixed SHA,
+   clean build of all 83 modules): exit 0, 402 s; last line
+   "IndependentW13: 29/29 closed, rocq check -o PASS, no axioms (402 s)".
+6. Existence of the lemma names cited in the W13 assignment (grep of Lemma/Theorem): L3_5, L5_4,
+   L5_6, L6_1, L7_1, T4c_unit, gate_items, L13_4_1, L10_3, revEb_ref, L4_1, L10_2_none, N_X,
+   T4c_basis, select_key_count, L10_4_payload, L10_4_record, L8_1_match, L8_1_pol, segments_ref,
+   eval_result_ref, release_result_ref: all found.
+Not run: reviews/w13/reproduce.sh (does not exist at this SHA), tools/reproduce-at.sh,
+tools/check-package.sh 13, mutants, CI (local-only cycle, DECISION §51). The universal T4r and
+the T4r.5–T4r.8 lemmas are not touched; provability against gate_a was assessed by reading
+GateA.v and the cited reflection lemmas, not proved. No candidate file was changed.
