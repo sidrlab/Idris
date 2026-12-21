@@ -82,3 +82,6 @@ ExamplesW10.v
 OmissionsW10.v
 AuditW10.v
 FirstFailureSpec.v
+FirstFailurePrefix.v
+FirstFailureRows.v
+FirstFailureG.v
