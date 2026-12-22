@@ -75,6 +75,25 @@ Success(C)       ↔ ∃ w, Prefix(C,n,w)
 
 ## Итог
 
+**Кандидат** `a4e955085ec2432b1278e67ee8618a8813c93f1a` (`e0a-w13-candidate`).
+
+**Соответствие заданию.** Теорема `T4r` в [FirstFailure.v](FirstFailure.v) имеет вид `∀ p e u, FirstFailureSpec.R p e u (gate_a p e u)` и не содержит входных гипотез. Для каждого из 26 кодов `UnitW ω` равносилен первому сбою G1–G6. При G(sk) одна пара h, I задаёт точный заголовок, выравнивание и эквивалентности для DW на всех позициях SQ, ST и SX, включая пустой список. [FirstFailureSpec.v](FirstFailureSpec.v) не зависит от `GateA*`, `*Alg` и `*Refl`. Для каждой цепочки в области задания доказано, что выполняется ровно одно из полного успеха и единственного первого сбоя. Отсутствие отзыва объекта на TS8 не принято гипотезой. Для фактической основы его выводит `DQ_release_facts`. Отклонений от задания нет. [Аудит](../reviews/w13/AUDIT.md) сопоставляет строки таблиц, посылки, примеры и подмены с [типами Rocq](../reviews/w13/STATEMENTS.txt).
+
+**Проверки кандидата.** Команды даны от `verification/evidence-agent/`.
+
+- `tools/reproduce-at.sh --record 13 a4e955085ec2432b1278e67ee8618a8813c93f1a` — [LOCAL PASS](../reviews/w13-review/LOCAL-a4e955085ec2432b1278e67ee8618a8813c93f1a.log). Сверка исходников, замыкание импортов, сборка, примеры и регрессии прошли. Закрыты 155/155 результатов AuditW13, 12/12 LinkW13, 29/29 IndependentW13, 9/9 IndependentW10, 44/44 AuditW10 и 465/465 AuditE0a. `rocq check -o` завершился с кодом 0 для 130 библиотек без аксиом. Все семь проб отклонены внутри доказательства T4r, опровержения изменённых формул проверены.
+- Рецензент повторил сценарий на том же SHA, вывод совпал с журналом без учёта времени и завершающих строк. `bash reviews/w13-review/reproduce-independent-final.sh` завершился с кодом 0. В [IndependentW13Final.v](../reviews/w13-review/IndependentW13Final.v) закрыты 7/7 результатов, проверка ядром прошла ([журнал](../reviews/w13-review/VERIFICATION.log)). CI не запускался.
+
+**[Итоговая рецензия](../reviews/w13-review/FINDINGS.md)** — PASS. BLOCKING и NON-BLOCKING нет. Решения по трём NOTE приведены ниже.
+
+| [Замечание](../reviews/w13-review/FINDINGS.md#таблица-замечаний) | Решение |
+|---|---|
+| W13-R-01 | Пробы сохранены. Общее место отказа `FirstFailure.v:25` подтверждено журналом и оговорено в [аудите](../reviews/w13/AUDIT.md#подмены-и-границы-проб). Ложность каждой изменённой формулы устанавливает `LinkW13.refute_*` на конкретном входе. |
+| W13-R-02 | Зависимость `LinkW13.wrong_T` от `IndependentW13.TS_reads_earlier` сохранена, blob файла зафиксирован сценарием. До тега `e0a-w11-base` уточнить [шаблон рецензии](../REVIEW_PROMPT.md) и для режима «итог» задать отдельный модуль `IndependentWNFinal.v`. На W13 шаблон не менять, так как [проверка комплекта](../tools/check-package.sh) не допускает правок общих инструментов после базы этапа. |
+| W13-R-03 | Для ExamplesW13 замечание верно. Коды для трёх названных вариантов уже проверяет принятый [ExamplesA.v](ExamplesA.v) — `zero_and_out_of_range_span`, `invalid_target_and_empty_target_and_bidi` и `internal_segment_cluster_split_preserves_quote`. IndependentW13Final добавляет полные выходы, контроль и связь со строкой TS7. Граница примеров указана в [аудите](../reviews/w13/AUDIT.md#свидетели-достижимости). В сценарий W11 включить регрессию IndependentW13Final. |
+
+По замечаниям итоговой рецензии изменены только пояснения аудита. Имена Rocq в его таблицах сохранены. По [п. 4 цикла](../../../AGENTS.md#цикл-этапа) новый кандидат и повторная рецензия не требуются.
+
 **[Рецензия определений](../reviews/w13-review/FINDINGS-definitions.md)** на `08781f46fcc8425af927909e827afcb6be643e7c` — PASS. Все четыре замечания имеют класс NOTE. В [FirstFailureSpec.v](FirstFailureSpec.v) изменены только комментарии.
 
 | [Замечание](../reviews/w13-review/FINDINGS-definitions.md#таблица-замечаний) | Решение |
