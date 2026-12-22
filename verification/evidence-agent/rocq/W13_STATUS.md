@@ -104,3 +104,5 @@ Success(C)       ↔ ∃ w, Prefix(C,n,w)
 | W13-D-04 | В формулировках и аудите использовать имена `FirstFailureSpec.G` и `FirstFailureSpec.R`, чтобы отличать их от локальных гипотез. `G_ok` обозначает успех общих проверок с конкретным скелетом. |
 
 **Проверка после разбора.** `tools/build.sh FirstFailureSpec.vo` в пустом кеше и `rocq dep` подтвердили замыкание из 15 модулей, включая саму спецификацию, без `GateA*`, `*Alg` и `*Refl`. На этом замыкании `rocq compile -q -Q . Idris IndependentW13.v` дал 29/29 `Closed under the global context`. Команда `rocq check -o -silent -Q . Idris Idris.IndependentW13 Idris.FirstFailureSpec` завершилась с кодом 0, все четыре категории допущений пусты. Это проверка определений до доказательства T4r.
+
+**Решение владельца о приёмке** — [DECISION §57](../../../docs/architecture-v0.2/DECISION.md#57-2026-12-23--w13-принят).
