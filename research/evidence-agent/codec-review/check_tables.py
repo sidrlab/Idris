@@ -98,7 +98,7 @@ ORDER = {
               "malformed_response bad_segmentation record_mismatch invalid_record"}
 ORDER = {t: names.split() for t, names in ORDER.items()}
 none, some = ("None",), lambda x: ("Some", x)
-entry = dict(id=1, rev=2, rlen=some(3), obj=4, base=5, txt=[6, 1576], cl=[8], cr=[9, 128512], att=[12, 13, 12], orig=14)
+entry = dict(id=1, rev=2, rlen=some(3), obj=4, base=5, txt=[6, 1576], cl=[8, 1577], cr=[9, 128512], att=[12, 13, 12], orig=14)
 anchor = dict(aid=1, rev=2, off=3, len=4, fac=5, page=6, label=[1633], st=("candidate",),
               basis=dict(method=8, reviewer=some(9), prov=10))
 anchor2 = dict(aid=256, rev=2, off=3, len=4, fac=5, page=6, label=[], st=("unavailable",),
@@ -111,10 +111,10 @@ rule2 = {"rid": 10, "eff": ("Allow",), "subj": ("Any",), "obj": ("Any",), "ter":
 auth = {"reviewer": 1, "key": 2, "proto": 3, "tl": ("OneOf", [4, 5]), "from": 6, "until": 7, "revoked": some(8)}
 policy = dict(pid=1, iss=2, Δ=3, rules=[rule, rule2], rvb=[(4, 5)], rvo=[(6, 7)], rve=[(8, 9), (10, 11)], rva=[(12, 13)], auth=[auth])
 context = dict(subj=1, ter=2, pur=3, loc=4, sel=some(5))
-sk = dict(uid=1, items=[("SQ", 2, 3, 4, 5, some(dict(fac=6, fb=("true",)))), ("ST", 7, 2), ("SX", 8, 99, [1, 2, 3])])
+sk = dict(uid=1, items=[("SQ", 2, 3, 4, 5, some(dict(fac=6, fb=("true",)))), ("ST", 7, 2), ("SX", 8, 99, [1, 2, 203])])
 sk1 = dict(uid=1, items=[("SQ", 1, 1, 0, 1, none), ("ST", 2, 1)])
 record = dict(rid=1, op=("ocr",), subj=2, obj=3, ter=4, pur=5, aoff=6, len=7, tlang=8, gl=some(9), prov=10, mver=11,
-              reqd=12, resp=[13, 14], top=15, ppid=16)
+              reqd=12, resp=[13, 202], top=15, ppid=16)
 seg = dict(off=1, len=2, tgt=[3, 1088])
 quote = lambda pg: dict(pid=1, txt=[2, 1576], ev=4, off=5, len=6, rev=7, obj=8, orig=9, aoff=10, kid=11, ppid=12, page=pg, vu=18)
 page = ("Verified", 13, [15, 14, 15], [16, 17])
@@ -131,11 +131,11 @@ mine = {
     "entry": obj("idris:e0:entry", entry), "anchor": obj("idris:e0:anchor", anchor),
     "manifest": obj("idris:e0:manifest", manifest), "policy": obj("idris:e0:policy", policy),
     "pep-record": obj("idris:e0:pep-record", record), "skeleton": obj("idris:e0:skeleton", enc("Sk", sk)),
-    "raw-unit": enc("RawUnit", dict(sb=[1, 2], pay=[(3, [4]), (5, [])])),
-    "tpayload": obj("idris:e0:tpayload", [(2, enc("TP", dict(proc=1, tlang=2)))]),
+    "raw-unit": enc("RawUnit", dict(sb=[1, 200], pay=[(3, [201]), (5, [])])),
+    "tpayload": obj("idris:e0:tpayload", [(2, enc("TP", dict(proc=1, tlang=2))), (2, [203])]),
     "quote": obj("idris:e0:quote", quote(page)), "translation": obj("idris:e0:translation", trans),
-    "unit": obj("idris:e0:unit", unit), "input-O": obj("idris:e0:input-O", (1, [record])),
-    "input-H": obj("idris:e0:input-H", (1, [policy])), "input-Rv": obj("idris:e0:input-Rv", (1, none)),
+    "unit": obj("idris:e0:unit", unit), "input-O": obj("idris:e0:input-O", (1, [record, record])),
+    "input-H": obj("idris:e0:input-H", (1, [policy, policy])), "input-Rv": obj("idris:e0:input-Rv", (1, none)),
     "pep-source": obj("idris:e0:pep-source", (1, 2, 3, [1576, 1614])),
 }
 assert re.findall(r"(\w+): set ", doc) == ["E", "A", "anchors"], "set fields"

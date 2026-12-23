@@ -37,7 +37,7 @@ Proof. repeat split; intros []; reflexivity. Qed.
 (* ---------- C1 on samples: every type, every constructor ---------- *)
 (* Probes: all fields of a record differ, so a swap of two fields changes the bytes. *)
 Definition p_entry : Entry := {| eid := mkId 1; erev := mkId 2; rlen := Some 3; eobj := mkId 4;
-  base := 5; txt := [6; 1576]; cl := [8]; cr := [9; 128512]; att := [12; 13; 12]; orig := mkId 14 |}.
+  base := 5; txt := [6; 1576]; cl := [8; 1577]; cr := [9; 128512]; att := [12; 13; 12]; orig := mkId 14 |}.
 Definition p_anchor : Anchor := {| aid := mkId 1; arev := mkId 2; aoff := 3; alen := 4;
   fac := mkId 5; page := mkId 6; label := [1633]; ast := candidate;
   basis := {| method := 8; reviewer := Some (mkId 9); prov := mkId 10 |} |}.
@@ -61,13 +61,13 @@ Definition p_context : RequestContext := {| c_subj := mkId 1; c_ter := mkId 2; c
   c_loc := mkId 4; c_sel := Some (mkId 5) |}.
 Definition p_sk : Sk := {| sk_uid := mkId 1; sk_items :=
   [SQ (mkId 2) (mkId 3) 4 5 (Some {| requested_fac := mkId 6; fallback := true |});
-   ST (mkId 7) (mkId 2); SX (mkId 8) 99 (bs [1; 2; 3])] |}.
+   ST (mkId 7) (mkId 2); SX (mkId 8) 99 (bs [1; 2; 203])] |}.
 Definition p_tp : TP := {| tp_proc := mkId 1; tp_tlang := mkId 2 |}.
-Definition p_raw : RawUnit := {| sb := bs [1; 2]; pay := [(mkId 3, bs [4]); (mkId 5, [])] |}.
+Definition p_raw : RawUnit := {| sb := bs [1; 200]; pay := [(mkId 3, bs [201]); (mkId 5, [])] |}.
 Definition p_record : PepRecord := {| rec_id := mkId 1; rec_op := ocr; rec_subj := mkId 2;
   rec_obj := mkId 3; rec_ter := mkId 4; rec_pur := mkId 5; rec_aoff := 6; rec_len := 7;
   rec_tlang := mkId 8; rec_gl := Some (mkId 9); rec_prov := mkId 10; rec_mver := mkId 11;
-  rec_reqd := mkId 12; rec_resp := bs [13; 14]; rec_top := 15; rec_ppid := mkId 16 |}.
+  rec_reqd := mkId 12; rec_resp := bs [13; 202]; rec_top := 15; rec_ppid := mkId 16 |}.
 Definition p_seg : Seg := {| seg_off := 1; seg_len := 2; seg_tgt := [3; 1088] |}.
 Definition p_quote pg : QuoteOut := {| q_pid := mkId 1; q_txt := [2; 1576]; q_ev := mkId 4; q_off := 5;
   q_len := 6; q_rev := mkId 7; q_obj := mkId 8; q_orig := mkId 9; q_aoff := 10; q_kid := mkId 11;
@@ -126,13 +126,16 @@ Example numbers_refused : refused fBool [byte 2] /\ refused (fOpt u64) (byte 2 :
 Proof. run. Qed.
 (* The limits of Enc: widths on small ones, the 64-bit lengths by definition. *)
 Example widths_refused : ok (dig 1) 255 = true /\ ok (dig 1) 256 = false /\
-  ok (dig 0) 0 = true /\ ok (dig 0) 1 = false.
+  ok (dig 0) 0 = true /\ ok (dig 0) 1 = false /\
+  ok (fOpt (dig 1)) (Some 256) = false /\ ok (fPat (dig 1)) (OneOf [255; 256]) = false.
 Proof. repeat match goal with |- _ /\ _ => split end; vm_compute; reflexivity. Qed.
 Lemma lengths_in_area :
   (forall n, ok u64 n = fits 64 n) /\ (forall b, ok fBytes b = fits 64 (length b)) /\
   (forall x, ok fText x = forallb scalarb x && fits 64 (utf8len x)) /\
-  (forall A (F : Fmt A) l, ok (fList F) l = fits 64 (length l) && forallb (ok F) l).
-Proof. exact (conj (fun _ => eq_refl) (conj (fun _ => eq_refl) (conj (fun _ => eq_refl) (fun _ _ _ => eq_refl)))). Qed.
+  (forall A (F : Fmt A) l, ok (fList F) l = fits 64 (length l) && forallb (ok F) l) /\
+  (forall p g b, ok (fSItem L) (SX p g b) =
+    fits 64 (id_nat p) && fits 64 g && negb (known g) && fits 64 (length b)).
+Proof. repeat match goal with |- _ /\ _ => split end; intros; exact eq_refl. Qed.
 Definition anchors_as (l : list Anchor) : Bytes := enc (fList (fAnchor L)) l.
 Definition fAnchors := fSet (by_enc (fAnchor L)) (fAnchor L).
 Example sets_refused : rt fAnchors [p_anchor; p_anchor2] /\
@@ -198,12 +201,12 @@ Definition vectors : list (string * string) :=
    ("pep-record", hex (obj "idris:e0:pep-record" (fRecordBody L) (record_body p_record)));
    ("skeleton", hex (obj "idris:e0:skeleton" fBytes (enc (fSk L) p_sk)));
    ("raw-unit", hex (enc fRaw p_raw));
-   ("tpayload", hex (obj "idris:e0:tpayload" fPay [(mkId 2, enc (fTP L) p_tp)]));
+   ("tpayload", hex (obj "idris:e0:tpayload" fPay [(mkId 2, enc (fTP L) p_tp); (mkId 2, bs [203])]));
    ("quote", hex (obj "idris:e0:quote" (fQuote L) (p_quote p_page)));
    ("translation", hex (obj "idris:e0:translation" (fTrans L) p_trans));
    ("unit", hex (obj "idris:e0:unit" (fUnit L) p_unit));
-   ("input-O", hex (obj "idris:e0:input-O" (u64 ** fList (fRecord L)) (1, [p_record])));
-   ("input-H", hex (obj "idris:e0:input-H" (u64 ** fList (fPolicy L)) (1, [p_policy])));
+   ("input-O", hex (obj "idris:e0:input-O" (u64 ** fList (fRecord L)) (1, [p_record; p_record])));
+   ("input-H", hex (obj "idris:e0:input-H" (u64 ** fList (fPolicy L)) (1, [p_policy; p_policy])));
    ("input-Rv", hex (obj "idris:e0:input-Rv" (u64 ** fOpt (fEnum (fun x : Empty_set => match x with end) []))
       (1, None)));
    ("pep-source", hex (obj "idris:e0:pep-source" (@did L RevTag ** u64 ** u64 ** fText)
