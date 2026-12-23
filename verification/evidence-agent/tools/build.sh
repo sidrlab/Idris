@@ -7,12 +7,13 @@ set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 root=$(git -C "$here" rev-parse --show-toplevel)
 src=$root/verification/evidence-agent/rocq
-cache=${IDRIS_ROCQ_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/idris-rocq}/$(printf '%s' "$root" | sha1sum | cut -c1-12)
+required=9.3.1   # README.md, "Окружение"
+cache=${IDRIS_ROCQ_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/idris-rocq}/$(printf '%s' "$root" | sha1sum | cut -c1-12)-$required
 
 command -v rocq >/dev/null || eval "$(opam env)"
 version=$(rocq c --print-version | cut -d' ' -f1)
-if [ "$version" != 9.1.1 ]; then
-  echo "Rocq 9.1.1 required, found $version (check the active opam switch)" >&2
+if [ "$version" != "$required" ]; then
+  echo "Rocq $required required, found $version (check the active opam switch)" >&2
   exit 1
 fi
 
