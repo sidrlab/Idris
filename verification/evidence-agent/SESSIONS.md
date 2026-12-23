@@ -102,7 +102,7 @@
 
 ## W11. Каноническое кодирование
 
-Основа — [C1–C5 и ENC](../../research/evidence-agent/VERIFICATION_PROGRAM.md#w11-и-границы-кодирования). В этой таблице C1–C5 относятся к кодеку A1-r5 §15. Граница ENC — E0a.
+Основа — [C1–C5 и ENC](../../research/evidence-agent/VERIFICATION_PROGRAM.md#w11-и-границы-кодирования), [схема σ](../../research/evidence-agent/CODEC.md) и её [анализ](../../research/evidence-agent/codec-review/README.md). В этой таблице C1–C5 относятся к кодеку A1-r5 §15. Граница ENC — E0a.
 
 | Шаг | Профиль | Результат шага |
 |---|---|---|
