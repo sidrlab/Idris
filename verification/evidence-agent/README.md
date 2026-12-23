@@ -36,6 +36,8 @@ eval "$(opam env --switch=rocq-9.3.1 --set-switch)"
 - `tools/reproduce-at.sh <SHA> verification/evidence-agent/reviews/rocq-9.3.1/reproduce.sh` — накопительный сценарий W13 вместе с регрессией `IndependentW13Final`. Сценарий W11 продолжает его.
 - `reviews/rocq-9.3.1/mutants.sh` — сценарии W1 и W3–W7 на принятых SHA. Их подмены накопительный сценарий не повторяет.
 
+Локальные прогоны 2026-12-23 завершились успешно: [накопительный сценарий](reviews/rocq-9.3.1/LOCAL-331ac971a81d397b08ef8b7bc63282996d05772e.log) на `331ac971a81d397b08ef8b7bc63282996d05772e` и [выписка из прогона подмен](reviews/rocq-9.3.1/LOCAL-mutants-331ac971a81d397b08ef8b7bc63282996d05772e.log) тем же сценарием `mutants.sh`. CI на 9.3.1 не запускался.
+
 Отличия 9.3.1, которые учтены в поправках:
 
 - `is` стало ключевым словом. В копии `IndependentW5.v` переименовано локальное имя в двух шаблонах `intros`.
