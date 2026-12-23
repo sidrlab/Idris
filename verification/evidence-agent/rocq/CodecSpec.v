@@ -72,12 +72,14 @@ Definition fSet {A} (lt : A -> A -> Prop) (F : Format A) : Format (list A) :=
   mkFormat (enc (fList F)) (fun v => Enc (fList F) v /\ StrictlySorted lt v).
 Definition by_enc {A} (F : Format A) (x y : A) : Prop := LexLt (enc F x) (enc F y).
 
-(* A sum: the byte of the constructor number, then the arguments. *)
-Definition con0 (n : nat) : Bytes * Prop := ([byte n], True).
-Definition con (n : nat) {B} (F : Format B) (args : B) : Bytes * Prop :=
-  (byte n :: enc F args, Enc F args).
-Definition fSum {A} (row : A -> Bytes * Prop) : Format A :=
-  mkFormat (fun v => fst (row v)) (fun v => snd (row v)).
+(* A sum: the byte of the constructor number, then the arguments. A row gives
+   the number, the kind of the arguments and the arguments. *)
+Inductive Con := con (n : nat) {B : Type} (F : Format B) (args : B).
+Definition fNoArgs : Format unit := mkFormat (fun _ => []) (fun _ => True).
+Definition con0 (n : nat) : Con := con n fNoArgs tt.
+Definition fSum {A} (row : A -> Con) : Format A :=
+  mkFormat (fun v => match row v with con n F args => byte n :: enc F args end)
+           (fun v => match row v with con _ F args => Enc F args end).
 
 (* A record: the fields in order, each with its kind. T is the tuple of the
    fields, so a row without its first field is a row again. *)
@@ -336,7 +338,7 @@ Definition label_fmt (m : Label) : Format (LabelTy m) :=
 (* n is the number of the scheme. *)
 Definition obj (n : nat) (m : Label) (v : LabelTy m) : Bytes :=
   enc (fObj n (label_ds m) (label_fmt m)) v.
-(* The number d with BE_ℓ(d) = Hash(obj(m,v)); see DigestEq. *)
+(* The number d with BE_ℓ(d) = Hash(obj(m,v)); see Digest_codec. *)
 Definition digest (Hash : Bytes -> Bytes) (n : nat) (m : Label) (v : LabelTy m) : nat :=
   be_value (Hash (obj n m v)).
 
@@ -362,9 +364,6 @@ Definition HashOk (Hash : Bytes -> Bytes) : Prop :=
 (* The condition on ℓ concerns only the types with the frame of an item. *)
 Definition Fits (t : Ty) : Prop :=
   match t with RSItem | RSk => FrameFits | _ => True end.
-Definition DigestEq (Hash : Bytes -> Bytes) (n : nat) : Prop :=
-  forall m (v : LabelTy m), Enc dig (digest Hash n m v) /\
-    be (hash_bytes s) (digest Hash n m v) = Hash (obj n m v).
 End Scheme.
 
 (* ---------- The laws ---------- *)
@@ -381,9 +380,23 @@ Definition C1r (prs : Bytes -> option (A * Bytes)) : Prop :=
   forall v r, Enc F v -> prs (enc F v ++ r) = Some (v, r).
 Definition C5 (O : StrictOrder A) : Prop :=
   forall x y, Enc F x -> Enc F y -> (order_lt O x y <-> LexLt (enc F x) (enc F y)).
+Definition Lawful : Prop := (exists dec, C1 dec /\ C2 dec) /\ C3.
 End Laws.
 
-(* C4 for any list L of labels; the conclusion is the equality of the pairs
+(* C1–C3 for every type of the list. The condition on ℓ is a premise of C1,
+   C1r and C3 through Fits, that is for SItem and Sk; C2 has no condition. *)
+Definition C1_codec (s : Scheme) (dec : forall t, Bytes -> option (den t)) : Prop :=
+  forall t, Fits s t -> C1 (fmt s t) (dec t).
+Definition C2_codec (s : Scheme) (dec : forall t, Bytes -> option (den t)) : Prop :=
+  forall t, C2 (fmt s t) (dec t).
+Definition C3_codec (s : Scheme) : Prop := forall t, Fits s t -> C3 (fmt s t).
+Definition C1r_codec (s : Scheme) (prs : forall t, Bytes -> option (den t * Bytes)) : Prop :=
+  forall t, Fits s t -> C1r (fmt s t) (prs t).
+(* Option T, Pat T and lists for any T that has the laws. *)
+Definition Lawful_over : Prop := forall A (F : Format A), Lawful F ->
+  Lawful (fOption F) /\ Lawful (fPat F) /\ Lawful (fList F).
+
+(* C4 for a list L of labels; the conclusion is the equality of the pairs
    ⟨label, value⟩. *)
 Definition C4_for {L : Type} (ds : L -> string) (T : L -> Type)
     (F : forall m, Format (T m)) (n : nat) : Prop :=
@@ -391,6 +404,20 @@ Definition C4_for {L : Type} (ds : L -> string) (T : L -> Type)
     enc (fObj n (ds m) (F m)) v = enc (fObj n (ds m') (F m')) v' ->
     existT T m v = existT T m' v'.
 Definition C4 (s : Scheme) (n : nat) : Prop := C4_for label_ds LabelTy (label_fmt s) n.
+(* Any list of different labels. A label is written as Bytes, so its length is
+   in u64; for the 14 labels this holds by their length. *)
+Definition C4_any : Prop :=
+  forall (L : Type) (ds : L -> string) (T : L -> Type) (F : forall m, Format (T m)) n,
+    (forall m m', ds m = ds m' -> m = m') -> (forall m, Enc fBytes (ascii_bytes (ds m))) ->
+    (forall m, Lawful (F m)) -> C4_for ds T F n.
+(* A reader of obj(m,·). Only its C1 needs the condition on n. *)
+Definition Obj_codec (s : Scheme) (n : nat) (dec : forall m, Bytes -> option (LabelTy m)) : Prop :=
+  forall m, (NumberOk n -> C1 (fObj n (label_ds m) (label_fmt s m)) (dec m)) /\
+    C2 (fObj n (label_ds m) (label_fmt s m)) (dec m).
+(* digest(m,v) is the d with BE_ℓ(d) = Hash(obj(m,v)). *)
+Definition Digest_codec (s : Scheme) (n : nat) : Prop := forall Hash, HashOk s Hash ->
+  forall m (v : LabelTy m), Enc (dig s) (digest s Hash n m v) /\
+    enc (dig s) (digest s Hash n m v) = Hash (obj s n m v).
 
 (* The types of C5: u64 and dig, as numbers and as identifiers; their pairs
    are ordered by LexOrder. *)
