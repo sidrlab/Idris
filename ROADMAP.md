@@ -17,6 +17,7 @@
 | A2: W0–W8 (E0a) | приняты; принятое состояние — `main`; механизация E0a в границе A1-r5 §18 завершена | теги `e0a-w0-accepted` … `e0a-w8-accepted`, DECISION §8–11, §15, §17, §19–20, §22, §24 |
 | A2: W10 (T4c) | принят | [DECISION §53](docs/architecture-v0.2/DECISION.md#53-2026-12-20--w10-принят) |
 | A2: W13 (T4r) | принят | [DECISION §57](docs/architecture-v0.2/DECISION.md#57-2026-12-23--w13-принят) |
+| A2: W11 (C1–C5, ENC) | открыт | [DECISION §60](docs/architecture-v0.2/DECISION.md#60-2026-12-24--w11-разрешён) |
 | E0b (W9) | проект, не заморожен | DECISION §9 |
 | A3–A5 | не начаты | — |
 
