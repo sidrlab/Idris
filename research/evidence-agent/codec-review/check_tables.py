@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Compare CODEC.md with CheckScheme.v byte by byte.
+"""Compare CODEC.md with CheckFormat.v byte by byte.
 
 The encoder is driven by the tables of CODEC.md: field order, kinds, constructor
-numbers and labels are read from the document. Only the kinds of the table
-"Байты и область Enc" and the frame of a skeleton item are written here.
-Usage: check_tables.py CODEC.md OUTPUT_OF_CheckScheme
+numbers and labels are read from the document. Written here and not compared with
+the document: the kinds of the table "Байты и область Enc", UTF-8, the frame of a
+skeleton item with its tags, obj. The set fields and the listing of sk1 are compared.
+Usage: check_tables.py CODEC.md OUTPUT_OF_CheckFormat
 """
 import hashlib, re, sys
 
@@ -83,7 +84,19 @@ def obj(label, v):
     ds = label.encode("ascii")
     return enc("Bytes", ds) + be(8, N) + enc(LABELS[label], v)
 
-# ---------- The probes of CheckScheme.v, by the field names of A1-r5 ----------
+# ---------- The probes of CheckFormat.v, by the field names of A1-r5 ----------
+# Constructors are named here in the order of A1-r5 (§§1.4, 3.3, 5.1, 9.2), not read from the
+# tables: a table that gives a constructor another number changes the bytes.
+ORDER = {
+    "Op": "citation translation derived_display external_model ocr acquisition storage index discovery "
+          "remote_view export log debug cache offline redistribution",
+    "Effect": "Allow Deny", "AnchorStatus": "verified candidate unavailable", "Bool": "false true",
+    "Reason": "malformed_unit invalid_snapshot invalid_policy stale_policy invalid_context invalid_unit "
+              "missing_entry evidence_revoked bad_span unverified_boundary context_mismatch permission_denied "
+              "permission_unknown permission_revoked unverified_page unsupported_type missing_basis "
+              "missing_payload missing_record ambiguous_payload ambiguous_record malformed_payload "
+              "malformed_response bad_segmentation record_mismatch invalid_record"}
+ORDER = {t: names.split() for t, names in ORDER.items()}
 none, some = ("None",), lambda x: ("Some", x)
 entry = dict(id=1, rev=2, rlen=some(3), obj=4, base=5, txt=[6, 1576], cl=[8], cr=[9, 128512], att=[12, 13, 12], orig=14)
 anchor = dict(aid=1, rev=2, off=3, len=4, fac=5, page=6, label=[1633], st=("candidate",),
@@ -93,8 +106,10 @@ anchor2 = dict(aid=256, rev=2, off=3, len=4, fac=5, page=6, label=[], st=("unava
 manifest = dict(schema=1, E=[entry], A=[anchor, anchor2])
 rule = {"rid": 1, "eff": ("Deny",), "subj": ("OneOf", [2]), "obj": ("OneOf", [4, 3]), "ter": ("Any",),
         "pur": ("OneOf", []), "op": ("external_model",), "prv": ("OneOf", [6]), "basis": 7, "from": 8, "until": 9}
+rule2 = {"rid": 10, "eff": ("Allow",), "subj": ("Any",), "obj": ("Any",), "ter": ("OneOf", [11]),
+         "pur": ("OneOf", [12, 13]), "op": ("citation",), "prv": ("Any",), "basis": 14, "from": 15, "until": 16}
 auth = {"reviewer": 1, "key": 2, "proto": 3, "tl": ("OneOf", [4, 5]), "from": 6, "until": 7, "revoked": some(8)}
-policy = dict(pid=1, iss=2, Δ=3, rules=[rule], rvb=[(4, 5)], rvo=[(6, 7)], rve=[(8, 9), (10, 11)], rva=[(12, 13)], auth=[auth])
+policy = dict(pid=1, iss=2, Δ=3, rules=[rule, rule2], rvb=[(4, 5)], rvo=[(6, 7)], rve=[(8, 9), (10, 11)], rva=[(12, 13)], auth=[auth])
 context = dict(subj=1, ter=2, pur=3, loc=4, sel=some(5))
 sk = dict(uid=1, items=[("SQ", 2, 3, 4, 5, some(dict(fac=6, fb=("true",)))), ("ST", 7, 2), ("SX", 8, 99, [1, 2, 3])])
 sk1 = dict(uid=1, items=[("SQ", 1, 1, 0, 1, none), ("ST", 2, 1)])
@@ -109,22 +124,27 @@ dw = lambda w: ("DW", (w,))
 unit = ("UnitOk", dict(uid=1, kid=2, ppid=3, c=context, t=4),
         [item(("KQ",), ("DQ", quote(p))) for p in (page, ("NoClaim",), ("TextOnly", 13))] +
         [item(("KT", 2), ("DT", trans)), item(("KX", 0), dw("unsupported_type"))] +
-        [item(("KX", 99), dw(w)) for w in SUMS["Reason"]])
+        [item(("KX", 99), dw(w)) for w in ORDER["Reason"]])
 mine = {
     "sk1": enc("Sk", sk1),
-    "numbers": b"".join(enc("list " + t, [(c,) for c in SUMS[t]]) for t in ("Op", "Effect", "AnchorStatus", "Bool")),
+    "numbers": b"".join(enc("list " + t, [(c,) for c in ORDER[t]]) for t in ("Op", "Effect", "AnchorStatus", "Bool")),
     "entry": obj("idris:e0:entry", entry), "anchor": obj("idris:e0:anchor", anchor),
     "manifest": obj("idris:e0:manifest", manifest), "policy": obj("idris:e0:policy", policy),
     "pep-record": obj("idris:e0:pep-record", record), "skeleton": obj("idris:e0:skeleton", enc("Sk", sk)),
+    "raw-unit": enc("RawUnit", dict(sb=[1, 2], pay=[(3, [4]), (5, [])])),
     "tpayload": obj("idris:e0:tpayload", [(2, enc("TP", dict(proc=1, tlang=2)))]),
     "quote": obj("idris:e0:quote", quote(page)), "translation": obj("idris:e0:translation", trans),
     "unit": obj("idris:e0:unit", unit), "input-O": obj("idris:e0:input-O", (1, [record])),
     "input-H": obj("idris:e0:input-H", (1, [policy])), "input-Rv": obj("idris:e0:input-Rv", (1, none)),
     "pep-source": obj("idris:e0:pep-source", (1, 2, 3, [1576, 1614])),
 }
+assert re.findall(r"(\w+): set ", doc) == ["E", "A", "anchors"], "set fields"
+listing = re.search(r"```text\n(0{15}1 .*?)```", doc, re.S).group(1)
+listing = "".join(re.match(r"\s*((?:[0-9a-f…]+ )+)", l).group(1) for l in listing.splitlines())
+assert bytes.fromhex(listing.replace("…", "00" * (L - 2))) == mine["sk1"], "listing of sk1"
 theirs = {k: bytes.fromhex(h) for k, h in re.findall(r"\(\"([\w-]+)\"(?:%string)?,\s*\"([0-9a-f]+)\"", rocq)}
 assert set(mine) == set(theirs), set(mine) ^ set(theirs)
-assert len(LABELS) == 14 and set(mine) - {"sk1", "numbers"} == {l.split(":")[2] for l in LABELS}
+assert len(LABELS) == 14 and set(mine) - {"sk1", "numbers", "raw-unit"} == {l.split(":")[2] for l in LABELS}
 bad = [k for k in mine if mine[k] != theirs[k]]
 for k in mine:
     print(f"{'DIFF' if k in bad else 'ok  '} {k:12} {len(mine[k]):5} {hashlib.sha256(mine[k]).hexdigest()}")

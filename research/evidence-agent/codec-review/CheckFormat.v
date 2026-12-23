@@ -2,7 +2,7 @@
    samples of every type and constructor, refusals, bytes for check_tables.py.
    Concrete checks, not a proof of C1–C5. Commands: README.md. *)
 From Stdlib Require Import String Ascii NArith Bool Arith List.
-From Idris Require Import Types PolicyTypes W2Types TextSpec ByteAlg NonVacuitySpec CodecTables.
+From Idris Require Import Types PolicyTypes W2Types TextSpec TextAlg ByteAlg NonVacuitySpec CodecTables.
 From Idris Require ExamplesA.
 Import ListNotations.
 Open Scope list_scope.
@@ -49,9 +49,12 @@ Definition p_manifest : Manifest :=
 Definition p_rule : Rule := {| rid := mkId 1; eff := DenyRule; rule_subj := OneOf [mkId 2];
   rule_obj := OneOf [mkId 4; mkId 3]; rule_ter := Any; rule_pur := OneOf []; rule_op := external_model;
   rule_prv := OneOf [mkId 6]; rule_basis := mkId 7; rule_from := 8; rule_until := 9 |}.
+Definition p_rule2 : Rule := {| rid := mkId 10; eff := AllowRule; rule_subj := Any;
+  rule_obj := Any; rule_ter := OneOf [mkId 11]; rule_pur := OneOf [mkId 12; mkId 13]; rule_op := citation;
+  rule_prv := Any; rule_basis := mkId 14; rule_from := 15; rule_until := 16 |}.
 Definition p_auth : AuthEntry := {| auth_reviewer := mkId 1; auth_key := mkId 2; auth_proto := mkId 3;
   auth_tl := OneOf [mkId 4; mkId 5]; auth_from := 6; auth_until := 7; auth_revoked := Some 8 |}.
-Definition p_policy : Policy := {| policy_id := mkId 1; iss := 2; ttl := 3; rules := [p_rule];
+Definition p_policy : Policy := {| policy_id := mkId 1; iss := 2; ttl := 3; rules := [p_rule; p_rule2];
   rvb := [(mkId 4, 5)]; rvo := [(mkId 6, 7)]; rve := [(mkId 8, 9); (mkId 10, 11)];
   rva := [(mkId 12, 13)]; auth := [p_auth] |}.
 Definition p_context : RequestContext := {| c_subj := mkId 1; c_ter := mkId 2; c_pur := mkId 3;
@@ -121,6 +124,15 @@ Example numbers_refused : refused fBool [byte 2] /\ refused (fOpt u64) (byte 2 :
   refused (fPat u64) (byte 2 :: be 8 0) /\ refused (fEnum num_op all_op) [byte 16] /\
   refused fReason [byte 26] /\ refused fKind [byte 3] /\ refused (fUnit L) [byte 2; byte 0].
 Proof. run. Qed.
+(* The limits of Enc: widths on small ones, the 64-bit lengths by definition. *)
+Example widths_refused : ok (dig 1) 255 = true /\ ok (dig 1) 256 = false /\
+  ok (dig 0) 0 = true /\ ok (dig 0) 1 = false.
+Proof. repeat match goal with |- _ /\ _ => split end; vm_compute; reflexivity. Qed.
+Lemma lengths_in_area :
+  (forall n, ok u64 n = fits 64 n) /\ (forall b, ok fBytes b = fits 64 (length b)) /\
+  (forall x, ok fText x = forallb scalarb x && fits 64 (utf8len x)) /\
+  (forall A (F : Fmt A) l, ok (fList F) l = fits 64 (length l) && forallb (ok F) l).
+Proof. exact (conj (fun _ => eq_refl) (conj (fun _ => eq_refl) (conj (fun _ => eq_refl) (fun _ _ _ => eq_refl)))). Qed.
 Definition anchors_as (l : list Anchor) : Bytes := enc (fList (fAnchor L)) l.
 Definition fAnchors := fSet (by_enc (fAnchor L)) (fAnchor L).
 Example sets_refused : rt fAnchors [p_anchor; p_anchor2] /\
@@ -185,6 +197,7 @@ Definition vectors : list (string * string) :=
    ("policy", hex (obj "idris:e0:policy" (fPolicyBody L) (policy_body p_policy)));
    ("pep-record", hex (obj "idris:e0:pep-record" (fRecordBody L) (record_body p_record)));
    ("skeleton", hex (obj "idris:e0:skeleton" fBytes (enc (fSk L) p_sk)));
+   ("raw-unit", hex (enc fRaw p_raw));
    ("tpayload", hex (obj "idris:e0:tpayload" fPay [(mkId 2, enc (fTP L) p_tp)]));
    ("quote", hex (obj "idris:e0:quote" (fQuote L) (p_quote p_page)));
    ("translation", hex (obj "idris:e0:translation" (fTrans L) p_trans));
@@ -212,6 +225,8 @@ Print Assumptions utf8_refused.
 Print Assumptions utf8_edges.
 Print Assumptions ends_refused.
 Print Assumptions numbers_refused.
+Print Assumptions widths_refused.
+Print Assumptions lengths_in_area.
 Print Assumptions sets_refused.
 Print Assumptions equal_ids_encodable.
 Print Assumptions unsorted_manifest.
