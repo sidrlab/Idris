@@ -17,7 +17,7 @@ Definition canonT (q : QuoteOut) (r : PepRecord) (gs : list Seg) : CC :=
 Definition ReportId := Id ReportTag.
 Inductive Verdict := Accept | Reject | Contested.
 Record ReportCore := mkReportCore {
-  rc_claim : Digest; rc_reviewer : ReviewerId; rc_proto : ProtoId; rc_key : KeyId;
+  rc_claim : Digest; rc_tlang : Lang; rc_reviewer : ReviewerId; rc_proto : ProtoId; rc_key : KeyId;
   rc_verdict : Verdict; rc_iss : Time; rc_exp : Time; rc_why : Digest
 }.
 Record Report := mkReport { repid : ReportId; rep_core : ReportCore; rep_sig : Bytes }.
@@ -81,19 +81,30 @@ Definition Listed (w : Time) (rp : Report) : Prop :=
   In (RowR w rp) (reg_rows g) /\ rc_claim (rep_core rp) = d.
 Definition Named (w : Time) (e : Event) (rp : Report) : Prop :=
   In (RowE w e) (reg_rows g) /\ ec_target (ev_core e) = repid rp.
-(* An objection admitted at w. It also ends the earlier Accepts of its author. *)
 Definition Objection (w : Time) (rp : Report) : Prop :=
   Listed w rp /\ rc_verdict (rep_core rp) <> Accept /\ KnownR rp l.
+(* The negative report o admitted at w' ends the Accept rp of the same author admitted at w, unless
+   the Accept is both admitted and dated later. A date after the admission counts as the admission. *)
+Definition Overrides (w' : Time) (o : Report) (w : Time) (rp : Report) : Prop :=
+  rc_reviewer (rep_core o) = rc_reviewer (rep_core rp) /\
+  (w <= w' \/ rc_iss (rep_core rp) <= Nat.min (rc_iss (rep_core o)) w').
+(* An Accept that names the language of the translation. *)
+Definition Accepts (rp : Report) : Prop :=
+  rc_verdict (rep_core rp) = Accept /\ rc_tlang (rep_core rp) = l.
 Definition AccOn (rp : Report) : Prop := exists w,
-  Listed w rp /\ rc_verdict (rep_core rp) = Accept /\ TrustR w rp l /\
+  Listed w rp /\ Accepts rp /\ TrustR w rp l /\
   ~ (exists w' e, Named w' e rp /\ KnownE e rp l) /\
-  ~ (exists w' rp', Objection w' rp' /\
-       rc_reviewer (rep_core rp') = rc_reviewer (rep_core rp) /\ w <= w').
+  ~ (exists w' o, Objection w' o /\ Overrides w' o w rp).
 Definition Answered (rp : Report) : Prop :=
   exists w e, Named w e rp /\ TrustE w e rp l /\
     (ec_act (ev_core e) = Withdraw \/
      exists rp', ec_act (ev_core e) = Supersede (repid rp') /\ AccOn rp').
 Definition NegOn (rp : Report) : Prop := (exists w, Objection w rp) /\ ~ Answered rp.
+(* The rows that can open a translation: an Accept or an event on an objection, both trusted. *)
+Definition Opens (x : Row) : Prop := match x with
+  | RowR w rp => rc_claim (rep_core rp) = d /\ Accepts rp /\ TrustR w rp l
+  | RowE w e => exists w' rp, Objection w' rp /\ ec_target (ev_core e) = repid rp /\ TrustE w e rp l
+  end.
 End Force.
 
 (* The status of a translation. *)

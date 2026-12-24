@@ -151,6 +151,19 @@ Definition Reasons (p : GateParams) (rp : ReviewParams) (e : Env) (rv : option R
     forall i s, nth_error (sk_items sk) i = Some s -> exists x, nth_error items i = Some x /\
       forall why, ib_dec x = DWb why <-> First_b p rp e rv (pay u) items i s why.
 
+(* ---------- DET: what T4_b, T4c_b and T4r_b ask of a unit U ---------- *)
+Definition Complete (p : GateParams) (rp : ReviewParams) (e : Env) (rv : option Registry)
+    (u : RawUnit) (U : UnitB) : Prop := forall sk, G_ok p e u sk ->
+  exists h items, U = UnitOkB h items /\
+    (forall i id ev off len pr, nth_error (sk_items sk) i = Some (SQ id ev off len pr) ->
+      exists x, nth_error items i = Some x /\ forall q, ib_dec x = DQb q <->
+        AdmQ p (env_m e) (env_policy e) (env_c e) (env_t e) (SQ id ev off len pr) q) /\
+    (forall i id qr, nth_error (sk_items sk) i = Some (ST id qr) ->
+      exists x, nth_error items i = Some x /\ forall tr, ib_dec x = DTb tr <->
+        AdmT_b p rp e rv (pay u) items i (ST id qr) tr).
+Definition Allowed p rp e rv u (U : UnitB) : Prop :=
+  Admissible_b p rp e rv u U /\ Reasons p rp e rv u U /\ Complete p rp e rv u U.
+
 (* ---------- CONS ---------- *)
 (* The registry has no report on a translation of the unit of gate_a. *)
 Definition NoReports (rp : ReviewParams) (g : Registry) (U : Unit) : Prop :=

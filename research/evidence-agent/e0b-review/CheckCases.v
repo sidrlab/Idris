@@ -34,11 +34,16 @@ Definition E := grant 5 15. Definition F := grant 6 16.
 
 (* The report number id by the entry a, admitted at w, dated i, with the end x. *)
 Definition dated (i x w id : nat) (a : AuthEntry) (v : Verdict) : Row :=
-  RowR w (mkReport (mkId id) (mkReportCore d0 (auth_reviewer a) (auth_proto a) (auth_key a)
+  RowR w (mkReport (mkId id) (mkReportCore d0 l0 (auth_reviewer a) (auth_proto a) (auth_key a)
     v i x (mkId 0)) [byte1]).
 Definition says := dated 1 40.
 Definition about_other (x : Row) : Row := match x with
-  | RowR w (mkReport i c s) => RowR w (mkReport i (mkReportCore other (rc_reviewer c)
+  | RowR w (mkReport i c s) => RowR w (mkReport i (mkReportCore other (rc_tlang c) (rc_reviewer c)
+      (rc_proto c) (rc_key c) (rc_verdict c) (rc_iss c) (rc_exp c) (rc_why c)) s)
+  | _ => x end.
+(* The same report with another language in it. *)
+Definition naming (lang : nat) (x : Row) : Row := match x with
+  | RowR w (mkReport i c s) => RowR w (mkReport i (mkReportCore (rc_claim c) (mkId lang) (rc_reviewer c)
       (rc_proto c) (rc_key c) (rc_verdict c) (rc_iss c) (rc_exp c) (rc_why c)) s)
   | _ => x end.
 Definition unsigned (x : Row) : Row := match x with
@@ -60,7 +65,7 @@ Definition ABC := [A; B; C]. Definition EF := [E; F].
 (* Reports: 1 and 5 of A, 2 and 7 of B, 3 and 6 of C, 8 of B by the protocol 51. *)
 Definition rejA := says 2 1 A Reject. Definition accB := says 2 2 B Accept.
 Definition conC := says 2 3 C Contested. Definition accA := says 2 5 A Accept.
-Definition rejA3 := says 3 1 A Reject. Definition accA3 := says 3 5 A Accept.
+Definition rejA3 := says 3 1 A Reject. Definition accA3 := dated 3 40 3 5 A Accept.
 Definition accC := dated 1 60 2 6 C Accept. Definition again := dated 1 60 30 7 B Accept.
 Definition A' := grant 1 21.   (* the next key of A *)
 Definition four (f : nat -> nat -> list Row) : list Row := f 11 4 ++ f 12 5 ++ f 13 7 ++ f 14 8.
@@ -97,7 +102,13 @@ Definition cases : list (nat * (list nat * list nat)) := [
   (29, in_force ABC EF [conC; accA; supersede 3 E 3 5; says 4 1 A Reject; withdraw 5 F 1]);
   (30, in_force (scope 51 Any A :: ABC) [E; scope 51 Any E] [accA; says 3 9 (scope 51 Any A) Reject;
     withdraw 5 E 9]);
-  (31, in_force ABC [window 5 8 E; F] (four (fun n w => [says 2 n A Reject; withdraw w E n])))
+  (31, in_force ABC [window 5 8 E; F] (four (fun n w => [says 2 n A Reject; withdraw w E n])));
+  (32, in_force ABC EF [dated 6 40 7 1 A Reject; dated 5 40 8 5 A Accept; withdraw 9 E 1]);
+  (33, in_force ABC EF [dated 6 40 7 1 A Reject; dated 7 40 8 5 A Accept; withdraw 9 E 1]);
+  (34, in_force ABC EF [dated 90 99 2 1 A Reject; accA3; withdraw 9 E 1]);
+  (35, in_force ABC EF [naming 7 accB]);
+  (36, in_force ABC EF [naming 7 rejA]);
+  (37, in_force [scope 50 (OneOf [mkId 7]) A; B; C] EF [naming 7 rejA])
 ].
 Compute cases.
 
@@ -128,7 +139,7 @@ Definition ticks : list (nat * list (Time * Shown)) := [
   (13, at_ticks [10] [A; revoked_at 50 B; C] EF [accB]);
   (14, at_ticks [10] [A; window 5 8 B; C] EF (four (fun n w => [says w n B Accept])));
   (15, at_ticks [10] ABC EF [says 4 11 A Accept; says 5 12 A Accept; says 5 1 A Reject;
-    says 6 13 A Accept; withdraw 7 E 1]);
+    dated 6 40 6 13 A Accept; withdraw 7 E 1]);
   (16, at_ticks [10] [A; until 60 A; B; until 60 B] EF [accB]);
   (17, at_ticks [10] [A; until 60 A; B; until 60 B] EF [accB; rejA]);
   (18, with_registry None ABC [10]);

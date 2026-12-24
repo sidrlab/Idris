@@ -19,30 +19,18 @@ if grep -nE '\b(Axiom|Parameter|Conjecture|Admitted|admit|Abort)\b' ./*.v; then
   echo "Unexpected assumption or unfinished proof" >&2; exit 1
 fi
 python3 -B -I "$here/check_rules.py" "$here/README.md" >rules.out 2>&1 & rules=$!
-compile() { rocq compile -q -Q "$base" Idris -Q . Idris "$1.v" >"$1.out" 2>&1 || { cat "$1.out" >&2; return 1; }; }
-compile E0bReview
-compile E0bGate
-compile E0bCodec & codec=$!
-compile CheckAuthority & authority=$!
-compile CheckForce
-wait "$authority"
-compile CheckStatus
-wait "$codec"
-compile E0bReach & reach=$!
-compile CheckGate
-compile CheckCases & cases=$!
-compile CheckChange
-wait "$reach"
-compile E0bTheorems
-wait "$cases"
-compile CheckTheorems & theorems=$!
-compile CheckCodec
-wait "$theorems"
-compile CheckBytes & bytes=$!
-compile CheckReach
-wait "$bytes"
-compile CheckSignature
-compile CheckWitness
+# Every module leaves its output in NAME.out, the order comes from the imports.
+cat >Makefile <<'MAKE'
+flags := -Q $(base) Idris -Q . Idris
+modules := $(wildcard *.v)
+all: $(modules:.v=.vo)
+%.vo: %.v
+	@rocq compile -q $(flags) $< >$*.out 2>&1 || { cat $*.out >&2; exit 1; }
+deps: $(modules)
+	@rocq dep $(flags) $(modules) >$@
+include deps
+MAKE
+make -s -j"$(nproc)" base="$base"
 wanted=$(cat ./*.v | grep -c '^Print Assumptions ')
 closed=$(cat ./*.out | grep -c '^Closed under the global context$')
 [ "$wanted" = "$closed" ] || { echo "Closed $closed of $wanted" >&2; exit 1; }
@@ -65,11 +53,12 @@ print(f"statements: {len(stated)} named in E0B.md, {len(listed)} names in the ta
 sys.exit(any(bad.values()) or not stated)
 PY
 # The cases list the reports in force, the ticks give the status with the reports in V, the releases
-# and the witness give the decision of gate_b with the reports in V and vu.
-python3 -B -I - "$here/README.md" CheckCases.out CheckWitness.out <<'PY'
+# and the witness give the decision of gate_b with the reports in V and vu, the last two tables tell
+# what S8 accepts and refuses.
+python3 -B -I - "$here/README.md" CheckCases.out CheckWitness.out CheckRefusals.out <<'PY'
 import re, sys
 text, *out = (open(name, encoding="utf-8").read() for name in sys.argv[1:])
-out, witness = (re.sub(r"\s", "", part) for part in out)
+out, witness, refusals = (re.sub(r"\s", "", part) for part in out)
 numbers = lambda s: sorted(map(int, re.findall(r"\d+", s)))
 def rows(title):
     part = text.split(f"\n## {title}\n", 1)[1].split("\n## ", 1)[0]
@@ -87,6 +76,9 @@ def computed(item, read, out=out):
     return {int(n): [read(*x) for x in re.findall(item, row)]
             for n, row in re.findall(rf"\((\d+),\[((?:{plain};?)+)\]\)", out)}
 release = lambda t, name, ids, end: (int(t), name, numbers(ids), int(end))
+answers = [{int(n): word == "true" for n, word in re.findall(r"\((\d+),(true|false)\)", part)}
+           for part in re.findall(r"=\[(\(1,(?:true|false)\)[^\]]*)\]", refusals)]
+taken = lambda title: {n: {"принята": True, "отклонена": False}[c] for n, c in rows(title).items()}
 tables = {
     "cases": ({n: numbers(c) for n, c in rows("Разбор случаев").items()},
               {int(n): numbers(a + " " + b) for n, a, b in
@@ -97,6 +89,8 @@ tables = {
                  computed(RELEASE, release)),
     "witness": ({n: list(decisions(c)) for n, c in rows("Свидетель NV_b").items()},
                 computed(RELEASE, release, witness)),
+    "rows": (taken("Приём строки"), answers[0]),
+    "revisions": (taken("Приём ревизии"), answers[1]),
 }
 failed = False
 for name, (table, got) in tables.items():

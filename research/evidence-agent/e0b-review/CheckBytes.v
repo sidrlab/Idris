@@ -9,8 +9,8 @@ Local Open Scope list_scope.
 
 Definition seg := mkSeg 1 2 [3; 1088].
 Definition cc := mkCC (mkId 1) 2 3 [4; 1576] (mkId 5) [seg] (mkId 6) (mkId 7) (Some (mkId 8)).
-Definition core v := mkReportCore (mkId 1) (mkId 2) (mkId 3) (mkId 4) v 5 6 (mkId 7).
-Definition report v := mkReport (mkId 8) (core v) [byte 9; byte 200].
+Definition core v := mkReportCore (mkId 1) (mkId 2) (mkId 3) (mkId 4) (mkId 5) v 6 7 (mkId 8).
+Definition report v := mkReport (mkId 9) (core v) [byte 10; byte 200].
 Definition by_event a := mkEventCore (mkId 1) a (mkId 2) (mkId 3) 4 (mkId 5).
 Definition event a := mkEvent (by_event a) [byte 6].
 Definition editor := mkAuthEntry (mkId 1) (mkId 2) (mkId 3) (OneOf [mkId 4]) 5 6 (Some 7).

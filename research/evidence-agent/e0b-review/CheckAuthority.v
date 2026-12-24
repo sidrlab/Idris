@@ -20,6 +20,9 @@ Definition Extends (rows : list Row) (L L1 L2 : list AuthEntry) : Prop :=
 Definition triple (a : AuthEntry) := (auth_reviewer a, auth_proto a, auth_key a).
 Definition NewTriples (L1 L2 : list AuthEntry) : Prop := NoDup (map triple L2) /\
   forall b, In b L2 -> grants L1 (auth_reviewer b) (auth_proto b) (auth_key b) = [].
+(* S7(rows,L,L'). *)
+Definition S7 (rows : list Row) (L L' : list AuthEntry) : Prop :=
+  exists L1 L2, L' = L1 ++ L2 /\ Extends rows L L1 L2 /\ NewTriples L1 L2.
 
 Lemma holds_b who pr k a :
   (if holds_dec who pr k a then true else false) = true <-> Holds who pr k a.
@@ -55,8 +58,7 @@ Proof.
   - destruct IH as [x [J D]]; [now exists c|]. exists x. split; [now right|exact D].
 Qed.
 
-(* A device that skipped revisions may check S7 against the pair it has. *)
-Theorem S7_composes rows rows' L L1 L2 M1 M2 : incl rows rows' ->
+Lemma S7_joins rows rows' L L1 L2 M1 M2 : incl rows rows' ->
   Extends rows L L1 L2 -> NewTriples L1 L2 ->
   Extends rows' (L1 ++ L2) M1 M2 -> NewTriples M1 M2 ->
   exists N1 N2, M1 ++ M2 = N1 ++ N2 /\ Extends rows L N1 N2 /\ NewTriples N1 N2.
@@ -100,11 +102,28 @@ Proof.
       now apply app_eq_nil in V.
 Qed.
 
-(* An earlier revision is refused: S7 there and back leaves the list as it was. *)
-Theorem S7_no_way_back rows rows' L L1 L2 M1 M2 : Extends rows L L1 L2 ->
-  Extends rows' (L1 ++ L2) M1 M2 -> M1 ++ M2 = L -> L1 ++ L2 = L.
+(* A device that skipped revisions may check S7 against the pair it has. *)
+Theorem S7_composes rows rows' L L' L'' : incl rows rows' ->
+  S7 rows L L' -> S7 rows' L' L'' -> S7 rows L L''.
 Proof.
-  intros [F _] [G _] E.
+  intros R (L1 & L2 & -> & E & N) (M1 & M2 & -> & E' & N').
+  destruct (S7_joins _ _ _ _ _ _ _ R E N E' N') as (N1 & N2 & -> & X). now exists N1, N2.
+Qed.
+Lemma kept_all rows L : Forall2 (Kept rows) L L.
+Proof.
+  induction L as [|a L IH]; constructor; [|exact IH]. split; [now repeat split|].
+  do 2 (split; [reflexivity|]). split; now left.
+Qed.
+Lemma S7_stays rows L : S7 rows L L.
+Proof.
+  exists L, []. split; [symmetry; apply app_nil_r|]. split; [split; [apply kept_all|easy]|].
+  split; [constructor|easy].
+Qed.
+
+(* An earlier revision is refused: S7 there and back leaves the list as it was. *)
+Theorem S7_no_way_back rows rows' L L' : S7 rows L L' -> S7 rows' L' L -> L' = L.
+Proof.
+  intros (L1 & L2 & -> & [F _] & _) (M1 & M2 & E & [G _] & _). symmetry in E.
   pose proof (Forall2_length F) as H. pose proof (Forall2_length G) as J.
   assert (length M1 + length M2 = length L) as K by (rewrite <- E; symmetry; apply length_app).
   rewrite length_app in J. destruct L2 as [|x L2]; [|simpl in J; lia].

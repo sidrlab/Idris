@@ -61,6 +61,11 @@ Qed.
 Lemma end_unique p pi rv cc t cap v w :
   EndOK p pi rv cc t cap v -> EndOK p pi rv cc t cap w -> v = w.
 Proof. apply MinOK_unique. Qed.
+(* CALC for the end: end_b computes the least of cap and of the ends of the Accepts in force. *)
+Definition end_b (p : ReviewParams) (pi : Policy) (rv : option Registry) (cc : CC) (t cap : Time) : Time :=
+  future_min t cap (ends p pi rv cc t).
+Theorem end_is_computed p pi rv cc t cap v : EndOK p pi rv cc t cap v <-> v = end_b p pi rv cc t cap.
+Proof. split; [intro H; exact (end_unique _ _ _ _ _ _ _ _ H (end_ok _ _ _ _ _ _))|intros ->; apply end_ok]. Qed.
 (* A translation without a review keeps its end. *)
 Lemma end_unreviewed p pi rv cc t cap v : Status p pi rv cc t (Admitted_as Unreviewed_b) ->
   EndOK p pi rv cc t cap v -> v = cap.
@@ -234,6 +239,7 @@ Proof.
       rewrite <- (end_unique _ _ _ _ _ _ _ _ V (end_ok _ _ _ _ _ _)). now destruct tr.
 Qed.
 
+Print Assumptions end_is_computed.
 Print Assumptions gate_b_is_admissible.
 Print Assumptions AdmT_b_is_functional.
 Print Assumptions gate_b_is_complete.

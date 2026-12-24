@@ -11,14 +11,14 @@ Local Opaque Nat.pow.
 Theorem NV_b_holds p rp Hash n : 1 <= hash_bytes (gp_scheme p) -> NV_GB p -> NV_DEC p ->
   2 <= gp_nmax p -> (exists a, SignedAccept (gp_scheme p) Hash n rp cc_w t_w a) ->
   exists e g u i tr V, Published (gp_scheme p) Hash n rp (env_policy e) g /\
-    Enc (fRegistry (gp_scheme p)) g /\
+    Enc (fRegistry (gp_scheme p)) g /\ By (env_t e) g /\
     at_b (gate_b p rp e (Some g) u) i = Some (DTb tr) /\ trb_st tr = Reviewed V.
 Proof.
   intros L G D N A. destruct (NV_a_i_releases p L G D N) as (br & bs & bp & R).
   apply (reviewed_is_reachable p rp Hash n _ _ _ _ _ R) in A.
-  destruct A as (id & l & g & tr & V & P & K & At & S).
+  destruct A as (id & l & g & tr & V & P & K & B & At & S).
   exists (with_policy (env_i br) (reissue (env_policy (env_i br)) id l)), g, (unit_T bs bp), 1, tr, V.
-  exact (conj P (conj K (conj At S))).
+  exact (conj P (conj K (conj B (conj At S)))).
 Qed.
 
 (* ---------- KR-03: the only key that signs does not fit the scheme ---------- *)
@@ -94,17 +94,18 @@ Qed.
 Theorem owner_accepts s Hash n claim verify pk sign cc t (who : ReviewerId) (pr : ProtoId) i x (y : Digest) :
   HashOk s Hash -> (forall m, verify pk m (sign m) = true) ->
   bounded (length pk) -> (forall m, bounded (length (sig_bytes pk (sign m)))) ->
-  bounded_digest s (id_nat (claim cc)) -> bounded (id_nat who) -> bounded_digest s (id_nat pr) ->
-  bounded x -> bounded_digest s (id_nat y) -> i < x -> t < x ->
+  bounded_digest s (id_nat (claim cc)) -> bounded (id_nat (cc_tlang cc)) -> bounded (id_nat who) ->
+  bounded_digest s (id_nat pr) -> bounded x -> bounded_digest s (id_nat y) -> i <= t < x ->
   exists a, SignedAccept s Hash n (mkReviewParams claim (sig_ok_of s Hash n verify)) cc t a /\
-    rep_core a = mkReportCore (claim cc) who pr (key_id s Hash n pk) Accept i x y.
+    rep_core a = mkReportCore (claim cc) (cc_tlang cc) who pr (key_id s Hash n pk) Accept i x y.
 Proof.
-  intros H V B1 B2 C W P X Y I T.
+  intros H V B1 B2 C Lg W P X Y I.
   destruct (owner_signs_any_row s Hash n claim verify pk sign H V B1 B2) as (K & R & _).
-  destruct (R (mkReportCore (claim cc) who pr (key_id s Hash n pk) Accept i x y)) as (a & E & S).
-  - repeat split; try assumption. now apply Nat.lt_trans with x.
+  destruct (R (mkReportCore (claim cc) (cc_tlang cc) who pr (key_id s Hash n pk) Accept i x y))
+    as (a & E & S).
+  - repeat split; try assumption. exact (Nat.lt_trans _ _ _ (Nat.le_lt_trans _ _ _ (proj1 I) (proj2 I)) X).
   - reflexivity.
-  - exists a. split; [|exact E]. split; [exact S|]. rewrite E. now repeat split.
+  - exists a. split; [|exact E]. split; [exact S|]. unfold Accepts. rewrite E. now repeat split.
 Qed.
 
 Print Assumptions NV_b_holds.

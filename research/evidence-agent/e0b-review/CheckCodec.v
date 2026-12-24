@@ -24,8 +24,8 @@ Definition pCC : parser CC :=
   pOn (fun '(r, (a, (n, (x, (l, (g, (pr, (m, gl)))))))) => mkCC r a n x l g pr m gl)
     (pDid s ** pU64 ** pU64 ** pText ** pSid ** pList pSeg ** pSid ** pSid ** pOption (pDid s)).
 Definition pReportCore : parser ReportCore :=
-  pOn (fun '(c, (r, (p, (k, (v, (i, (x, w))))))) => mkReportCore c r p k v i x w)
-    (pDid s ** pSid ** pDid s ** pDid s ** pVerdict ** pU64 ** pU64 ** pDid s).
+  pOn (fun '(c, (l, (r, (p, (k, (v, (i, (x, w)))))))) => mkReportCore c l r p k v i x w)
+    (pDid s ** pSid ** pSid ** pDid s ** pDid s ** pVerdict ** pU64 ** pU64 ** pDid s).
 Definition pReport : parser Report :=
   pOn (fun '(i, (c, g)) => mkReport i c g) (pDid s ** pReportCore ** pBytes).
 Definition pAction : parser Action := pAlt [pRet Withdraw; pOn Supersede (pDid s)].
@@ -311,7 +311,7 @@ Proof.
   assert (bounded (length (reg_rows g))) as B by (destruct K as (_ & _ & B & _); exact B).
   split; [split; [exact (le_u64 _ _ L B)|]|exact So].
   apply Forall_forall. intros x I. destruct (Src x I) as (w & rp & J & ->).
-  destruct (report_enc s g w rp K J) as (R1 & (_ & _ & R2 & _) & _). now split.
+  destruct (report_enc s g w rp K J) as (R1 & (_ & _ & _ & R2 & _) & _). now split.
 Qed.
 (* A review never leaves Enc. No condition on claim: it does not enter the output. *)
 Lemma review_enc p pi rv t s U : Enc (fUnit s) U ->

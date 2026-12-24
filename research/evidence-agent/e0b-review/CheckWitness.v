@@ -4,7 +4,7 @@ From Stdlib Require Import List Arith Bool String.
 From Idris Require Import Types PolicyTypes W2Types InputSpec TextSpec ManifestAlg ManifestRefl
   CodecSpec CodecAlg CodecTypesAlg CodecRefl CodecTypesRefl TheoremsCodec TheoremsEnc GateA
   NonVacuitySpec NonVacuityA E0bReview E0bGate E0bCodec CheckForce CheckStatus CheckGate CheckCodec
-  E0bReach CheckReach CheckSignature.
+  E0bReach CheckRows CheckReach CheckSignature.
 Import ListNotations.
 Local Open Scope list_scope.
 Local Open Scope nat_scope.
@@ -25,7 +25,8 @@ Definition rv_w : ReviewParams := mkReviewParams
 Definition key (who : nat) : KeyId := key_id scheme0 Hash 1 [byte who].
 Definition signature (who : nat) (b : Body) : Bytes := sig_bytes [byte who] (body_obj scheme0 1 b).
 Definition says (who : nat) (v : Verdict) : Report :=
-  let c := mkReportCore (rv_claim rv_w cc_w) (mkId who) (mkId 50) (key who) v 1 40 (mkId 0) in
+  let c := mkReportCore (rv_claim rv_w cc_w) (cc_tlang cc_w) (mkId who) (mkId 50) (key who) v 1 40
+    (mkId 0) in
   mkReport (report_id scheme0 Hash 1 c) c (signature who (BodyR c)).
 (* 1 is the Reject of A, 2 the Accept of B, the editor 5 answers the first one. *)
 Definition r_w1 : Report := says 1 Reject.
@@ -34,13 +35,14 @@ Definition answers (act : Action) : Event :=
   let c := mkEventCore (repid r_w1) act (mkId 5) (key 5) 1 (mkId 0) in
   mkEvent c (signature 5 (BodyE c)).
 
-(* ---------- The premises of NV_b (1) and (2) but the different addresses ---------- *)
+(* ---------- The premises of NV_b (1) and (2) except the different addresses ---------- *)
 Definition Premises2 : Prop :=
   (HashOk scheme0 Hash /\ NumberOk 1) /\
   SignedAccept scheme0 Hash 1 rv_w cc_w t_w a_w2 /\
   (SignedR scheme0 Hash 1 rv_w r_w1 /\ rc_claim (rep_core r_w1) = rv_claim rv_w cc_w /\
    rc_verdict (rep_core r_w1) <> Accept /\
    rc_reviewer (rep_core a_w2) <> rc_reviewer (rep_core r_w1)) /\
+  (key 1 <> key 2 /\ key 5 <> key 2 /\ key 5 <> key 1) /\
   forall x, In x [answers Withdraw; answers (Supersede (repid a_w2))] ->
     SignedE scheme0 rv_w x /\ ec_target (ev_core x) = repid r_w1.
 
@@ -88,19 +90,22 @@ Proof.
       destruct (map byte_nat b) as [|[|k] [|? ?]]; try discriminate. intro E. now injection E as <-. }
     apply (by_reading _ (pList pSeg)); [apply laws_list, laws_seg|vm_compute; reflexivity].
 Qed.
-Definition zero_hash (_ : Bytes) : Bytes := [byte 0].
-Lemma rows_are_signed Hash : In Hash [sum_hash; zero_hash] -> Premises2 Hash.
+(* The same address for all reports: the length of their label, 16, stands in the eighth byte. *)
+Definition report_hash (b : Bytes) : Bytes :=
+  if byte_nat (nth 7 b (byte 0)) =? 16 then [byte 0] else sum_hash b.
+Lemma rows_are_signed Hash : In Hash [sum_hash; report_hash] -> Premises2 Hash.
 Proof.
   assert (forall s v, dec (pReport s) (enc (fReport s) v) = Some v -> Enc (fReport s) v) as R
     by (intros s v; apply by_reading, laws_report).
   assert (forall s v, dec (pEvent s) (enc (fEvent s) v) = Some v -> Enc (fEvent s) v) as E
     by (intros s v; apply by_reading, laws_event).
-  intros [<-|[<-|[]]]; (split; [split; [now intro b|apply small_u64; now apply Nat.leb_le]|]);
-    (split; [|split]).
+  intros [<-|[<-|[]]]; (split; [split; [|apply small_u64; now apply Nat.leb_le]|]);
+    [now intro b| |intro b; unfold report_hash; now destruct (_ =? _)|]; (split; [|split; [|split]]).
+  1, 5: split; [split; [apply R|split]; vm_compute; reflexivity|]; split; [reflexivity|];
+    split; [now split|]; split; [apply Nat.leb_le|apply Nat.ltb_lt]; reflexivity.
   1, 4: split; [split; [apply R|split]; vm_compute; reflexivity|];
-    split; [reflexivity|]; split; [reflexivity|]; split; apply Nat.ltb_lt; reflexivity.
-  1, 3: split; [split; [apply R|split]; vm_compute; reflexivity|];
     split; [reflexivity|]; split; discriminate.
+  1, 3: vm_compute; repeat split; discriminate.
   all: intros x [<-|[<-|[]]]; (split; [split; [apply E|]; vm_compute; reflexivity|reflexivity]).
 Qed.
 Theorem NV_sat_b :
@@ -113,9 +118,9 @@ Proof.
 Qed.
 (* The cores and the addresses in numbers. *)
 Example the_reports :
-  let core who k v := mkReportCore (mkId 58) (mkId who) (mkId 50) (mkId k) v 1 40 (mkId 0) in
-  rep_core (r_w1 sum_hash) = core 1 165 Reject /\ repid (r_w1 sum_hash) = mkId 111 /\
-  rep_core (a_w2 sum_hash) = core 2 166 Accept /\ repid (a_w2 sum_hash) = mkId 112 /\
+  let core who k v := mkReportCore (mkId 58) (mkId 2) (mkId who) (mkId 50) (mkId k) v 1 40 (mkId 0) in
+  rep_core (r_w1 sum_hash) = core 1 165 Reject /\ repid (r_w1 sum_hash) = mkId 113 /\
+  rep_core (a_w2 sum_hash) = core 2 166 Accept /\ repid (a_w2 sum_hash) = mkId 114 /\
   key sum_hash 5 = mkId 169.
 Proof. vm_compute. repeat split. Qed.
 (* A signature of the witness fits one key and one body. *)
@@ -145,36 +150,40 @@ Definition registries : list (option (list Row)) :=
 Definition witness : list (nat * list (Time * (string * (list nat * nat)))) :=
   combine (seq 1 8) (map (fun x => [(t_w, shown sum_hash (decide sum_hash x))]) registries).
 Compute witness.
-(* Each of these registries is built by S8, row by row. *)
+(* Each of these registries is built by S8, row by row, and every row is admitted by the time 1. *)
 Theorem witness_is_published rows : In (Some rows) registries ->
-  Published scheme0 sum_hash 1 (rv_w sum_hash) (env_policy (env_w2 sum_hash)) (registry_w sum_hash rows).
+  Published scheme0 sum_hash 1 (rv_w sum_hash) (env_policy (env_w2 sum_hash)) (registry_w sum_hash rows) /\
+  By t_w (registry_w sum_hash rows).
 Proof.
-  destruct NV_sat_b as (_ & _ & (_ & A & (R & C & V & W) & X) & D).
+  destruct NV_sat_b as (_ & _ & (_ & A & (R & C & V & W) & (K1 & K2 & K3) & X) & D).
   assert (bounded_digest scheme0 (id_nat (@mkId PolicyTag 0))) as Z by (apply Nat.ltb_lt; reflexivity).
-  pose proof (fun x S N => history_is_published P0 (rv_w sum_hash) sum_hash 1 (env_i zero) cc_w
-    (a_w2 sum_hash) (mkId 0) A Z (r_w1 sum_hash) x R C V W D S N) as H.
-  destruct (X _ (or_introl eq_refl)) as [S1 N1]. pose proof (H _ S1 N1 (or_introl eq_refl)) as H1.
+  pose proof (fun x S N Q => history_is_published P0 (rv_w sum_hash) sum_hash 1 (env_i zero) cc_w
+    (a_w2 sum_hash) (mkId 0) A Z (r_w1 sum_hash) x R C V W D S N Q) as H.
+  destruct (X _ (or_introl eq_refl)) as [S1 N1].
+  pose proof (H _ S1 N1 (or_introl eq_refl) (conj K1 (conj K2 K3))) as H1.
   destruct (X _ (or_intror (or_introl eq_refl))) as [S2 N2].
-  pose proof (H _ S2 N2 (or_intror eq_refl)) as H2.
-  assert (forall g k, reg_editors g = reg_editors (registry_w sum_hash []) ->
-    ~ RevK (env_policy (env_w2 sum_hash)) g k) as Rev
-    by (intros g k E; apply none_revoked; rewrite E; now intros b [<-|[<-|[<-|[]]]]).
-  assert (0 <= 1 < 40) as T by (split; apply Nat.leb_le; reflexivity).
+  pose proof (H _ S2 N2 (or_intror eq_refl) (conj K1 (conj K2 K3))) as H2.
+  assert (forall k, By t_w (registry2 (a_w2 sum_hash) (mkId 0) (r_w1 sum_hash) (answers sum_hash Withdraw) k))
+    as B1 by (intro k; exact (proj2 (proj2 (H1 k)))).
+  pose proof (seats2 P0 (rv_w sum_hash) sum_hash 1 (env_i zero) cc_w (a_w2 sum_hash) (mkId 0) A
+    (r_w1 sum_hash) (answers sum_hash Withdraw) R W S1) as Seats.
   intros [E|[E|[E|[E|[E|[E|[E|[E|[]]]]]]]]]; [discriminate E|injection E as <-..].
-  - exact (proj1 (H1 0)).
-  - exact (proj1 (H1 1)).
-  - apply (next_row _ _ _ _ _ (registry_w sum_hash [RowR 1 (r_w1 sum_hash)])); [exact (proj1 (H1 1))|].
-    split; [intros y [<-|[]]; apply Nat.le_refl|]. split; [exact (proj2 S1)|].
-    split; [intros w' e' [Q|[]]; discriminate Q|]. exists 1, (r_w1 sum_hash). split; [now left|].
-    split; [reflexivity|]. split; [|exact I]. exists (reg_editors (registry_w sum_hash [])).
-    split; [now right|]. eexists. split; [vm_compute; reflexivity|]. split; [exact T|now apply Rev].
-  - exact (proj1 (H1 2)).
-  - exact (proj1 (H1 3)).
-  - exact (proj1 (H2 3)).
-  - apply (next_row _ _ _ _ _ (registry_w sum_hash [])); [exact (proj1 (H1 0))|]. split; [easy|].
-    split; [apply A|]. split; [easy|]. split; [reflexivity|].
-    split; [|intros _; split; apply Nat.leb_le; reflexivity].
-    eexists. split; [vm_compute; reflexivity|]. split; [exact T|now apply Rev].
+  - exact (conj (proj1 (H1 0)) (B1 0)).
+  - exact (conj (proj1 (H1 1)) (B1 1)).
+  - split; [|intros y [<-|[<-|[]]]; apply Nat.leb_le; reflexivity].
+    refine (published_row _ _ _ _ _ (registry_w sum_hash [RowR 1 (r_w1 sum_hash)])
+      (RowE 1 (answers sum_hash Withdraw)) (proj1 (H1 1)) _).
+    split; [intros y [<-|[]]; (split; [apply Nat.le_refl|intros []])|]. exists 1, (r_w1 sum_hash).
+    split; [now left|]. split; [reflexivity|]. split; [|exact I].
+    exact (proj2 (proj2 (Seats 1 _))).
+  - exact (conj (proj1 (H1 2)) (B1 2)).
+  - exact (conj (proj1 (H1 3)) (B1 3)).
+  - exact (conj (proj1 (H2 3)) (proj2 (proj2 (H2 3)))).
+  - split; [|intros y [<-|[]]; apply Nat.leb_le; reflexivity].
+    refine (published_row _ _ _ _ _ (registry_w sum_hash []) (RowR 1 (a_w2 sum_hash))
+      (proj1 (H1 0)) _). split; [intros y []|].
+    split; [reflexivity|]. split; [exact (proj1 (Seats 0 _))|].
+    intros _. split; [split; apply Nat.leb_le; reflexivity|intros w' o []].
 Qed.
 (* The premises of ENC_b hold on these inputs as well, so every output is encodable. *)
 Theorem witness_is_encodable : Premises P0 (env_w2 sum_hash) (unit_T one zero) /\
@@ -198,9 +207,9 @@ Proof.
   repeat destruct I as [<-|I]; try exact Logic.I; try destruct I;
     apply (by_reading _ (pRegistry scheme0)); try apply laws_registry; vm_compute; reflexivity.
 Qed.
-(* The addresses of the two reports must differ. With one address for all bodies the other premises
+(* The addresses of the two reports must differ. With one address for all reports the other premises
    hold, but the event about the objection names the Accept as well. *)
-Theorem one_address_is_not_enough : let h := zero_hash in
+Theorem one_address_is_not_enough : let h := report_hash in
   Premises2 h /\ repid (r_w1 h) = repid (a_w2 h) /\
   shown h (decide h (Some [RowR 1 (r_w1 h); RowR 1 (a_w2 h); RowE 1 (answers h Withdraw)])) =
     ("Unreviewed"%string, ([], 100)).

@@ -48,8 +48,8 @@ Definition fCC : Format CC :=
   fRow (cc_rev ~> did s ;; cc_aoff ~> u64 ;; cc_len ~> u64 ;; cc_src ~> fText ;; cc_tlang ~> sid ;;
         cc_segs ~> fList fSeg ;; cc_prov ~> sid ;; cc_mver ~> sid ;; cc_gl ~> fOption (did s)).
 Definition fReportCore : Format ReportCore :=
-  fRow (rc_claim ~> did s ;; rc_reviewer ~> sid ;; rc_proto ~> did s ;; rc_key ~> did s ;;
-        rc_verdict ~> fVerdict ;; rc_iss ~> u64 ;; rc_exp ~> u64 ;; rc_why ~> did s).
+  fRow (rc_claim ~> did s ;; rc_tlang ~> sid ;; rc_reviewer ~> sid ;; rc_proto ~> did s ;;
+        rc_key ~> did s ;; rc_verdict ~> fVerdict ;; rc_iss ~> u64 ;; rc_exp ~> u64 ;; rc_why ~> did s).
 Definition fReport : Format Report :=
   fRow (repid ~> did s ;; rep_core ~> fReportCore ;; rep_sig ~> fBytes).
 Definition fAction : Format Action :=

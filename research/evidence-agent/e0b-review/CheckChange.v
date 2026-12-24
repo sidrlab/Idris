@@ -233,17 +233,23 @@ Proof.
     destruct s as [[]|[|V]]; simpl; split; intro S; try (intros [x F]; eauto; fail);
       destruct S as [x [F _]]; exfalso; eauto.
 Qed.
-Lemma part_ends p pi g g' cc t : Part g g' (rv_claim p cc) -> forall cap v,
-  EndOK p pi (Some g') cc t cap v <-> EndOK p pi (Some g) cc t cap v.
+(* PART: the status and the set of the ends of the Accepts in force are the same. *)
+Theorem part_status_and_ends p pi g g' cc t : Part g g' (rv_claim p cc) ->
+  (forall s, Status p pi (Some g') cc t s <-> Status p pi (Some g) cc t s) /\
+  forall b, (exists h rp, Has pi (Some g') h /\ ValidAcc p pi cc t h rp /\ b = rc_exp (rep_core rp)) <->
+            (exists h rp, Has pi (Some g) h /\ ValidAcc p pi cc t h rp /\ b = rc_exp (rep_core rp)).
 Proof.
-  intros P cap v. pose proof (part_accept p pi g g' _ (cc_tlang cc) P) as A.
-  destruct P as (Pp & _). apply PolicyRefl.MinOK_ext. intro b.
-  split; intros [x [rp [[E Q] [[F X] B]]]]; injection E as <-.
+  intro P. split; [intro s; now apply part_status|]. intro b.
+  pose proof (part_accept p pi g g' _ (cc_tlang cc) P) as A. destruct P as (Pp & _).
+  split; intros [h [rp [[E Q] [[F X] B]]]]; injection E as <-.
   - exists g, rp. split; [split; [reflexivity|congruence]|]. split; [|exact B].
     split; [now apply A|exact X].
   - exists g', rp. split; [split; [reflexivity|congruence]|]. split; [|exact B].
     split; [now apply A|exact X].
 Qed.
+Lemma part_ends p pi g g' cc t : Part g g' (rv_claim p cc) -> forall cap v,
+  EndOK p pi (Some g') cc t cap v <-> EndOK p pi (Some g) cc t cap v.
+Proof. intros P cap v. apply PolicyRefl.MinOK_ext, (proj2 (part_status_and_ends p pi g g' cc t P)). Qed.
 Theorem rows_about_the_unit_are_enough p rp e g g' u :
   (forall h items j q i x tr, gate_a p e u = UnitOk h items ->
      nth_error items j = Some (mkItem (tr_qref tr) KQ (DQ q)) ->
@@ -311,6 +317,6 @@ Print Assumptions T7_with_reviews.
 Print Assumptions view_of_iota.
 Print Assumptions view_t_of_iota.
 Print Assumptions gate_b_is_stable.
-Print Assumptions part_status.
+Print Assumptions part_status_and_ends.
 Print Assumptions rows_about_the_unit_are_enough.
 Print Assumptions label_names_the_protocols.

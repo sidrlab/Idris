@@ -99,17 +99,18 @@ Qed.
 Theorem reviewed_is_held V : Status p pi rv cc t (Admitted_as (Reviewed V)) ->
   exists g, Has pi rv g /\ V <> [] /\ forall pr id, In (pr, id) V <-> exists w rp,
     repid rp = id /\ rc_proto (rep_core rp) = pr /\ Listed g (rv_claim p cc) w rp /\
-    rc_verdict (rep_core rp) = Accept /\ TrustR p pi g w rp (cc_tlang cc) /\
-    t < rc_exp (rep_core rp) /\
+    Accepts (cc_tlang cc) rp /\ TrustR p pi g w rp (cc_tlang cc) /\ t < rc_exp (rep_core rp) /\
     ~ (exists w' e, Named g w' e rp /\ KnownE p pi g e rp (cc_tlang cc)) /\
     forall w' r, Objection p pi g (rv_claim p cc) (cc_tlang cc) w' r ->
-      rc_reviewer (rep_core r) = rc_reviewer (rep_core rp) -> w' < w.
+      rc_reviewer (rep_core r) = rc_reviewer (rep_core rp) ->
+      w' < w /\ Nat.min (rc_iss (rep_core r)) w' < rc_iss (rep_core rp).
 Proof.
   intros [g [Hg [_ [N [_ I]]]]]. exists g. split; [exact Hg|]. split; [exact N|]. intros pr id.
   rewrite I. split.
   - intros [rp [[[w [L [A [T [K O]]]]] X] E]]. injection E as -> ->. exists w, rp.
-    repeat split; try easy; try apply L; try apply T. intros w' r B W.
-    apply Nat.nle_gt. intro Z. apply O. now exists w', r.
+    split; [reflexivity|]. split; [reflexivity|]. split; [exact L|]. split; [exact A|].
+    split; [exact T|]. split; [exact X|]. split; [exact K|]. intros w' r B W.
+    split; apply Nat.nle_gt; intro Z; apply O; exists w', r; (split; [exact B|]); split; tauto.
   - intros [w [rp [<- [<- [L [A [T [X [K O]]]]]]]]]. exists rp. split; [|reflexivity].
     split; [|exact X]. exists w. split; [exact L|]. split; [exact A|]. split; [exact T|].
     split; [exact K|]. intros [w' [r [B [W Z]]]]. specialize (O w' r B W). lia.
@@ -224,36 +225,19 @@ Proof.
 Qed.
 
 (* A revision that a device accepts by S8 after the pair (pi, g): the earlier rows stand first, both
-   lists are changed by S7, any rows are new. Without a new opening row the status does not rise. *)
-Lemma new_rows_open_nothing p pi ppid eds rows new d l :
-  (forall x, In x new -> ~ Opening (rows ++ new) d x) ->
-  let g := mkRegistry ppid eds rows in let g' := mkRegistry ppid eds (rows ++ new) in
-  (forall rp, AccOn p pi g' d l rp -> AccOn p pi g d l rp) /\
-  (forall rp, NegOn p pi g d l rp -> NegOn p pi g' d l rp).
-Proof.
-  induction new as [|x new IH] using rev_ind; intros N g g'.
-  - subst g g'. rewrite app_nil_r. now split.
-  - destruct IH as [A O].
-    { intros y I Op. apply (N y); [apply in_or_app; now left|]. rewrite app_assoc.
-      destruct y as [w rp|w e]; [exact Op|]. destruct Op as (w' & rp & J & H).
-      exists w', rp. split; [apply in_or_app; now left|exact H]. }
-    subst g g'. rewrite app_assoc in N |- *.
-    destruct (closing_row_opens_nothing p pi ppid eds (rows ++ new) x d l) as [A' O'].
-    { apply N, in_or_app. right. now left. }
-    split; intros rp H; [now apply A, A'|now apply O', O].
-Qed.
+   lists are changed by S7, any rows are new. Only a new trusted opening row can raise the status. *)
 Theorem revision_never_raises p pi pi' g g' new A1 A2 E1 E2 cc t t' s s' :
   reg_rows g' = reg_rows g ++ new -> auth pi' = A1 ++ A2 -> reg_editors g' = E1 ++ E2 ->
   Extends (reg_rows g) (auth pi) A1 A2 -> Extends (reg_rows g) (reg_editors g) E1 E2 ->
   reg_ppid g = policy_id pi -> reg_ppid g' = policy_id pi' -> t <= t' ->
-  (forall x, In x new -> ~ Opening (reg_rows g') (rv_claim p cc) x) ->
+  (forall x, In x new -> ~ Opens p pi' g' (rv_claim p cc) (cc_tlang cc) x) ->
   Status p pi (Some g) cc t s -> Status p pi' (Some g') cc t' s' -> Below s' s.
 Proof.
   intros R A E Sa Se P P' L N. destruct g' as [ppid eds rows']. cbn [reg_rows reg_ppid reg_editors] in *.
   subst rows'. set (h := mkRegistry ppid eds (reg_rows g)).
   destruct (authority_never_opens p pi pi' g h A1 A2 E1 E2 eq_refl A E Sa Se (rv_claim p cc)
     (cc_tlang cc)) as [Ac Ne].
-  destruct (new_rows_open_nothing p pi' ppid eds (reg_rows g) new (rv_claim p cc) (cc_tlang cc) N)
+  destruct (only_an_opening_row_opens p pi' ppid eds (reg_rows g) new (rv_claim p cc) (cc_tlang cc) N)
     as [Ac' Ne'].
   apply status_never_rises; try easy; intros rp H; [now apply Ac, Ac'|now apply Ne', Ne].
 Qed.
