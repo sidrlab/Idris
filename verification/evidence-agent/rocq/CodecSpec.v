@@ -416,8 +416,9 @@ Definition C4_any : Prop :=
 (* A reader of obj(m,·): C1, C2 and no value for an object with another label
    or with another number of the scheme. The content of such an object is a
    value of any type in any format, since the reserved labels and the other
-   schemes have their own tables. Only the refusal of another number needs the
-   condition on n, for both numbers: 8 bytes tell them apart only in u64. *)
+   schemes have their own tables. The length of the other label is in u64, as
+   in C4_any. Only the refusal of another number needs the condition on n, for
+   both numbers: 8 bytes tell them apart only in u64. *)
 Definition Obj_codec (s : Scheme) (n : nat) (dec : forall m, Bytes -> option (LabelTy m)) : Prop :=
   forall m, C1 (fObj n (label_ds m) (label_fmt s m)) (dec m) /\
     C2 (fObj n (label_ds m) (label_fmt s m)) (dec m) /\
