@@ -26,7 +26,7 @@
 | ENC₃ | `TheoremsEncT.ENC3_holds`, `CodecSpec.R_ENC3` | Три посылки — ширина `kid(M)` для всех M, `utf8len < 2^64` у целей разобранных ответов, `Enc` записей из O. |
 | ENC | `TheoremsEncT.ENC_holds`, `CodecSpec.R_ENC`, `CodecSpec.EncParams`, `TheoremsEnc.Premises`, `TheoremsEnc.Inputs`, `TheoremsEnc.premises_enc` | Посылки §15 без добавлений. WF, успех допуска, `ℓ ≥ 1` и условие на `ℓ` не нужны. |
 | Чтение выхода | `TheoremsEncT.output_read` | При посылках §15 кодировка выхода читается обратно. |
-| Параметры кодека | `TheoremsEncT.codec_gate`, `TheoremsEncT.codec_encparams`, `TheoremsEncT.codec_enc` | При `dec_sk := dec_Sk`, `dec_tp := dec_TP`, `kid := digest(manifest, ·)`, любом лимите размера и любой `Hash` с выходом в `ℓ` байтов EncParams равносильна условию на `parseT`. |
+| Параметры кодека | `TheoremsEncT.codec_gate`, `TheoremsEncT.codec_encparams`, `TheoremsEncT.codec_enc` | При `dec_sk := dec_Sk`, `dec_tp := dec_TP`, `kid := digest(manifest, ·)`, любой `Hash` с выходом в `ℓ` байтов и любом лимите размера, общем для обоих декодеров, EncParams равносильна условию на `parseT`. Два разных лимита допускает `from_bytes` из [IndependentW11Final.v](../w11-review/IndependentW11Final.v#L347). При том же условии на `parseT` и входах, полученных разбором байтов, посылки §15 выполнены, выход лежит в `Enc` и читается обратно (W11-R-04). |
 <!-- /rocq-names -->
 
 ## Формат: строки CODEC.md и определения
@@ -75,7 +75,7 @@
 |---|---|---|
 | Весь Unit | `TheoremsEncT.unit_enc`, `TheoremsEnc.unit_reduced`, `TheoremsEncQ.unit_reduced_trans` | При выпуске `UnitOk` равносильно ширине `kid(M)` и `Carried` у каждого DT. |
 | Сборка | `TheoremsEnc.enc_by_facts`, `TheoremsEnc.enc_without_facts`, `TheoremsEncQ.enc_by_trans`, `TheoremsEncQ.enc_without_trans` | Без DT достаточно ширины `kid(M)`. |
-| Заголовок | `TheoremsEnc.header_widths`, `TheoremsEnc.header_time`, `TheoremsEnc.header_enc`, `TheoremsEnc.kid_needed` | Ширины из G3, G5, G6. `Enc` заголовка равносильна ширине `kid(M)`. |
+| Заголовок | `TheoremsEnc.header_widths`, `TheoremsEnc.header_time`, `TheoremsEnc.header_enc`, `TheoremsEnc.kid_needed` | Ширины из G3–G6. Для `t` это `t < iss + Δ` из G4 и граница `iss + Δ` из G3. `Enc` заголовка равносильна ширине `kid(M)`. |
 | Список | `TheoremsEnc.FrameOk`, `TheoremsEnc.list_widths`, `TheoremsEnc.list_enc` | Длина и кадры — из G6 и выравнивания. |
 | Q | `TheoremsEncQ.quote_text`, `TheoremsEncQ.quote_span`, `TheoremsEncQ.quote_time`, `TheoremsEncQ.quote_page`, `TheoremsEncQ.quote_enc`, `TheoremsEncQ.admitQ_aoff` | Текст — срез `txt(e)`, `aoff + len ≤ hi(e)` по K3, срок не позже `iss + Δ`, страниц не больше длины Q и числа якорей, якорей не больше чем в M.A. |
 | T | `TheoremsEncT.HasTrans`, `TheoremsEncT.trans_segs`, `TheoremsEncT.trans_time`, `TheoremsEncT.trans_enc`, `TheoremsEncT.Carried` | Сегментов не больше длины Q, срок в `u64`. Остальное из записи и ответа — `tlang`, `rid`, `prov`, `mver`, `gl`, цели. |
@@ -102,7 +102,9 @@
 
 ## Примеры и нетривиальность
 
-Значения вычислены при `ℓ` от 0 до 2, `sk₁` — при `ℓ = 32`.
+Значения каждого типа вычислены при `ℓ = 2`, прогоны шлюза — при `ℓ = 1`, `sk₁` — при `ℓ = 32`.
+
+При `ℓ = 0` в модулях этапа есть только следствия общих теорем, `zero_width` и `pages_0`. Вычисление добавила итоговая рецензия (W11-R-02). В `run_0` из [IndependentW11Final.v](../w11-review/IndependentW11Final.v#L445) шлюз с декодерами кодека выдаёт DQ, DT и DW, посылки §15 и `Enc` выхода выполнены, выход читается обратно.
 
 <!-- rocq-names: examples -->
 | Случай | Имя Rocq | Что проверяется |
@@ -147,7 +149,7 @@
 
 ## Подмены
 
-[Сценарий подмен](mutants/run.sh) создаёт отдельную копию для каждой строки. Меняется один модуль, следующие за ним пересобираются. Опровержение из [mutants](mutants/) должно собраться в копии без допущений и не собраться в исходной библиотеке. Затем целевой модуль должен отказать, первая ошибка — внутри доказательства названного утверждения.
+[Сценарий подмен](mutants/run.sh) создаёт отдельную копию для каждой строки. Меняется один модуль, следующие за ним пересобираются. Опровержение из [mutants](mutants/) должно собраться в копии без допущений и не собраться в исходной библиотеке. Для первых восьми строк оно отказывает там внутри своего доказательства, для `aoff` эта проверка ничего не показывает, контроль описан ниже. Затем целевой модуль должен отказать, первая ошибка — внутри доказательства названного утверждения.
 
 <!-- rocq-names: mutants -->
 | Подмена | Опровержение | Место отказа |
@@ -165,7 +167,7 @@
 
 - В копиях для UTF-8 и порядка проверка остаётся в терме, но не действует. Поэтому доказательства C1 проходят и отказывает доказательство C2.
 - Для порядка байтов обращены и запись, и чтение, а пять лемм о них [передоказаны](mutants/EndianLemmas.v). C1–C4 в этой копии собираются, отказывает только C5.
-- Для `aoff` меняется только копия шлюза. Доказательство `admitQ_aoff` берётся из модуля дословно. При сдвиге 0 оно проходит, при `2^64` отказывает.
+- Для `aoff` меняется только копия шлюза, модуль `GateShift`. В исходной библиотеке его нет, `Aoff.v` отказывает там уже на импорте, и строка журнала «the original one is not» для этой подмены ничего не доказывает (W11-R-01). Контролем служит `Control.v`. Доказательство `admitQ_aoff` берётся из модуля дословно, при сдвиге 0 оно проходит, при `2^64` отказывает.
 
 Ложность изменённой формулы устанавливает опровержение. Место ошибки показывает, что её отвергает доказательство W11, а не более ранний модуль.
 
@@ -187,7 +189,7 @@
 
 ## Воспроизведение
 
-`tools/reproduce-at.sh <SHA> verification/evidence-agent/reviews/w11/reproduce.sh` на Rocq 9.3.1, нужен python3. [Сценарий](reproduce.sh) расширяет в памяти [проверку W0–W13 на 9.3.1](../rocq-9.3.1/reproduce.sh) после сверки её blob. Модули и аудиты W11, LinkW11, CodecTables, TablesW11 и регрессии трёх файлов рецензий входят в общий граф, сборку и `rocq check -o`. IndependentW11.v собирается в копии с поправками из [сценария второй рецензии](../w11-review/reproduce-independent-2.sh).
+`tools/reproduce-at.sh <SHA> verification/evidence-agent/reviews/w11/reproduce.sh` на Rocq 9.3.1, нужен python3. [Сценарий](reproduce.sh) расширяет в памяти [проверку W0–W13 на 9.3.1](../rocq-9.3.1/reproduce.sh) после сверки её blob. Модули и аудиты W11, LinkW11, CodecTables, TablesW11 и регрессии трёх файлов рецензий входят в общий граф, сборку и `rocq check -o`. IndependentW11.v собирается в копии с поправками из [сценария второй рецензии](../w11-review/reproduce-independent-2.sh). [IndependentW11Final.v](../w11-review/IndependentW11Final.v) написан после кандидата и в сценарий не входит, его проверка — в [журнале рецензента](../w11-review/VERIFICATION.log).
 
 Дополнительно проверяются:
 
@@ -196,3 +198,5 @@
 - имена в таблицах этого файла, команды [AuditW11.v](../../rocq/AuditW11.v) и LinkW11.v и объявления модулей совпадают, для всех лемм, теорем и примеров, включая перечисленные в [AuditW11Lemmas.v](../../rocq/AuditW11Lemmas.v), получен ответ `Closed under the global context`;
 - [STATEMENTS.txt](STATEMENTS.txt) совпадает с печатью Rocq;
 - девять подмен и [проверка таблиц](../../../../research/evidence-agent/codec-review/reproduce.sh), последняя вне замыкания `rocq check`.
+
+Сверка имён находит объявления по ключевому слову в начале строки и не видит форм с `Local` и атрибутами. Лемм и определений в таких формах в модулях этапа нет (W11-R-05).
