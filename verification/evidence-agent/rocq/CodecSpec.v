@@ -383,13 +383,15 @@ Definition C5 (O : StrictOrder A) : Prop :=
 Definition Lawful : Prop := (exists dec, C1 dec /\ C2 dec) /\ C3.
 End Laws.
 
-(* C1–C3 for every type of the list. The condition on ℓ is a premise of C1,
-   C1r and C3 through Fits, that is for SItem and Sk; C2 has no condition. *)
+(* C1–C3 for every type of the list. The condition on ℓ is a premise of C1 and
+   C1r through Fits, that is for SItem and Sk: these laws are about a given
+   reader, and a reader that takes the body of an item by the length in its
+   frame needs it. C2 and C3 have no condition. *)
 Definition C1_codec (s : Scheme) (dec : forall t, Bytes -> option (den t)) : Prop :=
   forall t, Fits s t -> C1 (fmt s t) (dec t).
 Definition C2_codec (s : Scheme) (dec : forall t, Bytes -> option (den t)) : Prop :=
   forall t, C2 (fmt s t) (dec t).
-Definition C3_codec (s : Scheme) : Prop := forall t, Fits s t -> C3 (fmt s t).
+Definition C3_codec (s : Scheme) : Prop := forall t, C3 (fmt s t).
 Definition C1r_codec (s : Scheme) (prs : forall t, Bytes -> option (den t * Bytes)) : Prop :=
   forall t, Fits s t -> C1r (fmt s t) (prs t).
 (* Option T, Pat T and lists for any T that has the laws. *)
@@ -404,16 +406,25 @@ Definition C4_for {L : Type} (ds : L -> string) (T : L -> Type)
     enc (fObj n (ds m) (F m)) v = enc (fObj n (ds m') (F m')) v' ->
     existT T m v = existT T m' v'.
 Definition C4 (s : Scheme) (n : nat) : Prop := C4_for label_ds LabelTy (label_fmt s) n.
-(* Any list of different labels. A label is written as Bytes, so its length is
-   in u64; for the 14 labels this holds by their length. *)
+(* Any list of different labels, the types of which have C3. A label is written
+   as Bytes, so its length is in u64; for the 14 labels this holds by their
+   length. *)
 Definition C4_any : Prop :=
   forall (L : Type) (ds : L -> string) (T : L -> Type) (F : forall m, Format (T m)) n,
     (forall m m', ds m = ds m' -> m = m') -> (forall m, Enc fBytes (ascii_bytes (ds m))) ->
-    (forall m, Lawful (F m)) -> C4_for ds T F n.
-(* A reader of obj(m,·). Only its C1 needs the condition on n. *)
+    (forall m, C3 (F m)) -> C4_for ds T F n.
+(* A reader of obj(m,·): C1, C2 and no value for an object with another label
+   or with another number of the scheme. The content of such an object is a
+   value of any type in any format, since the reserved labels and the other
+   schemes have their own tables. Only the refusal of another number needs the
+   condition on n, for both numbers: 8 bytes tell them apart only in u64. *)
 Definition Obj_codec (s : Scheme) (n : nat) (dec : forall m, Bytes -> option (LabelTy m)) : Prop :=
-  forall m, (NumberOk n -> C1 (fObj n (label_ds m) (label_fmt s m)) (dec m)) /\
-    C2 (fObj n (label_ds m) (label_fmt s m)) (dec m).
+  forall m, C1 (fObj n (label_ds m) (label_fmt s m)) (dec m) /\
+    C2 (fObj n (label_ds m) (label_fmt s m)) (dec m) /\
+    (forall n' ds A (G : Format A) v, ds <> label_ds m -> Enc fBytes (ascii_bytes ds) ->
+       dec m (enc (fObj n' ds G) v) = None) /\
+    (forall n' A (G : Format A) v, n' <> n -> NumberOk n -> NumberOk n' ->
+       dec m (enc (fObj n' (label_ds m) G) v) = None).
 (* digest(m,v) is the d with BE_ℓ(d) = Hash(obj(m,v)). *)
 Definition Digest_codec (s : Scheme) (n : nat) : Prop := forall Hash, HashOk s Hash ->
   forall m (v : LabelTy m), Enc (dig s) (digest s Hash n m v) /\
