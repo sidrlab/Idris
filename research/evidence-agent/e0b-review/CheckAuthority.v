@@ -214,6 +214,13 @@ Proof.
     exact (trusted_shrinks _ _ _ _ _ _ _ _ edit_step X T).
 Qed.
 
+Lemma disowned_grows w rp : Disowned p pi g w rp -> Disowned p pi' g' w rp.
+Proof.
+  intros [w' [o (I & C & W & V & [S (a & J & A)] & H)]]. exists w', o. rewrite same_rows.
+  do 4 (split; [assumption|]). split; [split; [exact S|]|exact H].
+  destruct auth_step as [F _]. destruct (kept_in _ _ _ _ F J) as [b [K [[Q1 [_ Q3]] _]]].
+  exists b. rewrite auth_is, Q1, Q3. split; [apply in_or_app; now left|exact A].
+Qed.
 Lemma objection_grows d w rp l :
   Objection p pi g d l w rp -> Objection p pi' g' d l w rp.
 Proof.
@@ -233,7 +240,7 @@ Proof.
     - intros [w' [e [[J E] K]]]. apply N. exists w', e. split.
       + split; [now rewrite same_rows|exact E].
       + now apply knownE_grows.
-    - intros [w' [r [B H]]]. apply O. exists w', r. split; [now apply objection_grows|exact H]. }
+    - intro H. now apply O, disowned_grows. }
   split; [exact Acc|]. intros rp [[w O] N]. split; [exists w; now apply objection_grows|].
   intros [w' [e [[J E] [T C]]]]. rewrite same_rows in J. apply N. exists w', e.
   split; [now split|]. split; [now apply trustE_shrinks|].
@@ -333,7 +340,13 @@ Proof.
     - apply TR; [exact I|]. split; [exact T|]. intro R. now apply (VR w rp T), no_revocation.
     - intros [w' [e [[J E] K]]]. rewrite same_rows in J. apply N. exists w', e.
       split; [now split|]. now apply (Kn w').
-    - intros [w' [r [B H]]]. apply O. exists w', r. split; [now apply Ob|exact H]. }
+    - intros [w' [o (J & C & W & V' & [S (a & A & R)] & H)]]. rewrite same_rows in J. apply O. exists w', o.
+      do 4 (split; [assumption|]). split; [split; [exact S|]|exact H]. rewrite auth_is in A.
+      apply in_app_or in A. destruct A as [A|A].
+      + destruct auth_step as [F _]. clear - F A R. induction F as [|x y L L1 K _ IH]; [easy|].
+        destruct A as [->|A]; [|destruct (IH A) as (c & I & Q); exists c; split; [now right|exact Q]].
+        exists x. destruct K as [[Q1 [_ Q3]] _]. rewrite Q1, Q3 in R. split; [now left|exact R].
+      + exfalso. apply (new_keys a (RowR w' o)); [apply in_or_app; now left|exact J|exact (proj2 R)]. }
   split; [intro rp; split; [apply Acc|apply Acc']|]. intro rp. split; [|apply Neg].
   intros [[w O] N]. split; [exists w; now apply Ob|].
   intros [w' [e [[J E] [T C]]]]. apply N. exists w', e.

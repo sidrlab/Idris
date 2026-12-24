@@ -260,7 +260,8 @@ Proof.
   split; [|split; [|split]].
   - apply (published_row s Hash n rp policy1 (mkRegistry id [] []) (RowR w a)).
     + apply published_empty; [reflexivity| |reflexivity]. now intros b c [<-|[]] [<-|[]].
-    + split; [easy|]. split; [exact Ad|]. split; [now apply Tr|]. intros _. split; [lia|easy].
+    + split; [easy|]. split; [split; [exact Ad|]; intros _; lia|]. split; [now apply Tr|].
+      now intros _ (w' & o & [] & _).
   - split; [exact id_fits|]. split; [split; [exact (small_u64 0 (Nat.le_0_l 32))|constructor]|].
     split; [apply (small_u64 1); cbn; lia|]. constructor; [now split|constructor].
   - intros x [<-|[]]. exact (proj1 Wn).
@@ -272,7 +273,7 @@ Proof.
     + intros r [[w' [[[Q|[]] _] [O _]]] _]. injection Q as _ <-. now apply O.
     + exists w. split; [now split; [left|]|]. split; [now split|]. split; [now apply Tr|]. split.
       * intros [w' [x [[[Q|[]] _] _]]]. discriminate Q.
-      * intros [w' [r [[[[Q|[]] _] [O _]] _]]]. injection Q as _ <-. now apply O.
+      * intros (w' & o & [Q|[]] & _ & _ & O & _). injection Q as _ <-. now apply O.
     + intros r [w' [[[Q|[]] _] _]]. now injection Q.
 Qed.
 
@@ -297,8 +298,10 @@ Hypothesis other_address : repid r <> repid a.
 Hypothesis signed_x : SignedE s rp x.
 Hypothesis names_r : ec_target (ev_core x) = repid r.
 Hypothesis answer : ec_act (ev_core x) = Withdraw \/ ec_act (ev_core x) = Supersede (repid a).
-Hypothesis other_keys : rc_key (rep_core r) <> rc_key (rep_core a) /\
-  ec_key (ev_core x) <> rc_key (rep_core a) /\ ec_key (ev_core x) <> rc_key (rep_core r).
+(* One key belongs to one person. *)
+Hypothesis owners : rc_key (rep_core r) <> rc_key (rep_core a) /\
+  (ec_key (ev_core x) = rc_key (rep_core a) -> ec_actor (ev_core x) = rc_reviewer (rep_core a)) /\
+  (ec_key (ev_core x) = rc_key (rep_core r) -> ec_actor (ev_core x) = rc_reviewer (rep_core r)).
 Definition policy2 : Policy := reissue (env_policy e) id [seat_of a U; seat_of r U].
 Definition editors2 : list AuthEntry :=
   [seat (ec_actor (ev_core x)) (ec_key (ev_core x)) (rc_proto (rep_core r)) U].
@@ -310,8 +313,9 @@ Lemma not_revoked2 k key : ~ RevK policy2 (registry2 k) key.
 Proof. apply none_revoked. now intros b [<-|[<-|[<-|[]]]]. Qed.
 Lemma one_owner2 k : OneOwner policy2 (registry2 k).
 Proof.
-  destruct other_keys as (K1 & K2 & K3).
-  intros b c [<-|[<-|[<-|[]]]] [<-|[<-|[<-|[]]]]; cbn; intro E; congruence.
+  destruct owners as (K1 & K2 & K3).
+  intros b c [<-|[<-|[<-|[]]]] [<-|[<-|[<-|[]]]]; cbn; intro E; try congruence;
+    first [now apply K2|now apply K3|symmetry; now apply K2|symmetry; now apply K3].
 Qed.
 (* The three rows are trusted, whatever language is asked for. *)
 Lemma seats2 k l : TrustR rp policy2 (registry2 k) w a l /\ TrustR rp policy2 (registry2 k) w r l /\
@@ -336,19 +340,20 @@ Proof.
   - assert (Published s Hash n rp policy2 (registry2 0)) as S0
       by (apply published_empty; [reflexivity|apply one_owner2|reflexivity]).
     assert (Published s Hash n rp policy2 (registry2 1)) as S1.
-    { apply (published_row _ _ _ _ _ _ (RowR w r) S0). split; [easy|]. split; [exact Adr|].
+    { apply (published_row _ _ _ _ _ _ (RowR w r) S0). split; [easy|]. split; [split; [exact Adr|easy]|].
       split; [apply (seats2 0)|easy]. }
     assert (Published s Hash n rp policy2 (registry2 2)) as S2.
     { apply (published_row _ _ _ _ _ _ (RowR w a) S1). split.
       { intros y [<-|[]]. split; [apply Nat.le_refl|]. cbn. congruence. }
-      split; [exact Ad|]. split; [apply (seats2 1)|]. intros _. split; [lia|].
-      intros w' o [Q|[]] _ _ [E _]. injection Q as _ <-. congruence. }
+      split; [split; [exact Ad|]; intros _; lia|]. split; [apply (seats2 1)|].
+      intros _ (w' & o & [Q|[]] & _ & E & _). injection Q as _ <-. congruence. }
     assert (Published s Hash n rp policy2 (registry2 3)) as S3.
     { apply (published_row _ _ _ _ _ _ (RowE w x) S2). split.
       { intros y [<-|[<-|[]]]; (split; [apply Nat.le_refl|easy]). }
-      exists w, r. split; [now left|]. split; [now symmetry|]. split; [apply (seats2 2)|].
-      destruct answer as [->| ->]; [exact I|]. split; [congruence|]. exists w, a.
-      split; [now right; left|]. split; [reflexivity|]. split; [congruence|]. intros _. lia. }
+      exists r. split; [|apply (seats2 2)]. split; [exists w; now left|]. split; [now symmetry|].
+      intros new A. assert (new = repid a) as -> by (destruct answer; congruence).
+      split; [congruence|]. exists w, a. split; [now right; left|]. split; [reflexivity|].
+      split; [congruence|]. intros _. lia. }
     destruct k as [|[|[|k]]]; try assumption. unfold registry2. cbn [firstn]. rewrite firstn_nil. exact S3.
   - assert (Forall (Enc (fRowOf s)) [RowR w r; RowR w a; RowE w x]) as F.
     { apply Forall_cons; [now split|]. apply Forall_cons; [now split|].
@@ -391,7 +396,8 @@ Proof.
   split; [split; [now right; left|exact Cl]|]. split; [exact Ac|]. split; [apply (seats2 3)|]. split.
   - intros [w' [x' [[I E] _]]]. apply rows2_in in I. destruct I as [I|[I|I]]; try discriminate I.
     injection I as _ ->. congruence.
-  - intros [w' [r' [O [E _]]]]. apply objection2 in O. subst r'. congruence.
+  - intros (w' & o & I & _ & E & V & _). apply rows2_in in I.
+    destruct I as [I|[I|I]]; [injection I as _ ->; congruence|injection I as _ ->; exact (V (proj1 Ac))|discriminate I].
 Qed.
 Lemma answered2 : Answered rp policy2 (registry2 3) d l r.
 Proof.
@@ -460,7 +466,7 @@ Proof.
       destruct (T4 p _ u h items G) as (sk & _ & (_ & W & _) & _). exact W. }
     destruct (releases_one _ _ _ _ _ _ _ _ R1 (releases_reissued p e u i tr cc id L W R)) as [_ ->].
     destruct (published_is_received _ _ _ _ _ _ _ P B) as (_ & _ & _ & Rows & _).
-    destruct (Rows _ I) as [Ad _]. pose proof (accepted_dates _ _ _ _ _ _ P w a I (proj1 Ac)) as Wn.
+    destruct (Rows _ I) as [[Ad Wn] _]. specialize (Wn (proj1 Ac)).
     specialize (B _ I). cbn [row_w] in B. cbn [with_policy env_t] in T.
     exists a. split; [split; [exact (report_enc s g w a K I)|now split]|].
     split; [exact Cl|]. split; [exact Ac|]. lia.

@@ -190,6 +190,11 @@ Proof.
 Qed.
 Lemma part_objection w rp : Objection p pi g' d l w rp <-> Objection p pi g d l w rp.
 Proof. unfold Objection. now rewrite part_listed. Qed.
+Lemma part_disowned w rp : rc_claim (rep_core rp) = d -> (Disowned p pi g' w rp <-> Disowned p pi g w rp).
+Proof.
+  intro D. destruct part as (_ & _ & Sub & Sup). split; intros (w' & o & I & C & H); exists w', o;
+    (split; [|split; [exact C|exact H]]); [now apply Sub|]. apply Sup; [exact I|]. cbn. congruence.
+Qed.
 Lemma part_accept rp : AccOn p pi g' d l rp <-> AccOn p pi g d l rp.
 Proof.
   unfold AccOn. split; intros [w (I & V & T & K & O)]; exists w.
@@ -197,12 +202,12 @@ Proof.
     split; [destruct T as [S T]; split; [exact S|now apply part_trusted]|]. split.
     + intros [w' [e [N H]]]. apply K. exists w', e. split; [now apply (part_named w)|].
       now apply part_knownE.
-    + intros [w' [r [H R]]]. apply O. exists w', r. split; [now apply part_objection|exact R].
+    + intro H. now apply O, (part_disowned w rp (proj2 I)).
   - split; [now apply part_listed|]. split; [exact V|].
     split; [destruct T as [S T]; split; [exact S|now apply part_trusted]|]. split.
     + intros [w' [e [N H]]]. apply K. exists w', e. split; [now apply (part_named w) in N|].
       now apply part_knownE.
-    + intros [w' [r [H R]]]. apply O. exists w', r. split; [now apply part_objection|exact R].
+    + intro H. now apply O, (part_disowned w rp (proj2 I)).
 Qed.
 Lemma part_objects rp : NegOn p pi g' d l rp <-> NegOn p pi g d l rp.
 Proof.

@@ -35,8 +35,8 @@ wanted=$(cat ./*.v | grep -c '^Print Assumptions ')
 closed=$(cat ./*.out | grep -c '^Closed under the global context$')
 [ "$wanted" = "$closed" ] || { echo "Closed $closed of $wanted" >&2; exit 1; }
 echo "Rocq $(rocq c --print-version | cut -d' ' -f1): $closed/$wanted closed under the global context"
-# Every statement that ../E0B.md names has a row in the table of README.md, and the table lists exactly
-# the names proved above.
+# The statements that ../E0B.md names are those of the table of README.md, and the table lists exactly the
+# names proved above.
 python3 -B -I - "$here/README.md" "$here/../E0B.md" ./*.v <<'PY'
 import re, sys
 text, spec, *modules = (open(name, encoding="utf-8").read() for name in sys.argv[1:])
@@ -46,7 +46,10 @@ stated = {n for n in re.findall(r"^(?:- )?\*\*([A-Z]\w*′?\w*)[,.]", spec, re.M
 stated |= set(re.findall(r"^(BIND|ENC_b) ", spec, re.M))
 listed = [n for row in rows for n in re.findall(r"`([\w']+)`", row[1])]
 proved = [n for m in modules for n in re.findall(r"^Print Assumptions ([\w']+)\.", m, re.M)]
-bad = {"without a row": stated - {row[0] for row in rows}, "not proved": set(listed) - set(proved),
+# Rows that are not statements of the specification.
+others = {"Наблюдения", "Таблицы кодирования", "КР-03", "Разрешимость S8"}
+bad = {"without a row": stated - {row[0] for row in rows}, "not in E0B.md": {row[0] for row in rows} - stated - others,
+       "not proved": set(listed) - set(proved),
        "not in the table": set(proved) - set(listed), "listed twice": {n for n in listed if listed.count(n) > 1}}
 print(f"statements: {len(stated)} named in E0B.md, {len(listed)} names in the table, differ: "
       + ("; ".join(f"{k} {sorted(v)}" for k, v in bad.items() if v) or "none"))

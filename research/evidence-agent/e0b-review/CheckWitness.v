@@ -160,9 +160,12 @@ Proof.
   pose proof (fun x S N Q => history_is_published P0 (rv_w sum_hash) sum_hash 1 (env_i zero) cc_w
     (a_w2 sum_hash) (mkId 0) A Z (r_w1 sum_hash) x R C V W D S N Q) as H.
   destruct (X _ (or_introl eq_refl)) as [S1 N1].
-  pose proof (H _ S1 N1 (or_introl eq_refl) (conj K1 (conj K2 K3))) as H1.
+  pose proof (fun x (E : ec_key (ev_core x) = key sum_hash 5) => conj K1 (conj
+    (fun Q => False_ind (ec_actor (ev_core x) = mkId 2) (K2 (eq_trans (eq_sym E) Q)))
+    (fun Q => False_ind (ec_actor (ev_core x) = mkId 1) (K3 (eq_trans (eq_sym E) Q))))) as K.
+  pose proof (H _ S1 N1 (or_introl eq_refl) (K (answers sum_hash Withdraw) eq_refl)) as H1.
   destruct (X _ (or_intror (or_introl eq_refl))) as [S2 N2].
-  pose proof (H _ S2 N2 (or_intror eq_refl) (conj K1 (conj K2 K3))) as H2.
+  pose proof (H _ S2 N2 (or_intror eq_refl) (K (answers sum_hash (Supersede (repid (a_w2 sum_hash)))) eq_refl)) as H2.
   assert (forall k, By t_w (registry2 (a_w2 sum_hash) (mkId 0) (r_w1 sum_hash) (answers sum_hash Withdraw) k))
     as B1 by (intro k; exact (proj2 (proj2 (H1 k)))).
   pose proof (seats2 P0 (rv_w sum_hash) sum_hash 1 (env_i zero) cc_w (a_w2 sum_hash) (mkId 0) A
@@ -173,17 +176,17 @@ Proof.
   - split; [|intros y [<-|[<-|[]]]; apply Nat.leb_le; reflexivity].
     refine (published_row _ _ _ _ _ (registry_w sum_hash [RowR 1 (r_w1 sum_hash)])
       (RowE 1 (answers sum_hash Withdraw)) (proj1 (H1 1)) _).
-    split; [intros y [<-|[]]; (split; [apply Nat.le_refl|intros []])|]. exists 1, (r_w1 sum_hash).
-    split; [now left|]. split; [reflexivity|]. split; [|exact I].
-    exact (proj2 (proj2 (Seats 1 _))).
+    split; [intros y [<-|[]]; (split; [apply Nat.le_refl|intros []])|]. exists (r_w1 sum_hash).
+    split; [|exact (proj2 (proj2 (Seats 1 _)))]. split; [exists 1; now left|].
+    split; [reflexivity|]. intros new Q. discriminate Q.
   - exact (conj (proj1 (H1 2)) (B1 2)).
   - exact (conj (proj1 (H1 3)) (B1 3)).
   - exact (conj (proj1 (H2 3)) (proj2 (proj2 (H2 3)))).
   - split; [|intros y [<-|[]]; apply Nat.leb_le; reflexivity].
     refine (published_row _ _ _ _ _ (registry_w sum_hash []) (RowR 1 (a_w2 sum_hash))
       (proj1 (H1 0)) _). split; [intros y []|].
-    split; [reflexivity|]. split; [exact (proj1 (Seats 0 _))|].
-    intros _. split; [split; apply Nat.leb_le; reflexivity|intros w' o []].
+    split; [split; [reflexivity|intros _; split; apply Nat.leb_le; reflexivity]|].
+    split; [exact (proj1 (Seats 0 _))|]. intros _ (w' & o & [] & _).
 Qed.
 (* The premises of ENC_b hold on these inputs as well, so every output is encodable. *)
 Theorem witness_is_encodable : Premises P0 (env_w2 sum_hash) (unit_T one zero) /\

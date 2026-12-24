@@ -134,11 +134,11 @@ def trusts(auth, edit, entries, x, w, late=0):
 
 
 def overrides(wn, n, w, r, bug=None):
-    """The negative report n admitted at wn ends the Accept r of the same author admitted at w."""
-    said = n.iss if bug == "a date from the future counts" else min(n.iss, wn)
+    """By the negative report n admitted at wn the author of the Accept r admitted at w has left it."""
+    moment = w < wn if bug == "an objection of the same moment does not count" else w <= wn
+    date = r.iss <= (min(n.iss, wn) if bug == "the lesser of the date and the moment counts" else n.iss)
     return n.who == r.who and n.cc == r.cc and n.verdict in NEG and (
-        (w < wn if bug == "an objection of the same moment does not count" else w <= wn)
-        or r.iss <= said and bug != "only the moments of admission count")
+        moment and bug != "only the dates count" or date and bug != "only the moments of admission count")
 
 
 def signed(check, auth, edit, e, w, r):
@@ -262,6 +262,7 @@ HISTORIES = [
     ([(4, own), (5, supersede("A", "A-", "A"), again)], 10),
     (swapped + [(30, report("C", "Accept", 30, 60, name="C2"))], 40),
     ([(7, own._replace(iss=6)), (8, again), (9, withdraw("E", "A-"))], 10),
+    ([(4, own._replace(iss=6)), (7, again), (8, withdraw("E", "A-"))], 10),
 ]
 
 
@@ -295,17 +296,18 @@ def published():
 
 
 # ---------- Properties of adr on small registries ----------
-# A objects with a date from the future, X is unknown. C accepts, objects at 3 and accepts three times
-# more: C3 is the last word, C4 is dated with the objection, C5 is admitted with it.
-POOL = [(2, x) for x in (rejA._replace(iss=50), accB, accC._replace(iss=1, exp=30), report("X", "Reject"),
+# X is unknown. C accepts, accepts as C4, objects as C2 and accepts as C3; the clock of C is ahead, so C2 is
+# admitted before its date and before C4. The clock of B goes back: B objects as B2 after the Accept, dates
+# it earlier, and the issuer admits both at one moment.
+POOL = [(2, x) for x in (rejA, accB, accC._replace(iss=1, exp=30), report("X", "Reject"), report("B", "Reject", 0, name="B2"),
                          report("A", "Reject", cc="cx", name="Ax"), report("B", "Accept", cc="cx", name="Bx"))]
-POOL += [(3, report("C", "Reject", name="C2")), (4, accC._replace(id="C3")), (4, report("C", "Accept", name="C4")),
-         (3, report("C", "Accept", 3, name="C5"))]
+POOL += [(3, report("C", "Reject", 5, name="C2")), (4, report("C", "Accept", name="C4")._replace(iss=4)),
+         (6, report("C", "Accept", 6, name="C3"))]
+SIGNED = {name: n for names in (("C", "C4", "C2", "C3"), ("B", "B2")) for n, name in enumerate(names)}
 POOL += [(5, x) for x in (withdraw("A", "A"), withdraw("E", "A"), withdraw("B", "A"), withdraw("E", "B"),
-                          withdraw("C", "C"), withdraw("F", "C2"), withdraw("E", "Ax"),
+                          withdraw("C", "C"), withdraw("F", "C2"), withdraw("E", "B2"), withdraw("E", "Ax"),
                           supersede("E", "A", "C"), supersede("F", "A", "C2"), supersede("F", "C2", "A"),
-                          supersede("E", "A", "A"), supersede("E", "A", "Bx"), supersede("B", "B", "C2"),
-                          supersede("F", "C", "A"))]
+                          supersede("E", "A", "A"), supersede("E", "A", "Bx"), supersede("F", "C", "A"))]
 CHANGES = {"ended": lambda a: (a._replace(until=50),), "revoked": lambda a: (a._replace(revoked=9),),
            "doubled": lambda a: (a, a._replace(until=60))}
 PROPERTIES = ("authority", "revocation", "window", "ground", "author", "address", "order", "signer", "text",
@@ -315,7 +317,8 @@ MUTANTS = {"Reject needs trust": "authority", "removal of an Accept needs trust"
            "a Reject replaces a Reject": "ground", "replacement outlives its Accept": "ground",
            "an Accept outlives the objection of its author": "author",
            "an objection of the same moment does not count": "author",
-           "only the moments of admission count": "author", "a date from the future counts": "recovery",
+           "only the moments of admission count": "author", "only the dates count": "author",
+           "the lesser of the date and the moment counts": "author",
            "the end of an authority is inclusive": "window", "an unknown author objects": "signer",
            "event hits the author": "address", "any signer": "signer", "replacement on another text": "text"}
 
@@ -326,9 +329,9 @@ def turned(entries, who, change):
 
 def regretted(rows, w, x):
     """The author of the report x admitted at w objects to the text and x is not both admitted and dated
-    after that. The date of the objection is not later than its admission."""
+    after that."""
     return any(is_report(n) and (n.who, n.cc) == (x.who, x.cc) and n.verdict in NEG and not (
-        wn < w and (n.iss < x.iss or wn < x.iss)) for wn, n in rows)
+        wn < w and n.iss < x.iss) for wn, n in rows)
 
 
 def answered(auth, edit, rows):
@@ -386,10 +389,12 @@ def violations(bug, count, part=0, parts=1):
             if now[0] != "Withheld" and {x.id for _, x in rows if is_report(x) and x.cc == CC and x.verdict in NEG
                                          and x.who in "ABC"} - answered(auth, edit, rows):
                 yield "ground"
-            # No Accept stands behind the status after a later objection of its author.
+            # No Accept stands behind the status that its author has signed before an objection, whatever the
+            # order of admission. Only the order of signing is asked, not the rule.
             count["author"] += 1
             if now[0] == "Reviewed" and any(
-                    regretted(rows, w, x) for w, x in rows if is_report(x) and x.id in now[1]):
+                    is_report(n) and n.cc == CC and n.verdict in NEG and n.who == authors[i] and SIGNED[n.id] > SIGNED[i]
+                    for i in now[1] for _, n in rows):
                 yield "author"
             # A row changes the force of the report it names, an objection also that of the Accepts
             # of its author, and both that of the objections these reports replace.

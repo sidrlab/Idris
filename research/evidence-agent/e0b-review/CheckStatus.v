@@ -101,19 +101,20 @@ Theorem reviewed_is_held V : Status p pi rv cc t (Admitted_as (Reviewed V)) ->
     repid rp = id /\ rc_proto (rep_core rp) = pr /\ Listed g (rv_claim p cc) w rp /\
     Accepts (cc_tlang cc) rp /\ TrustR p pi g w rp (cc_tlang cc) /\ t < rc_exp (rep_core rp) /\
     ~ (exists w' e, Named g w' e rp /\ KnownE p pi g e rp (cc_tlang cc)) /\
-    forall w' r, Objection p pi g (rv_claim p cc) (cc_tlang cc) w' r ->
-      rc_reviewer (rep_core r) = rc_reviewer (rep_core rp) ->
-      w' < w /\ Nat.min (rc_iss (rep_core r)) w' < rc_iss (rep_core rp).
+    forall w' o, Listed g (rv_claim p cc) w' o -> rc_verdict (rep_core o) <> Accept -> Authentic p pi o ->
+      rc_reviewer (rep_core o) = rc_reviewer (rep_core rp) ->
+      w' < w /\ rc_iss (rep_core o) < rc_iss (rep_core rp).
 Proof.
   intros [g [Hg [_ [N [_ I]]]]]. exists g. split; [exact Hg|]. split; [exact N|]. intros pr id.
   rewrite I. split.
   - intros [rp [[[w [L [A [T [K O]]]]] X] E]]. injection E as -> ->. exists w, rp.
     split; [reflexivity|]. split; [reflexivity|]. split; [exact L|]. split; [exact A|].
-    split; [exact T|]. split; [exact X|]. split; [exact K|]. intros w' r B W.
-    split; apply Nat.nle_gt; intro Z; apply O; exists w', r; (split; [exact B|]); split; tauto.
+    split; [exact T|]. split; [exact X|]. split; [exact K|]. intros w' o [I' C] V' S W.
+    split; apply Nat.nle_gt; intro Z; apply O; exists w', o; rewrite (proj2 L); tauto.
   - intros [w [rp [<- [<- [L [A [T [X [K O]]]]]]]]]. exists rp. split; [|reflexivity].
     split; [|exact X]. exists w. split; [exact L|]. split; [exact A|]. split; [exact T|].
-    split; [exact K|]. intros [w' [r [B [W Z]]]]. specialize (O w' r B W). lia.
+    split; [exact K|]. intros [w' [o (I' & C & W & V' & S & Z)]]. rewrite (proj2 L) in C.
+    specialize (O w' o (conj I' C) V' S W). lia.
 Qed.
 End Decision.
 

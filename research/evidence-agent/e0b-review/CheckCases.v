@@ -108,7 +108,9 @@ Definition cases : list (nat * (list nat * list nat)) := [
   (34, in_force ABC EF [dated 90 99 2 1 A Reject; accA3; withdraw 9 E 1]);
   (35, in_force ABC EF [naming 7 accB]);
   (36, in_force ABC EF [naming 7 rejA]);
-  (37, in_force [scope 50 (OneOf [mkId 7]) A; B; C] EF [naming 7 rejA])
+  (37, in_force [scope 50 (OneOf [mkId 7]) A; B; C] EF [naming 7 rejA]);
+  (38, in_force ABC EF [dated 6 40 4 1 A Reject; dated 5 40 7 5 A Accept; withdraw 9 E 1]);
+  (39, in_force (scope 51 (OneOf [mkId 7]) A' :: ABC) EF [accA; naming 7 (dated 3 40 3 9 (scope 51 Any A') Reject)])
 ].
 Compute cases.
 

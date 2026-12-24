@@ -62,47 +62,38 @@ Proof.
   unfold trustEb, TrustE, sigE. rewrite andb_true_iff.
   now rewrite (by_list_ref pi g _ _ e rp (fun L => trustedb_ref pi g L _ _ _ l w)).
 Qed.
-Definition freshb (g : Registry) (w : Time) (rp : Report) : bool :=
-  (rc_iss (rep_core rp) <=? w) && (w <? rc_exp (rep_core rp)) &&
-  forallb (fun y => match y with
-    | RowR w' o => negb (id_eqb (rc_claim (rep_core o)) (rc_claim (rep_core rp)) &&
-        negb (acceptb (rc_verdict (rep_core o))) && overridesb w' o w rp)
-    | RowE _ _ => true end) (reg_rows g).
-Definition newb (g : Registry) (w : Time) (r : Report) (new : ReportId) : bool :=
+Definition formedb (w : Time) (rp : Report) : bool := let c := rep_core rp in
+  id_eqb (repid rp) (report_id s Hash n c) &&
+  (negb (acceptb (rc_verdict c)) || ((rc_iss c <=? w) && (w <? rc_exp c))).
+Definition newb (g : Registry) (w : Time) (rp : Report) (new : ReportId) : bool :=
   existsb (fun y => match y with
-    | RowR _ r1 => id_eqb (repid r1) new && id_eqb (rc_claim (rep_core r1)) (rc_claim (rep_core r)) &&
+    | RowR _ r1 => id_eqb (repid r1) new && id_eqb (rc_claim (rep_core r1)) (rc_claim (rep_core rp)) &&
         (negb (acceptb (rc_verdict (rep_core r1))) || (w <? rc_exp (rep_core r1)))
     | RowE _ _ => false end) (reg_rows g).
+Definition refersb (g : Registry) (w : Time) (e : Event) (rp : Report) : bool := let c := ev_core e in
+  id_eqb (repid rp) (ec_target c) && match ec_act c with
+    | Withdraw => true | Supersede new => negb (id_eqb new (ec_target c)) && newb g w rp new end.
+(* The event e names a report of the registry for which f holds. *)
+Definition namesb (g : Registry) (w : Time) (e : Event) (f : Report -> bool) : bool := existsb (fun y => match y with
+    | RowR _ rp => refersb g w e rp && f rp | RowE _ _ => false end) (reg_rows g).
 Definition joinsb (pi : Policy) (g : Registry) (x : Row) : bool :=
   forallb (fun y => followsb y x) (reg_rows g) &&
   match x with
-  | RowR w rp => let c := rep_core rp in id_eqb (repid rp) (report_id s Hash n c) &&
-      trustRb pi g w rp (rc_tlang c) && (negb (acceptb (rc_verdict c)) || freshb g w rp)
-  | RowE w e => let c := ev_core e in existsb (fun y => match y with
-      | RowR _ r => id_eqb (repid r) (ec_target c) && trustEb pi g w e r (rc_tlang (rep_core r)) &&
-          match ec_act c with Withdraw => true
-          | Supersede new => negb (id_eqb new (ec_target c)) && newb g w r new end
-      | RowE _ _ => false end) (reg_rows g)
+  | RowR w rp => formedb w rp && trustRb pi g w rp (rc_tlang (rep_core rp)) &&
+      (negb (acceptb (rc_verdict (rep_core rp))) || negb (existsb (leavesb p pi w rp) (reg_rows g)))
+  | RowE w e => namesb g w e (fun rp => trustEb pi g w e rp (rc_tlang (rep_core rp)))
   end.
 Lemma implb_ref (b : bool) (A B : Prop) : (b = true <-> A) -> forall c, (c = true <-> B) ->
   (negb b || c = true <-> (A -> B)).
 Proof. intros H c K. destruct b; cbn [negb orb]; [|]; rewrite ?K; intuition discriminate. Qed.
-Lemma freshb_ref g w rp : freshb g w rp = true <-> rc_iss (rep_core rp) <= w < rc_exp (rep_core rp) /\
-  forall w' o, In (RowR w' o) (reg_rows g) -> rc_claim (rep_core o) = rc_claim (rep_core rp) ->
-    rc_verdict (rep_core o) <> Accept -> ~ Overrides w' o w rp.
+Lemma formedb_ref w rp : formedb w rp = true <-> Formed s Hash n w rp.
 Proof.
-  unfold freshb. rewrite !andb_true_iff, Nat.leb_le, Nat.ltb_lt, forallb_forall.
-  split; intros [T F]; (split; [exact T|]).
-  - intros w' o I C V O. specialize (F _ I). cbn beta iota in F. rewrite negb_true_iff in F.
-    enough (true = false) by discriminate. rewrite <- F. symmetry. rewrite !andb_true_iff, id_eqb_spec.
-    split; [split; [exact C|]|now apply overridesb_ref]. apply negb_true_iff, not_true_iff_false.
-    now rewrite acceptb_ref.
-  - intros [w' o|w' e] I; [|reflexivity]. apply negb_true_iff, not_true_iff_false. intro H.
-    rewrite !andb_true_iff, id_eqb_spec, overridesb_ref, negb_true_iff, <- not_true_iff_false, acceptb_ref in H.
-    now apply (F w' o I).
+  unfold formedb, Formed. rewrite andb_true_iff, id_eqb_spec. apply and_iff_compat_l, implb_ref.
+  - apply acceptb_ref.
+  - now rewrite andb_true_iff, Nat.leb_le, Nat.ltb_lt.
 Qed.
-Lemma newb_ref g w r new : newb g w r new = true <-> exists w1 r1, In (RowR w1 r1) (reg_rows g) /\
-  repid r1 = new /\ rc_claim (rep_core r1) = rc_claim (rep_core r) /\
+Lemma newb_ref g w rp new : newb g w rp new = true <-> exists w1 r1, In (RowR w1 r1) (reg_rows g) /\
+  repid r1 = new /\ rc_claim (rep_core r1) = rc_claim (rep_core rp) /\
   (rc_verdict (rep_core r1) = Accept -> w < rc_exp (rep_core r1)).
 Proof.
   unfold newb. rewrite existsb_exists. split.
@@ -111,38 +102,54 @@ Proof.
   - intros (w1 & r1 & I & H). exists (RowR w1 r1). split; [exact I|].
     rewrite !andb_true_iff, !id_eqb_spec, (implb_ref _ _ _ (acceptb_ref _) _ (Nat.ltb_lt _ _)). tauto.
 Qed.
+Lemma namesb_ref g w e f (P : Report -> Prop) : (forall rp, f rp = true <-> P rp) ->
+  (namesb g w e f = true <-> exists rp, Refers g w e rp /\ P rp).
+Proof.
+  intro F.
+  assert (forall w0 rp, In (RowR w0 rp) (reg_rows g) -> (refersb g w e rp = true <-> Refers g w e rp)) as R.
+  { intros w0 rp I. unfold refersb, Refers. rewrite andb_true_iff, id_eqb_spec.
+    destruct (ec_act (ev_core e)) as [|new].
+    - split; [intros [Q _]; split; [now exists w0|]; split; [exact Q|discriminate]|now intros (_ & Q & _)].
+    - rewrite andb_true_iff, negb_true_iff, <- not_true_iff_false, id_eqb_spec, newb_ref. split.
+      + intros (Q & D & N). split; [now exists w0|]. split; [exact Q|]. intros n' E. injection E as <-. now split.
+      + intros (_ & Q & N). split; [exact Q|]. exact (N new eq_refl). }
+  unfold namesb. rewrite existsb_exists. split.
+  - intros [[w0 rp|w0 e0] [I H]]; [|discriminate H]. rewrite andb_true_iff, (R w0 rp I), F in H. now exists rp.
+  - intros (rp & Q & K). pose proof Q as ([w0 I] & _). exists (RowR w0 rp). split; [exact I|].
+    rewrite andb_true_iff, (R w0 rp I), F. now split.
+Qed.
 Theorem joinsb_ref pi g x : joinsb pi g x = true <-> Joins s Hash n p pi g x.
 Proof.
   unfold joinsb, Joins. rewrite andb_true_iff.
   rewrite (all_ref _ (fun y => Follows y x) _ (fun y _ => followsb_ref y x)).
   apply and_iff_compat_l. destruct x as [w rp|w e]; cbn beta iota zeta.
-  - rewrite !andb_true_iff, id_eqb_spec, trustRb_ref,
-      (implb_ref _ _ _ (acceptb_ref _) _ (freshb_ref g w rp)). tauto.
-  - rewrite existsb_exists. split.
-    + intros [[w0 r|w0 e0] [I H]]; [|discriminate H]. exists w0, r. split; [exact I|].
-      rewrite !andb_true_iff, id_eqb_spec, trustEb_ref in H. destruct H as [[A T] H].
-      split; [exact A|]. split; [exact T|]. destruct (ec_act (ev_core e)) as [|new]; [exact Logic.I|].
-      rewrite andb_true_iff, negb_true_iff, <- not_true_iff_false, id_eqb_spec, newb_ref in H. exact H.
-    + intros (w0 & r & I & A & T & H). exists (RowR w0 r). split; [exact I|].
-      rewrite !andb_true_iff, id_eqb_spec, trustEb_ref. split; [now split|].
-      destruct (ec_act (ev_core e)) as [|new]; [reflexivity|].
-      rewrite andb_true_iff, negb_true_iff, <- not_true_iff_false, id_eqb_spec, newb_ref. exact H.
+  - rewrite !andb_true_iff, formedb_ref, trustRb_ref.
+    rewrite (implb_ref _ _ (~ Disowned p pi g w rp) (acceptb_ref _)); [tauto|].
+    now rewrite negb_true_iff, <- not_true_iff_false, left_ref.
+  - apply namesb_ref. intro rp. apply trustEb_ref.
 Qed.
 
 (* ---------- S8 for the device ---------- *)
-Definition row_okb (x : Row) : bool := match x with
-  | RowR _ rp => id_eqb (repid rp) (report_id s Hash n (rep_core rp)) && sigR p rp
-  | RowE _ e => sigE p e end.
+Definition row_okb (pi : Policy) (g : Registry) (x : Row) : bool := match x with
+  | RowR w rp => formedb w rp && (sigR p rp && knownb (auth pi) (rc_reviewer (rep_core rp))
+      (rc_proto (rep_core rp)) (rc_key (rep_core rp)) (rc_tlang (rep_core rp)))
+  | RowE w e => namesb g w e (fun rp => sigE p e && by_list pi g (fun L => knownb L
+      (ec_actor (ev_core e)) (rc_proto (rep_core rp)) (ec_key (ev_core e)) (rc_tlang (rep_core rp))) e rp) end.
 Fixpoint orderedb (l : list Row) : bool := match l with
   | [] => true | y :: l => forallb (followsb y) l && orderedb l end.
 Definition one_ownerb (L : list AuthEntry) : bool := forallb (fun a => forallb (fun b =>
   negb (id_eqb (auth_key a) (auth_key b)) || id_eqb (auth_reviewer a) (auth_reviewer b)) L) L.
 Definition fitsb (now : Time) (pi : Policy) (g : Registry) : bool :=
   id_eqb (reg_ppid g) (policy_id pi) && (one_ownerb (auth pi ++ reg_editors g) &&
-  (orderedb (reg_rows g) && (forallb row_okb (reg_rows g) &&
+  (orderedb (reg_rows g) && (forallb (row_okb pi g) (reg_rows g) &&
    forallb (fun x => row_w x <=? now) (reg_rows g)))).
-Lemma row_okb_ref x : row_okb x = true <-> RowOk s Hash n p x.
-Proof. destruct x; cbn [row_okb RowOk]; unfold sigR, sigE; [|reflexivity]. now rewrite andb_true_iff, id_eqb_spec. Qed.
+Lemma row_okb_ref pi g x : row_okb pi g x = true <-> RowOk s Hash n p pi g x.
+Proof.
+  destruct x as [w rp|w e]; cbn [row_okb RowOk].
+  - now rewrite !andb_true_iff, formedb_ref, knownb_ref.
+  - apply namesb_ref. intro rp. unfold KnownE, sigE. rewrite andb_true_iff.
+    now rewrite (by_list_ref pi g _ _ e rp (fun L => knownb_ref L _ _ _ (rc_tlang (rep_core rp)))).
+Qed.
 Lemma orderedb_ref l : orderedb l = true <-> ForallOrdPairs Follows l.
 Proof.
   induction l as [|y l IH]; cbn [orderedb]; [split; [constructor|reflexivity]|].
@@ -159,7 +166,7 @@ Qed.
 Theorem fitsb_ref now pi g : fitsb now pi g = true <-> Fits s Hash n p now pi g.
 Proof.
   unfold fitsb, Fits, By. rewrite !andb_true_iff, id_eqb_spec, one_ownerb_ref, orderedb_ref,
-    (all_ref _ (RowOk s Hash n p) _ (fun x _ => row_okb_ref x)),
+    (all_ref _ (RowOk s Hash n p pi g) _ (fun x _ => row_okb_ref pi g x)),
     (all_ref _ (fun x => row_w x <= now) _ (fun x _ => Nat.leb_le _ _)). reflexivity.
 Qed.
 End S8.
@@ -263,6 +270,9 @@ Definition joins_by (L : list AuthEntry) (x : Row) : bool :=
   joinsb scheme0 sum_hash 1 px (pol 1 L) (reg 1 editors stands) x.
 Definition joins := joins_by [full 1; full 2; full 3].
 Definition new_C := rep 58 2 3 50 Accept 5 40.
+(* A has a second entry, by the protocol 51 and for the language 7, and rejects by it. *)
+Definition by_51 : Report := let c := mkReportCore (mkId 58) (mkId 7) (mkId 1) (mkId 51) (mkId 21) Reject 4 40 (mkId 0) in
+  mkReport (report_id scheme0 sum_hash 1 c) c one_byte.
 Definition unsign (r : Report) := mkReport (repid r) (rep_core r) [].
 Definition moved (r : Report) := mkReport (mkId (S (id_nat (repid r)))) (rep_core r) (rep_sig r).
 Definition admission : list (nat * bool) := [
@@ -284,56 +294,76 @@ Definition admission : list (nat * bool) := [
          (RowR 5 (rep 58 2 1 50 Accept 3 40)));
   (16, joinsb scheme0 sum_hash 1 px (pol 1 [full 1]) (reg 1 [] [RowR 5 (rep 58 2 1 50 Reject 60 90)])
          (RowR 6 (rep 58 2 1 50 Accept 6 40)));
-  (17, joins (RowR 5 (rep 58 2 3 50 Reject 60 90)));
-  (18, joins (RowE 5 (act 5 rejA Withdraw)));
-  (19, joins (RowE 5 (act 1 rejA Withdraw)));
-  (20, joins (RowE 5 (mkEvent (ev_core (act 5 rejA Withdraw)) [])));
-  (21, joinsb scheme0 sum_hash 1 px (pol 1 AB) (reg 1 editors (stands ++ [RowE 5 (act 5 rejA Withdraw)]))
+  (17, joinsb scheme0 sum_hash 1 px (pol 1 [full 1; mkAuthEntry (mkId 1) (mkId 21) (mkId 51) (OneOf [mkId 7]) 0 100 None])
+         (reg 1 [] [RowR 4 by_51]) (RowR 5 (rep 58 2 1 50 Accept 3 40)));
+  (18, joins (RowR 5 (rep 58 2 3 50 Reject 60 90)));
+  (19, joins (RowE 5 (act 5 rejA Withdraw)));
+  (20, joins (RowE 5 (act 1 rejA Withdraw)));
+  (21, joins (RowE 5 (mkEvent (ev_core (act 5 rejA Withdraw)) [])));
+  (22, joinsb scheme0 sum_hash 1 px (pol 1 AB) (reg 1 editors (stands ++ [RowE 5 (act 5 rejA Withdraw)]))
          (RowE 6 (act 5 rejA Withdraw)));
-  (22, joins (RowE 5 (act 5 new_C Withdraw)));
-  (23, joins (RowE 5 (act 2 rejA Withdraw)));
-  (24, joins (RowE 5 (act 6 rejA Withdraw)));
-  (25, joins (RowE 5 (act 5 rejA (Supersede (repid accB)))));
-  (26, joins (RowE 5 (act 5 rejA (Supersede (repid rejA)))));
-  (27, joins (RowE 5 (act 5 rejA (Supersede (repid new_C)))));
-  (28, joins (RowE 5 (act 5 rejA (Supersede (repid other)))));
-  (29, joins (RowE 5 (act 5 rejA (Supersede (repid short)))));
-  (30, joins (RowE 5 (act 5 accB (Supersede (repid rejA)))))
+  (23, joins (RowE 5 (act 5 new_C Withdraw)));
+  (24, joins (RowE 5 (act 2 rejA Withdraw)));
+  (25, joins (RowE 5 (act 6 rejA Withdraw)));
+  (26, joins (RowE 5 (act 5 rejA (Supersede (repid accB)))));
+  (27, joins (RowE 5 (act 5 rejA (Supersede (repid rejA)))));
+  (28, joins (RowE 5 (act 5 rejA (Supersede (repid new_C)))));
+  (29, joins (RowE 5 (act 5 rejA (Supersede (repid other)))));
+  (30, joins (RowE 5 (act 5 rejA (Supersede (repid short)))));
+  (31, joins (RowE 5 (act 5 accB (Supersede (repid rejA)))))
 ].
 Compute admission.
-(* The device has the pair (now_pol, now_reg) and is offered another one at the time 9. *)
+(* The device has a pair with the reviewers A, B, C, the editor E and two rows and is offered another pair
+   at the time 9. C has no row there. *)
 Definition two := [RowR 3 rejA; RowR 4 accB].
+Definition ABC := AB ++ [full 3].
 Definition takes (L E : list AuthEntry) (rows : list Row) : bool :=
   fitsb scheme0 sum_hash 1 px 9 (pol 2 L) (reg 2 E rows) &&
-  continuesb (pol 1 [full 1; full 2]) (reg 1 [full 5] two) (pol 2 L) (reg 2 E rows).
+  continuesb (pol 1 ABC) (reg 1 [full 5] two) (pol 2 L) (reg 2 E rows).
+Definition adds (rows : list Row) : bool := takes ABC [full 5] (two ++ rows).
+Definition with_C (c : AuthEntry) : bool := takes (AB ++ [c]) [full 5] two.
+Definition replaces (r : Report) := RowE 9 (act 5 rejA (Supersede (repid r))).
+Definition short_C := rep 58 2 3 50 Accept 5 8.
 Definition reception : list (nat * bool) := [
-  (1, takes AB [full 5] two);
-  (2, takes AB [full 5] (two ++ [RowE 9 (act 5 rejA Withdraw)]));
-  (3, fitsb scheme0 sum_hash 1 px 9 (pol 2 AB) (reg 1 [full 5] two));
-  (4, takes AB [full 5] (two ++ [RowR 9 (moved new_C)]));
-  (5, takes AB [full 5] (two ++ [RowR 9 (unsign new_C)]));
-  (6, takes AB [full 5] (two ++ [RowE 9 (mkEvent (ev_core (act 5 rejA Withdraw)) [])]));
-  (7, takes AB [full 5] (two ++ [RowR 9 accB]));
-  (8, takes AB [full 5] (two ++ [RowE 9 (act 5 rejA Withdraw); RowR 8 new_C]));
-  (9, takes AB [full 5] (two ++ [RowR 10 new_C]));
-  (10, takes (AB ++ [mkAuthEntry (mkId 3) (mkId 12) (mkId 51) Any 9 90 None]) [full 5] two);
-  (11, takes AB [full 5] [RowR 4 accB]);
-  (12, takes AB [full 5] [RowR 3 rejA; RowR 4 new_C]);
-  (13, continuesb (pol 1 AB) (reg 1 [full 5] (two ++ [RowR 9 new_C])) (pol 2 AB) (reg 2 [full 5] two));
-  (14, takes [full 1] [full 5] two);
-  (15, takes [full 1; ent 2 50 Any 0 5 None] [full 5] two);
-  (16, takes [full 1; ent 2 50 Any 0 4 None] [full 5] two);
-  (17, takes [full 1; ent 2 50 Any 0 101 None] [full 5] two);
-  (18, takes [full 1; ent 2 50 Any 0 100 (Some 0)] [full 5] two);
-  (19, continuesb (pol 1 [ent 2 50 Any 0 100 (Some 0)]) (reg 1 [] two) (pol 2 [full 2]) (reg 2 [] two));
-  (20, takes [full 1; ent 2 50 (OneOf [mkId 2]) 0 100 None] [full 5] two);
-  (21, takes [full 1; ent 2 50 Any 1 100 None] [full 5] two);
-  (22, takes [full 1; ent 2 51 Any 0 100 None] [full 5] two);
-  (23, takes (AB ++ [ent 3 50 Any 5 100 None]) [full 5] two);
-  (24, takes (AB ++ [ent 3 50 Any 4 100 None]) [full 5] two);
-  (25, takes (AB ++ [ent 2 50 Any 5 100 None]) [full 5] two);
-  (26, takes AB [ent 5 50 Any 0 100 (Some 0)] two);
-  (27, takes AB [] two)
+  (1, adds []);
+  (2, adds [RowE 9 (act 5 rejA Withdraw)]);
+  (3, fitsb scheme0 sum_hash 1 px 9 (pol 2 ABC) (reg 1 [full 5] two));
+  (4, adds [RowR 9 (moved new_C)]);
+  (5, adds [RowR 9 (unsign new_C)]);
+  (6, adds [RowR 9 (rep 58 2 4 50 Reject 5 40)]);
+  (7, adds [RowR 9 (rep 58 2 3 50 Accept 10 40)]);
+  (8, adds [RowR 9 (rep 58 2 3 50 Accept 5 9)]);
+  (9, adds [RowE 9 (mkEvent (ev_core (act 5 rejA Withdraw)) [])]);
+  (10, adds [RowE 9 (act 5 new_C Withdraw)]);
+  (11, adds [RowE 9 (act 2 rejA Withdraw)]);
+  (12, adds [replaces accB]);
+  (13, adds [replaces rejA]);
+  (14, adds [replaces new_C]);
+  (15, adds [RowR 5 other; replaces other]);
+  (16, adds [RowR 5 short_C; replaces short_C]);
+  (17, adds [RowR 9 accB]);
+  (18, adds [RowE 9 (act 5 rejA Withdraw); RowR 8 new_C]);
+  (19, adds [RowR 10 new_C]);
+  (20, takes (ABC ++ [mkAuthEntry (mkId 4) (mkId 12) (mkId 51) Any 9 90 None]) [full 5] two);
+  (21, takes ABC [full 5] [RowR 4 accB]);
+  (22, takes ABC [full 5] [RowR 3 rejA; RowR 4 (rep 58 2 3 50 Accept 4 40)]);
+  (23, fitsb scheme0 sum_hash 1 px 9 (pol 2 ABC) (reg 2 [full 5] two) &&
+       continuesb (pol 1 ABC) (reg 1 [full 5] (two ++ [RowR 9 new_C])) (pol 2 ABC) (reg 2 [full 5] two));
+  (24, takes AB [full 5] two);
+  (25, with_C (ent 3 50 Any 0 5 None));
+  (26, with_C (ent 3 50 Any 0 4 None));
+  (27, with_C (ent 3 50 Any 0 101 None));
+  (28, with_C (ent 3 50 Any 0 100 (Some 0)));
+  (29, fitsb scheme0 sum_hash 1 px 9 (pol 2 ABC) (reg 2 [full 5] two) &&
+       continuesb (pol 1 (AB ++ [ent 3 50 Any 0 100 (Some 0)])) (reg 1 [full 5] two) (pol 2 ABC) (reg 2 [full 5] two));
+  (30, with_C (ent 3 50 (OneOf [mkId 2]) 0 100 None));
+  (31, with_C (ent 3 50 Any 1 100 None));
+  (32, with_C (ent 3 51 Any 0 100 None));
+  (33, takes (ABC ++ [ent 4 50 Any 5 100 None]) [full 5] two);
+  (34, takes (ABC ++ [ent 4 50 Any 4 100 None]) [full 5] two);
+  (35, takes (ABC ++ [ent 3 50 Any 5 100 None]) [full 5] two);
+  (36, takes ABC [ent 5 50 Any 0 100 (Some 0)] two);
+  (37, takes ABC [] two)
 ].
 Compute reception.
 

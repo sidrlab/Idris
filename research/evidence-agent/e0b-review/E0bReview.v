@@ -65,6 +65,11 @@ Definition TrustR (w : Time) (rp : Report) (l : Lang) : Prop :=
   let c := rep_core rp in rv_sig_ok p (rc_key c) (BodyR c) (rep_sig rp) = true /\
   Trusted pi g (auth pi) (rc_reviewer c) (rc_proto c) (rc_key c) l w.
 
+(* The report is signed by a key of the reviewer that it names, whatever the protocol and the language. *)
+Definition Authentic (rp : Report) : Prop :=
+  let c := rep_core rp in rv_sig_ok p (rc_key c) (BodyR c) (rep_sig rp) = true /\
+  exists a, In a (auth pi) /\ auth_reviewer a = rc_reviewer c /\ auth_key a = rc_key c.
+
 (* The author of the report acts by the list of reviewers, anyone else by the list of editors. *)
 Definition Right (e : Event) (rp : Report) (L : list AuthEntry) : Prop :=
   (L = auth pi /\ ec_actor (ev_core e) = rc_reviewer (rep_core rp)) \/ L = reg_editors g.
@@ -83,18 +88,18 @@ Definition Named (w : Time) (e : Event) (rp : Report) : Prop :=
   In (RowE w e) (reg_rows g) /\ ec_target (ev_core e) = repid rp.
 Definition Objection (w : Time) (rp : Report) : Prop :=
   Listed w rp /\ rc_verdict (rep_core rp) <> Accept /\ KnownR rp l.
-(* The negative report o admitted at w' ends the Accept rp of the same author admitted at w, unless
-   the Accept is both admitted and dated later. A date after the admission counts as the admission. *)
-Definition Overrides (w' : Time) (o : Report) (w : Time) (rp : Report) : Prop :=
-  rc_reviewer (rep_core o) = rc_reviewer (rep_core rp) /\
-  (w <= w' \/ rc_iss (rep_core rp) <= Nat.min (rc_iss (rep_core o)) w').
+(* The author of the Accept rp admitted at w has left it: the registry has a negative report of the same
+   author on the same claim, and the Accept is not both admitted and dated after it. *)
+Definition Disowned (w : Time) (rp : Report) : Prop := exists w' o,
+  In (RowR w' o) (reg_rows g) /\ rc_claim (rep_core o) = rc_claim (rep_core rp) /\
+  rc_reviewer (rep_core o) = rc_reviewer (rep_core rp) /\ rc_verdict (rep_core o) <> Accept /\
+  Authentic o /\ (w <= w' \/ rc_iss (rep_core rp) <= rc_iss (rep_core o)).
 (* An Accept that names the language of the translation. *)
 Definition Accepts (rp : Report) : Prop :=
   rc_verdict (rep_core rp) = Accept /\ rc_tlang (rep_core rp) = l.
 Definition AccOn (rp : Report) : Prop := exists w,
   Listed w rp /\ Accepts rp /\ TrustR w rp l /\
-  ~ (exists w' e, Named w' e rp /\ KnownE e rp l) /\
-  ~ (exists w' o, Objection w' o /\ Overrides w' o w rp).
+  ~ (exists w' e, Named w' e rp /\ KnownE e rp l) /\ ~ Disowned w rp.
 Definition Answered (rp : Report) : Prop :=
   exists w e, Named w e rp /\ TrustE w e rp l /\
     (ec_act (ev_core e) = Withdraw \/

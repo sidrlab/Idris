@@ -70,12 +70,14 @@ Definition about (rp : Report) := id_eqb (rc_claim (rep_core rp)) d.
 Definition objectsb (rp : Report) : bool := about rp &&
   (negb (acceptb (rc_verdict (rep_core rp))) && (sigR rp && knownb (auth pi)
      (rc_reviewer (rep_core rp)) (rc_proto (rep_core rp)) (rc_key (rep_core rp)) l)).
-Definition overridesb (w' : Time) (o : Report) (w : Time) (rp : Report) : bool :=
-  id_eqb (rc_reviewer (rep_core o)) (rc_reviewer (rep_core rp)) &&
-  ((w <=? w') || (rc_iss (rep_core rp) <=? Nat.min (rc_iss (rep_core o)) w')).
-(* The author of the Accept rp admitted at w objects by the row x and does not accept later. *)
+Definition authenticb (rp : Report) : bool := sigR rp && existsb (fun a =>
+  id_eqb (auth_reviewer a) (rc_reviewer (rep_core rp)) && id_eqb (auth_key a) (rc_key (rep_core rp))) (auth pi).
+(* By the row x the author of the Accept rp admitted at w has left it. *)
 Definition leavesb (w : Time) (rp : Report) (x : Row) : bool := match x with
-  | RowR w' r => objectsb r && overridesb w' r w rp
+  | RowR w' o => id_eqb (rc_claim (rep_core o)) (rc_claim (rep_core rp)) &&
+      (id_eqb (rc_reviewer (rep_core o)) (rc_reviewer (rep_core rp)) &&
+       (negb (acceptb (rc_verdict (rep_core o))) && (authenticb o &&
+        ((w <=? w') || (rc_iss (rep_core rp) <=? rc_iss (rep_core o))))))
   | _ => false end.
 Definition acceptsb (rp : Report) : bool :=
   acceptb (rc_verdict (rep_core rp)) && id_eqb (rc_tlang (rep_core rp)) l.
@@ -133,27 +135,29 @@ Proof.
   rewrite !andb_true_iff, negb_true_iff, id_eqb_spec, knownb_ref, <- not_true_iff_false, acceptb_ref.
   tauto.
 Qed.
-Lemma overridesb_ref w' o w rp : overridesb w' o w rp = true <-> Overrides w' o w rp.
+Lemma authenticb_ref rp : authenticb rp = true <-> Authentic p pi rp.
 Proof.
-  unfold overridesb, Overrides. now rewrite andb_true_iff, orb_true_iff, id_eqb_spec, !Nat.leb_le.
+  unfold authenticb, Authentic, sigR. rewrite andb_true_iff, existsb_exists.
+  apply and_iff_compat_l. split; intros [a [I H]]; exists a; (split; [exact I|]);
+    now rewrite andb_true_iff, !id_eqb_spec in *.
 Qed.
 Lemma acceptsb_ref rp : acceptsb rp = true <-> Accepts l rp.
 Proof. unfold acceptsb, Accepts. now rewrite andb_true_iff, acceptb_ref, id_eqb_spec. Qed.
-Lemma left_ref w rp : existsb (leavesb w rp) (reg_rows g) = true <->
-  exists w' r, Objection p pi g d l w' r /\ Overrides w' r w rp.
+Lemma left_ref w rp : existsb (leavesb w rp) (reg_rows g) = true <-> Disowned p pi g w rp.
 Proof.
+  assert (forall w' o, leavesb w rp (RowR w' o) = true <->
+    rc_claim (rep_core o) = rc_claim (rep_core rp) /\ rc_reviewer (rep_core o) = rc_reviewer (rep_core rp) /\
+    rc_verdict (rep_core o) <> Accept /\ Authentic p pi o /\
+    (w <= w' \/ rc_iss (rep_core rp) <= rc_iss (rep_core o))) as R.
+  { intros w' o. cbn [leavesb]. now rewrite !andb_true_iff, orb_true_iff, !id_eqb_spec, negb_true_iff,
+      <- not_true_iff_false, acceptb_ref, authenticb_ref, !Nat.leb_le. }
   rewrite existsb_exists. split.
-  - intros [[w' r|w' e] [I H]]; [|easy]. simpl in H.
-    rewrite andb_true_iff, overridesb_ref in H. destruct H as [O H].
-    exists w', r. split; [now apply (objectsb_ref w')|exact H].
-  - intros [w' [r [O H]]]. exists (RowR w' r). assert (In (RowR w' r) (reg_rows g)) as I by apply O.
-    split; [exact I|]. simpl. rewrite andb_true_iff, overridesb_ref.
-    split; [now apply (objectsb_ref w')|exact H].
+  - intros [[w' o|w' e] [I H]]; [|easy]. exists w', o. split; [exact I|now apply R].
+  - intros [w' [o [I H]]]. exists (RowR w' o). split; [exact I|now apply R].
 Qed.
 Lemma holdsb_ref w rp : In (RowR w rp) (reg_rows g) -> (holdsb w rp = true <->
   Listed g d w rp /\ Accepts l rp /\ TrustR p pi g w rp l /\
-  ~ (exists w' e, Named g w' e rp /\ KnownE p pi g e rp l) /\
-  ~ (exists w' r, Objection p pi g d l w' r /\ Overrides w' r w rp)).
+  ~ (exists w' e, Named g w' e rp /\ KnownE p pi g e rp l) /\ ~ Disowned p pi g w rp).
 Proof.
   intro I. unfold holdsb, about, sigR, TrustR, Listed.
   rewrite !andb_true_iff, !negb_true_iff, id_eqb_spec, acceptsb_ref, trustedb_ref, <- !not_true_iff_false,
@@ -222,7 +226,7 @@ Proof.
     destruct I as [I|I]; [|exfalso; apply (N _ I); now split].
     split; [now split|]. split; [exact V|]. split; [exact T|]. split.
     - intros [w' [e [[J Q] H]]]. apply K. exists w', e. split; [split; [now apply Up|exact Q]|exact H].
-    - intros [w' [r [B H]]]. apply O. exists w', r. split; [now apply Ob|exact H]. }
+    - intros [w' [o [J H]]]. apply O. exists w', o. split; [now apply Up|exact H]. }
   split; [exact Acc|]. intros rp [[w O] S]. split; [exists w; now apply Ob|].
   intros [w' [e [[J Q] [T C]]]]. simpl in J. apply in_app_or in J. destruct J as [J|J].
   - apply S. exists w', e. split; [now split|]. split; [exact T|].
@@ -269,28 +273,24 @@ Proof.
   intros [R _]. unfold Objection, Listed. split; intros [[I D] H];
     (split; [split; [now apply R|exact D]|exact H]).
 Qed.
-Lemma objection_by w rp who : SameBy who -> rc_reviewer (rep_core rp) = who ->
-  (Objection p pi g' d l w rp <-> Objection p pi g d l w rp).
+Lemma disowned_same w rp : rc_claim (rep_core rp) = d -> SameBy (rc_reviewer (rep_core rp)) ->
+  (Disowned p pi g' w rp <-> Disowned p pi g w rp).
 Proof.
-  intros B W. unfold Objection, Listed. split; intros [[I D] [V H]];
-    (split; [split; [now apply (B w rp D V W)|exact D]|now split]).
+  intros D B. split; intros [w' [o (I & C & W & V & H)]]; exists w', o; rewrite D in C;
+    (split; [now apply (B w' o C V W)|]); now rewrite D.
 Qed.
 
-(* An Accept depends also on the objections of its author. *)
+(* An Accept depends also on the negative reports of its author. *)
 Theorem accept_is_local rp : SameOn (repid rp) -> SameBy (rc_reviewer (rep_core rp)) ->
   (AccOn p pi g' d l rp <-> AccOn p pi g d l rp).
 Proof.
   intros R B. unfold AccOn. split; intros [w [[I D] [V [T [K O]]]]]; exists w;
     (split; [split; [now apply (proj1 R)|exact D]|]); (split; [exact V|]);
-    (split; [now apply trustR_same|]); split.
+    (split; [now apply trustR_same|]); (split; [|now rewrite (disowned_same w rp D B) in *]).
   - intros [w' [e [N H]]]. apply K. exists w', e.
     split; [now apply named_same|now apply knownE_same].
-  - intros [w' [r [H [W L]]]]. apply O. exists w', r. split; [|now split].
-    now apply (objection_by w' r _ B W).
   - intros [w' [e [N H]]]. apply K. exists w', e.
     split; [now apply named_same|now apply knownE_same].
-  - intros [w' [r [H [W L]]]]. apply O. exists w', r. split; [|now split].
-    now apply (objection_by w' r _ B W).
 Qed.
 
 (* An objection depends also on the Accept that replaces it. *)

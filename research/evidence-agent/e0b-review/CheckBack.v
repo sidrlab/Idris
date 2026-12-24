@@ -161,8 +161,8 @@ Proof.
     + apply follows_old; [exact Z|reflexivity|now left].
     + apply in_map_iff in Z. destruct Z as (j & <- & Z). split; [apply Nat.le_refl|]. cbn. intro F.
       injection F as ->. rewrite E in ND. apply NoDup_remove_2 in ND. apply ND, in_or_app. now left.
-  - exists w0, r. split; [apply in_or_app; now left|]. split; [exact Q|]. split; [|exact Logic.I].
-    rewrite <- Q. now apply event_trusted.
+  - exists r. split; [|rewrite <- Q; now apply event_trusted]. split; [|split; [exact Q|discriminate]].
+    exists w0. apply in_or_app. now left.
 Qed.
 Theorem it_is_published_later : Later s Hash n p pi g pi' g'.
 Proof.
@@ -174,8 +174,8 @@ Proof.
     + intros z Z. cbn [reg reg_rows] in Z. apply in_app_or in Z. destruct Z as [Z|Z].
       * apply follows_old; [exact Z|reflexivity|now right].
       * apply in_map_iff in Z. destruct Z as (j & <- & _). split; [apply Nat.le_refl|now intros []].
-    + split; [reflexivity|]. split; [apply reviewer_trusted|]. intros _. split; [cbn; lia|].
-      intros w' o Z _ _ [N _]. cbn [reg reg_rows] in Z. apply in_app_or in Z.
+    + split; [split; [reflexivity|]; intros _; cbn; lia|]. split; [apply reviewer_trusted|].
+      intros _ (w' & o & Z & _ & N & _). cbn [reg reg_rows] in Z. apply in_app_or in Z.
       destruct Z as [Z|Z]; [exact (new_person w' o Z N)|]. apply in_map_iff in Z.
       destruct Z as (j & F & _). discriminate F.
 Qed.
@@ -206,7 +206,7 @@ Proof.
     + exact (proj2 new_address w e J E).
     + injection Q as _ ->. cbn in E. subst i. apply nodup_In, in_map_iff in J. destruct J as (r & Q & A).
       apply against_in in A. destruct A as (w0 & A & _). exact (proj1 new_address w0 r A Q).
-  - intros (w & r & [[J _] [V _]] & Q & _). apply rows_of in J.
+  - intros (w & r & J & _ & Q & V & _). apply rows_of in J.
     destruct J as [J|[(i & _ & X)|X]]; [exact (new_person w r J Q)|discriminate X|].
     injection X as _ ->. now apply V.
 Qed.

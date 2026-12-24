@@ -37,23 +37,20 @@ Definition SameBody (y x : Row) : Prop := match y, x with
   | _, _ => False end.
 (* The row x may stand after the row y. *)
 Definition Follows (y x : Row) : Prop := row_w y <= row_w x /\ ~ SameBody y x.
+(* What a row says by itself: the address and the dates of a report, the reports that an event names. *)
+Definition Formed (w : Time) (rp : Report) : Prop := let c := rep_core rp in
+  repid rp = report_id c /\ (rc_verdict c = Accept -> rc_iss c <= w < rc_exp c).
+Definition Refers (g : Registry) (w : Time) (e : Event) (rp : Report) : Prop := let c := ev_core e in
+  (exists w0, In (RowR w0 rp) (reg_rows g)) /\ repid rp = ec_target c /\
+  forall new, ec_act c = Supersede new -> new <> ec_target c /\ exists w1 r1,
+    In (RowR w1 r1) (reg_rows g) /\ repid r1 = new /\ rc_claim (rep_core r1) = rc_claim (rep_core rp) /\
+    (rc_verdict (rep_core r1) = Accept -> w < rc_exp (rep_core r1)).
 Definition Joins (pi : Policy) (g : Registry) (x : Row) : Prop :=
   (forall y, In y (reg_rows g) -> Follows y x) /\
   match x with
-  | RowR w rp => let c := rep_core rp in
-      repid rp = report_id c /\ TrustR p pi g w rp (rc_tlang c) /\
-      (rc_verdict c = Accept -> rc_iss c <= w < rc_exp c /\
-         forall w' o, In (RowR w' o) (reg_rows g) -> rc_claim (rep_core o) = rc_claim c ->
-           rc_verdict (rep_core o) <> Accept -> ~ Overrides w' o w rp)
-  | RowE w e => let c := ev_core e in
-      exists w0 r, In (RowR w0 r) (reg_rows g) /\ repid r = ec_target c /\
-        TrustE p pi g w e r (rc_tlang (rep_core r)) /\
-        match ec_act c with
-        | Withdraw => True
-        | Supersede new => new <> ec_target c /\ exists w1 r1, In (RowR w1 r1) (reg_rows g) /\
-            repid r1 = new /\ rc_claim (rep_core r1) = rc_claim (rep_core r) /\
-            (rc_verdict (rep_core r1) = Accept -> w < rc_exp (rep_core r1))
-        end
+  | RowR w rp => Formed w rp /\ TrustR p pi g w rp (rc_tlang (rep_core rp)) /\
+      (rc_verdict (rep_core rp) = Accept -> ~ Disowned p pi g w rp)
+  | RowE w e => exists rp, Refers g w e rp /\ TrustE p pi g w e rp (rc_tlang (rep_core rp))
   end.
 Definition with_row (g : Registry) (x : Row) : Registry :=
   mkRegistry (reg_ppid g) (reg_editors g) (reg_rows g ++ [x]).
@@ -77,14 +74,14 @@ Definition Published (pi : Policy) (g : Registry) : Prop := exists pi0 g0,
 Definition By (t : Time) (g : Registry) : Prop := forall x, In x (reg_rows g) -> row_w x <= t.
 
 (* ---------- S8 for the device ---------- *)
-Definition RowOk (x : Row) : Prop := match x with
-  | RowR _ rp => let c := rep_core rp in
-      repid rp = report_id c /\ rv_sig_ok p (rc_key c) (BodyR c) (rep_sig rp) = true
-  | RowE _ e => let c := ev_core e in rv_sig_ok p (ec_key c) (BodyE c) (ev_sig e) = true end.
+(* Of the conditions of Joins a device sees all but the trust at the moment w: the author is known. *)
+Definition RowOk (pi : Policy) (g : Registry) (x : Row) : Prop := match x with
+  | RowR w rp => Formed w rp /\ KnownR p pi rp (rc_tlang (rep_core rp))
+  | RowE w e => exists rp, Refers g w e rp /\ KnownE p pi g e rp (rc_tlang (rep_core rp)) end.
 (* What the pair must satisfy by itself; now is the time of the device with the allowed error. *)
 Definition Fits (now : Time) (pi : Policy) (g : Registry) : Prop :=
   reg_ppid g = policy_id pi /\ OneOwner pi g /\ ForallOrdPairs Follows (reg_rows g) /\
-  (forall x, In x (reg_rows g) -> RowOk x) /\ By now g.
+  (forall x, In x (reg_rows g) -> RowOk pi g x) /\ By now g.
 (* What the pair (pi', g') must satisfy after (pi, g), the last one that the device has taken. *)
 Definition Continues (pi : Policy) (g : Registry) (pi' : Policy) (g' : Registry) : Prop :=
   (exists new, reg_rows g' = reg_rows g ++ new) /\ S7 (reg_rows g) (auth pi) (auth pi') /\
