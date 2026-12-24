@@ -94,3 +94,7 @@ AuditW13.v
 CodecSpec.v
 CodecAlg.v
 CodecTypesAlg.v
+CodecRefl.v
+CodecTextRefl.v
+CodecTypesRefl.v
+TheoremsCodec.v
