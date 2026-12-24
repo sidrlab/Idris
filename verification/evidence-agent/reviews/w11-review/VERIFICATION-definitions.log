@@ -1,0 +1,35 @@
+W11 definitions review, candidate 25a449952ffb4ca585c18e4ae46d73dabe0ab4a4, 2026-12-24.
+Rocq 9.3.1 (OCaml 5.4.1), opam root ~/.opam-rocq-9.3.1, switch rocq-9.3.1.
+Mode: definitions (11.D). Branch tip = candidate. No e0a-w11-candidate tag exists, only e0a-w11-base.
+
+1. tools/build.sh in the working folder: exit 0, "Build OK"; the cache was already up to date,
+   nothing was recompiled in this run.
+2. bash verification/evidence-agent/reviews/w11-review/reproduce-independent.sh: exit 0.
+   | Candidate 25a449952ffb4ca585c18e4ae46d73dabe0ab4a4; Rocq 9.3.1 5.4.1
+   | Sources: only CodecSpec.v is new; CODEC.md = approved text but line 3; A1-r5 = frozen
+   | CodecSpec: compiles with 15 modules, none *Alg, *Refl, GateA*, GateB*; 113 definitions
+   | IndependentW11: 27 results closed; 
+   | TablesW11: 192 results closed; (* {'fields': 118, 'constructors': 65, 'labels': 14}, reserved 7 *)
+   | IndependentW11Enc: 3 results closed
+   | rocq check -o: code 0, no axioms (157 s)
+   | INDEPENDENT PASS 25a449952ffb4ca585c18e4ae46d73dabe0ab4a4
+   The clean build there covers the closures of CodecSpec and GateASound, not all of _CoqProject.
+3. The 113 names of the request = the 113 Definition/Fixpoint/Inductive/Record of CodecSpec.v.
+4. tables_to_rocq.py: 118 fields, 65 constructors, 14 labels, 7 reserved labels of CODEC.md at
+   b1a13920a987207a06ab7b0733921e023399f95e become 192 statements about enc, Enc and obj for all
+   values; names and order of fields = accessors of the records.
+   Sensitivity, 15 altered copies of CODEC.md, one run each, all refused: 12 by Rocq in the
+   changed row (page dig, rule obj u64, revoked dig, rve u64, anchors list, E list, status 0/1,
+   reasons 14/15, KT/KX, pep-source order, Any/OneOf, resp Text), 3 by the generator
+   (order of names in Record and in TransOut, unknown label).
+5. IndependentW11.v, main results: laws_without_fits (C1, C2, C1r, C3 for all 43 types and every
+   scheme), frame_encodable, frame_needs_fits, obj_without_NumberOk, obj_refusals,
+   number_out_of_u64, C4_from_C3, C4_any_holds, C4_holds, C4_pairs, C4_any_needs_length, C5_holds,
+   Digest_holds, Lawful_over_holds, area_context, area_policy, area_manifest, area_sk,
+   be_value_be, be_back, utf8_scalar_rfc, LexLt_dec, sk1_listing.
+   IndependentW11Enc.v: ENC3_admissible (every V with Admissible_a), ENC3, ENC for gate_a.
+6. One UnitOk with DQ/Verified, DT, DW at ℓ = 1: enc computed by vm_compute in 0.2 s, by lazy in
+   0.5 s, 312 bytes; the 100 bytes of the QuoteOut compared with CODEC.md by hand.
+Not run: reviews/w11/reproduce.sh (does not exist at this SHA), tools/reproduce-at.sh,
+tools/check-package.sh 11, mutants of the stage, codec-review/reproduce.sh, CI. The drafts of the
+executor outside the repository were not opened. No candidate file was changed.
