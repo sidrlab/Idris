@@ -140,24 +140,32 @@ def signed(check, auth, edit, e, w, r):
 
 def force(auth, edit, rows, bug=None):
     """The reports in force, whatever the term of an Accept."""
-    reports = [(w, x) for w, x in rows if is_report(x)]
+    reports = [(w, x) for w, x in rows if type(x) is Report]
+    acts = [(w, x) for w, x in rows if type(x) is Event]
 
     def events(r, check):
         """The events that name r, signed by its author or by an editor."""
-        return [e for w, e in rows if not is_report(e) and (
+        return [e for w, e in acts if (
             e.target == r.id or bug == "event hits the author" and any(
                 n.id == e.target and n.who == r.who for _, n in reports)
         ) and (signed(check, auth, edit, e, w, r) or bug == "any signer")]
+
+    def left(r, w):
+        """The author of the Accept admitted at w objects to the same text at w or later."""
+        return bug != "an Accept outlives the objection of its author" and any(
+            n.who == r.who and n.cc == r.cc and n.verdict in NEG and w <= wn and
+            standing(auth, edit, auth, n, wn) for wn, n in reports)
 
     def replaces(n, w, r):
         return (n.cc == r.cc or bug == "replacement on another text") and \
             (n.verdict == "Accept" or bug == "a Reject replaces a Reject") and \
             (trusted(auth, edit, auth, n, w) or bug == "replacement needs no trust") and \
-            (not events(n, standing) or bug == "replacement outlives its Accept" or n.verdict in NEG)
+            (not events(n, standing) and not left(n, w) or bug == "replacement outlives its Accept"
+             or n.verdict in NEG)
 
     def holds(r, w):
         if r.verdict == "Accept":
-            return trusted(auth, edit, auth, r, w) and not events(
+            return trusted(auth, edit, auth, r, w) and not left(r, w) and not events(
                 r, trusted if bug == "removal of an Accept needs trust" else standing)
         return (trusted if bug == "Reject needs trust" else standing)(auth, edit, auth, r, w) and not any(
             e.act == "withdraw" or any(n.id == e.new and replaces(n, wn, r) for wn, n in reports)
@@ -166,12 +174,17 @@ def force(auth, edit, rows, bug=None):
     return {r for w, r in reports if holds(r, w)}
 
 
-def adr(auth, edit, rows, t, bug=None):
-    live = [r for r in force(auth, edit, rows, bug) if r.cc == CC]
+def verdict(live, t):
+    """The status at t from the reports in force."""
+    live = [r for r in live if r.cc == CC]
     if any(r.verdict in NEG for r in live):
         return withheld("review_negative")
     accepts = [r for r in live if t < r.exp]
     return allowed(accepts, [r.exp for r in accepts])
+
+
+def adr(auth, edit, rows, t, bug=None):
+    return verdict(force(auth, edit, rows, bug), t)
 
 
 # ---------- Histories ----------
@@ -203,7 +216,7 @@ def play(steps, t):
             journal.correct(w, x, new, more[1] if len(more) > 1 else w)
         if new:
             old += [new] if entry(auth, new) else []              # S8 of A1-r5
-            rows += [(w, new)] if may(auth, new) and (new.verdict in NEG or new.iss <= w) else []
+            rows += [(w, new)] if may(auth, new) and (new.verdict in NEG or new.iss <= w < new.exp) else []
         if not is_report(x) and any(is_report(r) and r.id == x.target and
                                     (r.who == x.who and may(auth, x) or may(edit, x)) for _, r in rows):
             rows.append((w, x))
@@ -215,6 +228,7 @@ both = [(2, rejA), (3, accB)]
 taken = both + [(5, withdraw("E", "A"))]
 swapped = [(2, rejA), (5, supersede("E", "A", "C"), accC)]
 first, second = (5, withdraw("E", "A"), None, 4), (5, supersede("F", "A", "C"), rejC, 4)
+accA, own = report("A", "Accept"), report("A", "Reject", name="A-")
 HISTORIES = [
     (both, 10),
     (both + [(6, "ended", "A")], 10),
@@ -234,6 +248,9 @@ HISTORIES = [
     ([(6, "ended", "B"), (8, report("B", "Accept", 3))], 10),
     ([(3, accB), (20, report("A", "Reject", 21))], 20),
     ([(2, rejA), (4, rejC), (5, supersede("E", "A", "C")), (6, withdraw("F", "C"))], 10),
+    ([(2, accA), (4, own), (5, withdraw("E", "A-"))], 10),
+    ([(2, own), (5, supersede("A", "A-", "A"), accA)], 10),
+    (swapped + [(30, report("C", "Accept", 30, 60, name="C2"))], 40),
 ]
 
 
@@ -267,8 +284,9 @@ def published():
 
 
 # ---------- Properties of adr on small registries ----------
-POOL = [(2, x) for x in (rejA, accB, accC._replace(exp=30), rejC._replace(id="C2"),
-                         report("A", "Reject", cc="cx", name="Ax"), report("B", "Accept", cc="cx", name="Bx"))]
+POOL = [(2, x) for x in (rejA, accB, accC._replace(exp=30), report("A", "Reject", cc="cx", name="Ax"),
+                         report("B", "Accept", cc="cx", name="Bx"))]
+POOL += [(3, rejC._replace(id="C2")), (4, accC._replace(id="C3"))]     # C accepts, objects, accepts
 POOL += [(5, x) for x in (withdraw("A", "A"), withdraw("E", "A"), withdraw("B", "A"), withdraw("E", "B"),
                           withdraw("B", "B"), withdraw("A", "B"), withdraw("F", "C2"), withdraw("E", "Ax"),
                           supersede("E", "A", "C"), supersede("F", "A", "C2"), supersede("F", "C2", "A"),
@@ -276,10 +294,11 @@ POOL += [(5, x) for x in (withdraw("A", "A"), withdraw("E", "A"), withdraw("B", 
                           supersede("B", "B", "C2"), withdraw("C", "C"), supersede("F", "C", "A"))]
 CHANGES = {"ended": lambda a: (a._replace(until=50),), "revoked": lambda a: (a._replace(revoked=9),),
            "doubled": lambda a: (a, a._replace(until=60))}
-PROPERTIES = ("authority", "revocation", "ground", "address", "order", "signer", "text", "term")
+PROPERTIES = ("authority", "revocation", "ground", "author", "address", "order", "signer", "text", "term")
 MUTANTS = {"Reject needs trust": "authority", "removal of an Accept needs trust": "authority",
            "removal of a Reject needs no trust": "revocation", "replacement needs no trust": "revocation",
            "a Reject replaces a Reject": "ground", "replacement outlives its Accept": "ground",
+           "an Accept outlives the objection of its author": "author",
            "event hits the author": "address", "any signer": "signer", "replacement on another text": "text"}
 
 
@@ -287,14 +306,20 @@ def turned(entries, who, change):
     return tuple(b for a in entries for b in (CHANGES[change](a) if a.who == who else (a,)))
 
 
+def regretted(rows, w, x):
+    """The author of the report x admitted at w objects to the text then or later."""
+    return any(is_report(n) and (n.who, n.cc) == (x.who, x.cc) and n.verdict in NEG and wn >= w for wn, n in rows)
+
+
 def answered(auth, edit, rows):
     """The objections on CC with a trusted withdrawal or with a trusted replacement by an Accept
-    that no event of its author or of an editor names. Written apart from force."""
+    that its author has not left and that no event of the author or of an editor names.
+    Written apart from force."""
     reports = {x.id: (w, x) for w, x in rows if is_report(x) and x.cc == CC}
     events = [(w, e) for w, e in rows if not is_report(e) and e.target in reports]
     lost = {e.target for w, e in events if signed(standing, auth, edit, e, w, reports[e.target][1])}
     good = {i for i, (w, x) in reports.items()
-            if x.verdict == "Accept" and trusted(auth, edit, auth, x, w)} - lost
+            if x.verdict == "Accept" and trusted(auth, edit, auth, x, w) and not regretted(rows, w, x)} - lost
     return {e.target for w, e in events if (e.act == "withdraw" or e.new in good)
             and signed(trusted, auth, edit, e, w, reports[e.target][1])}
 
@@ -311,7 +336,8 @@ def violations(bug, count, part=0, parts=1):
             auth, edit = reviewers, editors
             for who in (who for who, gone in zip(signers, lost) if gone):
                 auth, edit = turned(auth, who, "revoked"), turned(edit, who, "revoked")
-            now, live = status(auth, edit, rows), force(auth, edit, rows, bug)
+            live = force(auth, edit, rows, bug)
+            now = verdict(live, 10)
             for who, change in product(signers, CHANGES):
                 # The end of an authority changes nothing. A revocation or a second entry
                 # never opens a withheld translation and adds no Accept.
@@ -332,14 +358,24 @@ def violations(bug, count, part=0, parts=1):
             if now[0] != "Withheld" and {x.id for _, x in rows if is_report(x) and x.cc == CC
                                          and x.verdict in NEG} - answered(auth, edit, rows):
                 yield "ground"
-            # A row changes the force of the report it names and of the objections this report replaces.
+            # No Accept stands behind the status after a later objection of its author.
+            count["author"] += 1
+            if now[0] == "Reviewed" and any(
+                    regretted(rows, w, x) for w, x in rows if is_report(x) and x.id in now[1]):
+                yield "author"
+            # A row changes the force of the report it names, an objection also that of the Accepts
+            # of its author, and both that of the objections these reports replace.
             for w, x in POOL:
                 if (w, x) not in rows:
                     count["address"] += 1
-                    name = x.id if is_report(x) else x.target
-                    replaced = {e.target for _, e in rows if not is_report(e) and e.new == name}
-                    if {r.id for r in live ^ force(auth, edit, rows + ((w, x),), bug)} - {name} - replaced:
-                        yield "address"
+                    changed = {r.id for r in live ^ force(auth, edit, rows + ((w, x),), bug)}
+                    if changed:
+                        moved = {x.id if is_report(x) else x.target}
+                        if is_report(x) and x.verdict in NEG:
+                            moved |= {r.id for _, r in rows if is_report(r) and (r.who, r.cc, r.verdict) == (x.who, x.cc, "Accept")}
+                        moved |= {e.target for _, e in rows if not is_report(e) and e.new in moved}
+                        if changed - moved:
+                            yield "address"
             # The order of the rows does not matter, nor does a repeated row.
             count["order"] += 1
             events = tuple(r for r in rows if not is_report(r[1]))
@@ -358,8 +394,8 @@ def violations(bug, count, part=0, parts=1):
             # The status and the term are constant up to the term.
             for t in (0, 10, 30, 40):
                 count["term"] += 1
-                s = status(auth, edit, rows, t)
-                if s[2] and any(status(auth, edit, rows, u) != s for u in (s[2] - 1, (t + s[2]) // 2)):
+                s = verdict(live, t)
+                if s[2] and any(verdict(live, u) != s for u in (s[2] - 1, (t + s[2]) // 2)):
                     yield "term"
 
 

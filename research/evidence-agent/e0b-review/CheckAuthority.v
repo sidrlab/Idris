@@ -1,5 +1,5 @@
-(* Step B.1. The rule S7 of ../E0B.md for the two lists of authority and its effect on the force
-   of the reports, for every registry and every parameter. Not a result of W9. *)
+(* The rule S7 of ../E0B.md for the two lists of authority and its effect on the force of the
+   reports, for every registry and every parameter. Not a result of W9. *)
 From Stdlib Require Import List Arith Lia.
 From Idris Require Import Types PolicyTypes PolicySpec W2Types InputSpec E0bReview.
 Import ListNotations.
@@ -195,6 +195,13 @@ Proof.
     exact (trusted_shrinks _ _ _ _ _ _ _ _ edit_step X T).
 Qed.
 
+Lemma objection_grows d w rp l :
+  Objection p pi g d l w rp -> Objection p pi' g' d l w rp.
+Proof.
+  intros [[I D] [V K]]. split; [split; [now rewrite same_rows|exact D]|].
+  split; [exact V|now apply knownR_grows].
+Qed.
+
 (* A change of authority under S7 never opens a translation: it adds no Accept in force
    and removes no objection in force. *)
 Theorem authority_never_opens d l :
@@ -202,17 +209,16 @@ Theorem authority_never_opens d l :
   (forall rp, NegOn p pi g d l rp -> NegOn p pi' g' d l rp).
 Proof.
   assert (forall rp, AccOn p pi' g' d l rp -> AccOn p pi g d l rp) as Acc.
-  { intros rp [[w [[I D] [V T]]] N]. rewrite same_rows in I. split.
-    - exists w. split; [now split|]. split; [exact V|now apply trustR_shrinks].
+  { intros rp [w [[I D] [V [T [N O]]]]]. rewrite same_rows in I. exists w.
+    split; [now split|]. split; [exact V|]. split; [now apply trustR_shrinks|]. split.
     - intros [w' [e [[J E] K]]]. apply N. exists w', e. split.
       + split; [now rewrite same_rows|exact E].
-      + now apply knownE_grows. }
-  split; [exact Acc|]. intros rp [[w [[I D] [V K]]] N]. split.
-  - exists w. split; [split; [now rewrite same_rows|exact D]|].
-    split; [exact V|now apply knownR_grows].
-  - intros [w' [e [[J E] [T C]]]]. rewrite same_rows in J. apply N. exists w', e.
-    split; [now split|]. split; [now apply trustE_shrinks|].
-    destruct C as [C|[rp' [C A]]]; [now left|right]. exists rp'. split; [exact C|now apply Acc].
+      + now apply knownE_grows.
+    - intros [w' [r [B H]]]. apply O. exists w', r. split; [now apply objection_grows|exact H]. }
+  split; [exact Acc|]. intros rp [[w O] N]. split; [exists w; now apply objection_grows|].
+  intros [w' [e [[J E] [T C]]]]. rewrite same_rows in J. apply N. exists w', e.
+  split; [now split|]. split; [now apply trustE_shrinks|].
+  destruct C as [C|[rp' [C A]]]; [now left|right]. exists rp'. split; [exact C|now apply Acc].
 Qed.
 
 (* With new triples a row of the registry loses trust only when its key is revoked. *)
@@ -298,20 +304,23 @@ Proof.
       now apply (known_back _ _ _ _ _ (RowE w e) l auth_step (incl_appl _ (incl_refl _)) I).
     - exists (reg_editors g). split; [now right|]. rewrite edit_is in K.
       now apply (known_back _ _ _ _ _ (RowE w e) l edit_step (incl_appr _ (incl_refl _)) I). }
+  assert (forall w rp, Objection p pi' g' d l w rp -> Objection p pi g d l w rp) as Ob.
+  { intros w rp [[I D] [V [S K]]]. rewrite same_rows in I. split; [now split|].
+    split; [exact V|]. split; [exact S|]. rewrite auth_is in K.
+    now apply (known_back _ _ _ _ _ (RowR w rp) l auth_step (incl_appl _ (incl_refl _)) I). }
   assert (forall rp, AccOn p pi g d l rp -> AccOn p pi' g' d l rp) as Acc'.
-  { intros rp [[w [[I D] [V T]]] N]. split.
-    - exists w. split; [split; [now rewrite same_rows|exact D]|]. split; [exact V|].
-      apply TR; [exact I|]. split; [exact T|]. intro R. now apply (VR w rp T), no_revocation.
+  { intros rp [w [[I D] [V [T [N O]]]]]. exists w.
+    split; [split; [now rewrite same_rows|exact D]|]. split; [exact V|]. split; [|split].
+    - apply TR; [exact I|]. split; [exact T|]. intro R. now apply (VR w rp T), no_revocation.
     - intros [w' [e [[J E] K]]]. rewrite same_rows in J. apply N. exists w', e.
-      split; [now split|]. now apply (Kn w'). }
+      split; [now split|]. now apply (Kn w').
+    - intros [w' [r [B H]]]. apply O. exists w', r. split; [now apply Ob|exact H]. }
   split; [intro rp; split; [apply Acc|apply Acc']|]. intro rp. split; [|apply Neg].
-  intros [[w [[I D] [V [S K]]]] N]. rewrite same_rows in I. split.
-  - exists w. split; [now split|]. split; [exact V|]. split; [exact S|]. rewrite auth_is in K.
-    now apply (known_back _ _ _ _ _ (RowR w rp) l auth_step (incl_appl _ (incl_refl _)) I).
-  - intros [w' [e [[J E] [T C]]]]. apply N. exists w', e.
-    split; [split; [now rewrite same_rows|exact E]|]. split.
-    + apply TE; [exact J|]. split; [exact T|]. intro R. now apply (VE w' e rp T), no_revocation.
-    + destruct C as [C|[rp' [C A]]]; [now left|right]. exists rp'. split; [exact C|now apply Acc'].
+  intros [[w O] N]. split; [exists w; now apply Ob|].
+  intros [w' [e [[J E] [T C]]]]. apply N. exists w', e.
+  split; [split; [now rewrite same_rows|exact E]|]. split.
+  - apply TE; [exact J|]. split; [exact T|]. intro R. now apply (VE w' e rp T), no_revocation.
+  - destruct C as [C|[rp' [C A]]]; [now left|right]. exists rp'. split; [exact C|now apply Acc'].
 Qed.
 End Change.
 

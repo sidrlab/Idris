@@ -1,7 +1,7 @@
 (* The definitions of ../E0B.md over the accepted types. They check the formulas of the
    specification and are not a result of W9. *)
 From Stdlib Require Import List Arith.
-From Idris Require Import Types PolicyTypes PolicySpec W2Types InputSpec.
+From Idris Require Import Types PolicyTypes PolicySpec W2Types InputSpec GenericSpec.
 Import ListNotations.
 
 (* The translation a report speaks about. *)
@@ -81,14 +81,45 @@ Definition Listed (w : Time) (rp : Report) : Prop :=
   In (RowR w rp) (reg_rows g) /\ rc_claim (rep_core rp) = d.
 Definition Named (w : Time) (e : Event) (rp : Report) : Prop :=
   In (RowE w e) (reg_rows g) /\ ec_target (ev_core e) = repid rp.
-Definition AccOn (rp : Report) : Prop :=
-  (exists w, Listed w rp /\ rc_verdict (rep_core rp) = Accept /\ TrustR w rp l) /\
-  ~ (exists w e, Named w e rp /\ KnownE e rp l).
+(* An objection admitted at w. It also ends the earlier Accepts of its author. *)
+Definition Objection (w : Time) (rp : Report) : Prop :=
+  Listed w rp /\ rc_verdict (rep_core rp) <> Accept /\ KnownR rp l.
+Definition AccOn (rp : Report) : Prop := exists w,
+  Listed w rp /\ rc_verdict (rep_core rp) = Accept /\ TrustR w rp l /\
+  ~ (exists w' e, Named w' e rp /\ KnownE e rp l) /\
+  ~ (exists w' rp', Objection w' rp' /\
+       rc_reviewer (rep_core rp') = rc_reviewer (rep_core rp) /\ w <= w').
 Definition Answered (rp : Report) : Prop :=
   exists w e, Named w e rp /\ TrustE w e rp l /\
     (ec_act (ev_core e) = Withdraw \/
      exists rp', ec_act (ev_core e) = Supersede (repid rp') /\ AccOn rp').
-Definition Objection (rp : Report) : Prop :=
-  exists w, Listed w rp /\ rc_verdict (rep_core rp) <> Accept /\ KnownR rp l.
-Definition NegOn (rp : Report) : Prop := Objection rp /\ ~ Answered rp.
+Definition NegOn (rp : Report) : Prop := (exists w, Objection w rp) /\ ~ Answered rp.
 End Force.
+
+(* The status of a translation. *)
+Inductive TStB := Unreviewed_b | Reviewed (V : list (ProtoId * ReportId)).
+Inductive ReviewReason := review_unavailable | review_negative.
+Inductive Outcome := Withheld (why : ReviewReason) | Admitted_as (st : TStB).
+Definition PairLt (x y : ProtoId * ReportId) : Prop :=
+  id_nat (fst x) < id_nat (fst y) \/ (fst x = fst y /\ id_nat (snd x) < id_nat (snd y)).
+
+Section Status.
+Variables (p : ReviewParams) (pi : Policy) (rv : option Registry) (cc : CC) (t : Time).
+
+(* The registry is there and was issued to this policy. *)
+Definition Has (g : Registry) : Prop := rv = Some g /\ reg_ppid g = policy_id pi.
+Definition Neg (g : Registry) (rp : Report) : Prop :=
+  NegOn p pi g (rv_claim p cc) (cc_tlang cc) rp.
+Definition ValidAcc (g : Registry) (rp : Report) : Prop :=
+  AccOn p pi g (rv_claim p cc) (cc_tlang cc) rp /\ t < rc_exp (rep_core rp).
+Definition VSet (g : Registry) (x : ProtoId * ReportId) : Prop :=
+  exists rp, ValidAcc g rp /\ x = (rc_proto (rep_core rp), repid rp).
+Definition Status (s : Outcome) : Prop := match s with
+  | Withheld review_unavailable => ~ exists g, Has g
+  | Withheld review_negative => exists g, Has g /\ exists rp, Neg g rp
+  | Admitted_as Unreviewed_b =>
+      exists g, Has g /\ ~ (exists rp, Neg g rp) /\ ~ exists rp, ValidAcc g rp
+  | Admitted_as (Reviewed V) =>
+      exists g, Has g /\ ~ (exists rp, Neg g rp) /\ V <> [] /\ CanonSet PairLt V (VSet g)
+  end.
+End Status.
