@@ -92,7 +92,7 @@ Proof.
 Qed.
 Lemma w8 n : (n <? 256) = true -> bounded_digest s1 n.
 Proof. apply Nat.ltb_lt. Qed.
-Local Ltac inside := lazymatch goal with
+Ltac inside := lazymatch goal with
   | |- bounded _ => apply w64; vm_compute; reflexivity
   | |- bounded_digest s1 _ => apply w8; vm_compute; reflexivity
   | |- valid _ => apply validb_spec; vm_compute; reflexivity

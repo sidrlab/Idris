@@ -100,4 +100,7 @@ CodecTypesRefl.v
 TheoremsCodec.v
 TheoremsObj.v
 TheoremsOrder.v
+TheoremsArea.v
+TheoremsEnc.v
 ExamplesW11.v
+ExamplesEnc.v
