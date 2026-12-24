@@ -1,0 +1,94 @@
+(* The definitions of ../E0B.md over the accepted types. They check the formulas of the
+   specification and are not a result of W9. *)
+From Stdlib Require Import List Arith.
+From Idris Require Import Types PolicyTypes PolicySpec W2Types InputSpec.
+Import ListNotations.
+
+(* The translation a report speaks about. *)
+Record CC := mkCC {
+  cc_rev : RevId; cc_aoff : nat; cc_len : nat; cc_src : Text; cc_tlang : Lang;
+  cc_segs : list Seg; cc_prov : ProvId; cc_mver : ModelVer; cc_gl : option Digest
+}.
+Definition canonT (q : QuoteOut) (r : PepRecord) (gs : list Seg) : CC :=
+  mkCC (q_rev q) (q_aoff q) (q_len q) (q_txt q) (rec_tlang r) gs
+    (rec_prov r) (rec_mver r) (rec_gl r).
+
+(* Reports, events and the registry. *)
+Definition ReportId := Id ReportTag.
+Inductive Verdict := Accept | Reject | Contested.
+Record ReportCore := mkReportCore {
+  rc_claim : Digest; rc_reviewer : ReviewerId; rc_proto : ProtoId; rc_key : KeyId;
+  rc_verdict : Verdict; rc_iss : Time; rc_exp : Time; rc_why : Digest
+}.
+Record Report := mkReport { repid : ReportId; rep_core : ReportCore; rep_sig : Bytes }.
+Inductive Action := Withdraw | Supersede (new : ReportId).
+Record EventCore := mkEventCore {
+  ec_target : ReportId; ec_act : Action; ec_actor : ReviewerId; ec_key : KeyId;
+  ec_iss : Time; ec_why : Digest
+}.
+Record Event := mkEvent { ev_core : EventCore; ev_sig : Bytes }.
+Inductive Row := RowR (w : Time) (rp : Report) | RowE (w : Time) (e : Event).
+Record Registry := mkRegistry {
+  reg_ppid : PolicyId; reg_editors : list AuthEntry; reg_rows : list Row
+}.
+Inductive Body := BodyR (c : ReportCore) | BodyE (c : EventCore).
+Record ReviewParams := mkReviewParams {
+  rv_claim : CC -> Digest; rv_sig_ok : KeyId -> Body -> Bytes -> bool
+}.
+
+(* Authority. L is the list of reviewers or the list of editors. *)
+Definition Holds (who : ReviewerId) (pr : ProtoId) (k : KeyId) (a : AuthEntry) : Prop :=
+  auth_reviewer a = who /\ auth_proto a = pr /\ auth_key a = k.
+Definition holds_dec who pr k a : {Holds who pr k a} + {~ Holds who pr k a}.
+Proof.
+  unfold Holds. destruct (id_eq_dec (auth_reviewer a) who), (id_eq_dec (auth_proto a) pr),
+    (id_eq_dec (auth_key a) k); (left; tauto) || (right; tauto).
+Defined.
+Definition grants (L : list AuthEntry) who pr k : list AuthEntry :=
+  filter (fun a => if holds_dec who pr k a then true else false) L.
+Definition Known (L : list AuthEntry) who pr k (l : Lang) : Prop :=
+  exists a, In a (grants L who pr k) /\ m (auth_tl a) l.
+Definition RevK (pi : Policy) (g : Registry) (k : KeyId) : Prop :=
+  exists a, In a (auth pi ++ reg_editors g) /\ auth_key a = k /\ auth_revoked a <> None.
+Definition Trusted (pi : Policy) (g : Registry) (L : list AuthEntry) who pr k (l : Lang)
+    (w : Time) : Prop :=
+  exists a, grants L who pr k = [a] /\ m (auth_tl a) l /\
+    auth_from a <= w < auth_until a /\ ~ RevK pi g k.
+
+Section Force.
+Variables (p : ReviewParams) (pi : Policy) (g : Registry).
+
+Definition KnownR (rp : Report) (l : Lang) : Prop :=
+  let c := rep_core rp in rv_sig_ok p (rc_key c) (BodyR c) (rep_sig rp) = true /\
+  Known (auth pi) (rc_reviewer c) (rc_proto c) (rc_key c) l.
+Definition TrustR (w : Time) (rp : Report) (l : Lang) : Prop :=
+  let c := rep_core rp in rv_sig_ok p (rc_key c) (BodyR c) (rep_sig rp) = true /\
+  Trusted pi g (auth pi) (rc_reviewer c) (rc_proto c) (rc_key c) l w.
+
+(* The author of the report acts by the list of reviewers, anyone else by the list of editors. *)
+Definition Right (e : Event) (rp : Report) (L : list AuthEntry) : Prop :=
+  (L = auth pi /\ ec_actor (ev_core e) = rc_reviewer (rep_core rp)) \/ L = reg_editors g.
+Definition KnownE (e : Event) (rp : Report) (l : Lang) : Prop :=
+  let c := ev_core e in rv_sig_ok p (ec_key c) (BodyE c) (ev_sig e) = true /\
+  exists L, Right e rp L /\ Known L (ec_actor c) (rc_proto (rep_core rp)) (ec_key c) l.
+Definition TrustE (w : Time) (e : Event) (rp : Report) (l : Lang) : Prop :=
+  let c := ev_core e in rv_sig_ok p (ec_key c) (BodyE c) (ev_sig e) = true /\
+  exists L, Right e rp L /\ Trusted pi g L (ec_actor c) (rc_proto (rep_core rp)) (ec_key c) l w.
+
+(* The force of the reports on the claim d in the language l. *)
+Variables (d : Digest) (l : Lang).
+Definition Listed (w : Time) (rp : Report) : Prop :=
+  In (RowR w rp) (reg_rows g) /\ rc_claim (rep_core rp) = d.
+Definition Named (w : Time) (e : Event) (rp : Report) : Prop :=
+  In (RowE w e) (reg_rows g) /\ ec_target (ev_core e) = repid rp.
+Definition AccOn (rp : Report) : Prop :=
+  (exists w, Listed w rp /\ rc_verdict (rep_core rp) = Accept /\ TrustR w rp l) /\
+  ~ (exists w e, Named w e rp /\ KnownE e rp l).
+Definition Answered (rp : Report) : Prop :=
+  exists w e, Named w e rp /\ TrustE w e rp l /\
+    (ec_act (ev_core e) = Withdraw \/
+     exists rp', ec_act (ev_core e) = Supersede (repid rp') /\ AccOn rp').
+Definition Objection (rp : Report) : Prop :=
+  exists w, Listed w rp /\ rc_verdict (rep_core rp) <> Accept /\ KnownR rp l.
+Definition NegOn (rp : Report) : Prop := Objection rp /\ ~ Answered rp.
+End Force.
