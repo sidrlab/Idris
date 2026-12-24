@@ -6,7 +6,7 @@
 
 - **Статус этапов** — таблица «Статус» в [ROADMAP.md](ROADMAP.md#статус). Больше нигде статус не повторяется.
 - **Решения владельца** — [DECISION.md](docs/architecture-v0.2/DECISION.md), краткими записями.
-- **Принятое состояние** — `main`. До итогового слияния E0 локальные решения и статусы смотри в `formal/e0-complete`. Теги принятых кандидатов — `e0a-wN-accepted`, замороженной E0a — `e0a-a1-r5-frozen`.
+- **Принятое состояние** — `main`. До итогового слияния E0 локальные решения и статусы смотри в `formal/e0-complete`. Теги принятых кандидатов — `e0a-wN-accepted`, замороженных спецификаций — `e0a-a1-r5-frozen` и `e0b-frozen`.
 - **Задание и итог этапа механизации** — `verification/evidence-agent/rocq/WN_STATUS.md`.
 - **Проверка доказательств, инструменты, окружение, CI** — [verification/evidence-agent/README.md](verification/evidence-agent/README.md).
 - **Продукт** — [VISION.md](VISION.md) (назначение), [ARCHITECTURE.md](ARCHITECTURE.md) (модули со ссылками на контракты, инварианты I1–I13), [ADR](docs/adr/README.md), нужные `docs/specs/*.md`, ACCEPTANCE и ARCHITECTURE_REVIEW (условия C1–C8, замечания AV).
@@ -16,6 +16,7 @@
 ## Нормативная база
 
 - E0a: [frozen A1-r5](https://github.com/sidrlab/Idris/blob/e0a-a1-r5-frozen/research/evidence-agent/A1_SPECIFICATION_R5_CANDIDATE.md) с уточнениями DECISION §10.1–10.2 и [§49](docs/architecture-v0.2/DECISION.md#49-2026-12-19--нормативные-уточнения-пояснений-a1-r5). `A1_SPECIFICATION.md` (r4) — история.
+- E0b: [E0B.md](research/evidence-agent/E0B.md) на теге `e0b-frozen` ([DECISION §63](docs/architecture-v0.2/DECISION.md#63-2026-12-24--e0b-заморожена-adr-0017-принят)), заменяет §14 A1-r5.
 - Новые спецификации, начиная с W11, и E0b содержат только действующие правила: определения, формулы, предпосылки и пояснения к ним. Номера редакций и замечаний, прежние и отвергнутые варианты и причины изменений записывать в сообщения коммитов, DECISION, ADR или отдельный файл анализа. A1-r5 остаётся как есть.
 - Цели W0–W8 — [PROOF_PLAN §6](verification/evidence-agent/PROOF_PLAN.md); задание этапа уточняет их в `WN_STATUS.md`.
 - Новое архитектурное решение оформляется ADR со статусом proposed. Статусы ADR, freeze, приёмку и разрешение этапов меняет только владелец.

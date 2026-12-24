@@ -135,7 +135,7 @@
 
 ## E0b. Спецификация и независимая экспертиза
 
-Исходные материалы — [§14 A1-r5](../../research/evidence-agent/A1_SPECIFICATION_R5_CANDIDATE.md#14-e0b-рецензированный-перевод), [проект адресных событий](https://github.com/sidrlab/Idris/pull/5) и [обязательства W9](PROOF_PLAN.md#3-задачи). Решение — [ADR-0017](../../docs/adr/0017-review-registry.md) (proposed), проект спецификации — [E0B.md](../../research/evidence-agent/E0B.md). Причины, перечень для следующих шагов и сценарий проверки — в [анализе](../../research/evidence-agent/e0b-review/README.md). Сохранить A1-r5 и все гарантии E0a. Предлагаемые обозначения и цели W9 ниже сверить с окончательным текстом перед механизацией.
+Исходные материалы — [§14 A1-r5](../../research/evidence-agent/A1_SPECIFICATION_R5_CANDIDATE.md#14-e0b-рецензированный-перевод), [проект адресных событий](https://github.com/sidrlab/Idris/pull/5) и [обязательства W9](PROOF_PLAN.md#3-задачи). Решение — [ADR-0017](../../docs/adr/0017-review-registry.md), замороженная спецификация (тег `e0b-frozen`) — [E0B.md](../../research/evidence-agent/E0B.md). Причины, перечень для следующих шагов и сценарий проверки — в [анализе](../../research/evidence-agent/e0b-review/README.md). Сохранить A1-r5 и все гарантии E0a. Предлагаемые обозначения и цели W9 ниже сверить с окончательным текстом перед механизацией.
 
 | Шаг | Профиль | Результат шага |
 |---|---|---|
