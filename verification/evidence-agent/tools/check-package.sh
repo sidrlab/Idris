@@ -115,6 +115,25 @@ for f in research/evidence-agent/A1_SPECIFICATION_R5_CANDIDATE.md research/evide
 done
 [ $sec = 1 ] || ok "frozen A1-r4 and A1-r5 unchanged"
 
+# Frozen E0b: always for W9, for other stages if their base contains the freeze.
+# The tag must be the revision that the owner approved in DECISION.
+sec=0
+e0b=research/evidence-agent/E0B.md
+freeze=refs/tags/e0b-frozen
+if (( n == 9 )) || git merge-base --is-ancestor "$freeze" "$base" 2>/dev/null; then
+  frozen=$(git rev-parse -q --verify "$freeze^{commit}") || die "missing e0b-frozen"
+  git merge-base --is-ancestor "$frozen" "$base" || die "e0b-frozen is not in the W$n base"
+  want=$(git rev-parse -q --verify "$frozen:$e0b") || die "no $e0b at e0b-frozen"
+  decision=$(git show "$base:docs/architecture-v0.2/DECISION.md" 2>/dev/null |
+    grep -F "$frozen" | grep -F "$want" || true)
+  [[ $decision == *e0b-frozen* ]] ||
+    bad "DECISION at the W$n base does not approve e0b-frozen ($frozen, blob $want)"
+  for r in "$base" "$cand" "$head"; do
+    [ "$(git rev-parse -q --verify "$r:$e0b" || true)" = "$want" ] || bad "$e0b differs from e0b-frozen at ${r:0:7}"
+  done
+  [ $sec = 1 ] || ok "frozen E0b unchanged, ${frozen:0:7} as approved in DECISION"
+fi
+
 # The base, not the number, determines the predecessors. Check both directions:
 # no missing acceptance for a prior W and no change to any accepted source.
 sec=0

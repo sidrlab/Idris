@@ -9,6 +9,8 @@ export TMPDIR=$tmp GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_ALLOW_P
 ea=verification/evidence-agent
 tools=$ea/tools
 src=$ea/rocq
+e0b=research/evidence-agent/E0B.md
+decision=docs/architecture-v0.2/DECISION.md
 check=$tools/check-package.sh
 
 save() { git add . && git commit -qm "$1"; }
@@ -22,11 +24,22 @@ reject() {
   fi
 }
 
+# The text of E0b, its tag and the record of the owner, as in DECISION §63.
+freeze() {
+  mkdir -p "${decision%/*}"
+  echo "${1:-E0b}" > "$e0b"
+  save 'E0b text'
+  git tag -f e0b-frozen >/dev/null
+  echo "E0b: \`$(git rev-parse HEAD)\`, blob \`$(git rev-parse "HEAD:$e0b")\`, \`e0b-frozen\`" >> "$decision"
+  save 'E0b freeze'
+}
+
 fixture() {
   git init -q -b formal/e0-complete "$tmp/$1"
   cd "$tmp/$1"
   git config user.name 'Synthetic test'
   git config user.email test@example.invalid
+  git config maintenance.auto false   # it would run while the repository is copied
   mkdir -p "$tools" "$src" research/evidence-agent
   cp "$here"/{check-package,reproduce-at,lemma-index}.sh "$tools/"
   echo r4 > research/evidence-agent/A1_SPECIFICATION.md
@@ -75,8 +88,11 @@ stage 11
 accept 11
 # A separate synthetic history for changes between stages, before the next base.
 cp -R "$tmp/good" "$tmp/broken"
-echo E0b > research/evidence-agent/example.md
-save 'Between stages'
+cp -R "$tmp/good" "$tmp/unfrozen"
+cp -R "$tmp/good" "$tmp/drifted"
+freeze
+cp -R "$tmp/good" "$tmp/refrozen"
+cp -R "$tmp/good" "$tmp/other"
 stage 9
 reject 'missing or unrelated refs/tags/e0a-w9-accepted' "$check" --final
 echo 'Revision 2' > "$ea/reviews/w9/notes.md"
@@ -93,6 +109,7 @@ git tag e0a-w9-accepted "$second"
 echo 'e0a-w9-accepted' >> "$src/W9_STATUS.md"
 save 'W9 accepted'
 "$check" --final >"$tmp/final" || { cat "$tmp/final"; exit 1; }
+grep -q 'frozen E0b unchanged' "$tmp/final"
 "$check" 10 "$end10" >"$tmp/earlier"
 "$tools/lemma-index.sh" >"$tmp/index"
 grep -q $'^w13\tTest13.v:' "$tmp/index"
@@ -109,8 +126,39 @@ reject 'changed after the candidate' "$check" 9
 echo tampered >> research/evidence-agent/A1_SPECIFICATION_R5_CANDIDATE.md
 save 'Edit frozen'
 reject 'differs from e0a-a1-r5-frozen' "$check" 9
+echo tampered >> "$e0b"
+save 'Edit frozen E0b'
+reject "$e0b differs from e0b-frozen" "$check" 9
+
+# E0b without the freeze, with a text changed after it, with a tag that DECISION does not approve.
+cd "$tmp/unfrozen"
+stage 9
+reject 'missing e0b-frozen' "$check" 9
+freeze
+reject 'e0b-frozen is not in the W9 base' "$check" 9
+cd "$tmp/drifted"
+freeze
+echo 'after the freeze' >> "$e0b"
+save 'Change E0b before W9 base'
+stage 9
+reject "$e0b differs from e0b-frozen" "$check" 9
+cd "$tmp/refrozen"
+echo 'not approved' >> "$e0b"
+save 'Another E0b'
+git tag -f e0b-frozen >/dev/null
+stage 9
+reject 'does not approve e0b-frozen' "$check" 9
+# Any other stage that starts from the frozen E0b keeps it too.
+cd "$tmp/other"
+stage 14
+"$check" 14 >"$tmp/package"
+grep -q 'frozen E0b unchanged' "$tmp/package"
+echo tampered >> "$e0b"
+save 'Edit frozen E0b'
+reject "$e0b differs from e0b-frozen" "$check" 14
 
 cd "$tmp/broken"
+freeze
 echo changed >> "$src/Test13.v"
 save 'Change W13 before W9 base'
 stage 9
