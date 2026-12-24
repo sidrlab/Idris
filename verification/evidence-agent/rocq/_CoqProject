@@ -102,5 +102,8 @@ TheoremsObj.v
 TheoremsOrder.v
 TheoremsArea.v
 TheoremsEnc.v
+TheoremsEncQ.v
+TheoremsExact.v
 ExamplesW11.v
 ExamplesEnc.v
+ExamplesEncQ.v
