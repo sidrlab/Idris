@@ -1,0 +1,41 @@
+Final review of W11, mode "итог"
+Object: 96e73178828b7748bac425b7e263e31d5d25f9e5, tag e0a-w11-candidate (the last candidate tag), base e0a-w11-base 7433f0cd81a8c1f83de294fcffbb0e22ff1ecbe2
+Head of formal/e0-complete: 722ca885f2ce52147e4b989c4e3ba59e6d4ffe34 (only adds the recorded log)
+Rocq 9.3.1, OCaml 5.4.1
+
+1. Recorded run LOCAL-96e73178828b7748bac425b7e263e31d5d25f9e5.log, read, not repeated
+   first line: Revision 96e73178828b7748bac425b7e263e31d5d25f9e5 = 96e73178828b7748bac425b7e263e31d5d25f9e5
+   Print Assumptions: AuditW11 127/127, AuditW11Lemmas 193/193, LinkW11 58/58, IndependentW11 26/26,
+     IndependentW11Defs2 11/11, IndependentW11Enc 3/3, TablesW11 192/192; W0-W13 as expected
+   rocq check -o: PASS for 159 libraries, Axioms <none>, no type-in-type, no unsafe fixpoints, no assumed positivity
+   mutants of W11: 9 of 9 PASS, the first error is inside the named proof
+   tables: 17 vectors, 0 differences
+   last line: LOCAL PASS 96e73178828b7748bac425b7e263e31d5d25f9e5 verification/evidence-agent/reviews/w11/reproduce.sh
+   the log is in one commit, 722ca88
+2. Clean build from git archive of the candidate, outside of the repository: _CoqProject, CodecTables, LinkW11
+   code 0, 116 .vo, 4m54s
+3. rocq check -silent -o of TheoremsExact, TheoremsOrder, OmissionsW11, LinkW11 with their closure
+   code 0, Axioms <none>
+4. IndependentW11Final.v on this build: code 0, 11/11 Closed under the global context
+   rocq check -silent -o -norec: code 0, Axioms <none>, 14 s
+   sha256 b1c22b9745594a02476022e58ebe0bd4d7f64407219f45c776527e3fabf7cd73
+5. Regressions of the definitions reviews on this build, ported by port_W11 of reproduce.sh
+   IndependentW11 26, IndependentW11Defs2 11, IndependentW11Enc 3, TablesW11 192 closed; codes 0
+   check_tables.py: 18 record types, 12 sums, 14 labels, 17 vectors, 0 differences
+6. mutants/run.sh on this build: code 0, 9 of 9 PASS
+   Why each refutation fails without the change (the log of the control directory):
+   SX, End, Utf8, Order, Tag, Length, Label, Endian: inside the proof of the refutation, at the changed step
+   Aoff: "Unable to locate library GateShift with prefix Idris", so this control says nothing (W11-R-01)
+   Instead: GateShift.gate_a 0 p e u = gate_a p e u and R_ENC for it are proved, closed;
+   Aoff.v with the shift 0 in place of 2^64 fails at its last step (lia)
+7. run.sh on changed copies
+   harmless change instead of the mutation: code 1; failure expected in another lemma: code 1
+   shift 0 instead of 2^64 in Probe: code 1, "Escaped: Probe compiles"
+8. The first checks and the W11 stages of reproduce.sh up to the mutants, on a clone with one planted change
+   unchanged: code 0, 378 proofs closed, 385 statements and definitions as saved
+   code 1: CODEC.md (a table row; line 3), CodecTables.v, a definition of CodecSpec, an extra module in _CoqProject,
+     a missing or unknown name in AUDIT.md, STATEMENTS.txt, a lemma or a definition without an audit,
+     a removed Print Assumptions, CodecAlg in the closure of CodecSpec
+   code 0 as intended: a comment of CodecSpec
+   code 0, not detected: a "Local Lemma" without an audit; the modules of W11 have none (W11-R-05)
+Not run: reproduce.sh as a whole, tools/reproduce-at.sh, tools/check-package.sh 11, the mutants of W0-W13, CI. GitHub was not accessed.
