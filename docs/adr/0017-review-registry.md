@@ -1,6 +1,6 @@
 # ADR-0017: Реестр рецензий и адресные события
 
-Статус: **proposed**, 2026-12-24, шаги B.0–B.4 [плана E0](../../verification/evidence-agent/SESSIONS.md#e0b-спецификация-и-независимая-экспертиза). Относится к E0b, правила E0a не меняет. Раскрывает решение владельца [O-3 = D](https://github.com/sidrlab/Idris/pull/4#issuecomment-7294399534) и заменяет проект ADR из [PR №5](https://github.com/sidrlab/Idris/pull/5), номер — по [DECISION §40](../architecture-v0.2/DECISION.md#40-2026-12-12--p0-design-закрыт). Формулы — в [проекте спецификации](../../research/evidence-agent/E0B.md), сравнение с прежними проектами, разбор случаев и варианты номера схемы — в [анализе](../../research/evidence-agent/e0b-review/README.md). ADR-0014 и ADR-0015 приняты в ветке `p1`, ссылки ведут на её коммит `efea310`.
+Статус: **proposed**, 2026-12-24, шаги B.0–B.5 [плана E0](../../verification/evidence-agent/SESSIONS.md#e0b-спецификация-и-независимая-экспертиза). Относится к E0b, правила E0a не меняет. Раскрывает решение владельца [O-3 = D](https://github.com/sidrlab/Idris/pull/4#issuecomment-7294399534) и заменяет проект ADR из [PR №5](https://github.com/sidrlab/Idris/pull/5), номер — по [DECISION §40](../architecture-v0.2/DECISION.md#40-2026-12-12--p0-design-закрыт). Формулы — в [проекте спецификации](../../research/evidence-agent/E0B.md), сравнение с прежними проектами, разбор случаев и варианты номера схемы — в [анализе](../../research/evidence-agent/e0b-review/README.md). ADR-0014 и ADR-0015 приняты в ветке `p1`, ссылки ведут на её коммит `efea310`.
 
 ## Контекст
 

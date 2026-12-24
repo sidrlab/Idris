@@ -1,12 +1,12 @@
-(* What the reviews change in the output of gate_a and what time and the choice of rows do to it,
-   for every registry and every parameter. Not a result of W9. *)
+(* The quotes and the view under gate_b, STAB_b, the choice of rows and the label, for every registry
+   and every parameter. Not a result of W9. *)
 From Stdlib Require Import List Arith Bool Lia.
 From Idris Require Import Types PolicyTypes PolicySpec PolicyAlg W2Types InputSpec GenericSpec
   GenericAlg ManifestAlg ManifestRefl AdmissibleA AdmissibleAUnique GateA GateASound StabA
   TheoremsT7 ViewSpec HiQSpec E0bReview E0bGate CheckForce CheckAuthority CheckStatus CheckGate.
 Import ListNotations.
 
-(* ---------- CONS: position by position ---------- *)
+(* ---------- The basis of a translation ---------- *)
 (* The quote under a translation of gate_a, and that a translation stands only at a KT. *)
 Lemma trans_basis p e u h items i x tr : gate_a p e u = UnitOk h items ->
   nth_error items i = Some x -> item_dec x = DT tr ->
@@ -25,56 +25,6 @@ Proof.
   assert (tr_qref tr = qr) as -> by (now rewrite A8). split; [exact K|]. exists j, q.
   split; [exact J|]. split; [exact (basis_found items j qr q ND J)|].
   rewrite A8. apply Nat.le_min_r.
-Qed.
-
-Definition Reviewed_from (rp : ReviewParams) (e : Env) (rv : option Registry) (items : list Item)
-    (d : Decision) (d' : DecisionB) : Prop := match d with
-  | DT tr => exists j q, nth_error items j = Some (mkItem (tr_qref tr) KQ (DQ q)) /\
-      let S := Status rp (env_policy e) rv (cc_of q tr) (env_t e) in
-      ((exists w, d' = DWb (By_review w) /\ S (Withheld w)) \/
-       (exists st v, d' = DTb (with_status tr st v) /\ S (Admitted_as st) /\ v <= tr_vu tr /\
-          EndOK rp (env_policy e) rv (cc_of q tr) (env_t e) (tr_vu tr) v /\
-          (st = Unreviewed_b -> v = tr_vu tr)))
-  | _ => d' = iota_dec d end.
-Theorem reviews_change_only_translations p rp e rv u :
-  (forall w, gate_a p e u = UnitW w -> gate_b p rp e rv u = UnitWB (Known_a w)) /\
-  (forall h items, gate_a p e u = UnitOk h items -> exists itemsb,
-     gate_b p rp e rv u = UnitOkB h itemsb /\ length itemsb = length items /\
-     forall i x, nth_error items i = Some x -> exists y, nth_error itemsb i = Some y /\
-       ib_pid y = item_pid x /\ ib_kind y = item_kind x /\
-       Reviewed_from rp e rv items (item_dec x) (ib_dec y)).
-Proof.
-  unfold gate_b. split; [now intros w ->|]. intros h items G. rewrite G. eexists.
-  split; [reflexivity|]. split; [apply length_map|]. intros i x N. eexists.
-  rewrite on_items_nth, N. split; [reflexivity|]. split; [reflexivity|]. split; [reflexivity|].
-  cbn [ib_dec]. destruct (item_dec x) as [q|tr|w] eqn:D; [reflexivity| |reflexivity].
-  destruct (trans_basis p e u h items i x tr G N D) as (_ & j & q & J & B & _).
-  exists j, q. split; [exact J|]. cbn [review_dec]. rewrite B.
-  pose proof (st_b_status rp (env_policy e) rv (cc_of q tr) (env_t e)) as S.
-  destruct (st_b rp (env_policy e) rv (cc_of q tr) (env_t e)) as [w|st]; [left|right].
-  - now exists w.
-  - pose proof (end_ok rp (env_policy e) rv (cc_of q tr) (env_t e) (tr_vu tr)) as E.
-    exists st. eexists. split; [reflexivity|]. split; [exact S|]. split; [exact (proj1 E)|].
-    split; [exact E|]. intros ->. exact (end_unreviewed _ _ _ _ _ _ _ S E).
-Qed.
-(* A registry to this policy without reports changes nothing. *)
-Theorem no_reports_change_nothing p rp e g u : reg_ppid g = policy_id (env_policy e) ->
-  (forall w r, ~ In (RowR w r) (reg_rows g)) -> gate_b p rp e (Some g) u = iota (gate_a p e u).
-Proof.
-  intros P N. unfold gate_b. destruct (gate_a p e u) as [h items|w] eqn:G; [|reflexivity].
-  cbn [review iota]. f_equal. unfold on_items. apply map_ext_in. intros x I. f_equal.
-  destruct (item_dec x) as [q|tr|w] eqn:D; [reflexivity| |reflexivity].
-  apply In_nth_error in I. destruct I as [i I].
-  destruct (trans_basis p e u h items i x tr G I D) as (_ & j & q & _ & B & _).
-  cbn [review_dec]. rewrite B.
-  assert (forall r, ~ ValidAcc rp (env_policy e) (cc_of q tr) (env_t e) g r) as Va
-    by (intros r [[w [[J _] _]] _]; exact (N w r J)).
-  assert (Has (env_policy e) (Some g) g) as Hg by now split.
-  assert (Status rp (env_policy e) (Some g) (cc_of q tr) (env_t e) (Admitted_as Unreviewed_b)) as S.
-  { exists g. split; [exact Hg|]. split; [|intros [r A]; exact (Va r A)].
-    intros [r [[w [[J _] _]] _]]. exact (N w r J). }
-  pose proof (end_unreviewed _ _ _ _ _ (tr_vu tr) _ S (end_ok _ _ _ _ _ _)) as E.
-  apply status_ref in S. rewrite <- S, E. now destruct tr as [? ? ? ? ? ? ? [] ? ? ? ? ?].
 Qed.
 
 (* ---------- hiQ: the quotes do not depend on the reviews ---------- *)
@@ -355,8 +305,6 @@ Proof.
     split; [intros [[pr' id] [<- I]]; now exists id|]. intros [id I]. now exists (pr, id).
 Qed.
 
-Print Assumptions reviews_change_only_translations.
-Print Assumptions no_reports_change_nothing.
 Print Assumptions hiQ_of_iota.
 Print Assumptions reviews_keep_hiQ.
 Print Assumptions T7_with_reviews.

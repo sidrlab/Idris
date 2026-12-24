@@ -223,27 +223,39 @@ Proof.
   subst s. exact (st_b_status p pi rv cc t).
 Qed.
 
-(* A change of authority under S7 and a closing row never raise the status. *)
-Theorem authority_never_raises p pi pi' g g' A1 A2 E1 E2 cc t t' s s' :
-  reg_rows g' = reg_rows g -> auth pi' = A1 ++ A2 -> reg_editors g' = E1 ++ E2 ->
+(* A revision that a device accepts by S8 after the pair (pi, g): the earlier rows stand first, both
+   lists are changed by S7, any rows are new. Without a new opening row the status does not rise. *)
+Lemma new_rows_open_nothing p pi ppid eds rows new d l :
+  (forall x, In x new -> ~ Opening (rows ++ new) d x) ->
+  let g := mkRegistry ppid eds rows in let g' := mkRegistry ppid eds (rows ++ new) in
+  (forall rp, AccOn p pi g' d l rp -> AccOn p pi g d l rp) /\
+  (forall rp, NegOn p pi g d l rp -> NegOn p pi g' d l rp).
+Proof.
+  induction new as [|x new IH] using rev_ind; intros N g g'.
+  - subst g g'. rewrite app_nil_r. now split.
+  - destruct IH as [A O].
+    { intros y I Op. apply (N y); [apply in_or_app; now left|]. rewrite app_assoc.
+      destruct y as [w rp|w e]; [exact Op|]. destruct Op as (w' & rp & J & H).
+      exists w', rp. split; [apply in_or_app; now left|exact H]. }
+    subst g g'. rewrite app_assoc in N |- *.
+    destruct (closing_row_opens_nothing p pi ppid eds (rows ++ new) x d l) as [A' O'].
+    { apply N, in_or_app. right. now left. }
+    split; intros rp H; [now apply A, A'|now apply O', O].
+Qed.
+Theorem revision_never_raises p pi pi' g g' new A1 A2 E1 E2 cc t t' s s' :
+  reg_rows g' = reg_rows g ++ new -> auth pi' = A1 ++ A2 -> reg_editors g' = E1 ++ E2 ->
   Extends (reg_rows g) (auth pi) A1 A2 -> Extends (reg_rows g) (reg_editors g) E1 E2 ->
   reg_ppid g = policy_id pi -> reg_ppid g' = policy_id pi' -> t <= t' ->
+  (forall x, In x new -> ~ Opening (reg_rows g') (rv_claim p cc) x) ->
   Status p pi (Some g) cc t s -> Status p pi' (Some g') cc t' s' -> Below s' s.
 Proof.
-  intros R A E Sa Se P P' L.
-  destruct (authority_never_opens p pi pi' g g' A1 A2 E1 E2 R A E Sa Se (rv_claim p cc) (cc_tlang cc))
-    as [Ac Ne].
-  now apply status_never_rises.
-Qed.
-Theorem closing_row_never_raises p pi eds rows x cc t t' s s' :
-  ~ Opening (rows ++ [x]) (rv_claim p cc) x -> t <= t' ->
-  Status p pi (Some (mkRegistry (policy_id pi) eds rows)) cc t s ->
-  Status p pi (Some (mkRegistry (policy_id pi) eds (rows ++ [x]))) cc t' s' -> Below s' s.
-Proof.
-  intros N L.
-  destruct (closing_row_opens_nothing p pi (policy_id pi) eds rows x (rv_claim p cc) (cc_tlang cc) N)
-    as [Ac Ne].
-  now apply status_never_rises.
+  intros R A E Sa Se P P' L N. destruct g' as [ppid eds rows']. cbn [reg_rows reg_ppid reg_editors] in *.
+  subst rows'. set (h := mkRegistry ppid eds (reg_rows g)).
+  destruct (authority_never_opens p pi pi' g h A1 A2 E1 E2 eq_refl A E Sa Se (rv_claim p cc)
+    (cc_tlang cc)) as [Ac Ne].
+  destruct (new_rows_open_nothing p pi' ppid eds (reg_rows g) new (rv_claim p cc) (cc_tlang cc) N)
+    as [Ac' Ne'].
+  apply status_never_rises; try easy; intros rp H; [now apply Ac, Ac'|now apply Ne', Ne].
 Qed.
 (* Rotation and the end of an authority leave the status as it is. *)
 Theorem rotation_keeps_the_status p pi pi' g g' A1 A2 E1 E2 cc t s :
@@ -269,6 +281,5 @@ Print Assumptions status_never_rises.
 Print Assumptions time_withholds_nothing.
 Print Assumptions time_never_raises.
 Print Assumptions status_holds_until_exp.
-Print Assumptions authority_never_raises.
-Print Assumptions closing_row_never_raises.
+Print Assumptions revision_never_raises.
 Print Assumptions rotation_keeps_the_status.

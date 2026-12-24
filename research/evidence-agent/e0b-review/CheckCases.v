@@ -166,7 +166,8 @@ Definition releases := [
   (5, at_time [11; 12; 13] (rows_of [ending 12 2 B Accept; ending 13 6 C Accept]) body);
   (6, at_time [11; 12] (rows_of [ending 12 1 A Reject; accB]) body);
   (7, at_time [10] None []);
-  (8, at_time [10] (rows_of [rejA]) [])
+  (8, at_time [10] (rows_of [rejA]) []);
+  (9, at_time [10; 13] (rows_of [about_other rejA; about_other accB; withdraw 5 E 9]) body)
 ].
 Compute releases.
 (* The header, the quote and the unknown item are those of gate_a with any reviews. *)

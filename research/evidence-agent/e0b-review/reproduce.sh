@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Checks of ../E0B.md: the definitions over the accepted types, the proofs of its properties, of gate_b
-# and of NV_b, the bytes of its tables, the cases and the histories of README.md. Needs Rocq 9.3.1 and
+# Checks of ../E0B.md: the definitions over the accepted types, the proofs of its properties and
+# theorems, the bytes of its tables, the cases and the histories of README.md. Needs Rocq 9.3.1 and
 # python3. Nothing is written to the repository. Usage: e0b-review/reproduce.sh
 # With an argument, as tools/reproduce-at.sh runs it, the accepted modules are built from scratch
 # in the temporary directory; otherwise the cache of tools/build.sh is used.
@@ -10,7 +10,7 @@ root=$(git -C "$here" rev-parse --show-toplevel)
 work=$(mktemp -d "${TMPDIR:-/tmp}/idris-e0b.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 [ $# -eq 0 ] || export IDRIS_ROCQ_CACHE=$work/accepted
-built=$("$root/verification/evidence-agent/tools/build.sh" StabA.vo TheoremsT7.vo GateAComplete.vo TheoremsEncT.vo ExamplesA.vo NonVacuityA.vo | tail -1)
+built=$("$root/verification/evidence-agent/tools/build.sh" TheoremsW6.vo FirstFailure.vo TheoremsEncT.vo ExamplesA.vo NonVacuityA.vo | tail -1)
 base=${built#Build OK in }
 mkdir "$work/check"
 cp "$here"/*.v "$work/check/"
@@ -32,9 +32,12 @@ compile E0bReach & reach=$!
 compile CheckGate
 compile CheckCases & cases=$!
 compile CheckChange
-wait "$cases"
 wait "$reach"
+compile E0bTheorems
+wait "$cases"
+compile CheckTheorems & theorems=$!
 compile CheckCodec
+wait "$theorems"
 compile CheckBytes & bytes=$!
 compile CheckReach
 wait "$bytes"
@@ -44,6 +47,23 @@ wanted=$(cat ./*.v | grep -c '^Print Assumptions ')
 closed=$(cat ./*.out | grep -c '^Closed under the global context$')
 [ "$wanted" = "$closed" ] || { echo "Closed $closed of $wanted" >&2; exit 1; }
 echo "Rocq $(rocq c --print-version | cut -d' ' -f1): $closed/$wanted closed under the global context"
+# Every statement that ../E0B.md names has a row in the table of README.md, and the table lists exactly
+# the names proved above.
+python3 -B -I - "$here/README.md" "$here/../E0B.md" ./*.v <<'PY'
+import re, sys
+text, spec, *modules = (open(name, encoding="utf-8").read() for name in sys.argv[1:])
+part = text.split("\n### Утверждения и имена в Rocq\n", 1)[1].split("\n#", 1)[0]
+rows = [[c.strip() for c in line.strip("| ").split(" | ")] for line in part.splitlines() if line.startswith("| ")][1:]
+stated = {n for n in re.findall(r"^(?:- )?\*\*([A-Z]\w*′?\w*)[,.]", spec, re.M) if not re.fullmatch(r"S\d+", n)}
+stated |= set(re.findall(r"^(BIND|ENC_b) ", spec, re.M))
+listed = [n for row in rows for n in re.findall(r"`([\w']+)`", row[1])]
+proved = [n for m in modules for n in re.findall(r"^Print Assumptions ([\w']+)\.", m, re.M)]
+bad = {"without a row": stated - {row[0] for row in rows}, "not proved": set(listed) - set(proved),
+       "not in the table": set(proved) - set(listed), "listed twice": {n for n in listed if listed.count(n) > 1}}
+print(f"statements: {len(stated)} named in E0B.md, {len(listed)} names in the table, differ: "
+      + ("; ".join(f"{k} {sorted(v)}" for k, v in bad.items() if v) or "none"))
+sys.exit(any(bad.values()) or not stated)
+PY
 # The cases list the reports in force, the ticks give the status with the reports in V, the releases
 # and the witness give the decision of gate_b with the reports in V and vu.
 python3 -B -I - "$here/README.md" CheckCases.out CheckWitness.out <<'PY'
