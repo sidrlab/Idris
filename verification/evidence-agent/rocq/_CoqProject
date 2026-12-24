@@ -113,3 +113,7 @@ ExamplesTypes.v
 OmissionsW11.v
 AuditW11.v
 AuditW11Lemmas.v
+ReviewSpec.v
+AdmissibleB.v
+CodecSpecB.v
+RegistrySpec.v
