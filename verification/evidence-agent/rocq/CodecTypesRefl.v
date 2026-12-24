@@ -1,8 +1,8 @@
 (* W11. The laws of the readers of CodecTypesAlg for every type of the registry
    and every label. Only SItem and Sk need the condition on ℓ, see Fits. *)
 From Stdlib Require Import List Arith Bool Lia.
-From Idris Require Import Types PolicyTypes W2Types TextSpec GenericSpec AdmissibleA CodecSpec
-  CodecAlg CodecTypesAlg CodecRefl CodecTextRefl.
+From Idris Require Import Types PolicyTypes W2Types TextSpec GenericSpec CodecSpec
+  CodecAlg CodecRefl CodecTextRefl CodecTypesAlg.
 Import ListNotations.
 Local Open Scope list_scope.
 Local Open Scope nat_scope.
@@ -179,7 +179,7 @@ Lemma laws_seg : Laws P fSeg pSeg.
 Proof. row. fields. Qed.
 Lemma laws_page : Laws P (fPageSt s) (pPageSt s).
 Proof.
-  assert (V : Laws P (did s ** fList (@sid PageTag) ** fSet AnchorLt (did s))%format
+  assert (V : Laws P (did s ** fList (@sid PageTag) ** fSet AdmissibleA.AnchorLt (did s))%format
                 (pPair (@pDid s FacTag) (pPair (pList pSid) (pSet by_id (pDid s))))).
   { fields. apply laws_set; [intros x y; symmetry; apply Nat.ltb_lt|fields]. }
   destruct V as [V1 V2]. destruct (laws_did P s FacTag) as [D1 D2]. apply laws_alt.

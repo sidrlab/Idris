@@ -1,0 +1,3824 @@
+CodecSpec.byte =
+fun n : nat =>
+match Bool.bool_dec (n mod 256 <? 256) true with
+| left H => {| Types.byte_nat := n mod 256; Types.byte_bound := H |}
+| right _ => {| Types.byte_nat := 0; Types.byte_bound := eq_refl |}
+end
+     : nat -> Types.Byte
+
+Arguments CodecSpec.byte n%_nat_scope
+CodecSpec.be =
+fix be (k n : nat) {struct k} : Types.Bytes :=
+  match k with
+  | 0 => []
+  | S j => be j (n / 256) ++ [CodecSpec.byte n]
+  end
+     : nat -> nat -> Types.Bytes
+
+Arguments CodecSpec.be (k n)%_nat_scope
+CodecSpec.be_value =
+fun b : Types.Bytes => fold_left (fun (a : nat) (x : Types.Byte) => a * 256 + Types.byte_nat x) b 0
+     : Types.Bytes -> nat
+
+Arguments CodecSpec.be_value b
+CodecSpec.LexLt =
+fun x y : Types.Bytes =>
+(exists (b : Types.Byte) (r : list Types.Byte), y = x ++ b :: r) \/
+exists (p : list Types.Byte) (a b : Types.Byte) (r r' : list Types.Byte),
+  x = p ++ a :: r /\ y = p ++ b :: r' /\ Types.byte_nat a < Types.byte_nat b
+     : Types.Bytes -> Types.Bytes -> Prop
+
+Arguments CodecSpec.LexLt x y
+Record Format (A : Type) : Type := mkFormat { enc : A -> Types.Bytes;  Enc : A -> Prop }.
+
+Arguments CodecSpec.Format A%_type_scope
+Arguments CodecSpec.mkFormat {A}%_type_scope (enc Enc)%_function_scope
+Arguments CodecSpec.enc {A}%_type_scope f _
+Arguments CodecSpec.Enc {A}%_type_scope f _
+CodecSpec.on =
+fun (A B : Type) (f : A -> B) (F : CodecSpec.Format B) =>
+{|
+  CodecSpec.enc := fun a : A => CodecSpec.enc F (f a);
+  CodecSpec.Enc := fun a : A => CodecSpec.Enc F (f a)
+|}
+     : forall {A B : Type}, (A -> B) -> CodecSpec.Format B -> CodecSpec.Format A
+
+Arguments CodecSpec.on {A B}%_type_scope f%_function_scope F
+CodecSpec.fPair =
+fun (A B : Type) (F : CodecSpec.Format A) (G : CodecSpec.Format B) =>
+{|
+  CodecSpec.enc := fun x : A * B => CodecSpec.enc F (fst x) ++ CodecSpec.enc G (snd x);
+  CodecSpec.Enc := fun x : A * B => CodecSpec.Enc F (fst x) /\ CodecSpec.Enc G (snd x)
+|}
+     : forall {A B : Type}, CodecSpec.Format A -> CodecSpec.Format B -> CodecSpec.Format (A * B)
+
+Arguments CodecSpec.fPair {A B}%_type_scope F G
+CodecSpec.u64 =
+{| CodecSpec.enc := CodecSpec.be 8; CodecSpec.Enc := TextSpec.bounded |}
+     : CodecSpec.Format nat
+CodecSpec.sid =
+fun tag : Types.IdTag => CodecSpec.on Types.id_nat CodecSpec.u64
+     : forall {tag : Types.IdTag}, CodecSpec.Format (Types.Id tag)
+
+Arguments CodecSpec.sid {tag}
+CodecSpec.fBytes =
+{|
+  CodecSpec.enc := fun v : list Types.Byte => CodecSpec.be 8 (Datatypes.length v) ++ v;
+  CodecSpec.Enc := fun v : list Types.Byte => TextSpec.bounded (Datatypes.length v)
+|}
+     : CodecSpec.Format Types.Bytes
+CodecSpec.utf8_scalar =
+fun c : nat =>
+if c <? 128
+then [CodecSpec.byte c]
+else
+ if c <? 2048
+ then [CodecSpec.byte (192 + c / 2 ^ 6); CodecSpec.byte (128 + c mod 2 ^ 6)]
+ else
+  if
+   c <?
+   Init.Nat.of_num_uint
+     (Number.UIntDecimal
+        (Decimal.D6 (Decimal.D5 (Decimal.D5 (Decimal.D3 (Decimal.D6 Decimal.Nil))))))
+  then
+   [CodecSpec.byte (224 + c / 2 ^ 12); CodecSpec.byte (128 + (c / 2 ^ 6) mod 2 ^ 6);
+    CodecSpec.byte (128 + c mod 2 ^ 6)]
+  else
+   [CodecSpec.byte (240 + c / 2 ^ 18); CodecSpec.byte (128 + (c / 2 ^ 12) mod 2 ^ 6);
+    CodecSpec.byte (128 + (c / 2 ^ 6) mod 2 ^ 6); CodecSpec.byte (128 + c mod 2 ^ 6)]
+     : nat -> Types.Bytes
+
+Arguments CodecSpec.utf8_scalar c%_nat_scope
+CodecSpec.utf8 =
+fun x : Types.Text => concat (map CodecSpec.utf8_scalar x)
+     : Types.Text -> Types.Bytes
+
+Arguments CodecSpec.utf8 x
+CodecSpec.fText =
+{|
+  CodecSpec.enc := fun v : Types.Text => CodecSpec.be 8 (TextSpec.utf8len v) ++ CodecSpec.utf8 v;
+  CodecSpec.Enc := fun v : Types.Text => TextSpec.valid v /\ TextSpec.bounded (TextSpec.utf8len v)
+|}
+     : CodecSpec.Format Types.Text
+CodecSpec.fList =
+fun (A : Type) (F : CodecSpec.Format A) =>
+{|
+  CodecSpec.enc :=
+    fun v : list A => CodecSpec.be 8 (Datatypes.length v) ++ concat (map (CodecSpec.enc F) v);
+  CodecSpec.Enc :=
+    fun v : list A => TextSpec.bounded (Datatypes.length v) /\ Forall (CodecSpec.Enc F) v
+|}
+     : forall {A : Type}, CodecSpec.Format A -> CodecSpec.Format (list A)
+
+Arguments CodecSpec.fList {A}%_type_scope F
+CodecSpec.fSet =
+fun (A : Type) (lt : A -> A -> Prop) (F : CodecSpec.Format A) =>
+{|
+  CodecSpec.enc := CodecSpec.enc (CodecSpec.fList F);
+  CodecSpec.Enc :=
+    fun v : list A => CodecSpec.Enc (CodecSpec.fList F) v /\ GenericSpec.StrictlySorted lt v
+|}
+     : forall {A : Type}, (A -> A -> Prop) -> CodecSpec.Format A -> CodecSpec.Format (list A)
+
+Arguments CodecSpec.fSet {A}%_type_scope lt%_function_scope F
+CodecSpec.by_enc =
+fun (A : Type) (F : CodecSpec.Format A) (x y : A) =>
+CodecSpec.LexLt (CodecSpec.enc F x) (CodecSpec.enc F y)
+     : forall {A : Type}, CodecSpec.Format A -> A -> A -> Prop
+
+Arguments CodecSpec.by_enc {A}%_type_scope F x y
+Inductive Con : Type :=  con : nat -> forall B : Type, CodecSpec.Format B -> B -> CodecSpec.Con.
+
+Arguments CodecSpec.con n%_nat_scope {B}%_type_scope F args
+CodecSpec.fNoArgs =
+{| CodecSpec.enc := fun _ : unit => []; CodecSpec.Enc := fun _ : unit => True |}
+     : CodecSpec.Format unit
+CodecSpec.con0 = fun n : nat => CodecSpec.con n CodecSpec.fNoArgs tt
+     : nat -> CodecSpec.Con
+
+Arguments CodecSpec.con0 n%_nat_scope
+CodecSpec.fSum =
+fun (A : Type) (row : A -> CodecSpec.Con) =>
+{|
+  CodecSpec.enc :=
+    fun v : A =>
+    match row v with
+    | @CodecSpec.con n B F args => CodecSpec.byte n :: CodecSpec.enc F args
+    end;
+  CodecSpec.Enc :=
+    fun v : A => match row v with
+                 | @CodecSpec.con _ B F args => CodecSpec.Enc F args
+                 end
+|}
+     : forall {A : Type}, (A -> CodecSpec.Con) -> CodecSpec.Format A
+
+Arguments CodecSpec.fSum {A}%_type_scope row%_function_scope
+Record Fields (A T : Type) : Type := mkFields { tuple : A -> T;  kinds : CodecSpec.Format T }.
+
+Arguments CodecSpec.Fields (A T)%_type_scope
+Arguments CodecSpec.mkFields {A T}%_type_scope tuple%_function_scope kinds
+Arguments CodecSpec.tuple {A T}%_type_scope f _
+Arguments CodecSpec.kinds {A T}%_type_scope f
+CodecSpec.field =
+fun (A B : Type) (p : A -> B) (F : CodecSpec.Format B) =>
+{| CodecSpec.tuple := p; CodecSpec.kinds := F |}
+     : forall {A B : Type}, (A -> B) -> CodecSpec.Format B -> CodecSpec.Fields A B
+
+Arguments CodecSpec.field {A B}%_type_scope p%_function_scope F
+CodecSpec.follow =
+fun (A B T : Type) (x : CodecSpec.Fields A B) (r : CodecSpec.Fields A T) =>
+{|
+  CodecSpec.tuple := fun a : A => (CodecSpec.tuple x a, CodecSpec.tuple r a);
+  CodecSpec.kinds := CodecSpec.fPair (CodecSpec.kinds x) (CodecSpec.kinds r)
+|}
+     : forall {A B T : Type},
+       CodecSpec.Fields A B -> CodecSpec.Fields A T -> CodecSpec.Fields A (B * T)
+
+Arguments CodecSpec.follow {A B T}%_type_scope x r
+CodecSpec.fRow =
+fun (A T : Type) (r : CodecSpec.Fields A T) => CodecSpec.on (CodecSpec.tuple r) (CodecSpec.kinds r)
+     : forall {A T : Type}, CodecSpec.Fields A T -> CodecSpec.Format A
+
+Arguments CodecSpec.fRow {A T}%_type_scope r
+CodecSpec.fBool =
+CodecSpec.fSum (fun v : bool => CodecSpec.con0 (if v then 1 else 0))
+     : CodecSpec.Format bool
+CodecSpec.fOption =
+fun (A : Type) (F : CodecSpec.Format A) =>
+CodecSpec.fSum
+  (fun v : option A => match v with
+                       | Some x => CodecSpec.con 1 F x
+                       | None => CodecSpec.con0 0
+                       end)
+     : forall {A : Type}, CodecSpec.Format A -> CodecSpec.Format (option A)
+
+Arguments CodecSpec.fOption {A}%_type_scope F
+CodecSpec.fPat =
+fun (A : Type) (F : CodecSpec.Format A) =>
+CodecSpec.fSum
+  (fun v : PolicyTypes.Pat A =>
+   match v with
+   | PolicyTypes.Any => CodecSpec.con0 0
+   | PolicyTypes.OneOf l => CodecSpec.con 1 (CodecSpec.fList F) l
+   end)
+     : forall {A : Type}, CodecSpec.Format A -> CodecSpec.Format (PolicyTypes.Pat A)
+
+Arguments CodecSpec.fPat {A}%_type_scope F
+CodecSpec.fAnchorStatus =
+CodecSpec.fSum
+  (fun v : Types.AnchorStatus =>
+   CodecSpec.con0
+     match v with
+     | Types.verified => 0
+     | Types.candidate => 1
+     | Types.unavailable => 2
+     end)
+     : CodecSpec.Format Types.AnchorStatus
+CodecSpec.fEffect =
+CodecSpec.fSum
+  (fun v : PolicyTypes.Effect =>
+   CodecSpec.con0 match v with
+                  | PolicyTypes.AllowRule => 0
+                  | PolicyTypes.DenyRule => 1
+                  end)
+     : CodecSpec.Format PolicyTypes.Effect
+CodecSpec.fOp =
+CodecSpec.fSum
+  (fun v : PolicyTypes.Op =>
+   CodecSpec.con0
+     match v with
+     | PolicyTypes.citation => 0
+     | PolicyTypes.translation => 1
+     | PolicyTypes.derived_display => 2
+     | PolicyTypes.external_model => 3
+     | PolicyTypes.ocr => 4
+     | PolicyTypes.acquisition => 5
+     | PolicyTypes.storage => 6
+     | PolicyTypes.index => 7
+     | PolicyTypes.discovery => 8
+     | PolicyTypes.remote_view => 9
+     | PolicyTypes.export => 10
+     | PolicyTypes.log => 11
+     | PolicyTypes.debug => 12
+     | PolicyTypes.cache => 13
+     | PolicyTypes.offline => 14
+     | PolicyTypes.redistribution => 15
+     end)
+     : CodecSpec.Format PolicyTypes.Op
+CodecSpec.fTSt =
+CodecSpec.fSum (fun v : W2Types.TStA => CodecSpec.con0 match v with
+                                                       | W2Types.Unreviewed => 0
+                                                       end)
+     : CodecSpec.Format W2Types.TStA
+CodecSpec.fKind =
+CodecSpec.fSum
+  (fun v : W2Types.Kind =>
+   match v with
+   | W2Types.KQ => CodecSpec.con0 0
+   | W2Types.KT qr => CodecSpec.con 1 CodecSpec.sid qr
+   | W2Types.KX g => CodecSpec.con 2 CodecSpec.u64 g
+   end)
+     : CodecSpec.Format W2Types.Kind
+CodecSpec.fReason =
+CodecSpec.fSum
+  (fun v : W2Types.Reason =>
+   CodecSpec.con0
+     match v with
+     | W2Types.malformed_unit => 0
+     | W2Types.invalid_snapshot => 1
+     | W2Types.invalid_policy => 2
+     | W2Types.stale_policy => 3
+     | W2Types.invalid_context => 4
+     | W2Types.invalid_unit => 5
+     | W2Types.missing_entry => 6
+     | W2Types.evidence_revoked => 7
+     | W2Types.bad_span => 8
+     | W2Types.unverified_boundary => 9
+     | W2Types.context_mismatch => 10
+     | W2Types.permission_denied => 11
+     | W2Types.permission_unknown => 12
+     | W2Types.permission_revoked => 13
+     | W2Types.unverified_page => 14
+     | W2Types.unsupported_type => 15
+     | W2Types.missing_basis => 16
+     | W2Types.missing_payload => 17
+     | W2Types.missing_record => 18
+     | W2Types.ambiguous_payload => 19
+     | W2Types.ambiguous_record => 20
+     | W2Types.malformed_payload => 21
+     | W2Types.malformed_response => 22
+     | W2Types.bad_segmentation => 23
+     | W2Types.record_mismatch => 24
+     | W2Types.invalid_record => 25
+     end)
+     : CodecSpec.Format W2Types.Reason
+CodecSpec.fEmpty =
+{|
+  CodecSpec.enc := fun v : Empty_set => match v return Types.Bytes with
+                                        end;
+  CodecSpec.Enc := fun v : Empty_set => match v return Prop with
+                                        end
+|}
+     : CodecSpec.Format Empty_set
+CodecSpec.tag_SQ = 0
+     : nat
+CodecSpec.tag_ST = 1
+     : nat
+CodecSpec.KnownTags = [CodecSpec.tag_SQ; CodecSpec.tag_ST]
+     : list nat
+CodecSpec.EntryRest =
+(Types.RevId *
+ (option nat *
+  (Types.ObjId * (nat * (Types.Text * (Types.Text * (Types.Text * (list nat * Types.OriginId))))))))%type
+     : Type
+CodecSpec.AnchorRest =
+(Types.RevId *
+ (nat *
+  (nat * (Types.FacId * (Types.PageIdx * (Types.Text * (Types.AnchorStatus * Types.AnchorBasis)))))))%type
+     : Type
+CodecSpec.PolicyRest =
+(Types.Time *
+ (nat *
+  (list PolicyTypes.Rule *
+   (list (PolicyTypes.BasisId * Types.Time) *
+    (list (Types.RevId * Types.Time) *
+     (list (Types.EvId * Types.Time) *
+      (list (Types.AnchorId * Types.Time) * list PolicyTypes.AuthEntry)))))))%type
+     : Type
+CodecSpec.RecordRest =
+(PolicyTypes.Op *
+ (PolicyTypes.SubjId *
+  (Types.RevId *
+   (PolicyTypes.TerrId *
+    (PolicyTypes.PurpId *
+     (nat *
+      (nat *
+       (PolicyTypes.Lang *
+        (option W2Types.Digest *
+         (PolicyTypes.ProvId *
+          (W2Types.ModelVer *
+           (W2Types.Digest * (Types.Bytes * (Types.Time * PolicyTypes.PolicyId))))))))))))))%type
+     : Type
+Inductive Label : Set :=
+    LEntry : CodecSpec.Label
+  | LAnchor : CodecSpec.Label
+  | LManifest : CodecSpec.Label
+  | LPolicy : CodecSpec.Label
+  | LPepRecord : CodecSpec.Label
+  | LSkeleton : CodecSpec.Label
+  | LTPayload : CodecSpec.Label
+  | LQuote : CodecSpec.Label
+  | LTranslation : CodecSpec.Label
+  | LUnit : CodecSpec.Label
+  | LInputO : CodecSpec.Label
+  | LInputH : CodecSpec.Label
+  | LInputRv : CodecSpec.Label
+  | LPepSource : CodecSpec.Label.
+CodecSpec.label_ds =
+fun m : CodecSpec.Label =>
+match m with
+| CodecSpec.LEntry => "idris:e0:entry"%string
+| CodecSpec.LAnchor => "idris:e0:anchor"%string
+| CodecSpec.LManifest => "idris:e0:manifest"%string
+| CodecSpec.LPolicy => "idris:e0:policy"%string
+| CodecSpec.LPepRecord => "idris:e0:pep-record"%string
+| CodecSpec.LSkeleton => "idris:e0:skeleton"%string
+| CodecSpec.LTPayload => "idris:e0:tpayload"%string
+| CodecSpec.LQuote => "idris:e0:quote"%string
+| CodecSpec.LTranslation => "idris:e0:translation"%string
+| CodecSpec.LUnit => "idris:e0:unit"%string
+| CodecSpec.LInputO => "idris:e0:input-O"%string
+| CodecSpec.LInputH => "idris:e0:input-H"%string
+| CodecSpec.LInputRv => "idris:e0:input-Rv"%string
+| CodecSpec.LPepSource => "idris:e0:pep-source"%string
+end
+     : CodecSpec.Label -> string
+
+Arguments CodecSpec.label_ds m
+CodecSpec.reserved_labels =
+["idris:e0:pep-exec"%string; "idris:e0:input-X"%string; "idris:e0:request"%string;
+ "idris:e0:signed-unit"%string; "idris:e0:ext-id"%string; "idris:e0b:claim-t"%string;
+ "idris:e0b:report"%string]
+     : list string
+CodecSpec.LabelTy =
+fun m : CodecSpec.Label =>
+match m with
+| CodecSpec.LEntry => CodecSpec.EntryRest
+| CodecSpec.LAnchor => CodecSpec.AnchorRest
+| CodecSpec.LManifest => Types.Manifest
+| CodecSpec.LPolicy => CodecSpec.PolicyRest
+| CodecSpec.LPepRecord => CodecSpec.RecordRest
+| CodecSpec.LSkeleton => Types.Bytes
+| CodecSpec.LTPayload => W2Types.Payload
+| CodecSpec.LQuote => W2Types.QuoteOut
+| CodecSpec.LTranslation => W2Types.TransOut
+| CodecSpec.LUnit => W2Types.Unit
+| CodecSpec.LInputO => (nat * list W2Types.PepRecord)%type
+| CodecSpec.LInputH => (nat * list PolicyTypes.Policy)%type
+| CodecSpec.LInputRv => (nat * option Empty_set)%type
+| CodecSpec.LPepSource => (Types.RevId * (nat * (nat * Types.Text)))%type
+end
+     : CodecSpec.Label -> Type
+
+Arguments CodecSpec.LabelTy m
+CodecSpec.ascii_bytes =
+fun x : string =>
+map (fun a : Ascii.ascii => CodecSpec.byte (Ascii.nat_of_ascii a)) (list_ascii_of_string x)
+     : string -> Types.Bytes
+
+Arguments CodecSpec.ascii_bytes x%_string_scope
+CodecSpec.fObj =
+fun (n : nat) (ds : string) (A : Type) (F : CodecSpec.Format A) =>
+{|
+  CodecSpec.enc :=
+    fun v : A =>
+    CodecSpec.enc CodecSpec.fBytes (CodecSpec.ascii_bytes ds) ++
+    CodecSpec.enc CodecSpec.u64 n ++ CodecSpec.enc F v;
+  CodecSpec.Enc := CodecSpec.Enc F
+|}
+     : nat -> string -> forall {A : Type}, CodecSpec.Format A -> CodecSpec.Format A
+
+Arguments CodecSpec.fObj n%_nat_scope ds%_string_scope {A}%_type_scope F
+Inductive Ty : Set :=
+    REntry : CodecSpec.Ty
+  | RBasis : CodecSpec.Ty
+  | RAnchor : CodecSpec.Ty
+  | RManifest : CodecSpec.Ty
+  | RRule : CodecSpec.Ty
+  | RAuthEntry : CodecSpec.Ty
+  | RPolicy : CodecSpec.Ty
+  | RContext : CodecSpec.Ty
+  | RRawUnit : CodecSpec.Ty
+  | RPageRequest : CodecSpec.Ty
+  | RSk : CodecSpec.Ty
+  | RTP : CodecSpec.Ty
+  | RRecord : CodecSpec.Ty
+  | RSeg : CodecSpec.Ty
+  | RQuoteOut : CodecSpec.Ty
+  | RTransOut : CodecSpec.Ty
+  | RItem : CodecSpec.Ty
+  | RHeader : CodecSpec.Ty
+  | RBool : CodecSpec.Ty
+  | RAnchorStatus : CodecSpec.Ty
+  | REffect : CodecSpec.Ty
+  | ROp : CodecSpec.Ty
+  | RPageSt : CodecSpec.Ty
+  | RTSt : CodecSpec.Ty
+  | RKind : CodecSpec.Ty
+  | RDecision : CodecSpec.Ty
+  | RUnit : CodecSpec.Ty
+  | RReason : CodecSpec.Ty
+  | RSItem : CodecSpec.Ty
+  | RUnder : CodecSpec.Label -> CodecSpec.Ty.
+
+Arguments CodecSpec.RUnder m
+CodecSpec.den =
+fun t : CodecSpec.Ty =>
+match t with
+| CodecSpec.REntry => Types.Entry
+| CodecSpec.RBasis => Types.AnchorBasis
+| CodecSpec.RAnchor => Types.Anchor
+| CodecSpec.RManifest => Types.Manifest
+| CodecSpec.RRule => PolicyTypes.Rule
+| CodecSpec.RAuthEntry => PolicyTypes.AuthEntry
+| CodecSpec.RPolicy => PolicyTypes.Policy
+| CodecSpec.RContext => W2Types.RequestContext
+| CodecSpec.RRawUnit => W2Types.RawUnit
+| CodecSpec.RPageRequest => W2Types.PageRequest
+| CodecSpec.RSk => W2Types.Sk
+| CodecSpec.RTP => W2Types.TP
+| CodecSpec.RRecord => W2Types.PepRecord
+| CodecSpec.RSeg => W2Types.Seg
+| CodecSpec.RQuoteOut => W2Types.QuoteOut
+| CodecSpec.RTransOut => W2Types.TransOut
+| CodecSpec.RItem => W2Types.Item
+| CodecSpec.RHeader => W2Types.Header
+| CodecSpec.RBool => bool
+| CodecSpec.RAnchorStatus => Types.AnchorStatus
+| CodecSpec.REffect => PolicyTypes.Effect
+| CodecSpec.ROp => PolicyTypes.Op
+| CodecSpec.RPageSt => W2Types.PageSt
+| CodecSpec.RTSt => W2Types.TStA
+| CodecSpec.RKind => W2Types.Kind
+| CodecSpec.RDecision => W2Types.Decision
+| CodecSpec.RUnit => W2Types.Unit
+| CodecSpec.RReason => W2Types.Reason
+| CodecSpec.RSItem => W2Types.SItem
+| CodecSpec.RUnder m => CodecSpec.LabelTy m
+end
+     : CodecSpec.Ty -> Type
+
+Arguments CodecSpec.den t
+CodecSpec.dig =
+fun s : Types.Scheme =>
+{|
+  CodecSpec.enc := CodecSpec.be (Types.hash_bytes s); CodecSpec.Enc := TextSpec.bounded_digest s
+|}
+     : Types.Scheme -> CodecSpec.Format nat
+
+Arguments CodecSpec.dig s
+CodecSpec.did =
+fun (s : Types.Scheme) (tag : Types.IdTag) => CodecSpec.on Types.id_nat (CodecSpec.dig s)
+     : Types.Scheme -> forall {tag : Types.IdTag}, CodecSpec.Format (Types.Id tag)
+
+Arguments CodecSpec.did s {tag}
+CodecSpec.entry_rest =
+fun s : Types.Scheme =>
+CodecSpec.follow (CodecSpec.field Types.erev (CodecSpec.did s))
+  (CodecSpec.follow (CodecSpec.field Types.rlen (CodecSpec.fOption CodecSpec.u64))
+     (CodecSpec.follow (CodecSpec.field Types.eobj (CodecSpec.did s))
+        (CodecSpec.follow (CodecSpec.field Types.base CodecSpec.u64)
+           (CodecSpec.follow (CodecSpec.field Types.txt CodecSpec.fText)
+              (CodecSpec.follow (CodecSpec.field Types.cl CodecSpec.fText)
+                 (CodecSpec.follow (CodecSpec.field Types.cr CodecSpec.fText)
+                    (CodecSpec.follow (CodecSpec.field Types.att (CodecSpec.fList CodecSpec.u64))
+                       (CodecSpec.field Types.orig (CodecSpec.did s)))))))))
+     : Types.Scheme -> CodecSpec.Fields Types.Entry CodecSpec.EntryRest
+
+Arguments CodecSpec.entry_rest s
+CodecSpec.fEntry =
+fun s : Types.Scheme =>
+CodecSpec.fRow
+  (CodecSpec.follow (CodecSpec.field Types.eid (CodecSpec.did s)) (CodecSpec.entry_rest s))
+     : Types.Scheme -> CodecSpec.Format Types.Entry
+
+Arguments CodecSpec.fEntry s
+CodecSpec.fBasis =
+fun s : Types.Scheme =>
+CodecSpec.fRow
+  (CodecSpec.follow (CodecSpec.field Types.method CodecSpec.u64)
+     (CodecSpec.follow (CodecSpec.field Types.reviewer (CodecSpec.fOption CodecSpec.sid))
+        (CodecSpec.field Types.prov (CodecSpec.did s))))
+     : Types.Scheme -> CodecSpec.Format Types.AnchorBasis
+
+Arguments CodecSpec.fBasis s
+CodecSpec.anchor_rest =
+fun s : Types.Scheme =>
+CodecSpec.follow (CodecSpec.field Types.arev (CodecSpec.did s))
+  (CodecSpec.follow (CodecSpec.field Types.aoff CodecSpec.u64)
+     (CodecSpec.follow (CodecSpec.field Types.alen CodecSpec.u64)
+        (CodecSpec.follow (CodecSpec.field Types.fac (CodecSpec.did s))
+           (CodecSpec.follow (CodecSpec.field Types.page CodecSpec.sid)
+              (CodecSpec.follow (CodecSpec.field Types.label CodecSpec.fText)
+                 (CodecSpec.follow (CodecSpec.field Types.ast CodecSpec.fAnchorStatus)
+                    (CodecSpec.field Types.basis (CodecSpec.fBasis s))))))))
+     : Types.Scheme -> CodecSpec.Fields Types.Anchor CodecSpec.AnchorRest
+
+Arguments CodecSpec.anchor_rest s
+CodecSpec.fAnchor =
+fun s : Types.Scheme =>
+CodecSpec.fRow
+  (CodecSpec.follow (CodecSpec.field Types.aid (CodecSpec.did s)) (CodecSpec.anchor_rest s))
+     : Types.Scheme -> CodecSpec.Format Types.Anchor
+
+Arguments CodecSpec.fAnchor s
+CodecSpec.fManifest =
+fun s : Types.Scheme =>
+CodecSpec.fRow
+  (CodecSpec.follow (CodecSpec.field Types.schema CodecSpec.u64)
+     (CodecSpec.follow
+        (CodecSpec.field Types.entries
+           (CodecSpec.fSet (CodecSpec.by_enc (CodecSpec.fEntry s)) (CodecSpec.fEntry s)))
+        (CodecSpec.field Types.anchors
+           (CodecSpec.fSet (CodecSpec.by_enc (CodecSpec.fAnchor s)) (CodecSpec.fAnchor s)))))
+     : Types.Scheme -> CodecSpec.Format Types.Manifest
+
+Arguments CodecSpec.fManifest s
+CodecSpec.fRule =
+fun s : Types.Scheme =>
+CodecSpec.fRow
+  (CodecSpec.follow (CodecSpec.field PolicyTypes.rid CodecSpec.sid)
+     (CodecSpec.follow (CodecSpec.field PolicyTypes.eff CodecSpec.fEffect)
+        (CodecSpec.follow (CodecSpec.field PolicyTypes.rule_subj (CodecSpec.fPat CodecSpec.sid))
+           (CodecSpec.follow
+              (CodecSpec.field PolicyTypes.rule_obj (CodecSpec.fPat (CodecSpec.did s)))
+              (CodecSpec.follow
+                 (CodecSpec.field PolicyTypes.rule_ter (CodecSpec.fPat CodecSpec.sid))
+                 (CodecSpec.follow
+                    (CodecSpec.field PolicyTypes.rule_pur (CodecSpec.fPat CodecSpec.sid))
+                    (CodecSpec.follow (CodecSpec.field PolicyTypes.rule_op CodecSpec.fOp)
+                       (CodecSpec.follow
+                          (CodecSpec.field PolicyTypes.rule_prv (CodecSpec.fPat CodecSpec.sid))
+                          (CodecSpec.follow (CodecSpec.field PolicyTypes.rule_basis CodecSpec.sid)
+                             (CodecSpec.follow
+                                (CodecSpec.field PolicyTypes.rule_from CodecSpec.u64)
+                                (CodecSpec.field PolicyTypes.rule_until CodecSpec.u64)))))))))))
+     : Types.Scheme -> CodecSpec.Format PolicyTypes.Rule
+
+Arguments CodecSpec.fRule s
+CodecSpec.fAuthEntry =
+fun s : Types.Scheme =>
+CodecSpec.fRow
+  (CodecSpec.follow (CodecSpec.field PolicyTypes.auth_reviewer CodecSpec.sid)
+     (CodecSpec.follow (CodecSpec.field PolicyTypes.auth_key (CodecSpec.did s))
+        (CodecSpec.follow (CodecSpec.field PolicyTypes.auth_proto (CodecSpec.did s))
+           (CodecSpec.follow (CodecSpec.field PolicyTypes.auth_tl (CodecSpec.fPat CodecSpec.sid))
+              (CodecSpec.follow (CodecSpec.field PolicyTypes.auth_from CodecSpec.u64)
+                 (CodecSpec.follow (CodecSpec.field PolicyTypes.auth_until CodecSpec.u64)
+                    (CodecSpec.field PolicyTypes.auth_revoked (CodecSpec.fOption CodecSpec.u64))))))))
+     : Types.Scheme -> CodecSpec.Format PolicyTypes.AuthEntry
+
+Arguments CodecSpec.fAuthEntry s
+CodecSpec.policy_rest =
+fun s : Types.Scheme =>
+CodecSpec.follow (CodecSpec.field PolicyTypes.iss CodecSpec.u64)
+  (CodecSpec.follow (CodecSpec.field PolicyTypes.ttl CodecSpec.u64)
+     (CodecSpec.follow (CodecSpec.field PolicyTypes.rules (CodecSpec.fList (CodecSpec.fRule s)))
+        (CodecSpec.follow
+           (CodecSpec.field PolicyTypes.rvb
+              (CodecSpec.fList (CodecSpec.fPair CodecSpec.sid CodecSpec.u64)))
+           (CodecSpec.follow
+              (CodecSpec.field PolicyTypes.rvo
+                 (CodecSpec.fList (CodecSpec.fPair (CodecSpec.did s) CodecSpec.u64)))
+              (CodecSpec.follow
+                 (CodecSpec.field PolicyTypes.rve
+                    (CodecSpec.fList (CodecSpec.fPair (CodecSpec.did s) CodecSpec.u64)))
+                 (CodecSpec.follow
+                    (CodecSpec.field PolicyTypes.rva
+                       (CodecSpec.fList (CodecSpec.fPair (CodecSpec.did s) CodecSpec.u64)))
+                    (CodecSpec.field PolicyTypes.auth (CodecSpec.fList (CodecSpec.fAuthEntry s)))))))))
+     : Types.Scheme -> CodecSpec.Fields PolicyTypes.Policy CodecSpec.PolicyRest
+
+Arguments CodecSpec.policy_rest s
+CodecSpec.fPolicy =
+fun s : Types.Scheme =>
+CodecSpec.fRow
+  (CodecSpec.follow (CodecSpec.field PolicyTypes.policy_id (CodecSpec.did s))
+     (CodecSpec.policy_rest s))
+     : Types.Scheme -> CodecSpec.Format PolicyTypes.Policy
+
+Arguments CodecSpec.fPolicy s
+CodecSpec.fContext =
+fun s : Types.Scheme =>
+CodecSpec.fRow
+  (CodecSpec.follow (CodecSpec.field W2Types.c_subj CodecSpec.sid)
+     (CodecSpec.follow (CodecSpec.field W2Types.c_ter CodecSpec.sid)
+        (CodecSpec.follow (CodecSpec.field W2Types.c_pur CodecSpec.sid)
+           (CodecSpec.follow (CodecSpec.field W2Types.c_loc CodecSpec.sid)
+              (CodecSpec.field W2Types.c_sel (CodecSpec.fOption (CodecSpec.did s)))))))
+     : Types.Scheme -> CodecSpec.Format W2Types.RequestContext
+
+Arguments CodecSpec.fContext s
+CodecSpec.fPay =
+CodecSpec.fList (CodecSpec.fPair CodecSpec.sid CodecSpec.fBytes)
+     : CodecSpec.Format W2Types.Payload
+CodecSpec.fRawUnit =
+CodecSpec.fRow
+  (CodecSpec.follow (CodecSpec.field W2Types.sb CodecSpec.fBytes)
+     (CodecSpec.field W2Types.pay CodecSpec.fPay))
+     : CodecSpec.Format W2Types.RawUnit
+CodecSpec.fPageRequest =
+fun s : Types.Scheme =>
+CodecSpec.fRow
+  (CodecSpec.follow (CodecSpec.field W2Types.requested_fac (CodecSpec.did s))
+     (CodecSpec.field W2Types.fallback CodecSpec.fBool))
+     : Types.Scheme -> CodecSpec.Format W2Types.PageRequest
+
+Arguments CodecSpec.fPageRequest s
+CodecSpec.fFrame =
+CodecSpec.fPair CodecSpec.u64 (CodecSpec.fPair CodecSpec.sid CodecSpec.fBytes)
+     : CodecSpec.Format (nat * (W2Types.PropId * Types.Bytes))
+CodecSpec.fSQBody =
+fun s : Types.Scheme =>
+CodecSpec.fPair (CodecSpec.did s)
+  (CodecSpec.fPair CodecSpec.u64
+     (CodecSpec.fPair CodecSpec.u64 (CodecSpec.fOption (CodecSpec.fPageRequest s))))
+     : Types.Scheme -> CodecSpec.Format (Types.EvId * (nat * (nat * option W2Types.PageRequest)))
+
+Arguments CodecSpec.fSQBody s
+CodecSpec.fSTBody = CodecSpec.sid
+     : CodecSpec.Format W2Types.PropId
+CodecSpec.fSItem =
+fun s : Types.Scheme =>
+{|
+  CodecSpec.enc :=
+    fun v : W2Types.SItem =>
+    match v with
+    | W2Types.SQ pid ev off len preq =>
+        CodecSpec.enc CodecSpec.fFrame
+          (CodecSpec.tag_SQ, (pid, CodecSpec.enc (CodecSpec.fSQBody s) (ev, (off, (len, preq)))))
+    | W2Types.ST pid qr =>
+        CodecSpec.enc CodecSpec.fFrame
+          (CodecSpec.tag_ST, (pid, CodecSpec.enc CodecSpec.fSTBody qr))
+    | W2Types.SX pid g body => CodecSpec.enc CodecSpec.fFrame (g, (pid, body))
+    end;
+  CodecSpec.Enc :=
+    fun v : W2Types.SItem =>
+    match v with
+    | W2Types.SQ pid ev off len preq =>
+        CodecSpec.Enc CodecSpec.sid pid /\
+        CodecSpec.Enc (CodecSpec.fSQBody s) (ev, (off, (len, preq)))
+    | W2Types.ST pid qr => CodecSpec.Enc CodecSpec.sid pid /\ CodecSpec.Enc CodecSpec.fSTBody qr
+    | W2Types.SX pid g body =>
+        CodecSpec.Enc CodecSpec.sid pid /\
+        CodecSpec.Enc CodecSpec.u64 g /\
+        ~ In g CodecSpec.KnownTags /\ CodecSpec.Enc CodecSpec.fBytes body
+    end
+|}
+     : Types.Scheme -> CodecSpec.Format W2Types.SItem
+
+Arguments CodecSpec.fSItem s
+CodecSpec.fSk =
+fun s : Types.Scheme =>
+CodecSpec.fRow
+  (CodecSpec.follow (CodecSpec.field W2Types.sk_uid CodecSpec.sid)
+     (CodecSpec.field W2Types.sk_items (CodecSpec.fList (CodecSpec.fSItem s))))
+     : Types.Scheme -> CodecSpec.Format W2Types.Sk
+
+Arguments CodecSpec.fSk s
+CodecSpec.fTP =
+fun s : Types.Scheme =>
+CodecSpec.fRow
+  (CodecSpec.follow (CodecSpec.field W2Types.tp_proc (CodecSpec.did s))
+     (CodecSpec.field W2Types.tp_tlang CodecSpec.sid))
+     : Types.Scheme -> CodecSpec.Format W2Types.TP
+
+Arguments CodecSpec.fTP s
+CodecSpec.record_rest =
+fun s : Types.Scheme =>
+CodecSpec.follow (CodecSpec.field W2Types.rec_op CodecSpec.fOp)
+  (CodecSpec.follow (CodecSpec.field W2Types.rec_subj CodecSpec.sid)
+     (CodecSpec.follow (CodecSpec.field W2Types.rec_obj (CodecSpec.did s))
+        (CodecSpec.follow (CodecSpec.field W2Types.rec_ter CodecSpec.sid)
+           (CodecSpec.follow (CodecSpec.field W2Types.rec_pur CodecSpec.sid)
+              (CodecSpec.follow (CodecSpec.field W2Types.rec_aoff CodecSpec.u64)
+                 (CodecSpec.follow (CodecSpec.field W2Types.rec_len CodecSpec.u64)
+                    (CodecSpec.follow (CodecSpec.field W2Types.rec_tlang CodecSpec.sid)
+                       (CodecSpec.follow
+                          (CodecSpec.field W2Types.rec_gl (CodecSpec.fOption (CodecSpec.did s)))
+                          (CodecSpec.follow (CodecSpec.field W2Types.rec_prov CodecSpec.sid)
+                             (CodecSpec.follow (CodecSpec.field W2Types.rec_mver CodecSpec.sid)
+                                (CodecSpec.follow
+                                   (CodecSpec.field W2Types.rec_reqd (CodecSpec.did s))
+                                   (CodecSpec.follow
+                                      (CodecSpec.field W2Types.rec_resp CodecSpec.fBytes)
+                                      (CodecSpec.follow
+                                         (CodecSpec.field W2Types.rec_top CodecSpec.u64)
+                                         (CodecSpec.field W2Types.rec_ppid (CodecSpec.did s)))))))))))))))
+     : Types.Scheme -> CodecSpec.Fields W2Types.PepRecord CodecSpec.RecordRest
+
+Arguments CodecSpec.record_rest s
+CodecSpec.fRecord =
+fun s : Types.Scheme =>
+CodecSpec.fRow
+  (CodecSpec.follow (CodecSpec.field W2Types.rec_id (CodecSpec.did s)) (CodecSpec.record_rest s))
+     : Types.Scheme -> CodecSpec.Format W2Types.PepRecord
+
+Arguments CodecSpec.fRecord s
+CodecSpec.fSeg =
+CodecSpec.fRow
+  (CodecSpec.follow (CodecSpec.field W2Types.seg_off CodecSpec.u64)
+     (CodecSpec.follow (CodecSpec.field W2Types.seg_len CodecSpec.u64)
+        (CodecSpec.field W2Types.seg_tgt CodecSpec.fText)))
+     : CodecSpec.Format W2Types.Seg
+CodecSpec.fPageSt =
+fun s : Types.Scheme =>
+CodecSpec.fSum
+  (fun v : W2Types.PageSt =>
+   match v with
+   | W2Types.NoClaim => CodecSpec.con0 0
+   | W2Types.Verified f pages used =>
+       CodecSpec.con 1
+         (CodecSpec.fPair (CodecSpec.did s)
+            (CodecSpec.fPair (CodecSpec.fList CodecSpec.sid)
+               (CodecSpec.fSet AdmissibleA.AnchorLt (CodecSpec.did s))))
+         (f, (pages, used))
+   | W2Types.TextOnly f => CodecSpec.con 2 (CodecSpec.did s) f
+   end)
+     : Types.Scheme -> CodecSpec.Format W2Types.PageSt
+
+Arguments CodecSpec.fPageSt s
+CodecSpec.fQuoteOut =
+fun s : Types.Scheme =>
+CodecSpec.fRow
+  (CodecSpec.follow (CodecSpec.field W2Types.q_pid CodecSpec.sid)
+     (CodecSpec.follow (CodecSpec.field W2Types.q_txt CodecSpec.fText)
+        (CodecSpec.follow (CodecSpec.field W2Types.q_ev (CodecSpec.did s))
+           (CodecSpec.follow (CodecSpec.field W2Types.q_off CodecSpec.u64)
+              (CodecSpec.follow (CodecSpec.field W2Types.q_len CodecSpec.u64)
+                 (CodecSpec.follow (CodecSpec.field W2Types.q_rev (CodecSpec.did s))
+                    (CodecSpec.follow (CodecSpec.field W2Types.q_obj (CodecSpec.did s))
+                       (CodecSpec.follow (CodecSpec.field W2Types.q_orig (CodecSpec.did s))
+                          (CodecSpec.follow (CodecSpec.field W2Types.q_aoff CodecSpec.u64)
+                             (CodecSpec.follow (CodecSpec.field W2Types.q_kid (CodecSpec.did s))
+                                (CodecSpec.follow
+                                   (CodecSpec.field W2Types.q_ppid (CodecSpec.did s))
+                                   (CodecSpec.follow
+                                      (CodecSpec.field W2Types.q_page (CodecSpec.fPageSt s))
+                                      (CodecSpec.field W2Types.q_vu CodecSpec.u64)))))))))))))
+     : Types.Scheme -> CodecSpec.Format W2Types.QuoteOut
+
+Arguments CodecSpec.fQuoteOut s
+CodecSpec.fTransOut =
+fun s : Types.Scheme =>
+CodecSpec.fRow
+  (CodecSpec.follow (CodecSpec.field W2Types.tr_pid CodecSpec.sid)
+     (CodecSpec.follow (CodecSpec.field W2Types.tr_qref CodecSpec.sid)
+        (CodecSpec.follow (CodecSpec.field W2Types.tr_rev (CodecSpec.did s))
+           (CodecSpec.follow (CodecSpec.field W2Types.tr_aoff CodecSpec.u64)
+              (CodecSpec.follow (CodecSpec.field W2Types.tr_len CodecSpec.u64)
+                 (CodecSpec.follow (CodecSpec.field W2Types.tr_tlang CodecSpec.sid)
+                    (CodecSpec.follow
+                       (CodecSpec.field W2Types.tr_segs (CodecSpec.fList CodecSpec.fSeg))
+                       (CodecSpec.follow (CodecSpec.field W2Types.tr_st CodecSpec.fTSt)
+                          (CodecSpec.follow (CodecSpec.field W2Types.tr_rid (CodecSpec.did s))
+                             (CodecSpec.follow (CodecSpec.field W2Types.tr_prov CodecSpec.sid)
+                                (CodecSpec.follow (CodecSpec.field W2Types.tr_mver CodecSpec.sid)
+                                   (CodecSpec.follow
+                                      (CodecSpec.field W2Types.tr_gl
+                                         (CodecSpec.fOption (CodecSpec.did s)))
+                                      (CodecSpec.field W2Types.tr_vu CodecSpec.u64)))))))))))))
+     : Types.Scheme -> CodecSpec.Format W2Types.TransOut
+
+Arguments CodecSpec.fTransOut s
+CodecSpec.fDecision =
+fun s : Types.Scheme =>
+CodecSpec.fSum
+  (fun v : W2Types.Decision =>
+   match v with
+   | W2Types.DQ q => CodecSpec.con 0 (CodecSpec.fQuoteOut s) q
+   | W2Types.DT tr => CodecSpec.con 1 (CodecSpec.fTransOut s) tr
+   | W2Types.DW why => CodecSpec.con 2 CodecSpec.fReason why
+   end)
+     : Types.Scheme -> CodecSpec.Format W2Types.Decision
+
+Arguments CodecSpec.fDecision s
+CodecSpec.fItem =
+fun s : Types.Scheme =>
+CodecSpec.fRow
+  (CodecSpec.follow (CodecSpec.field W2Types.item_pid CodecSpec.sid)
+     (CodecSpec.follow (CodecSpec.field W2Types.item_kind CodecSpec.fKind)
+        (CodecSpec.field W2Types.item_dec (CodecSpec.fDecision s))))
+     : Types.Scheme -> CodecSpec.Format W2Types.Item
+
+Arguments CodecSpec.fItem s
+CodecSpec.fHeader =
+fun s : Types.Scheme =>
+CodecSpec.fRow
+  (CodecSpec.follow (CodecSpec.field W2Types.h_uid CodecSpec.sid)
+     (CodecSpec.follow (CodecSpec.field W2Types.h_kid (CodecSpec.did s))
+        (CodecSpec.follow (CodecSpec.field W2Types.h_ppid (CodecSpec.did s))
+           (CodecSpec.follow (CodecSpec.field W2Types.h_c (CodecSpec.fContext s))
+              (CodecSpec.field W2Types.h_t CodecSpec.u64)))))
+     : Types.Scheme -> CodecSpec.Format W2Types.Header
+
+Arguments CodecSpec.fHeader s
+CodecSpec.fUnit =
+fun s : Types.Scheme =>
+CodecSpec.fSum
+  (fun v : W2Types.Unit =>
+   match v with
+   | W2Types.UnitOk h items =>
+       CodecSpec.con 0
+         (CodecSpec.fPair (CodecSpec.fHeader s) (CodecSpec.fList (CodecSpec.fItem s))) (
+         h, items)
+   | W2Types.UnitW why => CodecSpec.con 1 CodecSpec.fReason why
+   end)
+     : Types.Scheme -> CodecSpec.Format W2Types.Unit
+
+Arguments CodecSpec.fUnit s
+CodecSpec.label_fmt =
+fun (s : Types.Scheme) (m : CodecSpec.Label) =>
+match m as m0 return CodecSpec.Format (CodecSpec.LabelTy m0) with
+| CodecSpec.LEntry => CodecSpec.kinds (CodecSpec.entry_rest s)
+| CodecSpec.LAnchor => CodecSpec.kinds (CodecSpec.anchor_rest s)
+| CodecSpec.LManifest => CodecSpec.fManifest s
+| CodecSpec.LPolicy => CodecSpec.kinds (CodecSpec.policy_rest s)
+| CodecSpec.LPepRecord => CodecSpec.kinds (CodecSpec.record_rest s)
+| CodecSpec.LSkeleton => CodecSpec.fBytes
+| CodecSpec.LTPayload => CodecSpec.fPay
+| CodecSpec.LQuote => CodecSpec.fQuoteOut s
+| CodecSpec.LTranslation => CodecSpec.fTransOut s
+| CodecSpec.LUnit => CodecSpec.fUnit s
+| CodecSpec.LInputO => CodecSpec.fPair CodecSpec.u64 (CodecSpec.fList (CodecSpec.fRecord s))
+| CodecSpec.LInputH => CodecSpec.fPair CodecSpec.u64 (CodecSpec.fList (CodecSpec.fPolicy s))
+| CodecSpec.LInputRv => CodecSpec.fPair CodecSpec.u64 (CodecSpec.fOption CodecSpec.fEmpty)
+| CodecSpec.LPepSource =>
+    CodecSpec.fPair (CodecSpec.did s)
+      (CodecSpec.fPair CodecSpec.u64 (CodecSpec.fPair CodecSpec.u64 CodecSpec.fText))
+end
+     : Types.Scheme -> forall m : CodecSpec.Label, CodecSpec.Format (CodecSpec.LabelTy m)
+
+Arguments CodecSpec.label_fmt s m
+CodecSpec.obj =
+fun (s : Types.Scheme) (n : nat) (m : CodecSpec.Label) (v : CodecSpec.LabelTy m) =>
+CodecSpec.enc (CodecSpec.fObj n (CodecSpec.label_ds m) (CodecSpec.label_fmt s m)) v
+     : Types.Scheme -> nat -> forall m : CodecSpec.Label, CodecSpec.LabelTy m -> Types.Bytes
+
+Arguments CodecSpec.obj s n%_nat_scope m v
+CodecSpec.digest =
+fun (s : Types.Scheme) (Hash : Types.Bytes -> Types.Bytes) (n : nat) (m : CodecSpec.Label)
+  (v : CodecSpec.LabelTy m) =>
+CodecSpec.be_value (Hash (CodecSpec.obj s n m v))
+     : Types.Scheme ->
+       (Types.Bytes -> Types.Bytes) ->
+       nat -> forall m : CodecSpec.Label, CodecSpec.LabelTy m -> nat
+
+Arguments CodecSpec.digest s Hash%_function_scope n%_nat_scope m v
+CodecSpec.fmt =
+fun (s : Types.Scheme) (t : CodecSpec.Ty) =>
+match t as t0 return CodecSpec.Format (CodecSpec.den t0) with
+| CodecSpec.REntry => CodecSpec.fEntry s
+| CodecSpec.RBasis => CodecSpec.fBasis s
+| CodecSpec.RAnchor => CodecSpec.fAnchor s
+| CodecSpec.RManifest => CodecSpec.fManifest s
+| CodecSpec.RRule => CodecSpec.fRule s
+| CodecSpec.RAuthEntry => CodecSpec.fAuthEntry s
+| CodecSpec.RPolicy => CodecSpec.fPolicy s
+| CodecSpec.RContext => CodecSpec.fContext s
+| CodecSpec.RRawUnit => CodecSpec.fRawUnit
+| CodecSpec.RPageRequest => CodecSpec.fPageRequest s
+| CodecSpec.RSk => CodecSpec.fSk s
+| CodecSpec.RTP => CodecSpec.fTP s
+| CodecSpec.RRecord => CodecSpec.fRecord s
+| CodecSpec.RSeg => CodecSpec.fSeg
+| CodecSpec.RQuoteOut => CodecSpec.fQuoteOut s
+| CodecSpec.RTransOut => CodecSpec.fTransOut s
+| CodecSpec.RItem => CodecSpec.fItem s
+| CodecSpec.RHeader => CodecSpec.fHeader s
+| CodecSpec.RBool => CodecSpec.fBool
+| CodecSpec.RAnchorStatus => CodecSpec.fAnchorStatus
+| CodecSpec.REffect => CodecSpec.fEffect
+| CodecSpec.ROp => CodecSpec.fOp
+| CodecSpec.RPageSt => CodecSpec.fPageSt s
+| CodecSpec.RTSt => CodecSpec.fTSt
+| CodecSpec.RKind => CodecSpec.fKind
+| CodecSpec.RDecision => CodecSpec.fDecision s
+| CodecSpec.RUnit => CodecSpec.fUnit s
+| CodecSpec.RReason => CodecSpec.fReason
+| CodecSpec.RSItem => CodecSpec.fSItem s
+| CodecSpec.RUnder m => CodecSpec.label_fmt s m
+end
+     : Types.Scheme -> forall t : CodecSpec.Ty, CodecSpec.Format (CodecSpec.den t)
+
+Arguments CodecSpec.fmt s t
+CodecSpec.NumberOk = fun n : nat => TextSpec.bounded n
+     : nat -> Prop
+
+Arguments CodecSpec.NumberOk n%_nat_scope
+CodecSpec.FrameFits =
+fun s : Types.Scheme => TextSpec.bounded (2 * Types.hash_bytes s + 18)
+     : Types.Scheme -> Prop
+
+Arguments CodecSpec.FrameFits s
+CodecSpec.HashOk =
+fun (s : Types.Scheme) (Hash : Types.Bytes -> Types.Bytes) =>
+forall b : Types.Bytes, Datatypes.length (Hash b) = Types.hash_bytes s
+     : Types.Scheme -> (Types.Bytes -> Types.Bytes) -> Prop
+
+Arguments CodecSpec.HashOk s Hash%_function_scope
+CodecSpec.Fits =
+fun (s : Types.Scheme) (t : CodecSpec.Ty) =>
+match t with
+| CodecSpec.RSk | CodecSpec.RSItem => CodecSpec.FrameFits s
+| _ => True
+end
+     : Types.Scheme -> CodecSpec.Ty -> Prop
+
+Arguments CodecSpec.Fits s t
+CodecSpec.C1 =
+fun (A : Type) (F : CodecSpec.Format A) (dec : Types.Bytes -> option A) =>
+forall v : A, CodecSpec.Enc F v -> dec (CodecSpec.enc F v) = Some v
+     : forall {A : Type}, CodecSpec.Format A -> (Types.Bytes -> option A) -> Prop
+
+Arguments CodecSpec.C1 {A}%_type_scope F dec%_function_scope
+CodecSpec.C2 =
+fun (A : Type) (F : CodecSpec.Format A) (dec : Types.Bytes -> option A) =>
+forall (b : Types.Bytes) (v : A), dec b = Some v -> CodecSpec.Enc F v /\ CodecSpec.enc F v = b
+     : forall {A : Type}, CodecSpec.Format A -> (Types.Bytes -> option A) -> Prop
+
+Arguments CodecSpec.C2 {A}%_type_scope F dec%_function_scope
+CodecSpec.C3 =
+fun (A : Type) (F : CodecSpec.Format A) =>
+forall (v w : A) (r r' : list Types.Byte),
+CodecSpec.Enc F v ->
+CodecSpec.Enc F w -> CodecSpec.enc F v ++ r = CodecSpec.enc F w ++ r' -> v = w /\ r = r'
+     : forall {A : Type}, CodecSpec.Format A -> Prop
+
+Arguments CodecSpec.C3 {A}%_type_scope F
+CodecSpec.C1r =
+fun (A : Type) (F : CodecSpec.Format A) (prs : Types.Bytes -> option (A * Types.Bytes)) =>
+forall (v : A) (r : list Types.Byte),
+CodecSpec.Enc F v -> prs (CodecSpec.enc F v ++ r) = Some (v, r)
+     : forall {A : Type}, CodecSpec.Format A -> (Types.Bytes -> option (A * Types.Bytes)) -> Prop
+
+Arguments CodecSpec.C1r {A}%_type_scope F prs%_function_scope
+CodecSpec.C5 =
+fun (A : Type) (F : CodecSpec.Format A) (O : GenericSpec.StrictOrder A) =>
+forall x y : A,
+CodecSpec.Enc F x ->
+CodecSpec.Enc F y ->
+GenericSpec.order_lt O x y <-> CodecSpec.LexLt (CodecSpec.enc F x) (CodecSpec.enc F y)
+     : forall {A : Type}, CodecSpec.Format A -> GenericSpec.StrictOrder A -> Prop
+
+Arguments CodecSpec.C5 {A}%_type_scope F O
+CodecSpec.Lawful =
+fun (A : Type) (F : CodecSpec.Format A) =>
+(exists dec : Types.Bytes -> option A, CodecSpec.C1 F dec /\ CodecSpec.C2 F dec) /\ CodecSpec.C3 F
+     : forall {A : Type}, CodecSpec.Format A -> Prop
+
+Arguments CodecSpec.Lawful {A}%_type_scope F
+CodecSpec.C1_codec =
+fun (s : Types.Scheme) (dec : forall t : CodecSpec.Ty, Types.Bytes -> option (CodecSpec.den t)) =>
+forall t : CodecSpec.Ty, CodecSpec.Fits s t -> CodecSpec.C1 (CodecSpec.fmt s t) (dec t)
+     : Types.Scheme -> (forall t : CodecSpec.Ty, Types.Bytes -> option (CodecSpec.den t)) -> Prop
+
+Arguments CodecSpec.C1_codec s dec%_function_scope
+CodecSpec.C2_codec =
+fun (s : Types.Scheme) (dec : forall t : CodecSpec.Ty, Types.Bytes -> option (CodecSpec.den t)) =>
+forall t : CodecSpec.Ty, CodecSpec.C2 (CodecSpec.fmt s t) (dec t)
+     : Types.Scheme -> (forall t : CodecSpec.Ty, Types.Bytes -> option (CodecSpec.den t)) -> Prop
+
+Arguments CodecSpec.C2_codec s dec%_function_scope
+CodecSpec.C3_codec =
+fun s : Types.Scheme => forall t : CodecSpec.Ty, CodecSpec.C3 (CodecSpec.fmt s t)
+     : Types.Scheme -> Prop
+
+Arguments CodecSpec.C3_codec s
+CodecSpec.C1r_codec =
+fun (s : Types.Scheme)
+  (prs : forall t : CodecSpec.Ty, Types.Bytes -> option (CodecSpec.den t * Types.Bytes)) =>
+forall t : CodecSpec.Ty, CodecSpec.Fits s t -> CodecSpec.C1r (CodecSpec.fmt s t) (prs t)
+     : Types.Scheme ->
+       (forall t : CodecSpec.Ty, Types.Bytes -> option (CodecSpec.den t * Types.Bytes)) -> Prop
+
+Arguments CodecSpec.C1r_codec s prs%_function_scope
+CodecSpec.Lawful_over =
+forall (A : Type) (F : CodecSpec.Format A),
+CodecSpec.Lawful F ->
+CodecSpec.Lawful (CodecSpec.fOption F) /\
+CodecSpec.Lawful (CodecSpec.fPat F) /\ CodecSpec.Lawful (CodecSpec.fList F)
+     : Prop
+CodecSpec.C4_for =
+fun (L : Type) (ds : L -> string) (T : L -> Type) (F : forall m : L, CodecSpec.Format (T m))
+  (n : nat) =>
+forall (m m' : L) (v : T m) (v' : T m'),
+CodecSpec.Enc (F m) v ->
+CodecSpec.Enc (F m') v' ->
+CodecSpec.enc (CodecSpec.fObj n (ds m) (F m)) v =
+CodecSpec.enc (CodecSpec.fObj n (ds m') (F m')) v' -> existT T m v = existT T m' v'
+     : forall {L : Type},
+       (L -> string) -> forall T : L -> Type, (forall m : L, CodecSpec.Format (T m)) -> nat -> Prop
+
+Arguments CodecSpec.C4_for {L}%_type_scope (ds T F)%_function_scope n%_nat_scope
+CodecSpec.C4 =
+fun (s : Types.Scheme) (n : nat) =>
+CodecSpec.C4_for CodecSpec.label_ds CodecSpec.LabelTy (CodecSpec.label_fmt s) n
+     : Types.Scheme -> nat -> Prop
+
+Arguments CodecSpec.C4 s n%_nat_scope
+CodecSpec.C4_any =
+forall (L : Type) (ds : L -> string) (T : L -> Type) (F : forall m : L, CodecSpec.Format (T m))
+  (n : nat),
+(forall m m' : L, ds m = ds m' -> m = m') ->
+(forall m : L, CodecSpec.Enc CodecSpec.fBytes (CodecSpec.ascii_bytes (ds m))) ->
+(forall m : L, CodecSpec.C3 (F m)) -> CodecSpec.C4_for ds T F n
+     : Prop
+CodecSpec.Obj_codec =
+fun (s : Types.Scheme) (n : nat)
+  (dec : forall m : CodecSpec.Label, Types.Bytes -> option (CodecSpec.LabelTy m)) =>
+forall m : CodecSpec.Label,
+CodecSpec.C1 (CodecSpec.fObj n (CodecSpec.label_ds m) (CodecSpec.label_fmt s m)) (dec m) /\
+CodecSpec.C2 (CodecSpec.fObj n (CodecSpec.label_ds m) (CodecSpec.label_fmt s m)) (dec m) /\
+(forall (n' : nat) (ds : string) (A : Type) (G : CodecSpec.Format A) (v : A),
+ ds <> CodecSpec.label_ds m ->
+ CodecSpec.Enc CodecSpec.fBytes (CodecSpec.ascii_bytes ds) ->
+ dec m (CodecSpec.enc (CodecSpec.fObj n' ds G) v) = None) /\
+(forall (n' : nat) (A : Type) (G : CodecSpec.Format A) (v : A),
+ n' <> n ->
+ CodecSpec.NumberOk n ->
+ CodecSpec.NumberOk n' ->
+ dec m (CodecSpec.enc (CodecSpec.fObj n' (CodecSpec.label_ds m) G) v) = None)
+     : Types.Scheme ->
+       nat -> (forall m : CodecSpec.Label, Types.Bytes -> option (CodecSpec.LabelTy m)) -> Prop
+
+Arguments CodecSpec.Obj_codec s n%_nat_scope dec%_function_scope
+CodecSpec.Digest_codec =
+fun (s : Types.Scheme) (n : nat) =>
+forall Hash : Types.Bytes -> Types.Bytes,
+CodecSpec.HashOk s Hash ->
+forall (m : CodecSpec.Label) (v : CodecSpec.LabelTy m),
+CodecSpec.Enc (CodecSpec.dig s) (CodecSpec.digest s Hash n m v) /\
+CodecSpec.enc (CodecSpec.dig s) (CodecSpec.digest s Hash n m v) = Hash (CodecSpec.obj s n m v)
+     : Types.Scheme -> nat -> Prop
+
+Arguments CodecSpec.Digest_codec s n%_nat_scope
+Inductive Ordered : Set :=
+    OU64 : CodecSpec.Ordered
+  | ODig : CodecSpec.Ordered
+  | OSid : Types.IdTag -> CodecSpec.Ordered
+  | ODid : Types.IdTag -> CodecSpec.Ordered.
+
+Arguments CodecSpec.OSid tag
+Arguments CodecSpec.ODid tag
+CodecSpec.ordered_ty =
+fun o : CodecSpec.Ordered =>
+match o with
+| CodecSpec.OSid tag | CodecSpec.ODid tag => Types.Id tag
+| _ => nat
+end
+     : CodecSpec.Ordered -> Type
+
+Arguments CodecSpec.ordered_ty o
+CodecSpec.ordered_by =
+fun o : CodecSpec.Ordered =>
+match o as o0 return GenericSpec.StrictOrder (CodecSpec.ordered_ty o0) with
+| CodecSpec.OSid tag | CodecSpec.ODid tag => OrderInstances.IdOrder tag
+| _ => OrderInstances.NatOrder
+end
+     : forall o : CodecSpec.Ordered, GenericSpec.StrictOrder (CodecSpec.ordered_ty o)
+
+Arguments CodecSpec.ordered_by o
+CodecSpec.ordered_fmt =
+fun (s : Types.Scheme) (o : CodecSpec.Ordered) =>
+match o as o0 return CodecSpec.Format (CodecSpec.ordered_ty o0) with
+| CodecSpec.OU64 => CodecSpec.u64
+| CodecSpec.ODig => CodecSpec.dig s
+| CodecSpec.OSid tag => CodecSpec.sid
+| CodecSpec.ODid tag => CodecSpec.did s
+end
+     : Types.Scheme -> forall o : CodecSpec.Ordered, CodecSpec.Format (CodecSpec.ordered_ty o)
+
+Arguments CodecSpec.ordered_fmt s o
+CodecSpec.C5_codec =
+fun s : Types.Scheme =>
+(forall o : CodecSpec.Ordered, CodecSpec.C5 (CodecSpec.ordered_fmt s o) (CodecSpec.ordered_by o)) /\
+(forall o o' : CodecSpec.Ordered,
+ CodecSpec.C5 (CodecSpec.fPair (CodecSpec.ordered_fmt s o) (CodecSpec.ordered_fmt s o'))
+   (OrderInstances.LexOrder (CodecSpec.ordered_by o) (CodecSpec.ordered_by o')))
+     : Types.Scheme -> Prop
+
+Arguments CodecSpec.C5_codec s
+CodecSpec.EncParams =
+fun p : W2Types.GateParams =>
+let s := W2Types.gp_scheme p in
+(forall m : Types.Manifest, CodecSpec.Enc (CodecSpec.did s) (W2Types.gp_kid p m)) /\
+(forall (b : Types.Bytes) (sk : W2Types.Sk),
+ W2Types.gp_dec_sk p b = Some sk -> CodecSpec.Enc (CodecSpec.fSk s) sk) /\
+(forall (b : Types.Bytes) (tp : W2Types.TP),
+ W2Types.gp_dec_tp p b = Some tp -> CodecSpec.Enc (CodecSpec.fTP s) tp) /\
+(forall (b : Types.Bytes) (gs : list W2Types.Seg),
+ W2Types.gp_parseT p b = Some gs -> CodecSpec.Enc (CodecSpec.fList CodecSpec.fSeg) gs)
+     : W2Types.GateParams -> Prop
+
+Arguments CodecSpec.EncParams p
+CodecSpec.R_ENC =
+fun (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit) (V : W2Types.Unit) =>
+let s := W2Types.gp_scheme p in
+CodecSpec.EncParams p ->
+CodecSpec.Enc (CodecSpec.fManifest s) (W2Types.env_m e) ->
+CodecSpec.Enc (CodecSpec.fPolicy s) (W2Types.env_policy e) ->
+CodecSpec.Enc (CodecSpec.fList (CodecSpec.fPolicy s)) (W2Types.env_h e) ->
+CodecSpec.Enc (CodecSpec.fList (CodecSpec.fRecord s)) (W2Types.env_o e) ->
+CodecSpec.Enc (CodecSpec.fContext s) (W2Types.env_c e) ->
+CodecSpec.Enc CodecSpec.u64 (W2Types.env_t e) ->
+CodecSpec.Enc CodecSpec.fRawUnit u -> CodecSpec.Enc (CodecSpec.fUnit s) V
+     : W2Types.GateParams -> W2Types.Env -> W2Types.RawUnit -> W2Types.Unit -> Prop
+
+Arguments CodecSpec.R_ENC p e u V
+CodecSpec.R_ENC3 =
+fun (p : W2Types.GateParams) (e : W2Types.Env) (V : W2Types.Unit) =>
+let s := W2Types.gp_scheme p in
+(forall m : Types.Manifest, CodecSpec.Enc (CodecSpec.did s) (W2Types.gp_kid p m)) ->
+(forall (b : Types.Bytes) (gs : list W2Types.Seg) (g : W2Types.Seg),
+ W2Types.gp_parseT p b = Some gs ->
+ In g gs -> TextSpec.bounded (TextSpec.utf8len (W2Types.seg_tgt g))) ->
+(forall r : W2Types.PepRecord, In r (W2Types.env_o e) -> CodecSpec.Enc (CodecSpec.fRecord s) r) ->
+CodecSpec.Enc (CodecSpec.fUnit s) V
+     : W2Types.GateParams -> W2Types.Env -> W2Types.Unit -> Prop
+
+Arguments CodecSpec.R_ENC3 p e V
+CodecRefl.C2r =
+fun (A : Type) (F : CodecSpec.Format A) (p : Types.Bytes -> option (A * Types.Bytes)) =>
+forall (b : Types.Bytes) (v : A) (r : Types.Bytes),
+p b = Some (v, r) -> CodecSpec.Enc F v /\ b = CodecSpec.enc F v ++ r
+     : forall {A : Type}, CodecSpec.Format A -> (Types.Bytes -> option (A * Types.Bytes)) -> Prop
+
+Arguments CodecRefl.C2r {A}%_type_scope F p%_function_scope
+CodecRefl.Laws =
+fun (P : Prop) (A : Type) (F : CodecSpec.Format A) (p : Types.Bytes -> option (A * Types.Bytes)) =>
+(P -> CodecSpec.C1r F p) /\ CodecRefl.C2r F p
+     : Prop ->
+       forall {A : Type}, CodecSpec.Format A -> (Types.Bytes -> option (A * Types.Bytes)) -> Prop
+
+Arguments CodecRefl.Laws P%_type_scope {A}%_type_scope F p%_function_scope
+@CodecRefl.dec_c1
+     : forall (A : Type) (F : CodecSpec.Format A) (p : Types.Bytes -> option (A * Types.Bytes)),
+       CodecSpec.C1r F p -> CodecSpec.C1 F (CodecAlg.dec p)
+@CodecRefl.dec_c2
+     : forall (A : Type) (F : CodecSpec.Format A) (p : Types.Bytes -> option (A * Types.Bytes)),
+       CodecRefl.C2r F p -> CodecSpec.C2 F (CodecAlg.dec p)
+CodecRefl.laws_bytes
+     : forall P : Prop, CodecRefl.Laws P CodecSpec.fBytes CodecAlg.pBytes
+CodecRefl.laws_set
+     : forall (P : Prop) (A : Type) (lt : A -> A -> Prop) (ltb : A -> A -> bool)
+         (F : CodecSpec.Format A) (p : Types.Bytes -> option (A * Types.Bytes)),
+       (forall x y : A, lt x y <-> ltb x y = true) ->
+       CodecRefl.Laws P F p -> CodecRefl.Laws P (CodecSpec.fSet lt F) (CodecAlg.pSet ltb p)
+CodecTextRefl.pScalar_inv
+     : forall (b : Types.Bytes) (c : nat) (r : Types.Bytes),
+       CodecAlg.pScalar b = Some (c, r) -> TextSpec.scalar c /\ b = CodecSpec.utf8_scalar c ++ r
+CodecTypesRefl.laws_sitem
+     : forall s : Types.Scheme,
+       CodecRefl.Laws (CodecSpec.FrameFits s) (CodecSpec.fSItem s) (CodecTypesAlg.pSItem s)
+CodecTypesRefl.laws_label
+     : forall (s : Types.Scheme) (P : Prop) (m : CodecSpec.Label),
+       CodecRefl.Laws P (CodecSpec.label_fmt s m) (CodecTypesAlg.label_prs s m)
+CodecTypesRefl.laws_all
+     : forall (s : Types.Scheme) (t : CodecSpec.Ty),
+       CodecRefl.Laws (CodecSpec.Fits s t) (CodecSpec.fmt s t) (CodecTypesAlg.prs s t)
+TheoremsCodec.C1r_holds
+     : forall s : Types.Scheme, CodecSpec.C1r_codec s (CodecTypesAlg.prs s)
+TheoremsCodec.C1_holds
+     : forall s : Types.Scheme,
+       CodecSpec.C1_codec s (fun t : CodecSpec.Ty => CodecAlg.dec (CodecTypesAlg.prs s t))
+TheoremsCodec.C2r_holds
+     : forall (s : Types.Scheme) (t : CodecSpec.Ty),
+       CodecRefl.C2r (CodecSpec.fmt s t) (CodecTypesAlg.prs s t)
+TheoremsCodec.C2_holds
+     : forall s : Types.Scheme,
+       CodecSpec.C2_codec s (fun t : CodecSpec.Ty => CodecAlg.dec (CodecTypesAlg.prs s t))
+TheoremsCodec.dec_iff
+     : forall (A : Type) (F : CodecSpec.Format A) (d : Types.Bytes -> option A),
+       CodecSpec.C1 F d ->
+       CodecSpec.C2 F d ->
+       forall (b : Types.Bytes) (v : A),
+       d b = Some v <-> CodecSpec.Enc F v /\ CodecSpec.enc F v = b
+TheoremsCodec.dec_unique
+     : forall (A : Type) (F : CodecSpec.Format A) (d d' : Types.Bytes -> option A),
+       CodecSpec.C1 F d ->
+       CodecSpec.C2 F d ->
+       CodecSpec.C1 F d' -> CodecSpec.C2 F d' -> forall b : Types.Bytes, d b = d' b
+TheoremsCodec.codec_unique
+     : forall (s : Types.Scheme)
+         (d : forall t : CodecSpec.Ty, Types.Bytes -> option (CodecSpec.den t)),
+       CodecSpec.C1_codec s d ->
+       CodecSpec.C2_codec s d ->
+       forall t : CodecSpec.Ty,
+       CodecSpec.Fits s t -> forall b : Types.Bytes, d t b = CodecAlg.dec (CodecTypesAlg.prs s t) b
+TheoremsCodec.c3_sitem
+     : forall s : Types.Scheme, CodecSpec.C3 (CodecSpec.fSItem s)
+TheoremsCodec.c3_sk
+     : forall s : Types.Scheme, CodecSpec.C3 (CodecSpec.fSk s)
+TheoremsCodec.C3_holds
+     : forall s : Types.Scheme, CodecSpec.C3_codec s
+TheoremsCodec.no_prefix
+     : forall (A : Type) (F : CodecSpec.Format A),
+       CodecSpec.C3 F ->
+       forall (v w : A) (x : Types.Byte) (r : list Types.Byte),
+       CodecSpec.Enc F v -> CodecSpec.Enc F w -> CodecSpec.enc F w <> CodecSpec.enc F v ++ x :: r
+TheoremsCodec.Seq =
+fun (L : Type) (T : L -> Type) =>
+fix Seq (ts : list L) : Type := match ts with
+                                | [] => unit
+                                | t :: ts0 => (T t * Seq ts0)%type
+                                end
+     : forall {L : Type}, (L -> Type) -> list L -> Type
+
+Arguments TheoremsCodec.Seq {L}%_type_scope {T}%_function_scope ts%_list_scope
+TheoremsCodec.fSeq =
+fun (L : Type) (T : L -> Type) (F : forall m : L, CodecSpec.Format (T m)) =>
+fix fSeq (ts : list L) : CodecSpec.Format (TheoremsCodec.Seq ts) :=
+  match ts as ts0 return CodecSpec.Format (TheoremsCodec.Seq ts0) with
+  | [] => CodecSpec.fNoArgs
+  | t :: ts0 => CodecSpec.fPair (F t) (fSeq ts0)
+  end
+     : forall {L : Type} {T : L -> Type},
+       (forall m : L, CodecSpec.Format (T m)) ->
+       forall ts : list L, CodecSpec.Format (TheoremsCodec.Seq ts)
+
+Arguments TheoremsCodec.fSeq {L}%_type_scope {T}%_function_scope F%_function_scope ts%_list_scope
+@TheoremsCodec.sequences_c3
+     : forall (L : Type) (T : L -> Type) (F : forall m : L, CodecSpec.Format (T m)),
+       (forall m : L, CodecSpec.C3 (F m)) ->
+       forall ts : list L, CodecSpec.C3 (TheoremsCodec.fSeq F ts)
+TheoremsCodec.concat_injective
+     : forall (s : Types.Scheme) (ts : list CodecSpec.Ty) (x y : TheoremsCodec.Seq ts),
+       CodecSpec.Enc (TheoremsCodec.fSeq (CodecSpec.fmt s) ts) x ->
+       CodecSpec.Enc (TheoremsCodec.fSeq (CodecSpec.fmt s) ts) y ->
+       CodecSpec.enc (TheoremsCodec.fSeq (CodecSpec.fmt s) ts) x =
+       CodecSpec.enc (TheoremsCodec.fSeq (CodecSpec.fmt s) ts) y -> x = y
+TheoremsCodec.ends_refused
+     : forall (s : Types.Scheme) (t : CodecSpec.Ty) (v : CodecSpec.den t),
+       CodecSpec.Enc (CodecSpec.fmt s t) v ->
+       (forall (x : Types.Byte) (r : list Types.Byte),
+        CodecAlg.dec (CodecTypesAlg.prs s t) (CodecSpec.enc (CodecSpec.fmt s t) v ++ x :: r) = None) /\
+       (forall (b : list Types.Byte) (x : Types.Byte) (r : list Types.Byte),
+        CodecSpec.enc (CodecSpec.fmt s t) v = b ++ x :: r ->
+        CodecAlg.dec (CodecTypesAlg.prs s t) b = None)
+TheoremsCodec.OneList =
+fun (A : Type) (lt : A -> A -> Prop) =>
+forall l : list A,
+GenericSpec.StrictlySorted lt l ->
+NoDup l /\
+(forall l' : list A,
+ GenericSpec.StrictlySorted lt l' -> (forall x : A, In x l' <-> In x l) -> l' = l)
+     : forall {A : Type}, (A -> A -> Prop) -> Prop
+
+Arguments TheoremsCodec.OneList {A}%_type_scope lt%_function_scope
+TheoremsCodec.sets_one_list
+     : forall s : Types.Scheme,
+       TheoremsCodec.OneList (CodecSpec.by_enc (CodecSpec.fEntry s)) /\
+       TheoremsCodec.OneList (CodecSpec.by_enc (CodecSpec.fAnchor s)) /\
+       TheoremsCodec.OneList AdmissibleA.AnchorLt
+TheoremsCodec.manifest_refused
+     : forall (s : Types.Scheme) (m : Types.Manifest) (r : list Types.Byte),
+       CodecSpec.Enc CodecSpec.u64 (Types.schema m) ->
+       CodecSpec.Enc (CodecSpec.fList (CodecSpec.fEntry s)) (Types.entries m) ->
+       CodecSpec.Enc (CodecSpec.fList (CodecSpec.fAnchor s)) (Types.anchors m) ->
+       ~
+       (GenericSpec.StrictlySorted (CodecSpec.by_enc (CodecSpec.fEntry s)) (Types.entries m) /\
+        GenericSpec.StrictlySorted (CodecSpec.by_enc (CodecSpec.fAnchor s)) (Types.anchors m)) ->
+       CodecTypesAlg.prs s CodecSpec.RManifest
+         (CodecSpec.enc (CodecSpec.fmt s CodecSpec.RManifest) m ++ r) =
+       None
+TheoremsCodec.page_refused
+     : forall (s : Types.Scheme) (f : Types.Id Types.FacTag) (ps : list (Types.Id Types.PageTag))
+         (us : list (Types.Id Types.AnchorTag)) (r : list Types.Byte),
+       CodecSpec.Enc (CodecSpec.did s) f ->
+       CodecSpec.Enc (CodecSpec.fList CodecSpec.sid) ps ->
+       CodecSpec.Enc (CodecSpec.fList (CodecSpec.did s)) us ->
+       ~ GenericSpec.StrictlySorted AdmissibleA.AnchorLt us ->
+       CodecTypesAlg.prs s CodecSpec.RPageSt
+         (CodecSpec.enc (CodecSpec.fmt s CodecSpec.RPageSt) (W2Types.Verified f ps us) ++ r) =
+       None
+TheoremsCodec.Damaged =
+fun (s : Types.Scheme) '(g, (_, body)) =>
+g = CodecSpec.tag_SQ /\
+(forall x : Types.EvId * (nat * (nat * option W2Types.PageRequest)),
+ CodecSpec.Enc (CodecSpec.fSQBody s) x -> CodecSpec.enc (CodecSpec.fSQBody s) x <> body) \/
+g = CodecSpec.tag_ST /\
+(forall x : W2Types.PropId,
+ CodecSpec.Enc CodecSpec.fSTBody x -> CodecSpec.enc CodecSpec.fSTBody x <> body)
+     : Types.Scheme -> nat * (W2Types.PropId * Types.Bytes) -> Prop
+
+Arguments TheoremsCodec.Damaged s f
+TheoremsCodec.damaged_item_refused
+     : forall (s : Types.Scheme) (f : nat * (W2Types.PropId * Types.Bytes)) (r : list Types.Byte),
+       CodecSpec.Enc CodecSpec.fFrame f ->
+       TheoremsCodec.Damaged s f ->
+       CodecTypesAlg.prs s CodecSpec.RSItem (CodecSpec.enc CodecSpec.fFrame f ++ r) = None
+TheoremsCodec.damaged_skeleton_refused
+     : forall (s : Types.Scheme) (uid : Types.Id Types.UnitTag)
+         (fs : list (nat * (W2Types.PropId * Types.Bytes))) (r : list Types.Byte),
+       CodecSpec.Enc CodecSpec.sid uid ->
+       CodecSpec.Enc (CodecSpec.fList CodecSpec.fFrame) fs ->
+       Exists (TheoremsCodec.Damaged s) fs ->
+       CodecTypesAlg.prs s CodecSpec.RSk
+         (CodecSpec.enc CodecSpec.sid uid ++
+          CodecSpec.enc (CodecSpec.fList CodecSpec.fFrame) fs ++ r) =
+       None
+TheoremsCodec.search =
+fix search (A : Type) (d : Types.Bytes -> option A) (h b : Types.Bytes) {struct b} :
+    option (A * Types.Bytes) :=
+  match d h with
+  | Some v => Some (v, b)
+  | None => match b with
+            | [] => None
+            | x :: r => search A d (h ++ [x]) r
+            end
+  end
+     : forall {A : Type},
+       (Types.Bytes -> option A) -> Types.Bytes -> Types.Bytes -> option (A * Types.Bytes)
+
+Arguments TheoremsCodec.search {A}%_type_scope d%_function_scope h b
+TheoremsCodec.Lawful_over_holds
+     : CodecSpec.Lawful_over
+TheoremsCodec.primitives_lawful
+     : forall s : Types.Scheme,
+       (forall o : CodecSpec.Ordered, CodecSpec.Lawful (CodecSpec.ordered_fmt s o)) /\
+       CodecSpec.Lawful CodecSpec.fBytes /\ CodecSpec.Lawful CodecSpec.fText
+TheoremsCodec.registry_sums
+     : forall s : Types.Scheme,
+       CodecSpec.Lawful (CodecSpec.fOption CodecSpec.u64) /\
+       (forall tag : Types.IdTag,
+        CodecSpec.Lawful (CodecSpec.fOption CodecSpec.sid) /\
+        CodecSpec.Lawful (CodecSpec.fOption (CodecSpec.did s)) /\
+        CodecSpec.Lawful (CodecSpec.fPat CodecSpec.sid) /\
+        CodecSpec.Lawful (CodecSpec.fPat (CodecSpec.did s)))
+TheoremsObj.all_labels =
+[CodecSpec.LEntry; CodecSpec.LAnchor; CodecSpec.LManifest; CodecSpec.LPolicy; CodecSpec.LPepRecord;
+ CodecSpec.LSkeleton; CodecSpec.LTPayload; CodecSpec.LQuote; CodecSpec.LTranslation;
+ CodecSpec.LUnit; CodecSpec.LInputO; CodecSpec.LInputH; CodecSpec.LInputRv; CodecSpec.LPepSource]
+     : list CodecSpec.Label
+TheoremsObj.label_strings =
+map CodecSpec.label_ds TheoremsObj.all_labels ++ CodecSpec.reserved_labels
+     : list string
+TheoremsObj.labels_distinct
+     : Datatypes.length TheoremsObj.label_strings = 21 /\ NoDup TheoremsObj.label_strings
+TheoremsObj.label_ds_inj
+     : forall m m' : CodecSpec.Label, CodecSpec.label_ds m = CodecSpec.label_ds m' -> m = m'
+TheoremsObj.label_short
+     : forall m : CodecSpec.Label,
+       CodecSpec.Enc CodecSpec.fBytes (CodecSpec.ascii_bytes (CodecSpec.label_ds m))
+TheoremsObj.C4_any_holds
+     : CodecSpec.C4_any
+TheoremsObj.C4_holds
+     : forall (s : Types.Scheme) (n : nat), CodecSpec.C4 s n
+TheoremsObj.Obj_holds
+     : forall (s : Types.Scheme) (n : nat),
+       CodecSpec.Obj_codec s n (fun m : CodecSpec.Label => CodecAlg.dec (CodecTypesAlg.pObj s n m))
+TheoremsObj.other_objects
+     : forall (s : Types.Scheme) (n : nat) (m : CodecSpec.Label),
+       let d := CodecAlg.dec (CodecTypesAlg.pObj s n m) in
+       (forall (s' : Types.Scheme) (n' : nat) (m' : CodecSpec.Label) (v : CodecSpec.LabelTy m'),
+        m' <> m -> d (CodecSpec.obj s' n' m' v) = None) /\
+       (forall (s' : Types.Scheme) (n' : nat) (m' : CodecSpec.Label) (v : CodecSpec.LabelTy m'),
+        n' <> n ->
+        CodecSpec.NumberOk n -> CodecSpec.NumberOk n' -> d (CodecSpec.obj s' n' m' v) = None) /\
+       (forall (ds : string) (n' : nat) (A : Type) (G : CodecSpec.Format A) (v : A),
+        In ds CodecSpec.reserved_labels -> d (CodecSpec.enc (CodecSpec.fObj n' ds G) v) = None)
+TheoremsObj.Digest_holds
+     : forall (s : Types.Scheme) (n : nat), CodecSpec.Digest_codec s n
+TheoremsObj.address_first
+     : forall s : Types.Scheme,
+       (forall e : Types.Entry,
+        CodecSpec.enc (CodecSpec.fEntry s) e =
+        CodecSpec.enc (CodecSpec.dig s) (Types.id_nat (Types.eid e)) ++
+        CodecSpec.enc (CodecSpec.label_fmt s CodecSpec.LEntry)
+          (CodecSpec.tuple (CodecSpec.entry_rest s) e)) /\
+       (forall a : Types.Anchor,
+        CodecSpec.enc (CodecSpec.fAnchor s) a =
+        CodecSpec.enc (CodecSpec.dig s) (Types.id_nat (Types.aid a)) ++
+        CodecSpec.enc (CodecSpec.label_fmt s CodecSpec.LAnchor)
+          (CodecSpec.tuple (CodecSpec.anchor_rest s) a)) /\
+       (forall p : PolicyTypes.Policy,
+        CodecSpec.enc (CodecSpec.fPolicy s) p =
+        CodecSpec.enc (CodecSpec.dig s) (Types.id_nat (PolicyTypes.policy_id p)) ++
+        CodecSpec.enc (CodecSpec.label_fmt s CodecSpec.LPolicy)
+          (CodecSpec.tuple (CodecSpec.policy_rest s) p)) /\
+       (forall r : W2Types.PepRecord,
+        CodecSpec.enc (CodecSpec.fRecord s) r =
+        CodecSpec.enc (CodecSpec.dig s) (Types.id_nat (W2Types.rec_id r)) ++
+        CodecSpec.enc (CodecSpec.label_fmt s CodecSpec.LPepRecord)
+          (CodecSpec.tuple (CodecSpec.record_rest s) r))
+TheoremsOrder.be_order
+     : forall k x y : nat,
+       x < 256 ^ k ->
+       y < 256 ^ k -> x < y <-> CodecSpec.LexLt (CodecSpec.be k x) (CodecSpec.be k y)
+TheoremsOrder.width =
+fun (s : Types.Scheme) (o : CodecSpec.Ordered) =>
+match o with
+| CodecSpec.OU64 | CodecSpec.OSid _ => 8
+| _ => Types.hash_bytes s
+end
+     : Types.Scheme -> CodecSpec.Ordered -> nat
+
+Arguments TheoremsOrder.width s o
+TheoremsOrder.number =
+fun o : CodecSpec.Ordered =>
+match o as o0 return CodecSpec.ordered_ty o0 -> nat with
+| CodecSpec.OU64 => fun n : CodecSpec.ordered_ty CodecSpec.OU64 => n
+| CodecSpec.ODig => fun n : CodecSpec.ordered_ty CodecSpec.ODig => n
+| CodecSpec.OSid tag | CodecSpec.ODid tag => Types.id_nat
+end
+     : forall o : CodecSpec.Ordered, CodecSpec.ordered_ty o -> nat
+
+Arguments TheoremsOrder.number o _
+TheoremsOrder.C5_holds
+     : forall s : Types.Scheme, CodecSpec.C5_codec s
+TheoremsOrder.zero_width
+     : forall (s : Types.Scheme) (x y : nat),
+       Types.hash_bytes s = 0 ->
+       CodecSpec.Enc (CodecSpec.dig s) x ->
+       CodecSpec.Enc (CodecSpec.dig s) y -> x = y /\ CodecSpec.enc (CodecSpec.dig s) x = []
+TheoremsOrder.C5_sets
+     : forall (A : Type) (F : CodecSpec.Format A) (O : GenericSpec.StrictOrder A),
+       CodecSpec.C5 F O ->
+       forall l : list A,
+       CodecSpec.Enc (CodecSpec.fSet (GenericSpec.order_lt O) F) l <->
+       CodecSpec.Enc (CodecSpec.fSet (CodecSpec.by_enc F) F) l
+TheoremsOrder.anchors_by_enc
+     : forall (s : Types.Scheme) (l : list Types.AnchorId),
+       CodecSpec.Enc (CodecSpec.fSet AdmissibleA.AnchorLt (CodecSpec.did s)) l <->
+       CodecSpec.Enc (CodecSpec.fSet (CodecSpec.by_enc (CodecSpec.did s)) (CodecSpec.did s)) l
+TheoremsArea.area_text
+     : forall x : Types.Text,
+       CodecSpec.Enc CodecSpec.fText x <-> TextSpec.bounded_text x /\ TextSpec.valid x
+TheoremsArea.area_policy
+     : forall (s : Types.Scheme) (pi : PolicyTypes.Policy),
+       CodecSpec.Enc (CodecSpec.fPolicy s) pi <-> PolicySpec.bounded_policy s pi
+TheoremsArea.area_context
+     : forall (s : Types.Scheme) (c : W2Types.RequestContext),
+       CodecSpec.Enc (CodecSpec.fContext s) c <-> InputSpec.WF_c s c
+TheoremsArea.texts_valid =
+fun e : Types.Entry =>
+TextSpec.valid (Types.txt e) /\ TextSpec.valid (Types.cl e) /\ TextSpec.valid (Types.cr e)
+     : Types.Entry -> Prop
+
+Arguments TheoremsArea.texts_valid e
+TheoremsArea.area_manifest
+     : forall (s : Types.Scheme) (m : Types.Manifest),
+       CodecSpec.Enc (CodecSpec.fManifest s) m <->
+       ManifestSpec.K8 s m /\
+       (Forall TheoremsArea.texts_valid (Types.entries m) /\
+        Forall (fun a : Types.Anchor => TextSpec.valid (Types.label a)) (Types.anchors m)) /\
+       GenericSpec.StrictlySorted (CodecSpec.by_enc (CodecSpec.fEntry s)) (Types.entries m) /\
+       GenericSpec.StrictlySorted (CodecSpec.by_enc (CodecSpec.fAnchor s)) (Types.anchors m)
+TheoremsArea.tag_kept =
+fun i : W2Types.SItem =>
+match i with
+| W2Types.SX _ g _ => ~ In g CodecSpec.KnownTags
+| _ => True
+end
+     : W2Types.SItem -> Prop
+
+Arguments TheoremsArea.tag_kept i
+TheoremsArea.area_sk
+     : forall (s : Types.Scheme) (k : W2Types.Sk),
+       CodecSpec.Enc (CodecSpec.fSk s) k <->
+       (TextSpec.bounded (Types.id_nat (W2Types.sk_uid k)) /\
+        TextSpec.bounded (Datatypes.length (W2Types.sk_items k)) /\
+        Forall (InputSpec.bounded_item s) (W2Types.sk_items k)) /\
+       Forall TheoremsArea.tag_kept (W2Types.sk_items k)
+TheoremsEnc.Inputs =
+fun (s : Types.Scheme) (e : W2Types.Env) (u : W2Types.RawUnit) =>
+CodecSpec.Enc (CodecSpec.fManifest s) (W2Types.env_m e) /\
+CodecSpec.Enc (CodecSpec.fPolicy s) (W2Types.env_policy e) /\
+CodecSpec.Enc (CodecSpec.fList (CodecSpec.fPolicy s)) (W2Types.env_h e) /\
+CodecSpec.Enc (CodecSpec.fList (CodecSpec.fRecord s)) (W2Types.env_o e) /\
+CodecSpec.Enc (CodecSpec.fContext s) (W2Types.env_c e) /\
+CodecSpec.Enc CodecSpec.u64 (W2Types.env_t e) /\ CodecSpec.Enc CodecSpec.fRawUnit u
+     : Types.Scheme -> W2Types.Env -> W2Types.RawUnit -> Prop
+
+Arguments TheoremsEnc.Inputs s e u
+TheoremsEnc.Premises =
+fun (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit) =>
+CodecSpec.EncParams p /\ TheoremsEnc.Inputs (W2Types.gp_scheme p) e u
+     : W2Types.GateParams -> W2Types.Env -> W2Types.RawUnit -> Prop
+
+Arguments TheoremsEnc.Premises p e u
+TheoremsEnc.premises_enc
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit) (V : W2Types.Unit),
+       CodecSpec.R_ENC p e u V <->
+       (TheoremsEnc.Premises p e u -> CodecSpec.Enc (CodecSpec.fUnit (W2Types.gp_scheme p)) V)
+TheoremsEnc.header_widths
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit)
+         (h : W2Types.Header) (l : list W2Types.Item),
+       GateA.gate_a p e u = W2Types.UnitOk h l ->
+       TextSpec.bounded (Types.id_nat (W2Types.h_uid h)) /\
+       W2Types.h_kid h = W2Types.gp_kid p (W2Types.env_m e) /\
+       TextSpec.bounded_digest (W2Types.gp_scheme p) (Types.id_nat (W2Types.h_ppid h)) /\
+       InputSpec.WF_c (W2Types.gp_scheme p) (W2Types.h_c h) /\
+       W2Types.h_t h <
+       PolicyTypes.iss (W2Types.env_policy e) + PolicyTypes.ttl (W2Types.env_policy e) /\
+       TextSpec.bounded
+         (PolicyTypes.iss (W2Types.env_policy e) + PolicyTypes.ttl (W2Types.env_policy e))
+TheoremsEnc.header_time
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit)
+         (h : W2Types.Header) (l : list W2Types.Item),
+       GateA.gate_a p e u = W2Types.UnitOk h l -> W2Types.h_t h + 2 <= 2 ^ 64
+TheoremsEnc.header_enc
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit)
+         (h : W2Types.Header) (l : list W2Types.Item),
+       GateA.gate_a p e u = W2Types.UnitOk h l ->
+       CodecSpec.Enc (CodecSpec.fHeader (W2Types.gp_scheme p)) h <->
+       CodecSpec.Enc (CodecSpec.did (W2Types.gp_scheme p)) (W2Types.gp_kid p (W2Types.env_m e))
+TheoremsEnc.FrameOk =
+fun it : W2Types.Item =>
+CodecSpec.Enc CodecSpec.sid (W2Types.item_pid it) /\
+CodecSpec.Enc CodecSpec.fKind (W2Types.item_kind it)
+     : W2Types.Item -> Prop
+
+Arguments TheoremsEnc.FrameOk it
+TheoremsEnc.list_widths
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit)
+         (h : W2Types.Header) (l : list W2Types.Item),
+       GateA.gate_a p e u = W2Types.UnitOk h l ->
+       TextSpec.bounded (Datatypes.length l) /\
+       Datatypes.length l <= W2Types.gp_nmax p /\ Forall TheoremsEnc.FrameOk l
+TheoremsEnc.list_enc
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit)
+         (h : W2Types.Header) (l : list W2Types.Item),
+       GateA.gate_a p e u = W2Types.UnitOk h l ->
+       CodecSpec.Enc (CodecSpec.fList (CodecSpec.fItem (W2Types.gp_scheme p))) l <->
+       Forall
+         (fun it : W2Types.Item =>
+          CodecSpec.Enc (CodecSpec.fDecision (W2Types.gp_scheme p)) (W2Types.item_dec it))
+         l
+TheoremsEnc.unit_reduced
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit)
+         (h : W2Types.Header) (l : list W2Types.Item),
+       GateA.gate_a p e u = W2Types.UnitOk h l ->
+       CodecSpec.Enc (CodecSpec.fUnit (W2Types.gp_scheme p)) (GateA.gate_a p e u) <->
+       CodecSpec.Enc (CodecSpec.did (W2Types.gp_scheme p)) (W2Types.gp_kid p (W2Types.env_m e)) /\
+       Forall
+         (fun it : W2Types.Item =>
+          CodecSpec.Enc (CodecSpec.fDecision (W2Types.gp_scheme p)) (W2Types.item_dec it))
+         l
+TheoremsEnc.kid_needed
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit)
+         (h : W2Types.Header) (l : list W2Types.Item),
+       GateA.gate_a p e u = W2Types.UnitOk h l ->
+       ~ CodecSpec.Enc (CodecSpec.did (W2Types.gp_scheme p)) (W2Types.gp_kid p (W2Types.env_m e)) ->
+       ~ CodecSpec.Enc (CodecSpec.fUnit (W2Types.gp_scheme p)) (GateA.gate_a p e u)
+TheoremsEnc.enc_by_facts
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit),
+       CodecSpec.Enc (CodecSpec.did (W2Types.gp_scheme p)) (W2Types.gp_kid p (W2Types.env_m e)) ->
+       (forall (h : W2Types.Header) (l : list W2Types.Item) (it : W2Types.Item),
+        GateA.gate_a p e u = W2Types.UnitOk h l ->
+        In it l ->
+        (forall q : W2Types.QuoteOut,
+         W2Types.item_dec it = W2Types.DQ q ->
+         CodecSpec.Enc (CodecSpec.fQuoteOut (W2Types.gp_scheme p)) q) /\
+        (forall tr : W2Types.TransOut,
+         W2Types.item_dec it = W2Types.DT tr ->
+         CodecSpec.Enc (CodecSpec.fTransOut (W2Types.gp_scheme p)) tr)) ->
+       CodecSpec.Enc (CodecSpec.fUnit (W2Types.gp_scheme p)) (GateA.gate_a p e u)
+TheoremsEnc.enc_without_facts
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit),
+       CodecSpec.Enc (CodecSpec.did (W2Types.gp_scheme p)) (W2Types.gp_kid p (W2Types.env_m e)) ->
+       (forall (h : W2Types.Header) (l : list W2Types.Item) (it : W2Types.Item),
+        GateA.gate_a p e u = W2Types.UnitOk h l ->
+        In it l -> exists w : W2Types.Reason, W2Types.item_dec it = W2Types.DW w) ->
+       CodecSpec.Enc (CodecSpec.fUnit (W2Types.gp_scheme p)) (GateA.gate_a p e u)
+TheoremsEnc.sk_of =
+fun n : nat =>
+{|
+  W2Types.sk_uid := Types.mkId 0;
+  W2Types.sk_items := map (fun i : nat => W2Types.SX (Types.mkId i) 2 []) (seq 0 n)
+|}
+     : nat -> W2Types.Sk
+
+Arguments TheoremsEnc.sk_of n%_nat_scope
+TheoremsEnc.params_of =
+fun (s : Types.Scheme) (n : nat) =>
+{|
+  W2Types.gp_scheme := s;
+  W2Types.gp_nmax := n;
+  W2Types.gp_gbw := fun (_ : Types.Text) (_ _ : bool) (_ : nat) => None;
+  W2Types.gp_dec_sk := fun _ : Types.Bytes => Some (TheoremsEnc.sk_of n);
+  W2Types.gp_dec_tp := fun _ : Types.Bytes => None;
+  W2Types.gp_parseT := fun _ : Types.Bytes => None;
+  W2Types.gp_kid := fun _ : Types.Manifest => Types.mkId 0
+|}
+     : Types.Scheme -> nat -> W2Types.GateParams
+
+Arguments TheoremsEnc.params_of s n%_nat_scope
+TheoremsEnc.env_of =
+fun t : Types.Time =>
+{|
+  W2Types.env_m := {| Types.schema := 0; Types.entries := []; Types.anchors := [] |};
+  W2Types.env_policy :=
+    {|
+      PolicyTypes.policy_id := Types.mkId 0;
+      PolicyTypes.iss := t;
+      PolicyTypes.ttl := 1;
+      PolicyTypes.rules := [];
+      PolicyTypes.rvb := [];
+      PolicyTypes.rvo := [];
+      PolicyTypes.rve := [];
+      PolicyTypes.rva := [];
+      PolicyTypes.auth := []
+    |};
+  W2Types.env_h := [];
+  W2Types.env_o := [];
+  W2Types.env_c :=
+    {|
+      W2Types.c_subj := Types.mkId 0;
+      W2Types.c_ter := Types.mkId 0;
+      W2Types.c_pur := Types.mkId 0;
+      W2Types.c_loc := Types.mkId 0;
+      W2Types.c_sel := None
+    |};
+  W2Types.env_t := t
+|}
+     : Types.Time -> W2Types.Env
+
+Arguments TheoremsEnc.env_of t
+TheoremsEnc.widths_exact
+     : forall (s : Types.Scheme) (n : nat) (t : Types.Time),
+       (exists
+          (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit)
+        (h : W2Types.Header) (l : list W2Types.Item),
+          W2Types.gp_scheme p = s /\
+          TheoremsEnc.Premises p e u /\
+          GateA.gate_a p e u = W2Types.UnitOk h l /\ Datatypes.length l = n /\ W2Types.h_t h = t) <->
+       TextSpec.bounded n /\ t + 2 <= 2 ^ 64
+TheoremsEncQ.admitQ_aoff
+     : forall (p : W2Types.GateParams) (m : Types.Manifest) (pi : PolicyTypes.Policy)
+         (c : W2Types.RequestContext) (t : Types.Time) (id : W2Types.PropId)
+         (ev : Types.EvId) (off len : nat) (pr : option W2Types.PageRequest)
+         (q : W2Types.QuoteOut),
+       ManifestSpec.K1 m ->
+       ManifestSpec.K3 m ->
+       GateA.admitQ p m pi c t id ev off len pr = W2Types.DQ q ->
+       TextSpec.bounded (W2Types.q_aoff q + len)
+TheoremsEncQ.quote_text
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit)
+         (q : W2Types.QuoteOut),
+       NonVacuityA.HasQuote (GateA.gate_a p e u) q ->
+       TextSpec.valid (W2Types.q_txt q) /\
+       Datatypes.length (W2Types.q_txt q) = W2Types.q_len q /\
+       1 <= W2Types.q_len q /\
+       TextSpec.bounded (W2Types.q_off q + TextSpec.utf8len (W2Types.q_txt q))
+TheoremsEncQ.quote_span
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit)
+         (q : W2Types.QuoteOut),
+       NonVacuityA.HasQuote (GateA.gate_a p e u) q ->
+       W2Types.q_off q <= W2Types.q_aoff q /\ TextSpec.bounded (W2Types.q_aoff q + W2Types.q_len q)
+TheoremsEncQ.quote_time
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit)
+         (q : W2Types.QuoteOut),
+       NonVacuityA.HasQuote (GateA.gate_a p e u) q ->
+       W2Types.env_t e < W2Types.q_vu q /\
+       W2Types.q_vu q <=
+       PolicyTypes.iss (W2Types.env_policy e) + PolicyTypes.ttl (W2Types.env_policy e) /\
+       TextSpec.bounded
+         (PolicyTypes.iss (W2Types.env_policy e) + PolicyTypes.ttl (W2Types.env_policy e))
+TheoremsEncQ.quote_page
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit)
+         (q : W2Types.QuoteOut),
+       NonVacuityA.HasQuote (GateA.gate_a p e u) q ->
+       CodecSpec.Enc (CodecSpec.fPageSt (W2Types.gp_scheme p)) (W2Types.q_page q) /\
+       (forall (f : Types.FacId) (ps : list Types.PageIdx) (ids : list Types.AnchorId),
+        W2Types.q_page q = W2Types.Verified f ps ids ->
+        1 <= Datatypes.length ps /\
+        Datatypes.length ps <= W2Types.q_len q /\
+        Datatypes.length ps <= Datatypes.length ids /\
+        Datatypes.length ids <= Datatypes.length (Types.anchors (W2Types.env_m e)) /\
+        Datatypes.length ids <= 2 ^ (8 * Types.hash_bytes (W2Types.gp_scheme p)))
+TheoremsEncQ.quote_enc
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit)
+         (q : W2Types.QuoteOut),
+       NonVacuityA.HasQuote (GateA.gate_a p e u) q ->
+       CodecSpec.Enc (CodecSpec.fQuoteOut (W2Types.gp_scheme p)) q <->
+       CodecSpec.Enc (CodecSpec.did (W2Types.gp_scheme p)) (W2Types.gp_kid p (W2Types.env_m e))
+TheoremsEncQ.unit_reduced_trans
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit)
+         (h : W2Types.Header) (l : list W2Types.Item),
+       GateA.gate_a p e u = W2Types.UnitOk h l ->
+       CodecSpec.Enc (CodecSpec.fUnit (W2Types.gp_scheme p)) (GateA.gate_a p e u) <->
+       CodecSpec.Enc (CodecSpec.did (W2Types.gp_scheme p)) (W2Types.gp_kid p (W2Types.env_m e)) /\
+       (forall (it : W2Types.Item) (tr : W2Types.TransOut),
+        In it l ->
+        W2Types.item_dec it = W2Types.DT tr ->
+        CodecSpec.Enc (CodecSpec.fTransOut (W2Types.gp_scheme p)) tr)
+TheoremsEncQ.enc_by_trans
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit),
+       CodecSpec.Enc (CodecSpec.did (W2Types.gp_scheme p)) (W2Types.gp_kid p (W2Types.env_m e)) ->
+       (forall (h : W2Types.Header) (l : list W2Types.Item) (it : W2Types.Item)
+          (tr : W2Types.TransOut),
+        GateA.gate_a p e u = W2Types.UnitOk h l ->
+        In it l ->
+        W2Types.item_dec it = W2Types.DT tr ->
+        CodecSpec.Enc (CodecSpec.fTransOut (W2Types.gp_scheme p)) tr) ->
+       CodecSpec.Enc (CodecSpec.fUnit (W2Types.gp_scheme p)) (GateA.gate_a p e u)
+TheoremsEncQ.enc_without_trans
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit),
+       CodecSpec.Enc (CodecSpec.did (W2Types.gp_scheme p)) (W2Types.gp_kid p (W2Types.env_m e)) ->
+       (forall (h : W2Types.Header) (l : list W2Types.Item) (it : W2Types.Item)
+          (tr : W2Types.TransOut),
+        GateA.gate_a p e u = W2Types.UnitOk h l -> In it l -> W2Types.item_dec it <> W2Types.DT tr) ->
+       CodecSpec.Enc (CodecSpec.fUnit (W2Types.gp_scheme p)) (GateA.gate_a p e u)
+TheoremsEncT.HasTrans =
+fun (U : W2Types.Unit) (tr : W2Types.TransOut) =>
+exists (h : W2Types.Header) (items : list W2Types.Item),
+  U = W2Types.UnitOk h items /\
+  exists it : W2Types.Item, In it items /\ W2Types.item_dec it = W2Types.DT tr
+     : W2Types.Unit -> W2Types.TransOut -> Prop
+
+Arguments TheoremsEncT.HasTrans U tr
+TheoremsEncT.Carried =
+fun (s : Types.Scheme) (tr : W2Types.TransOut) =>
+CodecSpec.Enc CodecSpec.sid (W2Types.tr_tlang tr) /\
+CodecSpec.Enc (CodecSpec.did s) (W2Types.tr_rid tr) /\
+CodecSpec.Enc CodecSpec.sid (W2Types.tr_prov tr) /\
+CodecSpec.Enc CodecSpec.sid (W2Types.tr_mver tr) /\
+CodecSpec.Enc (CodecSpec.fOption (CodecSpec.did s)) (W2Types.tr_gl tr) /\
+(forall g : W2Types.Seg,
+ In g (W2Types.tr_segs tr) -> TextSpec.bounded (TextSpec.utf8len (W2Types.seg_tgt g)))
+     : Types.Scheme -> W2Types.TransOut -> Prop
+
+Arguments TheoremsEncT.Carried s tr
+TheoremsEncT.trans_segs
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit)
+         (tr : W2Types.TransOut),
+       TheoremsEncT.HasTrans (GateA.gate_a p e u) tr ->
+       TextSpec.bounded (W2Types.tr_aoff tr + W2Types.tr_len tr) /\
+       Datatypes.length (W2Types.tr_segs tr) <= W2Types.tr_len tr /\
+       (forall g : W2Types.Seg,
+        In g (W2Types.tr_segs tr) ->
+        W2Types.seg_off g + W2Types.seg_len g <= W2Types.tr_len tr /\
+        TextSpec.valid (W2Types.seg_tgt g))
+TheoremsEncT.trans_time
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit)
+         (tr : W2Types.TransOut),
+       TheoremsEncT.HasTrans (GateA.gate_a p e u) tr ->
+       W2Types.env_t e < W2Types.tr_vu tr /\ TextSpec.bounded (W2Types.tr_vu tr)
+TheoremsEncT.trans_enc
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit)
+         (tr : W2Types.TransOut),
+       TheoremsEncT.HasTrans (GateA.gate_a p e u) tr ->
+       CodecSpec.Enc (CodecSpec.fTransOut (W2Types.gp_scheme p)) tr <->
+       TheoremsEncT.Carried (W2Types.gp_scheme p) tr
+TheoremsEncT.unit_enc
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit)
+         (h : W2Types.Header) (l : list W2Types.Item),
+       GateA.gate_a p e u = W2Types.UnitOk h l ->
+       CodecSpec.Enc (CodecSpec.fUnit (W2Types.gp_scheme p)) (GateA.gate_a p e u) <->
+       CodecSpec.Enc (CodecSpec.did (W2Types.gp_scheme p)) (W2Types.gp_kid p (W2Types.env_m e)) /\
+       (forall (it : W2Types.Item) (tr : W2Types.TransOut),
+        In it l ->
+        W2Types.item_dec it = W2Types.DT tr -> TheoremsEncT.Carried (W2Types.gp_scheme p) tr)
+TheoremsEncT.ENC3_holds
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit),
+       CodecSpec.R_ENC3 p e (GateA.gate_a p e u)
+TheoremsEncT.ENC_holds
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit),
+       CodecSpec.R_ENC p e u (GateA.gate_a p e u)
+TheoremsEncT.codec_gate =
+fun (s : Types.Scheme) (n nmax : nat) (g : Types.gbw_type) (Hash : Types.Bytes -> Types.Bytes)
+  (lim : Types.Bytes -> bool) (parseT : Types.Bytes -> option (list W2Types.Seg)) =>
+{|
+  W2Types.gp_scheme := s;
+  W2Types.gp_nmax := nmax;
+  W2Types.gp_gbw := g;
+  W2Types.gp_dec_sk :=
+    fun b : Types.Bytes =>
+    if lim b then CodecAlg.dec (CodecTypesAlg.prs s CodecSpec.RSk) b else None;
+  W2Types.gp_dec_tp :=
+    fun b : Types.Bytes =>
+    if lim b then CodecAlg.dec (CodecTypesAlg.prs s CodecSpec.RTP) b else None;
+  W2Types.gp_parseT := parseT;
+  W2Types.gp_kid :=
+    fun m : Types.Manifest => Types.mkId (CodecSpec.digest s Hash n CodecSpec.LManifest m)
+|}
+     : Types.Scheme ->
+       nat ->
+       nat ->
+       Types.gbw_type ->
+       (Types.Bytes -> Types.Bytes) ->
+       (Types.Bytes -> bool) -> (Types.Bytes -> option (list W2Types.Seg)) -> W2Types.GateParams
+
+Arguments TheoremsEncT.codec_gate s (n nmax)%_nat_scope g (Hash lim parseT)%_function_scope
+TheoremsEncT.codec_encparams
+     : forall (s : Types.Scheme) (n nmax : nat) (g : Types.gbw_type)
+         (Hash : Types.Bytes -> Types.Bytes) (lim : Types.Bytes -> bool)
+         (parseT : Types.Bytes -> option (list W2Types.Seg)),
+       CodecSpec.HashOk s Hash ->
+       CodecSpec.EncParams (TheoremsEncT.codec_gate s n nmax g Hash lim parseT) <->
+       (forall (b : Types.Bytes) (gs : list W2Types.Seg),
+        parseT b = Some gs -> CodecSpec.Enc (CodecSpec.fList CodecSpec.fSeg) gs)
+TheoremsEncT.codec_enc
+     : forall (s : Types.Scheme) (n nmax : nat) (g : Types.gbw_type)
+         (Hash : Types.Bytes -> Types.Bytes) (lim : Types.Bytes -> bool)
+         (parseT : Types.Bytes -> option (list W2Types.Seg)),
+       CodecSpec.HashOk s Hash ->
+       (forall (b : Types.Bytes) (gs : list W2Types.Seg),
+        parseT b = Some gs -> CodecSpec.Enc (CodecSpec.fList CodecSpec.fSeg) gs) ->
+       forall (e : W2Types.Env) (u : W2Types.RawUnit),
+       (forall r : W2Types.PepRecord,
+        In r (W2Types.env_o e) -> CodecSpec.Enc (CodecSpec.fRecord s) r) ->
+       CodecSpec.Enc (CodecSpec.fUnit s)
+         (GateA.gate_a (TheoremsEncT.codec_gate s n nmax g Hash lim parseT) e u)
+TheoremsEncT.output_read
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit),
+       let s := W2Types.gp_scheme p in
+       TheoremsEnc.Premises p e u ->
+       CodecAlg.dec (CodecTypesAlg.prs s CodecSpec.RUnit)
+         (CodecSpec.enc (CodecSpec.fUnit s) (GateA.gate_a p e u)) =
+       Some (GateA.gate_a p e u)
+TheoremsExact.Occurs =
+fun (s : Types.Scheme) (R : W2Types.Env -> W2Types.QuoteOut -> Prop) =>
+exists (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit)
+(q : W2Types.QuoteOut),
+  W2Types.gp_scheme p = s /\
+  TheoremsEnc.Premises p e u /\ NonVacuityA.HasQuote (GateA.gate_a p e u) q /\ R e q
+     : Types.Scheme -> (W2Types.Env -> W2Types.QuoteOut -> Prop) -> Prop
+
+Arguments TheoremsExact.Occurs s R%_function_scope
+TheoremsExact.w_entry =
+fun (off a : nat) (x : Types.Text) =>
+{|
+  Types.eid := Types.mkId 0;
+  Types.erev := Types.mkId 0;
+  Types.rlen := None;
+  Types.eobj := Types.mkId 0;
+  Types.base := a - off;
+  Types.txt := repeat 98 off ++ x;
+  Types.cl := [];
+  Types.cr := [];
+  Types.att := [a; a + Datatypes.length x];
+  Types.orig := Types.mkId 0
+|}
+     : nat -> nat -> Types.Text -> Types.Entry
+
+Arguments TheoremsExact.w_entry (off a)%_nat_scope x
+TheoremsExact.w_man =
+fun (off a : nat) (x : Types.Text) (ans : list Types.Anchor) =>
+{| Types.schema := 0; Types.entries := [TheoremsExact.w_entry off a x]; Types.anchors := ans |}
+     : nat -> nat -> Types.Text -> list Types.Anchor -> Types.Manifest
+
+Arguments TheoremsExact.w_man (off a)%_nat_scope x ans%_list_scope
+TheoremsExact.w_rule =
+fun t v : Types.Time =>
+{|
+  PolicyTypes.rid := Types.mkId 0;
+  PolicyTypes.eff := PolicyTypes.AllowRule;
+  PolicyTypes.rule_subj := PolicyTypes.Any;
+  PolicyTypes.rule_obj := PolicyTypes.Any;
+  PolicyTypes.rule_ter := PolicyTypes.Any;
+  PolicyTypes.rule_pur := PolicyTypes.Any;
+  PolicyTypes.rule_op := PolicyTypes.citation;
+  PolicyTypes.rule_prv := PolicyTypes.Any;
+  PolicyTypes.rule_basis := Types.mkId 0;
+  PolicyTypes.rule_from := t;
+  PolicyTypes.rule_until := v
+|}
+     : Types.Time -> Types.Time -> PolicyTypes.Rule
+
+Arguments TheoremsExact.w_rule t v
+TheoremsExact.w_policy =
+fun t v : Types.Time =>
+{|
+  PolicyTypes.policy_id := Types.mkId 0;
+  PolicyTypes.iss := t;
+  PolicyTypes.ttl := v - t;
+  PolicyTypes.rules := [TheoremsExact.w_rule t v];
+  PolicyTypes.rvb := [];
+  PolicyTypes.rvo := [];
+  PolicyTypes.rve := [];
+  PolicyTypes.rva := [];
+  PolicyTypes.auth := []
+|}
+     : Types.Time -> Types.Time -> PolicyTypes.Policy
+
+Arguments TheoremsExact.w_policy t v
+TheoremsExact.w_ctx =
+{|
+  W2Types.c_subj := Types.mkId 0;
+  W2Types.c_ter := Types.mkId 0;
+  W2Types.c_pur := Types.mkId 0;
+  W2Types.c_loc := Types.mkId 0;
+  W2Types.c_sel := None
+|}
+     : W2Types.RequestContext
+TheoremsExact.w_item =
+fun (off : nat) (x : Types.Text) (pr : option W2Types.PageRequest) =>
+W2Types.SQ (Types.mkId 0) (Types.mkId 0) off (Datatypes.length x) pr
+     : nat -> Types.Text -> option W2Types.PageRequest -> W2Types.SItem
+
+Arguments TheoremsExact.w_item off%_nat_scope x pr
+TheoremsExact.w_params =
+fun (s : Types.Scheme) (off : nat) (x : Types.Text) (pr : option W2Types.PageRequest) =>
+{|
+  W2Types.gp_scheme := s;
+  W2Types.gp_nmax := 1;
+  W2Types.gp_gbw := fun (_ : Types.Text) (_ _ : bool) (_ : nat) => None;
+  W2Types.gp_dec_sk :=
+    fun _ : Types.Bytes =>
+    Some {| W2Types.sk_uid := Types.mkId 0; W2Types.sk_items := [TheoremsExact.w_item off x pr] |};
+  W2Types.gp_dec_tp := fun _ : Types.Bytes => None;
+  W2Types.gp_parseT := fun _ : Types.Bytes => None;
+  W2Types.gp_kid := fun _ : Types.Manifest => Types.mkId 0
+|}
+     : Types.Scheme -> nat -> Types.Text -> option W2Types.PageRequest -> W2Types.GateParams
+
+Arguments TheoremsExact.w_params s off%_nat_scope x pr
+TheoremsExact.w_env =
+fun (off a : nat) (x : Types.Text) (t v : Types.Time) (ans : list Types.Anchor) =>
+{|
+  W2Types.env_m := TheoremsExact.w_man off a x ans;
+  W2Types.env_policy := TheoremsExact.w_policy t v;
+  W2Types.env_h := [];
+  W2Types.env_o := [];
+  W2Types.env_c := TheoremsExact.w_ctx;
+  W2Types.env_t := t
+|}
+     : nat -> nat -> Types.Text -> Types.Time -> Types.Time -> list Types.Anchor -> W2Types.Env
+
+Arguments TheoremsExact.w_env (off a)%_nat_scope x t v ans%_list_scope
+TheoremsExact.w_quote =
+fun (off a : nat) (x : Types.Text) (v : Types.Time) (pg : W2Types.PageSt) =>
+{|
+  W2Types.q_pid := Types.mkId 0;
+  W2Types.q_txt := x;
+  W2Types.q_ev := Types.mkId 0;
+  W2Types.q_off := off;
+  W2Types.q_len := Datatypes.length x;
+  W2Types.q_rev := Types.mkId 0;
+  W2Types.q_obj := Types.mkId 0;
+  W2Types.q_orig := Types.mkId 0;
+  W2Types.q_aoff := a;
+  W2Types.q_kid := Types.mkId 0;
+  W2Types.q_ppid := Types.mkId 0;
+  W2Types.q_page := pg;
+  W2Types.q_vu := v
+|}
+     : nat -> nat -> Types.Text -> Types.Time -> W2Types.PageSt -> W2Types.QuoteOut
+
+Arguments TheoremsExact.w_quote (off a)%_nat_scope x v pg
+TheoremsExact.witness
+     : forall (s : Types.Scheme) (off a : nat) (x : Types.Text) (t v : Types.Time)
+         (ans : list Types.Anchor) (pr : option W2Types.PageRequest) (pg : W2Types.PageSt),
+       1 <= Datatypes.length x /\ TextSpec.valid x ->
+       off <= a /\
+       TextSpec.bounded (a + Datatypes.length x) /\ TextSpec.bounded (off + TextSpec.utf8len x) ->
+       t < v /\ TextSpec.bounded v ->
+       CodecSpec.Enc
+         (CodecSpec.fSet (CodecSpec.by_enc (CodecSpec.fAnchor s)) (CodecSpec.fAnchor s)) ans /\
+       NoDup (map Types.aid ans) /\
+       (forall b : Types.Anchor,
+        In b ans ->
+        Types.arev b = Types.mkId 0 /\
+        1 <= Types.alen b /\ TextSpec.bounded (Types.aoff b + Types.alen b)) ->
+       (forall r : W2Types.PageRequest,
+        pr = Some r -> CodecSpec.Enc (CodecSpec.did s) (W2Types.requested_fac r)) ->
+       AdmissibleA.PageOK (TheoremsExact.w_man off a x ans) (TheoremsExact.w_policy t v) t pr
+         (Types.mkId 0) a (Datatypes.length x) pg ->
+       TheoremsEnc.Premises (TheoremsExact.w_params s off x pr)
+         (TheoremsExact.w_env off a x t v ans) {| W2Types.sb := []; W2Types.pay := [] |} /\
+       NonVacuityA.HasQuote
+         (GateA.gate_a (TheoremsExact.w_params s off x pr) (TheoremsExact.w_env off a x t v ans)
+            {| W2Types.sb := []; W2Types.pay := [] |})
+         (TheoremsExact.w_quote off a x v pg)
+TheoremsExact.quote_exact
+     : forall (s : Types.Scheme) (off len a n : nat) (t v : Types.Time),
+       TheoremsExact.Occurs s
+         (fun (e : W2Types.Env) (q : W2Types.QuoteOut) =>
+          W2Types.env_t e = t /\
+          W2Types.q_off q = off /\
+          W2Types.q_len q = len /\
+          W2Types.q_aoff q = a /\ TextSpec.utf8len (W2Types.q_txt q) = n /\ W2Types.q_vu q = v) <->
+       1 <= len /\
+       len <= n <= 4 * len /\
+       TextSpec.bounded (off + n) /\
+       off <= a /\ TextSpec.bounded (a + len) /\ t < v /\ TextSpec.bounded v
+TheoremsExact.page_anchor =
+fun k i : nat =>
+{|
+  Types.aid := Types.mkId i;
+  Types.arev := Types.mkId 0;
+  Types.aoff := Nat.min i (k - 1);
+  Types.alen := 1;
+  Types.fac := Types.mkId 0;
+  Types.page := Types.mkId (Nat.min i (k - 1));
+  Types.label := [];
+  Types.ast := Types.verified;
+  Types.basis := {| Types.method := 0; Types.reviewer := None; Types.prov := Types.mkId 0 |}
+|}
+     : nat -> nat -> Types.Anchor
+
+Arguments TheoremsExact.page_anchor (k i)%_nat_scope
+TheoremsExact.page_anchors =
+fun k n : nat => map (TheoremsExact.page_anchor k) (seq 0 n)
+     : nat -> nat -> list Types.Anchor
+
+Arguments TheoremsExact.page_anchors (k n)%_nat_scope
+TheoremsExact.pages_exact
+     : forall (s : Types.Scheme) (k n : nat),
+       TheoremsExact.Occurs s
+         (fun (_ : W2Types.Env) (q : W2Types.QuoteOut) =>
+          exists (f : Types.FacId) (ps : list Types.PageIdx) (ids : list Types.AnchorId),
+            W2Types.q_page q = W2Types.Verified f ps ids /\
+            Datatypes.length ps = k /\ Datatypes.length ids = n) <->
+       1 <= k <= n /\ TextSpec.bounded n /\ n <= 2 ^ (8 * Types.hash_bytes s)
+TheoremsExact.quote_extremes
+     : forall s : Types.Scheme,
+       TheoremsExact.Occurs s
+         (fun (_ : W2Types.Env) (q : W2Types.QuoteOut) =>
+          W2Types.q_len q + 1 = 2 ^ 64 /\ TextSpec.utf8len (W2Types.q_txt q) + 1 = 2 ^ 64) /\
+       TheoremsExact.Occurs s
+         (fun (_ : W2Types.Env) (q : W2Types.QuoteOut) =>
+          W2Types.q_off q + 2 = 2 ^ 64 /\ W2Types.q_aoff q + 2 = 2 ^ 64) /\
+       TheoremsExact.Occurs s
+         (fun (_ : W2Types.Env) (q : W2Types.QuoteOut) =>
+          W2Types.q_off q = 0 /\ W2Types.q_aoff q + 2 = 2 ^ 64) /\
+       TheoremsExact.Occurs s
+         (fun (e : W2Types.Env) (q : W2Types.QuoteOut) =>
+          W2Types.env_t e = 0 /\ W2Types.q_vu q + 1 = 2 ^ 64)
+TheoremsExact.pages_extreme
+     : forall s : Types.Scheme,
+       let top := Nat.min (2 ^ 64 - 1) (2 ^ (8 * Types.hash_bytes s)) in
+       TheoremsExact.Occurs s
+         (fun (_ : W2Types.Env) (q : W2Types.QuoteOut) =>
+          exists (f : Types.FacId) (ps : list Types.PageIdx) (ids : list Types.AnchorId),
+            W2Types.q_page q = W2Types.Verified f ps ids /\
+            Datatypes.length ps = top /\ Datatypes.length ids = top)
+ExamplesW11.s1 = {| Types.hash_bytes := 1 |}
+     : Types.Scheme
+ExamplesW11.bs = fun l : list nat => map CodecSpec.byte l
+     : list nat -> Types.Bytes
+
+Arguments ExamplesW11.bs l%_list_scope
+ExamplesW11.n8 = fun n : nat => repeat 0 7 ++ [n]
+     : nat -> list nat
+
+Arguments ExamplesW11.n8 n%_nat_scope
+ExamplesW11.read =
+fun (t : CodecSpec.Ty) (l : list nat) =>
+CodecAlg.dec (CodecTypesAlg.prs ExamplesW11.s1 t) (ExamplesW11.bs l)
+     : forall t : CodecSpec.Ty, list nat -> option (CodecSpec.den t)
+
+Arguments ExamplesW11.read t l%_list_scope
+ExamplesW11.ends
+     : CodecAlg.dec CodecTypesAlg.pU64 (ExamplesW11.bs (ExamplesW11.n8 5)) = Some 5 /\
+       CodecAlg.dec CodecTypesAlg.pU64 (ExamplesW11.bs (ExamplesW11.n8 5 ++ [0])) = None /\
+       CodecAlg.dec CodecTypesAlg.pU64 (ExamplesW11.bs (repeat 0 7)) = None /\
+       CodecTypesAlg.pU64 (ExamplesW11.bs (ExamplesW11.n8 5 ++ [0])) = Some (5, ExamplesW11.bs [0])
+ExamplesW11.page_of =
+fun us : list nat =>
+ExamplesW11.read CodecSpec.RPageSt
+  ([1; 4] ++ ExamplesW11.n8 0 ++ ExamplesW11.n8 (Datatypes.length us) ++ us)
+     : list nat -> option (CodecSpec.den CodecSpec.RPageSt)
+
+Arguments ExamplesW11.page_of us%_list_scope
+ExamplesW11.page_sets
+     : ExamplesW11.page_of [1; 2] =
+       Some (W2Types.Verified (Types.mkId 4) [] [Types.mkId 1; Types.mkId 2]) /\
+       ExamplesW11.page_of [2; 1] = None /\
+       ExamplesW11.page_of [1; 1] = None /\ ExamplesW11.page_of [1; 2; 1] = None
+ExamplesW11.entry =
+fun i : nat =>
+{|
+  Types.eid := Types.mkId i;
+  Types.erev := Types.mkId 0;
+  Types.rlen := None;
+  Types.eobj := Types.mkId 0;
+  Types.base := 0;
+  Types.txt := [98];
+  Types.cl := [];
+  Types.cr := [];
+  Types.att := [];
+  Types.orig := Types.mkId 0
+|}
+     : nat -> Types.Entry
+
+Arguments ExamplesW11.entry i%_nat_scope
+ExamplesW11.anchor =
+fun i : nat =>
+{|
+  Types.aid := Types.mkId i;
+  Types.arev := Types.mkId 0;
+  Types.aoff := 0;
+  Types.alen := 1;
+  Types.fac := Types.mkId 0;
+  Types.page := Types.mkId 0;
+  Types.label := [];
+  Types.ast := Types.verified;
+  Types.basis := {| Types.method := 0; Types.reviewer := None; Types.prov := Types.mkId 0 |}
+|}
+     : nat -> Types.Anchor
+
+Arguments ExamplesW11.anchor i%_nat_scope
+ExamplesW11.again =
+fun (es : list Types.Entry) (ans : list Types.Anchor) =>
+CodecAlg.dec (CodecTypesAlg.prs ExamplesW11.s1 CodecSpec.RManifest)
+  (CodecSpec.enc (CodecSpec.fmt ExamplesW11.s1 CodecSpec.RManifest)
+     {| Types.schema := 1; Types.entries := es; Types.anchors := ans |})
+     : list Types.Entry -> list Types.Anchor -> option Types.Manifest
+
+Arguments ExamplesW11.again (es ans)%_list_scope
+ExamplesW11.manifest_sets
+     : ExamplesW11.again [ExamplesW11.entry 1; ExamplesW11.entry 2]
+         [ExamplesW11.anchor 1; ExamplesW11.anchor 2] =
+       Some
+         {|
+           Types.schema := 1;
+           Types.entries := [ExamplesW11.entry 1; ExamplesW11.entry 2];
+           Types.anchors := [ExamplesW11.anchor 1; ExamplesW11.anchor 2]
+         |} /\
+       ExamplesW11.again [ExamplesW11.entry 2; ExamplesW11.entry 1] [] = None /\
+       ExamplesW11.again [ExamplesW11.entry 1; ExamplesW11.entry 1] [] = None /\
+       ExamplesW11.again [] [ExamplesW11.anchor 2; ExamplesW11.anchor 1] = None /\
+       ExamplesW11.again [] [ExamplesW11.anchor 1; ExamplesW11.anchor 1] = None
+ExamplesW11.frame =
+fun (g : nat) (body : list nat) =>
+ExamplesW11.n8 g ++ ExamplesW11.n8 1 ++ ExamplesW11.n8 (Datatypes.length body) ++ body
+     : nat -> list nat -> list nat
+
+Arguments ExamplesW11.frame g%_nat_scope body%_list_scope
+ExamplesW11.sq_body = [3] ++ ExamplesW11.n8 0 ++ ExamplesW11.n8 1 ++ [0]
+     : list nat
+ExamplesW11.known_tags
+     : ExamplesW11.read CodecSpec.RSItem (ExamplesW11.frame 0 ExamplesW11.sq_body) =
+       Some (W2Types.SQ (Types.mkId 1) (Types.mkId 3) 0 1 None) /\
+       ExamplesW11.read CodecSpec.RSItem (ExamplesW11.frame 0 (ExamplesW11.sq_body ++ [0])) = None /\
+       ExamplesW11.read CodecSpec.RSItem (ExamplesW11.frame 0 (removelast ExamplesW11.sq_body)) =
+       None /\
+       ExamplesW11.read CodecSpec.RSItem (ExamplesW11.frame 0 [7]) = None /\
+       ExamplesW11.read CodecSpec.RSItem (ExamplesW11.frame 1 (ExamplesW11.n8 1)) =
+       Some (W2Types.ST (Types.mkId 1) (Types.mkId 1)) /\
+       ExamplesW11.read CodecSpec.RSItem (ExamplesW11.frame 1 (ExamplesW11.n8 1 ++ [0])) = None /\
+       ExamplesW11.read CodecSpec.RSItem (ExamplesW11.frame 1 []) = None
+ExamplesW11.other_tags
+     : ExamplesW11.read CodecSpec.RSItem (ExamplesW11.frame 99 [7]) =
+       Some (W2Types.SX (Types.mkId 1) 99 (ExamplesW11.bs [7])) /\
+       ExamplesW11.read CodecSpec.RSItem (ExamplesW11.frame 2 ExamplesW11.sq_body) =
+       Some (W2Types.SX (Types.mkId 1) 2 (ExamplesW11.bs ExamplesW11.sq_body))
+ExamplesW11.skeletons
+     : ExamplesW11.read CodecSpec.RSk
+         (ExamplesW11.n8 1 ++
+          ExamplesW11.n8 2 ++ ExamplesW11.frame 0 ExamplesW11.sq_body ++ ExamplesW11.frame 99 [7]) =
+       Some
+         {|
+           W2Types.sk_uid := Types.mkId 1;
+           W2Types.sk_items :=
+             [W2Types.SQ (Types.mkId 1) (Types.mkId 3) 0 1 None;
+              W2Types.SX (Types.mkId 1) 99 (ExamplesW11.bs [7])]
+         |} /\
+       ExamplesW11.read CodecSpec.RSk
+         (ExamplesW11.n8 1 ++
+          ExamplesW11.n8 2 ++ ExamplesW11.frame 0 ExamplesW11.sq_body ++ ExamplesW11.frame 0 [7]) =
+       None
+ExamplesW11.borders
+     : CodecSpec.enc CodecSpec.fBytes (ExamplesW11.bs [7]) ++ CodecSpec.enc CodecSpec.fBytes [] <>
+       CodecSpec.enc CodecSpec.fBytes [] ++ CodecSpec.enc CodecSpec.fBytes (ExamplesW11.bs [7])
+ExamplesW11.read_O =
+fun b : Types.Bytes => CodecAlg.dec (CodecTypesAlg.pObj ExamplesW11.s1 1 CodecSpec.LInputO) b
+     : Types.Bytes -> option (CodecSpec.LabelTy CodecSpec.LInputO)
+
+Arguments ExamplesW11.read_O b
+ExamplesW11.objects
+     : let v := (1, []) in
+       let w := (1, []) in
+       CodecSpec.enc (CodecSpec.label_fmt ExamplesW11.s1 CodecSpec.LInputO) v =
+       CodecSpec.enc (CodecSpec.label_fmt ExamplesW11.s1 CodecSpec.LInputH) w /\
+       ExamplesW11.read_O (CodecSpec.obj ExamplesW11.s1 1 CodecSpec.LInputO v) = Some v /\
+       ExamplesW11.read_O (CodecSpec.obj ExamplesW11.s1 1 CodecSpec.LInputH w) = None /\
+       ExamplesW11.read_O (CodecSpec.obj ExamplesW11.s1 2 CodecSpec.LInputO v) = None /\
+       ExamplesW11.read_O
+         (CodecSpec.enc
+            (CodecSpec.fObj 1 "idris:e0:request"
+               (CodecSpec.label_fmt ExamplesW11.s1 CodecSpec.LInputO))
+            v) =
+       None /\
+       ExamplesW11.read_O
+         (CodecSpec.obj ExamplesW11.s1 1 CodecSpec.LInputO v ++ ExamplesW11.bs [0]) =
+       None /\
+       ExamplesW11.read_O (removelast (CodecSpec.obj ExamplesW11.s1 1 CodecSpec.LInputO v)) = None
+ExamplesW11.len_hash =
+fun b : Types.Bytes => [CodecSpec.byte (Datatypes.length b)]
+     : Types.Bytes -> Types.Bytes
+
+Arguments ExamplesW11.len_hash b
+ExamplesW11.digests
+     : CodecSpec.HashOk ExamplesW11.s1 ExamplesW11.len_hash /\
+       CodecSpec.digest ExamplesW11.s1 ExamplesW11.len_hash 1 CodecSpec.LSkeleton [] = 41 /\
+       CodecSpec.enc (CodecSpec.dig ExamplesW11.s1) 41 =
+       ExamplesW11.len_hash (CodecSpec.obj ExamplesW11.s1 1 CodecSpec.LSkeleton [])
+ExamplesW11.swapped_entries
+     : forall r : list Types.Byte,
+       CodecTypesAlg.prs ExamplesW11.s1 CodecSpec.RManifest
+         (CodecSpec.enc (CodecSpec.fmt ExamplesW11.s1 CodecSpec.RManifest)
+            {|
+              Types.schema := 1;
+              Types.entries := [ExamplesW11.entry 2; ExamplesW11.entry 1];
+              Types.anchors := [ExamplesW11.anchor 1]
+            |} ++
+          r) =
+       None
+ExamplesW11.repeated_anchor
+     : forall r : list Types.Byte,
+       CodecTypesAlg.prs ExamplesW11.s1 CodecSpec.RPageSt
+         (CodecSpec.enc (CodecSpec.fmt ExamplesW11.s1 CodecSpec.RPageSt)
+            (W2Types.Verified (Types.mkId 4) [] [Types.mkId 1; Types.mkId 1]) ++
+          r) =
+       None
+ExamplesW11.damaged_items
+     : forall (s : Types.Scheme) (g : nat) (r : list Types.Byte),
+       g = CodecSpec.tag_SQ \/ g = CodecSpec.tag_ST ->
+       CodecTypesAlg.prs s CodecSpec.RSItem
+         (CodecSpec.enc CodecSpec.fFrame (g, (Types.mkId 1, ExamplesW11.bs [7])) ++ r) =
+       None /\
+       CodecTypesAlg.prs s CodecSpec.RSk
+         (CodecSpec.enc CodecSpec.sid (Types.mkId 1) ++
+          CodecSpec.enc (CodecSpec.fList CodecSpec.fFrame)
+            [(99, (Types.mkId 1, ExamplesW11.bs [7])); (g, (Types.mkId 1, ExamplesW11.bs [7]))] ++
+          r) =
+       None
+ExamplesW11.s2 = {| Types.hash_bytes := 2 |}
+     : Types.Scheme
+ExamplesW11.order_255_256
+     : CodecSpec.enc CodecSpec.u64 255 = ExamplesW11.bs (repeat 0 6 ++ [0; 255]) /\
+       CodecSpec.enc CodecSpec.u64 256 = ExamplesW11.bs (repeat 0 6 ++ [1; 0]) /\
+       CodecSpec.by_enc CodecSpec.u64 255 256 /\
+       ~ CodecSpec.by_enc CodecSpec.u64 256 255 /\
+       ~ CodecSpec.by_enc CodecSpec.u64 256 256 /\
+       CodecSpec.enc (CodecSpec.dig ExamplesW11.s2) 255 = ExamplesW11.bs [0; 255] /\
+       CodecSpec.enc (CodecSpec.dig ExamplesW11.s2) 256 = ExamplesW11.bs [1; 0] /\
+       CodecSpec.by_enc (CodecSpec.dig ExamplesW11.s2) 255 256 /\
+       ~ CodecSpec.by_enc (CodecSpec.dig ExamplesW11.s2) 256 255
+ExamplesW11.order_last_bytes
+     : CodecSpec.by_enc (CodecSpec.dig ExamplesW11.s2) 1 257 /\
+       CodecSpec.by_enc (CodecSpec.dig ExamplesW11.s2) 256 512 /\
+       CodecSpec.by_enc (CodecSpec.dig ExamplesW11.s2) 2 256 /\
+       CodecSpec.by_enc CodecSpec.u64 9 1024
+ExamplesW11.pair2 =
+CodecSpec.fPair (CodecSpec.did ExamplesW11.s2) CodecSpec.u64
+     : CodecSpec.Format (Types.ObjId * nat)
+ExamplesW11.order_pairs
+     : CodecSpec.by_enc ExamplesW11.pair2 (Types.mkId 255, 256) (Types.mkId 256, 0) /\
+       ~ CodecSpec.by_enc ExamplesW11.pair2 (Types.mkId 256, 0) (Types.mkId 255, 256) /\
+       CodecSpec.by_enc ExamplesW11.pair2 (Types.mkId 5, 255) (Types.mkId 5, 256) /\
+       ~ CodecSpec.by_enc ExamplesW11.pair2 (Types.mkId 5, 256) (Types.mkId 5, 255) /\
+       CodecSpec.by_enc ExamplesW11.pair2 (Types.mkId 5, 7) (Types.mkId 6, 7)
+ExamplesW11.order_used
+     : (255 < 256 <-> CodecSpec.by_enc CodecSpec.u64 255 256) /\
+       (255 < 256 <-> CodecSpec.by_enc (CodecSpec.dig ExamplesW11.s2) 255 256) /\
+       (OrderInstances.lex_lt (OrderInstances.IdOrder Types.ObjTag) OrderInstances.NatOrder
+          (Types.mkId 255, 256) (Types.mkId 256, 0) <->
+        CodecSpec.by_enc ExamplesW11.pair2 (Types.mkId 255, 256) (Types.mkId 256, 0))
+ExamplesW11.order_width
+     : 255 < 256 /\
+       CodecSpec.Enc (CodecSpec.dig ExamplesW11.s1) 255 /\
+       ~ CodecSpec.Enc (CodecSpec.dig ExamplesW11.s1) 256 /\
+       ~ CodecSpec.by_enc (CodecSpec.dig ExamplesW11.s1) 255 256
+ExamplesW11.order_anchors
+     : CodecSpec.Enc (CodecSpec.fSet AdmissibleA.AnchorLt (CodecSpec.did ExamplesW11.s2))
+         [Types.mkId 255; Types.mkId 256] /\
+       CodecSpec.Enc
+         (CodecSpec.fSet (CodecSpec.by_enc (CodecSpec.did ExamplesW11.s2))
+            (CodecSpec.did ExamplesW11.s2))
+         [Types.mkId 255; Types.mkId 256] /\
+       ~
+       CodecSpec.Enc
+         (CodecSpec.fSet (CodecSpec.by_enc (CodecSpec.did ExamplesW11.s2))
+            (CodecSpec.did ExamplesW11.s2))
+         [Types.mkId 256; Types.mkId 255]
+ExamplesEnc.codec_p =
+fun k : nat =>
+{|
+  W2Types.gp_scheme := ExamplesW11.s1;
+  W2Types.gp_nmax := 3;
+  W2Types.gp_gbw := NonVacuityA.gbw0;
+  W2Types.gp_dec_sk := CodecAlg.dec (CodecTypesAlg.prs ExamplesW11.s1 CodecSpec.RSk);
+  W2Types.gp_dec_tp := CodecAlg.dec (CodecTypesAlg.prs ExamplesW11.s1 CodecSpec.RTP);
+  W2Types.gp_parseT := CodecAlg.dec (CodecAlg.pList CodecTypesAlg.pSeg);
+  W2Types.gp_kid := fun _ : Types.Manifest => Types.mkId k
+|}
+     : nat -> W2Types.GateParams
+
+Arguments ExamplesEnc.codec_p k%_nat_scope
+ExamplesEnc.resp =
+CodecSpec.enc (CodecSpec.fList CodecSpec.fSeg) NonVacuitySpec.gs0
+     : Types.Bytes
+ExamplesEnc.env_w =
+fun t : Types.Time =>
+{|
+  W2Types.env_m := NonVacuityA.M1;
+  W2Types.env_policy := NonVacuityA.Pi_w;
+  W2Types.env_h := [NonVacuityA.Pi_w];
+  W2Types.env_o := [NonVacuityA.r_w ExamplesEnc.resp];
+  W2Types.env_c := NonVacuityA.c_w;
+  W2Types.env_t := t
+|}
+     : Types.Time -> W2Types.Env
+
+Arguments ExamplesEnc.env_w t
+ExamplesEnc.unit_w =
+fun k : W2Types.Sk =>
+{|
+  W2Types.sb := CodecSpec.enc (CodecSpec.fSk ExamplesW11.s1) k;
+  W2Types.pay := [(Types.mkId 2, CodecSpec.enc (CodecSpec.fTP ExamplesW11.s1) NonVacuitySpec.tp0)]
+|}
+     : W2Types.Sk -> W2Types.RawUnit
+
+Arguments ExamplesEnc.unit_w k
+ExamplesEnc.unit_bad =
+{| W2Types.sb := ExamplesW11.bs [7]; W2Types.pay := [] |}
+     : W2Types.RawUnit
+ExamplesEnc.sk_empty =
+{| W2Types.sk_uid := Types.mkId 1; W2Types.sk_items := [] |}
+     : W2Types.Sk
+ExamplesEnc.sk_refused =
+{|
+  W2Types.sk_uid := Types.mkId 1;
+  W2Types.sk_items :=
+    [W2Types.SQ (Types.mkId 1) (Types.mkId 9) 0 1 None; W2Types.ST (Types.mkId 2) (Types.mkId 1);
+     W2Types.SX (Types.mkId 3) 99 (ExamplesW11.bs [7])]
+|}
+     : W2Types.Sk
+ExamplesEnc.header_w =
+{|
+  W2Types.h_uid := Types.mkId 1;
+  W2Types.h_kid := Types.mkId 0;
+  W2Types.h_ppid := Types.mkId 1;
+  W2Types.h_c := NonVacuityA.c_w;
+  W2Types.h_t := 1
+|}
+     : W2Types.Header
+ExamplesEnc.list_w =
+[{|
+   W2Types.item_pid := Types.mkId 1;
+   W2Types.item_kind := W2Types.KQ;
+   W2Types.item_dec := W2Types.DW W2Types.missing_entry
+ |};
+ {|
+   W2Types.item_pid := Types.mkId 2;
+   W2Types.item_kind := W2Types.KT (Types.mkId 1);
+   W2Types.item_dec := W2Types.DW W2Types.missing_basis
+ |};
+ {|
+   W2Types.item_pid := Types.mkId 3;
+   W2Types.item_kind := W2Types.KX 99;
+   W2Types.item_dec := W2Types.DW W2Types.unsupported_type
+ |}]
+     : list W2Types.Item
+ExamplesEnc.runs_out
+     : let run :=
+         fun (t : Types.Time) (u : W2Types.RawUnit) =>
+         GateA.gate_a (ExamplesEnc.codec_p 0) (ExamplesEnc.env_w t) u in
+       run 1 ExamplesEnc.unit_bad = W2Types.UnitW W2Types.malformed_unit /\
+       run 100 (ExamplesEnc.unit_w ExamplesEnc.sk_empty) = W2Types.UnitW W2Types.stale_policy /\
+       run 1 (ExamplesEnc.unit_w ExamplesEnc.sk_empty) = W2Types.UnitOk ExamplesEnc.header_w [] /\
+       run 1 (ExamplesEnc.unit_w ExamplesEnc.sk_refused) =
+       W2Types.UnitOk ExamplesEnc.header_w ExamplesEnc.list_w
+ExamplesEnc.runs_enc
+     : forall (t : nat) (u : W2Types.RawUnit),
+       In (t, u)
+         [(1, ExamplesEnc.unit_bad); (100, ExamplesEnc.unit_w ExamplesEnc.sk_empty);
+          (1, ExamplesEnc.unit_w ExamplesEnc.sk_empty);
+          (1, ExamplesEnc.unit_w ExamplesEnc.sk_refused)] ->
+       TheoremsEnc.Premises (ExamplesEnc.codec_p 0) (ExamplesEnc.env_w t) u /\
+       CodecSpec.Enc (CodecSpec.fUnit ExamplesW11.s1)
+         (GateA.gate_a (ExamplesEnc.codec_p 0) (ExamplesEnc.env_w t) u)
+ExamplesEnc.runs_bytes
+     : CodecSpec.enc (CodecSpec.fUnit ExamplesW11.s1) (W2Types.UnitW W2Types.malformed_unit) =
+       ExamplesW11.bs [1; 0] /\
+       CodecSpec.enc (CodecSpec.fUnit ExamplesW11.s1) (W2Types.UnitW W2Types.stale_policy) =
+       ExamplesW11.bs [1; 3] /\
+       CodecSpec.enc (CodecSpec.fUnit ExamplesW11.s1) (W2Types.UnitOk ExamplesEnc.header_w []) =
+       ExamplesW11.bs
+         ([0] ++
+          ExamplesW11.n8 1 ++
+          [0; 1] ++
+          ExamplesW11.n8 5 ++
+          ExamplesW11.n8 6 ++
+          ExamplesW11.n8 7 ++ ExamplesW11.n8 0 ++ [0] ++ ExamplesW11.n8 1 ++ ExamplesW11.n8 0) /\
+       CodecAlg.dec (CodecTypesAlg.prs ExamplesW11.s1 CodecSpec.RUnit)
+         (CodecSpec.enc (CodecSpec.fUnit ExamplesW11.s1)
+            (W2Types.UnitOk ExamplesEnc.header_w ExamplesEnc.list_w)) =
+       Some (W2Types.UnitOk ExamplesEnc.header_w ExamplesEnc.list_w)
+ExamplesEnc.kid_width
+     : (exists (h : W2Types.Header) (q : W2Types.QuoteOut) (tr : W2Types.TransOut),
+          GateA.gate_a (ExamplesEnc.codec_p 256) (ExamplesEnc.env_w 1)
+            (ExamplesEnc.unit_w NonVacuitySpec.sk1) =
+          W2Types.UnitOk h
+            [{|
+               W2Types.item_pid := Types.mkId 1;
+               W2Types.item_kind := W2Types.KQ;
+               W2Types.item_dec := W2Types.DQ q
+             |};
+             {|
+               W2Types.item_pid := Types.mkId 2;
+               W2Types.item_kind := W2Types.KT (Types.mkId 1);
+               W2Types.item_dec := W2Types.DT tr
+             |}]) /\
+       TheoremsEnc.Inputs ExamplesW11.s1 (ExamplesEnc.env_w 1)
+         (ExamplesEnc.unit_w NonVacuitySpec.sk1) /\
+       ((forall (b : Types.Bytes) (sk : W2Types.Sk),
+         W2Types.gp_dec_sk (ExamplesEnc.codec_p 256) b = Some sk ->
+         CodecSpec.Enc (CodecSpec.fSk ExamplesW11.s1) sk) /\
+        (forall (b : Types.Bytes) (tp : W2Types.TP),
+         W2Types.gp_dec_tp (ExamplesEnc.codec_p 256) b = Some tp ->
+         CodecSpec.Enc (CodecSpec.fTP ExamplesW11.s1) tp) /\
+        (forall (b : Types.Bytes) (gs : list W2Types.Seg),
+         W2Types.gp_parseT (ExamplesEnc.codec_p 256) b = Some gs ->
+         CodecSpec.Enc (CodecSpec.fList CodecSpec.fSeg) gs)) /\
+       ~
+       CodecSpec.Enc (CodecSpec.did ExamplesW11.s1)
+         (W2Types.gp_kid (ExamplesEnc.codec_p 256) (W2Types.env_m (ExamplesEnc.env_w 1))) /\
+       ~
+       CodecSpec.Enc (CodecSpec.fUnit ExamplesW11.s1)
+         (GateA.gate_a (ExamplesEnc.codec_p 256) (ExamplesEnc.env_w 1)
+            (ExamplesEnc.unit_w NonVacuitySpec.sk1))
+ExamplesEnc.kid_width_empty
+     : (exists h : W2Types.Header,
+          GateA.gate_a (ExamplesEnc.codec_p 256) (ExamplesEnc.env_w 1)
+            (ExamplesEnc.unit_w ExamplesEnc.sk_empty) =
+          W2Types.UnitOk h []) /\
+       ~
+       CodecSpec.Enc (CodecSpec.fUnit ExamplesW11.s1)
+         (GateA.gate_a (ExamplesEnc.codec_p 256) (ExamplesEnc.env_w 1)
+            (ExamplesEnc.unit_w ExamplesEnc.sk_empty))
+ExamplesEncQ.e5 =
+{|
+  Types.eid := Types.mkId 5;
+  Types.erev := Types.mkId 13;
+  Types.rlen := Some 3;
+  Types.eobj := Types.mkId 23;
+  Types.base := 0;
+  Types.txt := [98; 1576; 2048];
+  Types.cl := [];
+  Types.cr := [];
+  Types.att := [];
+  Types.orig := Types.mkId 33
+|}
+     : Types.Entry
+ExamplesEncQ.M_q =
+{|
+  Types.schema := 1;
+  Types.entries := [NonVacuityA.e3; NonVacuityA.e4; ExamplesEncQ.e5];
+  Types.anchors := [NonVacuityA.a41; NonVacuityA.a42]
+|}
+     : Types.Manifest
+ExamplesEncQ.env_q =
+{|
+  W2Types.env_m := ExamplesEncQ.M_q;
+  W2Types.env_policy := NonVacuityA.Pi_w;
+  W2Types.env_h := [];
+  W2Types.env_o := [];
+  W2Types.env_c := NonVacuityA.c_w;
+  W2Types.env_t := 1
+|}
+     : W2Types.Env
+ExamplesEncQ.unit_q =
+fun l : list W2Types.SItem =>
+{|
+  W2Types.sb :=
+    CodecSpec.enc (CodecSpec.fSk ExamplesW11.s1)
+      {| W2Types.sk_uid := Types.mkId 1; W2Types.sk_items := l |};
+  W2Types.pay := []
+|}
+     : list W2Types.SItem -> W2Types.RawUnit
+
+Arguments ExamplesEncQ.unit_q l%_list_scope
+ExamplesEncQ.ask_page =
+fun (f : nat) (b : bool) => Some {| W2Types.requested_fac := Types.mkId f; W2Types.fallback := b |}
+     : nat -> bool -> option W2Types.PageRequest
+
+Arguments ExamplesEncQ.ask_page f%_nat_scope b%_bool_scope
+ExamplesEncQ.l_pages =
+[W2Types.SQ (Types.mkId 1) (Types.mkId 3) 0 1 None;
+ W2Types.SQ (Types.mkId 2) (Types.mkId 4) 0 2 (ExamplesEncQ.ask_page 40 false);
+ W2Types.SQ (Types.mkId 3) (Types.mkId 4) 0 2 (ExamplesEncQ.ask_page 41 true)]
+     : list W2Types.SItem
+ExamplesEncQ.l_texts =
+[W2Types.SQ (Types.mkId 1) (Types.mkId 5) 0 3 None;
+ W2Types.SQ (Types.mkId 2) (Types.mkId 5) 1 1 None;
+ W2Types.SQ (Types.mkId 3) (Types.mkId 4) 0 2 (ExamplesEncQ.ask_page 41 false)]
+     : list W2Types.SItem
+ExamplesEncQ.quote =
+fun (i ev len rv aoff : nat) (x : Types.Text) (pg : W2Types.PageSt) =>
+{|
+  W2Types.q_pid := Types.mkId i;
+  W2Types.q_txt := x;
+  W2Types.q_ev := Types.mkId ev;
+  W2Types.q_off := 0;
+  W2Types.q_len := len;
+  W2Types.q_rev := Types.mkId rv;
+  W2Types.q_obj := Types.mkId (rv + 10);
+  W2Types.q_orig := Types.mkId (rv + 20);
+  W2Types.q_aoff := aoff;
+  W2Types.q_kid := Types.mkId 0;
+  W2Types.q_ppid := Types.mkId 1;
+  W2Types.q_page := pg;
+  W2Types.q_vu := 100
+|}
+     : nat -> nat -> nat -> nat -> nat -> Types.Text -> W2Types.PageSt -> W2Types.QuoteOut
+
+Arguments ExamplesEncQ.quote (i ev len rv aoff)%_nat_scope x pg
+ExamplesEncQ.both_pages =
+W2Types.Verified (Types.mkId 40) [Types.mkId 0; Types.mkId 1] [Types.mkId 1; Types.mkId 2]
+     : W2Types.PageSt
+ExamplesEncQ.out_pages =
+[{|
+   W2Types.item_pid := Types.mkId 1;
+   W2Types.item_kind := W2Types.KQ;
+   W2Types.item_dec := W2Types.DQ (ExamplesEncQ.quote 1 3 1 11 1 [1576] W2Types.NoClaim)
+ |};
+ {|
+   W2Types.item_pid := Types.mkId 2;
+   W2Types.item_kind := W2Types.KQ;
+   W2Types.item_dec :=
+     W2Types.DQ (ExamplesEncQ.quote 2 4 2 12 0 [1576; 1576] ExamplesEncQ.both_pages)
+ |};
+ {|
+   W2Types.item_pid := Types.mkId 3;
+   W2Types.item_kind := W2Types.KQ;
+   W2Types.item_dec :=
+     W2Types.DQ (ExamplesEncQ.quote 3 4 2 12 0 [1576; 1576] (W2Types.TextOnly (Types.mkId 41)))
+ |}]
+     : list W2Types.Item
+ExamplesEncQ.out_texts =
+[{|
+   W2Types.item_pid := Types.mkId 1;
+   W2Types.item_kind := W2Types.KQ;
+   W2Types.item_dec := W2Types.DQ (ExamplesEncQ.quote 1 5 3 13 0 [98; 1576; 2048] W2Types.NoClaim)
+ |};
+ {|
+   W2Types.item_pid := Types.mkId 2;
+   W2Types.item_kind := W2Types.KQ;
+   W2Types.item_dec := W2Types.DW W2Types.unverified_boundary
+ |};
+ {|
+   W2Types.item_pid := Types.mkId 3;
+   W2Types.item_kind := W2Types.KQ;
+   W2Types.item_dec := W2Types.DW W2Types.unverified_page
+ |}]
+     : list W2Types.Item
+ExamplesEncQ.quotes_out
+     : GateA.gate_a (ExamplesEnc.codec_p 0) ExamplesEncQ.env_q
+         (ExamplesEncQ.unit_q ExamplesEncQ.l_pages) =
+       W2Types.UnitOk ExamplesEnc.header_w ExamplesEncQ.out_pages /\
+       GateA.gate_a (ExamplesEnc.codec_p 0) ExamplesEncQ.env_q
+         (ExamplesEncQ.unit_q ExamplesEncQ.l_texts) =
+       W2Types.UnitOk ExamplesEnc.header_w ExamplesEncQ.out_texts
+ExamplesEncQ.quotes_enc
+     : forall l : list W2Types.SItem,
+       l = ExamplesEncQ.l_pages \/ l = ExamplesEncQ.l_texts ->
+       TheoremsEnc.Premises (ExamplesEnc.codec_p 0) ExamplesEncQ.env_q (ExamplesEncQ.unit_q l) /\
+       CodecSpec.Enc (CodecSpec.fUnit ExamplesW11.s1)
+         (GateA.gate_a (ExamplesEnc.codec_p 0) ExamplesEncQ.env_q (ExamplesEncQ.unit_q l))
+ExamplesEncQ.quotes_read
+     : forall l : list W2Types.Item,
+       l = ExamplesEncQ.out_pages \/ l = ExamplesEncQ.out_texts ->
+       CodecAlg.dec (CodecTypesAlg.prs ExamplesW11.s1 CodecSpec.RUnit)
+         (CodecSpec.enc (CodecSpec.fUnit ExamplesW11.s1) (W2Types.UnitOk ExamplesEnc.header_w l)) =
+       Some (W2Types.UnitOk ExamplesEnc.header_w l)
+ExamplesEncQ.quote_bytes
+     : CodecSpec.enc (CodecSpec.fQuoteOut ExamplesW11.s1)
+         (ExamplesEncQ.quote 1 5 3 13 0 [98; 1576; 2048] W2Types.NoClaim) =
+       ExamplesW11.bs
+         (ExamplesW11.n8 1 ++
+          ExamplesW11.n8 6 ++
+          [98; 216; 168; 224; 160; 128] ++
+          [5] ++
+          ExamplesW11.n8 0 ++
+          ExamplesW11.n8 3 ++
+          [13; 23; 33] ++ ExamplesW11.n8 0 ++ [0; 1] ++ [0] ++ ExamplesW11.n8 100) /\
+       CodecSpec.enc (CodecSpec.fQuoteOut ExamplesW11.s1)
+         (ExamplesEncQ.quote 1 3 1 11 1 [1576] W2Types.NoClaim) =
+       ExamplesW11.bs
+         (ExamplesW11.n8 1 ++
+          ExamplesW11.n8 2 ++
+          [216; 168] ++
+          [3] ++
+          ExamplesW11.n8 0 ++
+          ExamplesW11.n8 1 ++
+          [11; 21; 31] ++ ExamplesW11.n8 1 ++ [0; 1] ++ [0] ++ ExamplesW11.n8 100) /\
+       CodecSpec.enc (CodecSpec.fPageSt ExamplesW11.s1) ExamplesEncQ.both_pages =
+       ExamplesW11.bs
+         ([1; 40] ++
+          ExamplesW11.n8 2 ++ ExamplesW11.n8 0 ++ ExamplesW11.n8 1 ++ ExamplesW11.n8 2 ++ [1; 2]) /\
+       CodecSpec.enc (CodecSpec.fPageSt ExamplesW11.s1) (W2Types.TextOnly (Types.mkId 41)) =
+       ExamplesW11.bs [2; 41]
+ExamplesEncQ.pages_256
+     : let K :=
+         fun n : nat =>
+         TheoremsExact.Occurs ExamplesW11.s1
+           (fun (_ : W2Types.Env) (q : W2Types.QuoteOut) =>
+            exists (f : Types.FacId) (ps : list Types.PageIdx) (ids : list Types.AnchorId),
+              W2Types.q_page q = W2Types.Verified f ps ids /\
+              Datatypes.length ps = n /\ Datatypes.length ids = n)
+         in
+       K 256 /\ ~ K 257
+ExamplesEncQ.pages_0
+     : forall k n : nat,
+       TheoremsExact.Occurs {| Types.hash_bytes := 0 |}
+         (fun (_ : W2Types.Env) (q : W2Types.QuoteOut) =>
+          exists (f : Types.FacId) (ps : list Types.PageIdx) (ids : list Types.AnchorId),
+            W2Types.q_page q = W2Types.Verified f ps ids /\
+            Datatypes.length ps = k /\ Datatypes.length ids = n) <->
+       k = 1 /\ n = 1
+ExamplesEncT.p_c =
+TheoremsEncT.codec_gate ExamplesW11.s1 1 3 NonVacuityA.gbw0 ExamplesW11.len_hash
+  (fun _ : Types.Bytes => true) (CodecAlg.dec (CodecAlg.pList CodecTypesAlg.pSeg))
+     : W2Types.GateParams
+ExamplesEncT.p_c_params
+     : CodecSpec.EncParams ExamplesEncT.p_c
+ExamplesEncT.p_c_releases
+     : NonVacuitySpec.NV_GB ExamplesEncT.p_c /\
+       NonVacuitySpec.NV_FR ExamplesEncT.p_c /\
+       NonVacuitySpec.NV_DEC ExamplesEncT.p_c /\
+       NonVacuityA.NV_a_i_at ExamplesEncT.p_c /\
+       NonVacuityA.NV_a_ii_at ExamplesEncT.p_c /\
+       NonVacuityA.NV_a_iii_at ExamplesEncT.p_c /\ NonVacuityA.NV_a_iv_at ExamplesEncT.p_c
+ExamplesEncT.sk_mixed =
+{|
+  W2Types.sk_uid := Types.mkId 1;
+  W2Types.sk_items :=
+    [W2Types.SQ (Types.mkId 1) (Types.mkId 1) 0 1
+       (Some {| W2Types.requested_fac := Types.mkId 40; W2Types.fallback := false |});
+     W2Types.ST (Types.mkId 2) (Types.mkId 1); W2Types.SX (Types.mkId 3) 99 (ExamplesW11.bs [7])]
+|}
+     : W2Types.Sk
+ExamplesEncT.env_m2 =
+{|
+  W2Types.env_m := NonVacuityA.M2;
+  W2Types.env_policy := NonVacuityA.Pi_w;
+  W2Types.env_h := [NonVacuityA.Pi_w];
+  W2Types.env_o := [NonVacuityA.r_w ExamplesEnc.resp];
+  W2Types.env_c := NonVacuityA.c_w;
+  W2Types.env_t := 1
+|}
+     : W2Types.Env
+ExamplesEncT.gs2 =
+[{| W2Types.seg_off := 0; W2Types.seg_len := 1; W2Types.seg_tgt := [98] |};
+ {| W2Types.seg_off := 1; W2Types.seg_len := 1; W2Types.seg_tgt := [1576; 98] |}]
+     : list W2Types.Seg
+ExamplesEncT.e2 =
+{|
+  Types.eid := Types.mkId 4;
+  Types.erev := Types.mkId 12;
+  Types.rlen := Some 2;
+  Types.eobj := Types.mkId 22;
+  Types.base := 0;
+  Types.txt := [1576; 1576];
+  Types.cl := [];
+  Types.cr := [];
+  Types.att := [1];
+  Types.orig := Types.mkId 32
+|}
+     : Types.Entry
+ExamplesEncT.r2 =
+{|
+  W2Types.rec_id := Types.mkId 9;
+  W2Types.rec_op := PolicyTypes.external_model;
+  W2Types.rec_subj := Types.mkId 5;
+  W2Types.rec_obj := Types.mkId 12;
+  W2Types.rec_ter := Types.mkId 6;
+  W2Types.rec_pur := Types.mkId 7;
+  W2Types.rec_aoff := 0;
+  W2Types.rec_len := 2;
+  W2Types.rec_tlang := Types.mkId 2;
+  W2Types.rec_gl := Some (Types.mkId 8);
+  W2Types.rec_prov := Types.mkId 3;
+  W2Types.rec_mver := Types.mkId 4;
+  W2Types.rec_reqd := Types.mkId 0;
+  W2Types.rec_resp := CodecSpec.enc (CodecSpec.fList CodecSpec.fSeg) ExamplesEncT.gs2;
+  W2Types.rec_top := 1;
+  W2Types.rec_ppid := Types.mkId 1
+|}
+     : W2Types.PepRecord
+ExamplesEncT.env_2 =
+{|
+  W2Types.env_m := {| Types.schema := 1; Types.entries := [ExamplesEncT.e2]; Types.anchors := [] |};
+  W2Types.env_policy := NonVacuityA.Pi_w;
+  W2Types.env_h := [NonVacuityA.Pi_w];
+  W2Types.env_o := [ExamplesEncT.r2];
+  W2Types.env_c := NonVacuityA.c_w;
+  W2Types.env_t := 1
+|}
+     : W2Types.Env
+ExamplesEncT.sk_2 =
+{|
+  W2Types.sk_uid := Types.mkId 1;
+  W2Types.sk_items :=
+    [W2Types.SQ (Types.mkId 1) (Types.mkId 4) 0 2 None; W2Types.ST (Types.mkId 2) (Types.mkId 1)]
+|}
+     : W2Types.Sk
+ExamplesEncT.head_t =
+fun k : nat =>
+{|
+  W2Types.h_uid := Types.mkId 1;
+  W2Types.h_kid := Types.mkId k;
+  W2Types.h_ppid := Types.mkId 1;
+  W2Types.h_c := NonVacuityA.c_w;
+  W2Types.h_t := 1
+|}
+     : nat -> W2Types.Header
+
+Arguments ExamplesEncT.head_t k%_nat_scope
+ExamplesEncT.quote_t =
+fun (k : nat) (pg : W2Types.PageSt) =>
+{|
+  W2Types.item_pid := Types.mkId 1;
+  W2Types.item_kind := W2Types.KQ;
+  W2Types.item_dec :=
+    W2Types.DQ
+      {|
+        W2Types.q_pid := Types.mkId 1;
+        W2Types.q_txt := [1576];
+        W2Types.q_ev := Types.mkId 1;
+        W2Types.q_off := 0;
+        W2Types.q_len := 1;
+        W2Types.q_rev := Types.mkId 10;
+        W2Types.q_obj := Types.mkId 20;
+        W2Types.q_orig := Types.mkId 30;
+        W2Types.q_aoff := 0;
+        W2Types.q_kid := Types.mkId k;
+        W2Types.q_ppid := Types.mkId 1;
+        W2Types.q_page := pg;
+        W2Types.q_vu := 100
+      |}
+|}
+     : nat -> W2Types.PageSt -> W2Types.Item
+
+Arguments ExamplesEncT.quote_t k%_nat_scope pg
+ExamplesEncT.trans_of =
+fun (gs : list W2Types.Seg) (prov mver : nat) (gl : option W2Types.Digest) =>
+{|
+  W2Types.tr_pid := Types.mkId 2;
+  W2Types.tr_qref := Types.mkId 1;
+  W2Types.tr_rev := Types.mkId 10;
+  W2Types.tr_aoff := 0;
+  W2Types.tr_len := 1;
+  W2Types.tr_tlang := Types.mkId 2;
+  W2Types.tr_segs := gs;
+  W2Types.tr_st := W2Types.Unreviewed;
+  W2Types.tr_rid := Types.mkId 9;
+  W2Types.tr_prov := Types.mkId prov;
+  W2Types.tr_mver := Types.mkId mver;
+  W2Types.tr_gl := gl;
+  W2Types.tr_vu := 100
+|}
+     : list W2Types.Seg -> nat -> nat -> option W2Types.Digest -> W2Types.TransOut
+
+Arguments ExamplesEncT.trans_of gs%_list_scope (prov mver)%_nat_scope gl
+ExamplesEncT.trans_t = ExamplesEncT.trans_of NonVacuitySpec.gs0 3 4 None
+     : W2Types.TransOut
+ExamplesEncT.item_t =
+fun tr : W2Types.TransOut =>
+{|
+  W2Types.item_pid := Types.mkId 2;
+  W2Types.item_kind := W2Types.KT (Types.mkId 1);
+  W2Types.item_dec := W2Types.DT tr
+|}
+     : W2Types.TransOut -> W2Types.Item
+
+Arguments ExamplesEncT.item_t tr
+ExamplesEncT.out_i =
+W2Types.UnitOk (ExamplesEncT.head_t 112)
+  [ExamplesEncT.quote_t 112 W2Types.NoClaim; ExamplesEncT.item_t ExamplesEncT.trans_t]
+     : W2Types.Unit
+ExamplesEncT.out_mixed =
+W2Types.UnitOk (ExamplesEncT.head_t 159)
+  [ExamplesEncT.quote_t 159 (W2Types.Verified (Types.mkId 40) [Types.mkId 0] [Types.mkId 1]);
+   ExamplesEncT.item_t ExamplesEncT.trans_t;
+   {|
+     W2Types.item_pid := Types.mkId 3;
+     W2Types.item_kind := W2Types.KX 99;
+     W2Types.item_dec := W2Types.DW W2Types.unsupported_type
+   |}]
+     : W2Types.Unit
+ExamplesEncT.out_2 =
+W2Types.UnitOk (ExamplesEncT.head_t 122)
+  [{|
+     W2Types.item_pid := Types.mkId 1;
+     W2Types.item_kind := W2Types.KQ;
+     W2Types.item_dec :=
+       W2Types.DQ
+         {|
+           W2Types.q_pid := Types.mkId 1;
+           W2Types.q_txt := [1576; 1576];
+           W2Types.q_ev := Types.mkId 4;
+           W2Types.q_off := 0;
+           W2Types.q_len := 2;
+           W2Types.q_rev := Types.mkId 12;
+           W2Types.q_obj := Types.mkId 22;
+           W2Types.q_orig := Types.mkId 32;
+           W2Types.q_aoff := 0;
+           W2Types.q_kid := Types.mkId 122;
+           W2Types.q_ppid := Types.mkId 1;
+           W2Types.q_page := W2Types.NoClaim;
+           W2Types.q_vu := 100
+         |}
+   |};
+   ExamplesEncT.item_t
+     {|
+       W2Types.tr_pid := Types.mkId 2;
+       W2Types.tr_qref := Types.mkId 1;
+       W2Types.tr_rev := Types.mkId 12;
+       W2Types.tr_aoff := 0;
+       W2Types.tr_len := 2;
+       W2Types.tr_tlang := Types.mkId 2;
+       W2Types.tr_segs := ExamplesEncT.gs2;
+       W2Types.tr_st := W2Types.Unreviewed;
+       W2Types.tr_rid := Types.mkId 9;
+       W2Types.tr_prov := Types.mkId 3;
+       W2Types.tr_mver := Types.mkId 4;
+       W2Types.tr_gl := Some (Types.mkId 8);
+       W2Types.tr_vu := 100
+     |}]
+     : W2Types.Unit
+ExamplesEncT.runs_t =
+[(ExamplesEnc.env_w 1, ExamplesEnc.unit_w NonVacuitySpec.sk1, ExamplesEncT.out_i);
+ (ExamplesEncT.env_m2, ExamplesEnc.unit_w ExamplesEncT.sk_mixed, ExamplesEncT.out_mixed);
+ (ExamplesEncT.env_2, ExamplesEnc.unit_w ExamplesEncT.sk_2, ExamplesEncT.out_2);
+ (ExamplesEnc.env_w 1, ExamplesEnc.unit_w ExamplesEnc.sk_empty,
+  W2Types.UnitOk (ExamplesEncT.head_t 112) []);
+ (ExamplesEnc.env_w 1, ExamplesEnc.unit_bad, W2Types.UnitW W2Types.malformed_unit)]
+     : list (W2Types.Env * W2Types.RawUnit * W2Types.Unit)
+ExamplesEncT.runs_t_out
+     : forall (e : W2Types.Env) (u : W2Types.RawUnit) (o : W2Types.Unit),
+       In (e, u, o) ExamplesEncT.runs_t -> GateA.gate_a ExamplesEncT.p_c e u = o
+ExamplesEncT.runs_t_enc
+     : forall (e : W2Types.Env) (u : W2Types.RawUnit) (o : W2Types.Unit),
+       In (e, u, o) ExamplesEncT.runs_t ->
+       TheoremsEnc.Premises ExamplesEncT.p_c e u /\
+       CodecSpec.Enc (CodecSpec.fUnit ExamplesW11.s1) o /\
+       CodecAlg.dec (CodecTypesAlg.prs ExamplesW11.s1 CodecSpec.RUnit)
+         (CodecSpec.enc (CodecSpec.fUnit ExamplesW11.s1) o) =
+       Some o
+ExamplesEncT.trans_bytes
+     : CodecSpec.enc (CodecSpec.fTransOut ExamplesW11.s1) ExamplesEncT.trans_t =
+       ExamplesW11.bs
+         (ExamplesW11.n8 2 ++
+          ExamplesW11.n8 1 ++
+          [10] ++
+          ExamplesW11.n8 0 ++
+          ExamplesW11.n8 1 ++
+          ExamplesW11.n8 2 ++
+          ExamplesW11.n8 1 ++
+          (ExamplesW11.n8 0 ++ ExamplesW11.n8 1 ++ ExamplesW11.n8 1 ++ [98]) ++
+          [0] ++ [9] ++ ExamplesW11.n8 3 ++ ExamplesW11.n8 4 ++ [0] ++ ExamplesW11.n8 100)
+ExamplesEncT.p_t =
+fun n : nat =>
+{|
+  W2Types.gp_scheme := ExamplesW11.s1;
+  W2Types.gp_nmax := 3;
+  W2Types.gp_gbw := NonVacuityA.gbw0;
+  W2Types.gp_dec_sk := fun _ : Types.Bytes => Some NonVacuitySpec.sk1;
+  W2Types.gp_dec_tp := fun _ : Types.Bytes => Some NonVacuitySpec.tp0;
+  W2Types.gp_parseT :=
+    fun _ : Types.Bytes =>
+    Some [{| W2Types.seg_off := 0; W2Types.seg_len := 1; W2Types.seg_tgt := repeat 98 n |}];
+  W2Types.gp_kid := fun _ : Types.Manifest => Types.mkId 0
+|}
+     : nat -> W2Types.GateParams
+
+Arguments ExamplesEncT.p_t n%_nat_scope
+ExamplesEncT.target_width
+     : forall n : nat,
+       1 <= n ->
+       let p := ExamplesEncT.p_t n in
+       let gs := [{| W2Types.seg_off := 0; W2Types.seg_len := 1; W2Types.seg_tgt := repeat 98 n |}]
+         in
+       (forall m : Types.Manifest,
+        CodecSpec.Enc (CodecSpec.did ExamplesW11.s1) (W2Types.gp_kid p m)) /\
+       (forall (b : Types.Bytes) (sk : W2Types.Sk),
+        W2Types.gp_dec_sk p b = Some sk -> CodecSpec.Enc (CodecSpec.fSk ExamplesW11.s1) sk) /\
+       (forall (b : Types.Bytes) (tp : W2Types.TP),
+        W2Types.gp_dec_tp p b = Some tp -> CodecSpec.Enc (CodecSpec.fTP ExamplesW11.s1) tp) /\
+       (forall b : Types.Bytes, W2Types.gp_parseT p b = Some gs) /\
+       (TextSpec.bounded (Datatypes.length gs) /\
+        Forall
+          (fun g : W2Types.Seg =>
+           TextSpec.bounded (W2Types.seg_off g) /\
+           TextSpec.bounded (W2Types.seg_len g) /\ TextSpec.valid (W2Types.seg_tgt g))
+          gs) /\
+       TheoremsEnc.Inputs ExamplesW11.s1 (ExamplesEnc.env_w 1)
+         (ExamplesEnc.unit_w NonVacuitySpec.sk1) /\
+       (CodecSpec.Enc (CodecSpec.fList CodecSpec.fSeg) gs <-> TextSpec.bounded n) /\
+       (CodecSpec.Enc (CodecSpec.fUnit ExamplesW11.s1)
+          (GateA.gate_a p (ExamplesEnc.env_w 1) (ExamplesEnc.unit_w NonVacuitySpec.sk1)) <->
+        TextSpec.bounded n)
+ExamplesEncT.target_needed
+     : ~
+       CodecSpec.Enc (CodecSpec.fUnit ExamplesW11.s1)
+         (GateA.gate_a (ExamplesEncT.p_t (2 ^ 64)) (ExamplesEnc.env_w 1)
+            (ExamplesEnc.unit_w NonVacuitySpec.sk1))
+ExamplesEncT.r_any =
+fun a b c : nat =>
+{|
+  W2Types.rec_id := Types.mkId 9;
+  W2Types.rec_op := PolicyTypes.external_model;
+  W2Types.rec_subj := Types.mkId 5;
+  W2Types.rec_obj := Types.mkId 10;
+  W2Types.rec_ter := Types.mkId 6;
+  W2Types.rec_pur := Types.mkId 7;
+  W2Types.rec_aoff := 0;
+  W2Types.rec_len := 1;
+  W2Types.rec_tlang := Types.mkId 2;
+  W2Types.rec_gl := Some (Types.mkId c);
+  W2Types.rec_prov := Types.mkId a;
+  W2Types.rec_mver := Types.mkId b;
+  W2Types.rec_reqd := Types.mkId 0;
+  W2Types.rec_resp := ExamplesEnc.resp;
+  W2Types.rec_top := 1;
+  W2Types.rec_ppid := Types.mkId 1
+|}
+     : nat -> nat -> nat -> W2Types.PepRecord
+
+Arguments ExamplesEncT.r_any (a b c)%_nat_scope
+ExamplesEncT.env_any =
+fun a b c : nat =>
+{|
+  W2Types.env_m := NonVacuityA.M1;
+  W2Types.env_policy := NonVacuityA.Pi_w;
+  W2Types.env_h := [NonVacuityA.Pi_w];
+  W2Types.env_o := [ExamplesEncT.r_any a b c];
+  W2Types.env_c := NonVacuityA.c_w;
+  W2Types.env_t := 1
+|}
+     : nat -> nat -> nat -> W2Types.Env
+
+Arguments ExamplesEncT.env_any (a b c)%_nat_scope
+ExamplesEncT.record_width
+     : forall a b c : nat,
+       let e := ExamplesEncT.env_any a b c in
+       CodecSpec.EncParams ExamplesEncT.p_c /\
+       (CodecSpec.Enc (CodecSpec.fManifest ExamplesW11.s1) (W2Types.env_m e) /\
+        CodecSpec.Enc (CodecSpec.fPolicy ExamplesW11.s1) (W2Types.env_policy e) /\
+        CodecSpec.Enc (CodecSpec.fList (CodecSpec.fPolicy ExamplesW11.s1)) (W2Types.env_h e) /\
+        CodecSpec.Enc (CodecSpec.fContext ExamplesW11.s1) (W2Types.env_c e) /\
+        CodecSpec.Enc CodecSpec.u64 (W2Types.env_t e) /\
+        CodecSpec.Enc CodecSpec.fRawUnit (ExamplesEnc.unit_w NonVacuitySpec.sk1)) /\
+       (CodecSpec.Enc (CodecSpec.fList (CodecSpec.fRecord ExamplesW11.s1)) (W2Types.env_o e) <->
+        TextSpec.bounded a /\ TextSpec.bounded b /\ c < 256) /\
+       (CodecSpec.Enc (CodecSpec.fUnit ExamplesW11.s1)
+          (GateA.gate_a ExamplesEncT.p_c e (ExamplesEnc.unit_w NonVacuitySpec.sk1)) <->
+        TextSpec.bounded a /\ TextSpec.bounded b /\ c < 256)
+ExamplesEncT.prov_needed
+     : (CodecSpec.Enc (CodecSpec.fList (CodecSpec.fRecord ExamplesW11.s1))
+          (W2Types.env_o (ExamplesEncT.env_any (2 ^ 64) 4 0)) <->
+        TextSpec.bounded (2 ^ 64)) /\
+       ~
+       CodecSpec.Enc (CodecSpec.fUnit ExamplesW11.s1)
+         (GateA.gate_a ExamplesEncT.p_c (ExamplesEncT.env_any (2 ^ 64) 4 0)
+            (ExamplesEnc.unit_w NonVacuitySpec.sk1))
+ExamplesTypes.v_entry =
+{|
+  Types.eid := Types.mkId 1;
+  Types.erev := Types.mkId 2;
+  Types.rlen := Some 3;
+  Types.eobj := Types.mkId 4;
+  Types.base := 5;
+  Types.txt := [6; 130];
+  Types.cl := [8; 131];
+  Types.cr := [9; 135];
+  Types.att := [12; 13; 12];
+  Types.orig := Types.mkId 14
+|}
+     : Types.Entry
+ExamplesTypes.v_entry0 =
+{|
+  Types.eid := Types.mkId 256;
+  Types.erev := Types.mkId 2;
+  Types.rlen := None;
+  Types.eobj := Types.mkId 4;
+  Types.base := 0;
+  Types.txt := [];
+  Types.cl := [];
+  Types.cr := [];
+  Types.att := [];
+  Types.orig := Types.mkId 14
+|}
+     : Types.Entry
+ExamplesTypes.v_basis =
+{| Types.method := 8; Types.reviewer := Some (Types.mkId 9); Types.prov := Types.mkId 10 |}
+     : Types.AnchorBasis
+ExamplesTypes.v_anchor =
+{|
+  Types.aid := Types.mkId 1;
+  Types.arev := Types.mkId 2;
+  Types.aoff := 3;
+  Types.alen := 4;
+  Types.fac := Types.mkId 5;
+  Types.page := Types.mkId 6;
+  Types.label := [132];
+  Types.ast := Types.candidate;
+  Types.basis := ExamplesTypes.v_basis
+|}
+     : Types.Anchor
+ExamplesTypes.v_anchor2 =
+{|
+  Types.aid := Types.mkId 256;
+  Types.arev := Types.mkId 2;
+  Types.aoff := 3;
+  Types.alen := 4;
+  Types.fac := Types.mkId 5;
+  Types.page := Types.mkId 6;
+  Types.label := [];
+  Types.ast := Types.unavailable;
+  Types.basis := {| Types.method := 8; Types.reviewer := None; Types.prov := Types.mkId 10 |}
+|}
+     : Types.Anchor
+ExamplesTypes.v_manifest =
+{|
+  Types.schema := 1;
+  Types.entries := [ExamplesTypes.v_entry; ExamplesTypes.v_entry0];
+  Types.anchors := [ExamplesTypes.v_anchor; ExamplesTypes.v_anchor2]
+|}
+     : Types.Manifest
+ExamplesTypes.v_rule =
+{|
+  PolicyTypes.rid := Types.mkId 1;
+  PolicyTypes.eff := PolicyTypes.DenyRule;
+  PolicyTypes.rule_subj := PolicyTypes.OneOf [Types.mkId 2];
+  PolicyTypes.rule_obj := PolicyTypes.OneOf [Types.mkId 4; Types.mkId 3];
+  PolicyTypes.rule_ter := PolicyTypes.Any;
+  PolicyTypes.rule_pur := PolicyTypes.OneOf [];
+  PolicyTypes.rule_op := PolicyTypes.external_model;
+  PolicyTypes.rule_prv := PolicyTypes.OneOf [Types.mkId 6];
+  PolicyTypes.rule_basis := Types.mkId 7;
+  PolicyTypes.rule_from := 8;
+  PolicyTypes.rule_until := 9
+|}
+     : PolicyTypes.Rule
+ExamplesTypes.v_rule2 =
+{|
+  PolicyTypes.rid := Types.mkId 10;
+  PolicyTypes.eff := PolicyTypes.AllowRule;
+  PolicyTypes.rule_subj := PolicyTypes.Any;
+  PolicyTypes.rule_obj := PolicyTypes.Any;
+  PolicyTypes.rule_ter := PolicyTypes.OneOf [Types.mkId 11];
+  PolicyTypes.rule_pur := PolicyTypes.OneOf [Types.mkId 12; Types.mkId 13];
+  PolicyTypes.rule_op := PolicyTypes.citation;
+  PolicyTypes.rule_prv := PolicyTypes.Any;
+  PolicyTypes.rule_basis := Types.mkId 14;
+  PolicyTypes.rule_from := 15;
+  PolicyTypes.rule_until := 16
+|}
+     : PolicyTypes.Rule
+ExamplesTypes.v_auth =
+{|
+  PolicyTypes.auth_reviewer := Types.mkId 1;
+  PolicyTypes.auth_key := Types.mkId 2;
+  PolicyTypes.auth_proto := Types.mkId 3;
+  PolicyTypes.auth_tl := PolicyTypes.OneOf [Types.mkId 4; Types.mkId 5];
+  PolicyTypes.auth_from := 6;
+  PolicyTypes.auth_until := 7;
+  PolicyTypes.auth_revoked := Some 8
+|}
+     : PolicyTypes.AuthEntry
+ExamplesTypes.v_auth2 =
+{|
+  PolicyTypes.auth_reviewer := Types.mkId 9;
+  PolicyTypes.auth_key := Types.mkId 2;
+  PolicyTypes.auth_proto := Types.mkId 3;
+  PolicyTypes.auth_tl := PolicyTypes.Any;
+  PolicyTypes.auth_from := 6;
+  PolicyTypes.auth_until := 7;
+  PolicyTypes.auth_revoked := None
+|}
+     : PolicyTypes.AuthEntry
+ExamplesTypes.v_policy =
+{|
+  PolicyTypes.policy_id := Types.mkId 1;
+  PolicyTypes.iss := 2;
+  PolicyTypes.ttl := 3;
+  PolicyTypes.rules := [ExamplesTypes.v_rule; ExamplesTypes.v_rule2];
+  PolicyTypes.rvb := [(Types.mkId 4, 5)];
+  PolicyTypes.rvo := [(Types.mkId 6, 7)];
+  PolicyTypes.rve := [(Types.mkId 8, 9); (Types.mkId 10, 11)];
+  PolicyTypes.rva := [(Types.mkId 12, 13)];
+  PolicyTypes.auth := [ExamplesTypes.v_auth; ExamplesTypes.v_auth2]
+|}
+     : PolicyTypes.Policy
+ExamplesTypes.v_policy0 =
+{|
+  PolicyTypes.policy_id := Types.mkId 1;
+  PolicyTypes.iss := 2;
+  PolicyTypes.ttl := 3;
+  PolicyTypes.rules := [];
+  PolicyTypes.rvb := [];
+  PolicyTypes.rvo := [];
+  PolicyTypes.rve := [];
+  PolicyTypes.rva := [];
+  PolicyTypes.auth := [ExamplesTypes.v_auth2]
+|}
+     : PolicyTypes.Policy
+ExamplesTypes.v_context =
+{|
+  W2Types.c_subj := Types.mkId 1;
+  W2Types.c_ter := Types.mkId 2;
+  W2Types.c_pur := Types.mkId 3;
+  W2Types.c_loc := Types.mkId 4;
+  W2Types.c_sel := Some (Types.mkId 5)
+|}
+     : W2Types.RequestContext
+ExamplesTypes.v_sk =
+{|
+  W2Types.sk_uid := Types.mkId 1;
+  W2Types.sk_items :=
+    [W2Types.SQ (Types.mkId 2) (Types.mkId 3) 4 5
+       (Some {| W2Types.requested_fac := Types.mkId 6; W2Types.fallback := true |});
+     W2Types.SQ (Types.mkId 4) (Types.mkId 3) 4 5 None; W2Types.ST (Types.mkId 7) (Types.mkId 2);
+     W2Types.SX (Types.mkId 8) 99 (ExamplesW11.bs [1; 2; 203])]
+|}
+     : W2Types.Sk
+ExamplesTypes.v_tp =
+{| W2Types.tp_proc := Types.mkId 1; W2Types.tp_tlang := Types.mkId 2 |}
+     : W2Types.TP
+ExamplesTypes.v_pay =
+[(Types.mkId 3, CodecSpec.enc (CodecSpec.fTP ExamplesW11.s2) ExamplesTypes.v_tp);
+ (Types.mkId 5, [])]
+     : W2Types.Payload
+ExamplesTypes.v_record =
+{|
+  W2Types.rec_id := Types.mkId 1;
+  W2Types.rec_op := PolicyTypes.ocr;
+  W2Types.rec_subj := Types.mkId 2;
+  W2Types.rec_obj := Types.mkId 3;
+  W2Types.rec_ter := Types.mkId 4;
+  W2Types.rec_pur := Types.mkId 5;
+  W2Types.rec_aoff := 6;
+  W2Types.rec_len := 7;
+  W2Types.rec_tlang := Types.mkId 8;
+  W2Types.rec_gl := Some (Types.mkId 9);
+  W2Types.rec_prov := Types.mkId 10;
+  W2Types.rec_mver := Types.mkId 11;
+  W2Types.rec_reqd := Types.mkId 12;
+  W2Types.rec_resp := ExamplesW11.bs [13; 202];
+  W2Types.rec_top := 15;
+  W2Types.rec_ppid := Types.mkId 16
+|}
+     : W2Types.PepRecord
+ExamplesTypes.v_seg =
+{| W2Types.seg_off := 1; W2Types.seg_len := 2; W2Types.seg_tgt := [3; 133] |}
+     : W2Types.Seg
+ExamplesTypes.v_page =
+W2Types.Verified (Types.mkId 13) [Types.mkId 15; Types.mkId 14; Types.mkId 15]
+  [Types.mkId 255; Types.mkId 256]
+     : W2Types.PageSt
+ExamplesTypes.v_quote =
+fun pg : W2Types.PageSt =>
+{|
+  W2Types.q_pid := Types.mkId 1;
+  W2Types.q_txt := [2; 130];
+  W2Types.q_ev := Types.mkId 4;
+  W2Types.q_off := 5;
+  W2Types.q_len := 6;
+  W2Types.q_rev := Types.mkId 7;
+  W2Types.q_obj := Types.mkId 8;
+  W2Types.q_orig := Types.mkId 9;
+  W2Types.q_aoff := 10;
+  W2Types.q_kid := Types.mkId 11;
+  W2Types.q_ppid := Types.mkId 12;
+  W2Types.q_page := pg;
+  W2Types.q_vu := 18
+|}
+     : W2Types.PageSt -> W2Types.QuoteOut
+
+Arguments ExamplesTypes.v_quote pg
+ExamplesTypes.v_trans =
+{|
+  W2Types.tr_pid := Types.mkId 1;
+  W2Types.tr_qref := Types.mkId 2;
+  W2Types.tr_rev := Types.mkId 3;
+  W2Types.tr_aoff := 4;
+  W2Types.tr_len := 5;
+  W2Types.tr_tlang := Types.mkId 6;
+  W2Types.tr_segs :=
+    [ExamplesTypes.v_seg; {| W2Types.seg_off := 3; W2Types.seg_len := 1; W2Types.seg_tgt := [] |}];
+  W2Types.tr_st := W2Types.Unreviewed;
+  W2Types.tr_rid := Types.mkId 7;
+  W2Types.tr_prov := Types.mkId 8;
+  W2Types.tr_mver := Types.mkId 9;
+  W2Types.tr_gl := Some (Types.mkId 10);
+  W2Types.tr_vu := 11
+|}
+     : W2Types.TransOut
+ExamplesTypes.v_trans0 =
+{|
+  W2Types.tr_pid := Types.mkId 1;
+  W2Types.tr_qref := Types.mkId 2;
+  W2Types.tr_rev := Types.mkId 3;
+  W2Types.tr_aoff := 4;
+  W2Types.tr_len := 5;
+  W2Types.tr_tlang := Types.mkId 6;
+  W2Types.tr_segs := [];
+  W2Types.tr_st := W2Types.Unreviewed;
+  W2Types.tr_rid := Types.mkId 7;
+  W2Types.tr_prov := Types.mkId 8;
+  W2Types.tr_mver := Types.mkId 9;
+  W2Types.tr_gl := None;
+  W2Types.tr_vu := 11
+|}
+     : W2Types.TransOut
+ExamplesTypes.v_header =
+{|
+  W2Types.h_uid := Types.mkId 1;
+  W2Types.h_kid := Types.mkId 2;
+  W2Types.h_ppid := Types.mkId 3;
+  W2Types.h_c := ExamplesTypes.v_context;
+  W2Types.h_t := 4
+|}
+     : W2Types.Header
+ExamplesTypes.v_items =
+[{|
+   W2Types.item_pid := Types.mkId 1;
+   W2Types.item_kind := W2Types.KQ;
+   W2Types.item_dec := W2Types.DQ (ExamplesTypes.v_quote ExamplesTypes.v_page)
+ |};
+ {|
+   W2Types.item_pid := Types.mkId 2;
+   W2Types.item_kind := W2Types.KQ;
+   W2Types.item_dec := W2Types.DQ (ExamplesTypes.v_quote W2Types.NoClaim)
+ |};
+ {|
+   W2Types.item_pid := Types.mkId 3;
+   W2Types.item_kind := W2Types.KQ;
+   W2Types.item_dec := W2Types.DQ (ExamplesTypes.v_quote (W2Types.TextOnly (Types.mkId 13)))
+ |};
+ {|
+   W2Types.item_pid := Types.mkId 4;
+   W2Types.item_kind := W2Types.KT (Types.mkId 1);
+   W2Types.item_dec := W2Types.DT ExamplesTypes.v_trans
+ |};
+ {|
+   W2Types.item_pid := Types.mkId 5;
+   W2Types.item_kind := W2Types.KX 0;
+   W2Types.item_dec := W2Types.DW W2Types.unsupported_type
+ |}]
+     : list W2Types.Item
+ExamplesTypes.sample =
+fun t : CodecSpec.Ty =>
+match t as t0 return CodecSpec.den t0 with
+| CodecSpec.REntry => ExamplesTypes.v_entry
+| CodecSpec.RBasis => ExamplesTypes.v_basis
+| CodecSpec.RAnchor => ExamplesTypes.v_anchor
+| CodecSpec.RManifest => ExamplesTypes.v_manifest
+| CodecSpec.RRule => ExamplesTypes.v_rule
+| CodecSpec.RAuthEntry => ExamplesTypes.v_auth
+| CodecSpec.RPolicy => ExamplesTypes.v_policy
+| CodecSpec.RContext => ExamplesTypes.v_context
+| CodecSpec.RRawUnit =>
+    {|
+      W2Types.sb := CodecSpec.enc (CodecSpec.fSk ExamplesW11.s2) ExamplesTypes.v_sk;
+      W2Types.pay := ExamplesTypes.v_pay
+    |}
+| CodecSpec.RPageRequest => {| W2Types.requested_fac := Types.mkId 6; W2Types.fallback := false |}
+| CodecSpec.RSk => ExamplesTypes.v_sk
+| CodecSpec.RTP => ExamplesTypes.v_tp
+| CodecSpec.RRecord => ExamplesTypes.v_record
+| CodecSpec.RSeg => ExamplesTypes.v_seg
+| CodecSpec.RQuoteOut => ExamplesTypes.v_quote ExamplesTypes.v_page
+| CodecSpec.RTransOut => ExamplesTypes.v_trans
+| CodecSpec.RItem =>
+    {|
+      W2Types.item_pid := Types.mkId 4;
+      W2Types.item_kind := W2Types.KT (Types.mkId 1);
+      W2Types.item_dec := W2Types.DT ExamplesTypes.v_trans
+    |}
+| CodecSpec.RHeader => ExamplesTypes.v_header
+| CodecSpec.RBool => true
+| CodecSpec.RAnchorStatus => Types.candidate
+| CodecSpec.REffect => PolicyTypes.DenyRule
+| CodecSpec.ROp => PolicyTypes.redistribution
+| CodecSpec.RPageSt => ExamplesTypes.v_page
+| CodecSpec.RTSt => W2Types.Unreviewed
+| CodecSpec.RKind => W2Types.KX 99
+| CodecSpec.RDecision => W2Types.DW W2Types.invalid_record
+| CodecSpec.RUnit => W2Types.UnitOk ExamplesTypes.v_header ExamplesTypes.v_items
+| CodecSpec.RReason => W2Types.invalid_record
+| CodecSpec.RSItem => W2Types.SX (Types.mkId 8) 99 (ExamplesW11.bs [1; 2; 203])
+| CodecSpec.RUnder m =>
+    match m as m0 return CodecSpec.LabelTy m0 with
+    | CodecSpec.LEntry =>
+        CodecSpec.tuple (CodecSpec.entry_rest ExamplesW11.s2) ExamplesTypes.v_entry
+    | CodecSpec.LAnchor =>
+        CodecSpec.tuple (CodecSpec.anchor_rest ExamplesW11.s2) ExamplesTypes.v_anchor
+    | CodecSpec.LManifest =>
+        {| Types.schema := 1; Types.entries := []; Types.anchors := [ExamplesTypes.v_anchor2] |}
+    | CodecSpec.LPolicy =>
+        CodecSpec.tuple (CodecSpec.policy_rest ExamplesW11.s2) ExamplesTypes.v_policy0
+    | CodecSpec.LPepRecord =>
+        CodecSpec.tuple (CodecSpec.record_rest ExamplesW11.s2) ExamplesTypes.v_record
+    | CodecSpec.LSkeleton => CodecSpec.enc (CodecSpec.fSk ExamplesW11.s2) ExamplesTypes.v_sk
+    | CodecSpec.LTPayload => ExamplesTypes.v_pay
+    | CodecSpec.LQuote => ExamplesTypes.v_quote W2Types.NoClaim
+    | CodecSpec.LTranslation => ExamplesTypes.v_trans0
+    | CodecSpec.LUnit => W2Types.UnitW W2Types.malformed_unit
+    | CodecSpec.LInputO => (1, [ExamplesTypes.v_record; ExamplesTypes.v_record])
+    | CodecSpec.LInputH => (1, [ExamplesTypes.v_policy0; ExamplesTypes.v_policy0])
+    | CodecSpec.LInputRv => (1, None)
+    | CodecSpec.LPepSource => (Types.mkId 1, (2, (3, [130; 134])))
+    end
+end
+     : forall t : CodecSpec.Ty, CodecSpec.den t
+
+Arguments ExamplesTypes.sample t
+ExamplesTypes.samples_enc
+     : forall t : CodecSpec.Ty,
+       CodecSpec.Enc (CodecSpec.fmt ExamplesW11.s2 t) (ExamplesTypes.sample t)
+ExamplesTypes.samples_read
+     : forall t : CodecSpec.Ty,
+       CodecAlg.dec (CodecTypesAlg.prs ExamplesW11.s2 t)
+         (CodecSpec.enc (CodecSpec.fmt ExamplesW11.s2 t) (ExamplesTypes.sample t)) =
+       Some (ExamplesTypes.sample t)
+ExamplesTypes.enumerations_read
+     : (forall v : bool,
+        CodecAlg.dec CodecTypesAlg.pBool (CodecSpec.enc CodecSpec.fBool v) = Some v) /\
+       (forall v : Types.AnchorStatus,
+        CodecAlg.dec CodecTypesAlg.pStatus (CodecSpec.enc CodecSpec.fAnchorStatus v) = Some v) /\
+       (forall v : PolicyTypes.Effect,
+        CodecAlg.dec CodecTypesAlg.pEffect (CodecSpec.enc CodecSpec.fEffect v) = Some v) /\
+       (forall v : PolicyTypes.Op,
+        CodecAlg.dec CodecTypesAlg.pOp (CodecSpec.enc CodecSpec.fOp v) = Some v) /\
+       (forall v : W2Types.TStA,
+        CodecAlg.dec CodecTypesAlg.pTSt (CodecSpec.enc CodecSpec.fTSt v) = Some v) /\
+       (forall v : W2Types.Reason,
+        CodecAlg.dec CodecTypesAlg.pReason (CodecSpec.enc CodecSpec.fReason v) = Some v)
+ExamplesTypes.numbers_refused
+     : ExamplesW11.read CodecSpec.RBool [2] = None /\
+       ExamplesW11.read CodecSpec.RAnchorStatus [3] = None /\
+       ExamplesW11.read CodecSpec.REffect [2] = None /\
+       ExamplesW11.read CodecSpec.ROp [16] = None /\
+       ExamplesW11.read CodecSpec.RTSt [1] = None /\
+       ExamplesW11.read CodecSpec.RReason [26] = None /\
+       ExamplesW11.read CodecSpec.RKind [3] = None /\
+       ExamplesW11.read CodecSpec.RPageSt [3] = None /\
+       ExamplesW11.read CodecSpec.RDecision [3] = None /\
+       ExamplesW11.read CodecSpec.RUnit [2] = None /\
+       CodecAlg.dec (CodecTypesAlg.pOption CodecTypesAlg.pU64)
+         (ExamplesW11.bs (2 :: ExamplesW11.n8 0)) =
+       None /\
+       CodecAlg.dec (CodecTypesAlg.pPat CodecTypesAlg.pU64)
+         (ExamplesW11.bs (2 :: ExamplesW11.n8 0)) =
+       None
+ExamplesTypes.scalars_of =
+fun l : list BinNums.N => map BinNat.N.to_nat l
+     : list BinNums.N -> Types.Text
+
+Arguments ExamplesTypes.scalars_of l%_list_scope
+ExamplesTypes.read_text =
+fun l : list nat =>
+option_map (map BinNat.N.of_nat)
+  (CodecAlg.dec CodecAlg.pText (ExamplesW11.bs (ExamplesW11.n8 (Datatypes.length l) ++ l)))
+     : list nat -> option (list BinNums.N)
+
+Arguments ExamplesTypes.read_text l%_list_scope
+ExamplesTypes.text_lengths
+     : let x :=
+         ExamplesTypes.scalars_of
+           [BinNat.N.pos
+              (BinNums.xO
+                 (BinNums.xI (BinNums.xO (BinNums.xO (BinNums.xO (BinNums.xI BinNums.xH))))));
+            BinNat.N.pos
+              (BinNums.xO
+                 (BinNums.xO
+                    (BinNums.xO
+                       (BinNums.xI
+                          (BinNums.xO
+                             (BinNums.xI
+                                (BinNums.xO (BinNums.xO (BinNums.xO (BinNums.xI BinNums.xH))))))))));
+            BinNat.N.pos
+              (BinNums.xI
+                 (BinNums.xO
+                    (BinNums.xI
+                       (BinNums.xO
+                          (BinNums.xI
+                             (BinNums.xO
+                                (BinNums.xO
+                                   (BinNums.xO (BinNums.xI (BinNums.xO (BinNums.xO BinNums.xH)))))))))));
+            BinNat.N.pos
+              (BinNums.xO
+                 (BinNums.xO
+                    (BinNums.xO
+                       (BinNums.xO
+                          (BinNums.xO
+                             (BinNums.xO
+                                (BinNums.xO
+                                   (BinNums.xO
+                                      (BinNums.xO
+                                         (BinNums.xO
+                                            (BinNums.xO
+                                               (BinNums.xO
+                                                  (BinNums.xO
+                                                     (BinNums.xO
+                                                        (BinNums.xO (BinNums.xO BinNums.xH))))))))))))))))]
+         in
+       Datatypes.length x = 4 /\
+       TextSpec.utf8len x = 10 /\
+       CodecSpec.enc CodecSpec.fText x =
+       ExamplesW11.bs (ExamplesW11.n8 10 ++ [98; 216; 168; 224; 164; 149; 240; 144; 128; 128])
+ExamplesTypes.edges =
+[(BinNums.N0, [0]);
+ (BinNat.N.pos
+    (BinNums.xI (BinNums.xI (BinNums.xI (BinNums.xI (BinNums.xI (BinNums.xI BinNums.xH)))))),
+  [127]);
+ (BinNat.N.pos
+    (BinNums.xO
+       (BinNums.xO (BinNums.xO (BinNums.xO (BinNums.xO (BinNums.xO (BinNums.xO BinNums.xH))))))),
+  [194; 128]);
+ (BinNat.N.pos
+    (BinNums.xI
+       (BinNums.xI
+          (BinNums.xI
+             (BinNums.xI
+                (BinNums.xI
+                   (BinNums.xI (BinNums.xI (BinNums.xI (BinNums.xI (BinNums.xI BinNums.xH)))))))))),
+  [223; 191]);
+ (BinNat.N.pos
+    (BinNums.xO
+       (BinNums.xO
+          (BinNums.xO
+             (BinNums.xO
+                (BinNums.xO
+                   (BinNums.xO
+                      (BinNums.xO (BinNums.xO (BinNums.xO (BinNums.xO (BinNums.xO BinNums.xH))))))))))),
+  [224; 160; 128]);
+ (BinNat.N.pos
+    (BinNums.xI
+       (BinNums.xI
+          (BinNums.xI
+             (BinNums.xI
+                (BinNums.xI
+                   (BinNums.xI
+                      (BinNums.xI
+                         (BinNums.xI
+                            (BinNums.xI
+                               (BinNums.xI
+                                  (BinNums.xI
+                                     (BinNums.xO (BinNums.xI (BinNums.xO (BinNums.xI BinNums.xH))))))))))))))),
+  [237; 159; 191]);
+ (BinNat.N.pos
+    (BinNums.xO
+       (BinNums.xO
+          (BinNums.xO
+             (BinNums.xO
+                (BinNums.xO
+                   (BinNums.xO
+                      (BinNums.xO
+                         (BinNums.xO
+                            (BinNums.xO
+                               (BinNums.xO
+                                  (BinNums.xO
+                                     (BinNums.xO (BinNums.xO (BinNums.xI (BinNums.xI BinNums.xH))))))))))))))),
+  [238; 128; 128]);
+ (BinNat.N.pos
+    (BinNums.xI
+       (BinNums.xI
+          (BinNums.xI
+             (BinNums.xI
+                (BinNums.xI
+                   (BinNums.xI
+                      (BinNums.xI
+                         (BinNums.xI
+                            (BinNums.xO
+                               (BinNums.xI
+                                  (BinNums.xI
+                                     (BinNums.xI (BinNums.xI (BinNums.xI (BinNums.xI BinNums.xH))))))))))))))),
+  [239; 187; 191]);
+ (BinNat.N.pos
+    (BinNums.xI
+       (BinNums.xI
+          (BinNums.xI
+             (BinNums.xI
+                (BinNums.xI
+                   (BinNums.xI
+                      (BinNums.xI
+                         (BinNums.xI
+                            (BinNums.xI
+                               (BinNums.xI
+                                  (BinNums.xI
+                                     (BinNums.xI (BinNums.xI (BinNums.xI (BinNums.xI BinNums.xH))))))))))))))),
+  [239; 191; 191]);
+ (BinNat.N.pos
+    (BinNums.xO
+       (BinNums.xO
+          (BinNums.xO
+             (BinNums.xO
+                (BinNums.xO
+                   (BinNums.xO
+                      (BinNums.xO
+                         (BinNums.xO
+                            (BinNums.xO
+                               (BinNums.xO
+                                  (BinNums.xO
+                                     (BinNums.xO
+                                        (BinNums.xO
+                                           (BinNums.xO (BinNums.xO (BinNums.xO BinNums.xH)))))))))))))))),
+  [240; 144; 128; 128])]
+     : list (BinNums.N * list nat)
+ExamplesTypes.edges_read
+     : map (fun e : BinNums.N * list nat => ExamplesTypes.read_text (snd e)) ExamplesTypes.edges =
+       map (fun e : BinNums.N * list nat => Some [fst e]) ExamplesTypes.edges
+ExamplesTypes.refused_texts =
+[[192; 128]; [193; 191]; [224; 128; 128]; [224; 159; 191]; [240; 128; 128; 128]; [
+ 237; 160; 128]; [128]; [216]; [216; 40]; [224; 164]; [255]; [248; 136; 128; 128; 128]]
+     : list (list nat)
+ExamplesTypes.texts_refused
+     : map ExamplesTypes.read_text ExamplesTypes.refused_texts = repeat None 12
+ExamplesTypes.greatest_scalar
+     : let v := ((4 * 64 + 15) * 64 + 63) * 64 + 63 in
+       TextSpec.scalar v /\
+       CodecAlg.dec CodecAlg.pText (ExamplesW11.bs (ExamplesW11.n8 4 ++ [244; 143; 191; 191])) =
+       Some [v]
+ExamplesTypes.above_scalars
+     : CodecAlg.dec CodecAlg.pText (ExamplesW11.bs (ExamplesW11.n8 4 ++ [244; 144; 128; 128])) =
+       None
+ExamplesTypes.s32 = {| Types.hash_bytes := 32 |}
+     : Types.Scheme
+ExamplesTypes.sk1_listing
+     : CodecSpec.enc (CodecSpec.fSk ExamplesTypes.s32) NonVacuitySpec.sk1 =
+       ExamplesW11.bs
+         (ExamplesW11.n8 1 ++
+          ExamplesW11.n8 2 ++
+          ExamplesW11.n8 0 ++
+          ExamplesW11.n8 1 ++
+          ExamplesW11.n8 49 ++
+          (repeat 0 31 ++ [1]) ++
+          ExamplesW11.n8 0 ++
+          ExamplesW11.n8 1 ++
+          [0] ++ ExamplesW11.n8 1 ++ ExamplesW11.n8 2 ++ ExamplesW11.n8 8 ++ ExamplesW11.n8 1) /\
+       Datatypes.length (CodecSpec.enc (CodecSpec.fSk ExamplesTypes.s32) NonVacuitySpec.sk1) = 121 /\
+       CodecAlg.dec (CodecTypesAlg.prs ExamplesTypes.s32 CodecSpec.RSk)
+         (CodecSpec.enc (CodecSpec.fSk ExamplesTypes.s32) NonVacuitySpec.sk1) =
+       Some NonVacuitySpec.sk1
+OmissionsW11.over =
+fun (A : Type) (F : CodecSpec.Format A) (P : A -> Prop) =>
+{| CodecSpec.enc := CodecSpec.enc F; CodecSpec.Enc := P |}
+     : forall {A : Type}, CodecSpec.Format A -> (A -> Prop) -> CodecSpec.Format A
+
+Arguments OmissionsW11.over {A}%_type_scope F P%_function_scope
+@OmissionsW11.same_bytes
+     : forall (A : Type) (F : CodecSpec.Format A) (P : A -> Prop) (v w : A),
+       P v ->
+       P w ->
+       v <> w ->
+       CodecSpec.enc F v = CodecSpec.enc F w ->
+       (forall d : Types.Bytes -> option A, ~ CodecSpec.C1 (OmissionsW11.over F P) d) /\
+       ~ CodecSpec.C3 (OmissionsW11.over F P)
+@OmissionsW11.outside
+     : forall (A : Type) (F : CodecSpec.Format A) (P : A -> Prop) (v : A)
+         (d : Types.Bytes -> option A),
+       P v ->
+       ~ CodecSpec.Enc F v ->
+       CodecSpec.C2 F d ->
+       d (CodecSpec.enc F v) <> Some v /\ ~ CodecSpec.C1 (OmissionsW11.over F P) d
+OmissionsW11.any_tag =
+fun (s : Types.Scheme) (i : W2Types.SItem) =>
+match i with
+| W2Types.SX pid g body =>
+    CodecSpec.Enc CodecSpec.sid pid /\
+    CodecSpec.Enc CodecSpec.u64 g /\ CodecSpec.Enc CodecSpec.fBytes body
+| _ => CodecSpec.Enc (CodecSpec.fSItem s) i
+end
+     : Types.Scheme -> W2Types.SItem -> Prop
+
+Arguments OmissionsW11.any_tag s i
+OmissionsW11.sq_one = W2Types.SQ (Types.mkId 1) (Types.mkId 3) 0 1 None
+     : W2Types.SItem
+OmissionsW11.sx_zero =
+fun s : Types.Scheme =>
+W2Types.SX (Types.mkId 1) CodecSpec.tag_SQ
+  (CodecSpec.enc (CodecSpec.fSQBody s) (Types.mkId 3, (0, (1, None))))
+     : Types.Scheme -> W2Types.SItem
+
+Arguments OmissionsW11.sx_zero s
+OmissionsW11.known_tag_needed
+     : OmissionsW11.any_tag ExamplesW11.s1 (OmissionsW11.sx_zero ExamplesW11.s1) /\
+       In CodecSpec.tag_SQ CodecSpec.KnownTags /\
+       CodecAlg.dec (CodecTypesAlg.prs ExamplesW11.s1 CodecSpec.RSItem)
+         (CodecSpec.enc (CodecSpec.fSItem ExamplesW11.s1) (OmissionsW11.sx_zero ExamplesW11.s1)) =
+       Some OmissionsW11.sq_one /\
+       (forall d : Types.Bytes -> option W2Types.SItem,
+        ~
+        CodecSpec.C1
+          (OmissionsW11.over (CodecSpec.fSItem ExamplesW11.s1)
+             (OmissionsW11.any_tag ExamplesW11.s1))
+          d) /\
+       ~
+       CodecSpec.C3
+         (OmissionsW11.over (CodecSpec.fSItem ExamplesW11.s1) (OmissionsW11.any_tag ExamplesW11.s1))
+OmissionsW11.with_page =
+Some {| W2Types.requested_fac := Types.mkId 0; W2Types.fallback := false |}
+     : option W2Types.PageRequest
+OmissionsW11.sk_page =
+{|
+  W2Types.sk_uid := Types.mkId 0;
+  W2Types.sk_items := [W2Types.SQ (Types.mkId 0) (Types.mkId 0) 0 0 OmissionsW11.with_page]
+|}
+     : W2Types.Sk
+OmissionsW11.frame_needed
+     : forall s : Types.Scheme,
+       2 * Types.hash_bytes s + 18 = 2 ^ 64 ->
+       CodecSpec.Enc (CodecSpec.fSk s) OmissionsW11.sk_page /\
+       CodecAlg.dec (CodecTypesAlg.prs s CodecSpec.RSk)
+         (CodecSpec.enc (CodecSpec.fSk s) OmissionsW11.sk_page) =
+       None /\
+       ~
+       CodecSpec.C1 (CodecSpec.fmt s CodecSpec.RSk)
+         (CodecAlg.dec (CodecTypesAlg.prs s CodecSpec.RSk))
+OmissionsW11.fits_needed
+     : ~
+       (forall (s : Types.Scheme) (t : CodecSpec.Ty),
+        CodecSpec.C1 (CodecSpec.fmt s t) (CodecAlg.dec (CodecTypesAlg.prs s t)))
+OmissionsW11.width_needed
+     : CodecSpec.enc (CodecSpec.dig ExamplesW11.s1) 256 = ExamplesW11.bs [0] /\
+       CodecSpec.enc (CodecSpec.dig ExamplesW11.s1) 0 = ExamplesW11.bs [0] /\
+       CodecSpec.Enc (CodecSpec.dig ExamplesW11.s1) 0 /\
+       ~ CodecSpec.Enc (CodecSpec.dig ExamplesW11.s1) 256 /\
+       (forall d : Types.Bytes -> option nat,
+        ~ CodecSpec.C1 (OmissionsW11.over (CodecSpec.dig ExamplesW11.s1) (fun _ : nat => True)) d) /\
+       ~ CodecSpec.C3 (OmissionsW11.over (CodecSpec.dig ExamplesW11.s1) (fun _ : nat => True))
+OmissionsW11.any_rev =
+fun (s : Types.Scheme) (m : CodecSpec.Label) =>
+match m as m0 return CodecSpec.Format (CodecSpec.LabelTy m0) with
+| CodecSpec.LEntry => CodecSpec.label_fmt s CodecSpec.LEntry
+| CodecSpec.LAnchor => CodecSpec.label_fmt s CodecSpec.LAnchor
+| CodecSpec.LManifest => CodecSpec.label_fmt s CodecSpec.LManifest
+| CodecSpec.LPolicy => CodecSpec.label_fmt s CodecSpec.LPolicy
+| CodecSpec.LPepRecord => CodecSpec.label_fmt s CodecSpec.LPepRecord
+| CodecSpec.LSkeleton => CodecSpec.label_fmt s CodecSpec.LSkeleton
+| CodecSpec.LTPayload => CodecSpec.label_fmt s CodecSpec.LTPayload
+| CodecSpec.LQuote => CodecSpec.label_fmt s CodecSpec.LQuote
+| CodecSpec.LTranslation => CodecSpec.label_fmt s CodecSpec.LTranslation
+| CodecSpec.LUnit => CodecSpec.label_fmt s CodecSpec.LUnit
+| CodecSpec.LInputO => CodecSpec.label_fmt s CodecSpec.LInputO
+| CodecSpec.LInputH => CodecSpec.label_fmt s CodecSpec.LInputH
+| CodecSpec.LInputRv => CodecSpec.label_fmt s CodecSpec.LInputRv
+| CodecSpec.LPepSource =>
+    OmissionsW11.over (CodecSpec.label_fmt s CodecSpec.LPepSource)
+      (fun v : CodecSpec.LabelTy CodecSpec.LPepSource =>
+       CodecSpec.Enc
+         (CodecSpec.fPair CodecSpec.u64 (CodecSpec.fPair CodecSpec.u64 CodecSpec.fText))
+         (snd v))
+end
+     : Types.Scheme -> forall m : CodecSpec.Label, CodecSpec.Format (CodecSpec.LabelTy m)
+
+Arguments OmissionsW11.any_rev s m
+OmissionsW11.width_needed_c4
+     : forall n : nat,
+       let v := fun r : nat => (Types.mkId r, (0, (1, [98]))) in
+       CodecSpec.Enc (OmissionsW11.any_rev ExamplesW11.s1 CodecSpec.LPepSource) (v 256) /\
+       CodecSpec.Enc (CodecSpec.label_fmt ExamplesW11.s1 CodecSpec.LPepSource) (v 0) /\
+       CodecSpec.obj ExamplesW11.s1 n CodecSpec.LPepSource (v 256) =
+       CodecSpec.obj ExamplesW11.s1 n CodecSpec.LPepSource (v 0) /\
+       v 256 <> v 0 /\
+       ~
+       CodecSpec.C4_for CodecSpec.label_ds CodecSpec.LabelTy (OmissionsW11.any_rev ExamplesW11.s1)
+         n
+OmissionsW11.width_needed_c5
+     : GenericSpec.order_lt OrderInstances.NatOrder 255 256 /\
+       CodecSpec.Enc (CodecSpec.dig ExamplesW11.s1) 255 /\
+       ~
+       CodecSpec.LexLt (CodecSpec.enc (CodecSpec.dig ExamplesW11.s1) 255)
+         (CodecSpec.enc (CodecSpec.dig ExamplesW11.s1) 256) /\
+       ~
+       CodecSpec.C5 (OmissionsW11.over (CodecSpec.dig ExamplesW11.s1) (fun _ : nat => True))
+         OrderInstances.NatOrder
+OmissionsW11.valid_needed
+     : let v :=
+         [Init.Nat.of_num_uint
+            (Number.UIntDecimal
+               (Decimal.D5 (Decimal.D5 (Decimal.D2 (Decimal.D9 (Decimal.D6 Decimal.Nil))))))]
+         in
+       TextSpec.bounded (TextSpec.utf8len v) /\
+       ~ TextSpec.valid v /\
+       CodecAlg.dec CodecAlg.pText (CodecSpec.enc CodecSpec.fText v) = None /\
+       (forall d : Types.Bytes -> option Types.Text,
+        CodecSpec.C2 CodecSpec.fText d ->
+        ~
+        CodecSpec.C1
+          (OmissionsW11.over CodecSpec.fText
+             (fun x : Types.Text => TextSpec.bounded (TextSpec.utf8len x)))
+          d)
+OmissionsW11.order_needed
+     : let F := CodecSpec.fSet AdmissibleA.AnchorLt (CodecSpec.did ExamplesW11.s1) in
+       forall v : list (Types.Id Types.AnchorTag),
+       v = [Types.mkId 1; Types.mkId 1] \/ v = [Types.mkId 2; Types.mkId 1] ->
+       CodecSpec.Enc (CodecSpec.fList (CodecSpec.did ExamplesW11.s1)) v /\
+       ~ GenericSpec.StrictlySorted AdmissibleA.AnchorLt v /\
+       CodecAlg.dec (CodecAlg.pSet CodecTypesAlg.by_id (CodecTypesAlg.pDid ExamplesW11.s1))
+         (CodecSpec.enc F v) =
+       None /\
+       (forall d : Types.Bytes -> option (list Types.AnchorId),
+        CodecSpec.C2 F d ->
+        ~
+        CodecSpec.C1
+          (OmissionsW11.over F (CodecSpec.Enc (CodecSpec.fList (CodecSpec.did ExamplesW11.s1)))) d)
+File "./LinkW11.v", line 112, characters 2-30:
+Warning: To avoid stack overflow, large numbers in nat are interpreted as
+applications of Init.Nat.of_num_uint. [abstract-large-number,numbers,default]
+File "./LinkW11.v", line 112, characters 2-30:
+Warning: To avoid stack overflow, large numbers in nat are interpreted as
+applications of Init.Nat.of_num_uint. [abstract-large-number,numbers,default]
+Link =
+fun (A : Type) (F : Format A) (G : T.Fmt A) =>
+(forall v : A, enc F v = T.enc G v) /\ (forall v : A, Enc F v <-> T.ok G v = true)
+     : forall {A : Type}, Format A -> T.Fmt A -> Prop
+
+Arguments Link {A}%_type_scope F G
+tab_empty = T.fEnum (fun x : Empty_set => match x return nat with
+                                          end) []
+     : T.Fmt Empty_set
+tab_label =
+fun (s : Scheme) (m : Label) =>
+match m as m0 return T.Fmt (LabelTy m0) with
+| LEntry => T.fEntryBody (hash_bytes s)
+| LAnchor => T.fAnchorBody (hash_bytes s)
+| LManifest => T.fManifest (hash_bytes s)
+| LPolicy => T.fPolicyBody (hash_bytes s)
+| LPepRecord => T.fRecordBody (hash_bytes s)
+| LSkeleton => T.fBytes
+| LTPayload => T.fPay
+| LQuote => T.fQuote (hash_bytes s)
+| LTranslation => T.fTrans (hash_bytes s)
+| LUnit => T.fUnit (hash_bytes s)
+| LInputO => T.fPair T.u64 (T.fList (T.fRecord (hash_bytes s)))
+| LInputH => T.fPair T.u64 (T.fList (T.fPolicy (hash_bytes s)))
+| LInputRv => T.fPair T.u64 (T.fOpt tab_empty)
+| LPepSource => T.fPair (T.did (hash_bytes s)) (T.fPair T.u64 (T.fPair T.u64 T.fText))
+end
+     : Scheme -> forall m : Label, T.Fmt (LabelTy m)
+
+Arguments tab_label s m
+tab =
+fun (s : Scheme) (t : Ty) =>
+match t as t0 return T.Fmt (den t0) with
+| REntry => T.fEntry (hash_bytes s)
+| RBasis => T.fBasis (hash_bytes s)
+| RAnchor => T.fAnchor (hash_bytes s)
+| RManifest => T.fManifest (hash_bytes s)
+| RRule => T.fRule (hash_bytes s)
+| RAuthEntry => T.fAuth (hash_bytes s)
+| RPolicy => T.fPolicy (hash_bytes s)
+| RContext => T.fContext (hash_bytes s)
+| RRawUnit => T.fRaw
+| RPageRequest => T.fPreq (hash_bytes s)
+| RSk => T.fSk (hash_bytes s)
+| RTP => T.fTP (hash_bytes s)
+| RRecord => T.fRecord (hash_bytes s)
+| RSeg => T.fSeg
+| RQuoteOut => T.fQuote (hash_bytes s)
+| RTransOut => T.fTrans (hash_bytes s)
+| RItem => T.fItem (hash_bytes s)
+| RHeader => T.fHeader (hash_bytes s)
+| RBool => T.fBool
+| RAnchorStatus => T.fEnum T.num_status T.all_status
+| REffect => T.fEnum T.num_eff T.all_eff
+| ROp => T.fEnum T.num_op T.all_op
+| RPageSt => T.fPageSt (hash_bytes s)
+| RTSt => T.fTSt
+| RKind => T.fKind
+| RDecision => T.fDecision (hash_bytes s)
+| RUnit => T.fUnit (hash_bytes s)
+| RReason => T.fReason
+| RSItem => T.fSItem (hash_bytes s)
+| RUnder m => tab_label s m
+end
+     : Scheme -> forall t : Ty, T.Fmt (den t)
+
+Arguments tab s t
+link_all
+     : forall (s : Scheme) (t : Ty), Link (fmt s t) (tab s t)
+link_obj
+     : forall (m : Label) (v : LabelTy m),
+       obj {| hash_bytes := 32 |} 1 m v = T.obj (label_ds m) (tab_label {| hash_bytes := 32 |} m) v
