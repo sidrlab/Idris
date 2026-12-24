@@ -294,7 +294,7 @@ POOL += [(5, x) for x in (withdraw("A", "A"), withdraw("E", "A"), withdraw("B", 
                           supersede("B", "B", "C2"), withdraw("C", "C"), supersede("F", "C", "A"))]
 CHANGES = {"ended": lambda a: (a._replace(until=50),), "revoked": lambda a: (a._replace(revoked=9),),
            "doubled": lambda a: (a, a._replace(until=60))}
-PROPERTIES = ("authority", "revocation", "ground", "author", "address", "order", "signer", "text", "term")
+PROPERTIES = ("authority", "revocation", "ground", "author", "address", "order", "signer", "text", "recovery", "term")
 MUTANTS = {"Reject needs trust": "authority", "removal of an Accept needs trust": "authority",
            "removal of a Reject needs no trust": "revocation", "replacement needs no trust": "revocation",
            "a Reject replaces a Reject": "ground", "replacement outlives its Accept": "ground",
@@ -391,6 +391,12 @@ def violations(bug, count, part=0, parts=1):
             count["text"] += 1
             if now != status(auth, edit, [r for r in rows if not is_report(r[1]) or r[1].cc == CC]):
                 yield "text"
+            # A new editor who withdraws every objection and a new reviewer open the translation again.
+            count["recovery"] += 1
+            again = [(20, withdraw("G", x.id)) for _, x in rows if is_report(x) and x.cc == CC and x.verdict in NEG]
+            again = rows + tuple(again) + ((20, report("D", "Accept")),)
+            if status(auth + (person("D"),), edit + (person("G"),), again)[0] != "Reviewed":
+                yield "recovery"
             # The status and the term are constant up to the term.
             for t in (0, 10, 30, 40):
                 count["term"] += 1
