@@ -1,8 +1,9 @@
 (* W11. The readers on concrete strings. Bytes are written as numbers, digests
    take one byte (ℓ = 1) unless the scheme is a variable. *)
 From Stdlib Require Import String List Arith Bool NArith Lia.
-From Idris Require Import Types W2Types TextSpec TextAlg TextRefl GenericSpec AdmissibleA
-  CodecSpec CodecAlg CodecTypesAlg CodecTypesRefl TheoremsCodec TheoremsObj.
+From Idris Require Import Types W2Types TextSpec TextAlg TextRefl GenericSpec OrderInstances
+  AdmissibleA CodecSpec CodecAlg CodecTypesAlg CodecTypesRefl TheoremsCodec TheoremsObj
+  TheoremsOrder.
 Import ListNotations.
 Local Open Scope list_scope.
 Local Open Scope nat_scope.
@@ -132,4 +133,74 @@ Proof.
   - now apply damaged_item_refused.
   - apply damaged_skeleton_refused; [inside| |now right; left].
     split; [inside|]. constructor; [inside|]. now constructor.
+Qed.
+
+(* ---------- The order of the bytes ---------- *)
+Definition s2 : Scheme := mkScheme 2.
+Lemma w16 n : (N.of_nat n < 2 ^ 16)%N -> Enc (dig s2) n.
+Proof.
+  intro H. change (n < 2 ^ 16).
+  assert (E : (2 ^ 16)%N = N.of_nat (2 ^ 16)) by (rewrite Nat2N.inj_pow; reflexivity).
+  rewrite E in H. lia.
+Qed.
+Local Ltac before := apply lexb_spec; vm_compute; reflexivity.
+Local Ltac not_before :=
+  let H := fresh in intro H; apply lexb_spec in H; vm_compute in H; discriminate H.
+(* FF is greater than 00, the byte 01 in front of it decides. *)
+Example order_255_256 :
+  enc u64 255 = bs (repeat 0 6 ++ [0; 255]) /\ enc u64 256 = bs (repeat 0 6 ++ [1; 0]) /\
+  by_enc u64 255 256 /\ ~ by_enc u64 256 255 /\ ~ by_enc u64 256 256 /\
+  enc (dig s2) 255 = bs [0; 255] /\ enc (dig s2) 256 = bs [1; 0] /\
+  by_enc (dig s2) 255 256 /\ ~ by_enc (dig s2) 256 255.
+Proof.
+  split; [vm_compute; reflexivity|]. split; [vm_compute; reflexivity|].
+  split; [before|]. split; [not_before|]. split; [not_before|].
+  split; [vm_compute; reflexivity|]. split; [vm_compute; reflexivity|].
+  split; [before|not_before].
+Qed.
+(* Numbers with the same last bytes, and one with zeros in front. *)
+Example order_last_bytes : by_enc (dig s2) 1 257 /\ by_enc (dig s2) 256 512 /\
+  by_enc (dig s2) 2 256 /\ by_enc u64 9 1024.
+Proof. repeat split; before. Qed.
+(* A pair as in Policy.rvo: the first component decides, then the second. *)
+Definition pair2 : Format (ObjId * nat) := fPair (did s2) u64.
+Example order_pairs :
+  by_enc pair2 (mkId 255, 256) (mkId 256, 0) /\ ~ by_enc pair2 (mkId 256, 0) (mkId 255, 256) /\
+  by_enc pair2 (mkId 5, 255) (mkId 5, 256) /\ ~ by_enc pair2 (mkId 5, 256) (mkId 5, 255) /\
+  by_enc pair2 (mkId 5, 7) (mkId 6, 7).
+Proof.
+  split; [before|]. split; [not_before|]. split; [before|]. split; [not_before|before].
+Qed.
+(* The premises of C5 hold for these values, both sides of it are true. *)
+Example order_used :
+  (255 < 256 <-> by_enc u64 255 256) /\ (255 < 256 <-> by_enc (dig s2) 255 256) /\
+  (lex_lt (IdOrder ObjTag) NatOrder (mkId 255, 256) (mkId 256, 0) <->
+   by_enc pair2 (mkId 255, 256) (mkId 256, 0)).
+Proof.
+  split; [|split].
+  - apply (proj1 (C5_holds s2) OU64); apply w64; vm_compute; reflexivity.
+  - apply (proj1 (C5_holds s2) ODig); apply w16; vm_compute; reflexivity.
+  - apply (proj2 (C5_holds s2) (ODid ObjTag) OU64);
+      (split; [apply w16|apply w64]; vm_compute; reflexivity).
+Qed.
+(* With one byte 256 is outside of Enc and written as 00: the premise Enc of C5
+   is needed. *)
+Example order_width : 255 < 256 /\ Enc (dig s1) 255 /\ ~ Enc (dig s1) 256 /\
+  ~ by_enc (dig s1) 255 256.
+Proof.
+  split; [lia|]. split; [apply w8; vm_compute; reflexivity|].
+  split; [exact (Nat.lt_irrefl 256)|not_before].
+Qed.
+(* The anchors 255 and 256 in Verified: one order for numbers and for bytes. *)
+Example order_anchors : Enc (fSet AnchorLt (did s2)) [mkId 255; mkId 256] /\
+  Enc (fSet (by_enc (@did s2 AnchorTag)) (did s2)) [mkId 255; mkId 256] /\
+  ~ Enc (fSet (by_enc (@did s2 AnchorTag)) (did s2)) [mkId 256; mkId 255].
+Proof.
+  assert (K : Enc (fSet AnchorLt (did s2)) [mkId 255; mkId 256]).
+  { split; [split|].
+    - apply w64; vm_compute; reflexivity.
+    - constructor; [|constructor; [|constructor]]; apply w16; vm_compute; reflexivity.
+    - split; [|exact I]. apply Nat.ltb_lt. reflexivity. }
+  split; [exact K|split; [now apply anchors_by_enc|]].
+  intros [_ [H _]]. revert H. not_before.
 Qed.
