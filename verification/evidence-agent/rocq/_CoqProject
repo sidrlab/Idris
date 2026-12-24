@@ -98,4 +98,5 @@ CodecRefl.v
 CodecTextRefl.v
 CodecTypesRefl.v
 TheoremsCodec.v
+TheoremsObj.v
 ExamplesW11.v

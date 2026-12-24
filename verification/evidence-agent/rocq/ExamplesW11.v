@@ -1,8 +1,8 @@
 (* W11. The readers on concrete strings. Bytes are written as numbers, digests
    take one byte (ℓ = 1) unless the scheme is a variable. *)
-From Stdlib Require Import List Arith Bool NArith Lia.
+From Stdlib Require Import String List Arith Bool NArith Lia.
 From Idris Require Import Types W2Types TextSpec TextAlg TextRefl GenericSpec AdmissibleA
-  CodecSpec CodecAlg CodecTypesAlg CodecTypesRefl TheoremsCodec.
+  CodecSpec CodecAlg CodecTypesAlg CodecTypesRefl TheoremsCodec TheoremsObj.
 Import ListNotations.
 Local Open Scope list_scope.
 Local Open Scope nat_scope.
@@ -59,6 +59,27 @@ Example skeletons :
     Some (mkSk (mkId 1) [SQ (mkId 1) (mkId 3) 0 1 None; SX (mkId 1) 99 (bs [7])]) /\
   read RSk (n8 1 ++ n8 2 ++ frame 0 sq_body ++ frame 0 [7]) = None.
 Proof. vm_compute. auto. Qed.
+
+(* ---------- Borders of the fields, objects, digests ---------- *)
+(* The same bytes 07 in the first field or in the second one. *)
+Example borders : enc fBytes (bs [7]) ++ enc fBytes [] <> enc fBytes [] ++ enc fBytes (bs [7]).
+Proof. vm_compute. discriminate. Qed.
+(* ⟨1, ⟨⟩⟩ has the same bytes in input-O and in input-H, the objects differ. *)
+Definition read_O (b : Bytes) : option (LabelTy LInputO) := dec (pObj s1 1 LInputO) b.
+Example objects : let v : LabelTy LInputO := (1, []) in let w : LabelTy LInputH := (1, []) in
+  enc (label_fmt s1 LInputO) v = enc (label_fmt s1 LInputH) w /\
+  read_O (obj s1 1 LInputO v) = Some v /\
+  read_O (obj s1 1 LInputH w) = None /\                  (* another label *)
+  read_O (obj s1 2 LInputO v) = None /\                  (* another number of the scheme *)
+  read_O (enc (fObj 1 "idris:e0:request" (label_fmt s1 LInputO)) v) = None /\ (* a reserved label *)
+  read_O (obj s1 1 LInputO v ++ bs [0]) = None /\ read_O (removelast (obj s1 1 LInputO v)) = None.
+Proof. vm_compute. auto 10. Qed.
+(* A stand-in for Hash with one byte of output: the length of the string. The
+   object is 8 + 17 bytes of the label, 8 of the number and 8 + 0 of the value. *)
+Definition len_hash (b : Bytes) : Bytes := [byte (length b)].
+Example digests : HashOk s1 len_hash /\ digest s1 len_hash 1 LSkeleton [] = 41 /\
+  enc (dig s1) 41 = len_hash (obj s1 1 LSkeleton []).
+Proof. split; [now intro b|split; vm_compute; reflexivity]. Qed.
 
 (* ---------- The premises of the refusals can be met ---------- *)
 (* Widths are decided in N: 2 ^ 64 is never computed in nat. *)
