@@ -1,0 +1,35 @@
+W11 definitions review 2, candidate 1528583a1b259d1fc8a2f8393673623746fde91d, 2026-12-24.
+Rocq 9.3.1 (OCaml 5.4.1), opam root ~/.opam-rocq-9.3.1, switch rocq-9.3.1.
+Mode: definitions, repeated after 25a449952ffb4ca585c18e4ae46d73dabe0ab4a4 (11.E). HEAD = candidate,
+working folder clean at the start. No e0a-w11-candidate tag exists, only e0a-w11-base.
+
+1. tools/build.sh in the working folder: exit 0, "Build OK"; the cache was already up to date,
+   nothing was recompiled in this run.
+2. bash verification/evidence-agent/reviews/w11-review/reproduce-independent-2.sh: exit 0.
+   | Candidate 1528583a1b259d1fc8a2f8393673623746fde91d; Rocq 9.3.1 5.4.1
+   | Sources: 113 definitions, changed: C3_codec C4_any Obj_codec; CODEC.md = approved text but line 3; A1-r5 = frozen
+   | CodecSpec: compiles with 15 modules, none *Alg, *Refl, GateA*, GateB*
+   | IndependentW11Defs2: 11 results closed
+   | IndependentW11: 26 results closed
+   | TablesW11: 192 results closed
+   | ReadersW11: 3 results closed
+   | Option and Pat in CodecSpec: fOption did;fOption fEmpty;fOption fPageRequest;fOption sid;fOption u64;fPat did;fPat sid;
+   | rocq check -o: code 0, no axioms (180 s)
+   | INDEPENDENT-2 PASS 1528583a1b259d1fc8a2f8393673623746fde91d
+   The first run of this script stopped with code 1 in ReadersW11, a module of the script itself:
+   "repeat split" opened Lawful. The proof was corrected and the whole script was run again.
+3. Comparison without comments (stage 0 of the script): 113 definitions in both revisions, the same
+   names and order, three sentences differ. Altered copies of CodecSpec.v: a changed kind of
+   Entry.att and a changed label are reported, a changed comment is not, a changed notation
+   level stops the script.
+4. IndependentW11Defs2.v (needs CodecSpec only, not the first review): C3_codec_holds (43 types,
+   every scheme, no readers used), C3_beyond_fits, C4_any_holds, C4_holds, Obj_codec_iff
+   (Obj_codec = C1 and C2 of obj(m,.)), Obj_codec_from_values, refusals, stronger (the formulas of
+   25a4499 follow), number_premises, label_premise, by_frame_needs_fits.
+5. IndependentW11.v is compiled in a temporary copy: laws_of_the_module and C4_any_holds have
+   adapted proofs, Obj_codec_holds (old formula) is dropped with its Print Assumptions, 26 of 27
+   results are left. The file in this folder is not changed.
+Not run: IndependentW11Enc.v on this SHA (R_ENC, R_ENC3, enc and Enc are unchanged by item 3),
+reviews/w11/reproduce.sh (does not exist at this SHA), tools/reproduce-at.sh,
+tools/check-package.sh 11, mutants of the stage, codec-review/reproduce.sh, CI. The drafts of the
+executor outside the repository were not opened. No candidate file was changed.
