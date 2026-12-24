@@ -1,0 +1,402 @@
+#!/usr/bin/env python3
+"""Step B.0. Three rule sets for the review status of one translation on the same histories.
+
+s14  A1-r5 §§14.2, 14.4, the formula of r3
+pr5  O3_E0B_SPECIFICATION.md of pull request 5 at 7ea2eba, §§2-5
+adr  the rules of docs/adr/0017-review-registry.md
+
+One protocol and one language, every signature is valid, v0 = 100. s14 and pr5 are first compared
+with the examples published for them, then the histories with the table of README.md. The
+properties of adr are checked on every registry of up to four rows from the pool below. This is a
+bounded check of an abstraction, not a proof.
+Usage: python3 -I check_rules.py README.md
+"""
+import os
+import re
+import sys
+from collections import namedtuple
+from concurrent.futures import ProcessPoolExecutor
+from functools import lru_cache
+from itertools import chain, combinations, islice, product
+
+Auth = namedtuple("Auth", "who key frm until revoked")
+Report = namedtuple("Report", "id cc who key verdict iss exp")
+Event = namedtuple("Event", "act target new who key")
+V0, CC, NEG = 100, "cc", ("Reject", "Contested")
+is_report = lambda x: isinstance(x, Report)
+withheld = lambda why: ("Withheld", why, None)
+
+
+@lru_cache(None)
+def table(entries):
+    found = {}
+    for a in entries:
+        found.setdefault((a.who, a.key), []).append(a)
+    return found
+
+
+@lru_cache(None)
+def revoked(auth, edit):
+    return {a.key for a in auth + edit if a.revoked is not None}
+
+
+def entry(entries, x):
+    return table(entries).get((x.who, x.key), ())
+
+
+def allowed(accepts, limits):
+    ids = tuple(sorted({r.id for r in accepts}))
+    return ("Reviewed" if ids else "Unreviewed", ids, min([V0] + limits))
+
+
+# ---------- A1-r5 §14 ----------
+def s14(auth, reports, t):
+    """Authority at the date claimed by the signer; a revocation drops every report."""
+    def ok(r):
+        a = entry(auth, r)
+        return len(a) == 1 and a[0].frm <= r.iss < a[0].until and (a[0].revoked is None or t < a[0].revoked)
+    rs = [r for r in reports if r.cc == CC]
+    if any(r.verdict in NEG and ok(r) and r.iss <= t for r in rs):
+        return withheld("review_negative")
+    if any(r.verdict in NEG and len(entry(auth, r)) > 1 and r.iss <= t for r in rs):
+        return withheld("review_ambiguous_authority")
+    acc = [r for r in rs if r.verdict == "Accept" and ok(r) and r.iss <= t < r.exp]
+    return allowed(acc, [r.iss for r in rs if r.iss > t] + [r.exp for r in acc] +
+                   [a.revoked for r in acc for a in entry(auth, r) if a.revoked])
+
+
+# ---------- Pull request 5 ----------
+class Pr5:
+    """Chains with an expected head, known compromised keys, Repair."""
+    def __init__(self, auth, edit):
+        self.auth, self.edit, self.lost, self.chains, self.used = auth, edit, [], [], set()
+
+    def grant(self, entries, x, w):
+        a = entry(entries, x)
+        return len(a) == 1 and a[0].frm <= w < a[0].until and all(x.key != k for _, k in self.lost)
+
+    @staticmethod
+    def risk(path, lost):
+        cut = max((i for i, n in enumerate(path) if n["repair"] is not None), default=0)
+        keys = lambda part: set().union(*(n["keys"] for n in part)) & lost
+        return bool(keys(path[:cut]) - (path[cut]["repair"] or set()) or keys(path[cut:]))
+
+    def register(self, w, r):
+        if r.id not in self.used and self.grant(self.auth, r, w) and r.iss <= w and r.iss < r.exp \
+                and (r.verdict in NEG or w < r.exp):
+            self.used.add(r.id)
+            self.chains.append([dict(w=w, keys={r.key}, report=r, live=True, repair=None)])
+
+    def correct(self, w, e, new, seen):
+        lost = {k for _, k in self.lost}
+        for path in self.chains:
+            end = path[-1]
+            if end["report"].id != e.target or end["w"] > seen:
+                continue
+            risk = self.risk(path, lost)
+            own = e.who == end["report"].who and self.grant(self.auth, e, w)
+            if not (risk or end["live"]) or not (self.grant(self.edit, e, w) or own and not risk):
+                return
+            node = dict(w=w, keys={e.key}, report=end["report"], live=False,
+                        repair=set().union(*(n["keys"] for n in path)) & lost if risk else None)
+            if e.act == "supersede":
+                if new is None or new.id in self.used or new.cc != end["report"].cc or \
+                        not self.grant(self.auth, new, w) or not new.iss <= w < new.exp:
+                    return
+                self.used.add(new.id)
+                node.update(keys={e.key, new.key}, report=new, live=True)
+            path.append(node)
+            return
+
+    def status(self, t):
+        lost = {k for w, k in self.lost if w <= t}
+        paths = [p for p in ([n for n in c if n["w"] <= t] for c in self.chains) if p and p[0]["report"].cc == CC]
+        if any(self.risk(p, lost) for p in paths):
+            return withheld("review_key_uncertain")
+        live = [p[-1]["report"] for p in paths if p[-1]["live"]]
+        if any(r.verdict in NEG for r in live):
+            return withheld("review_negative")
+        nodes = [n for c in self.chains for n in c]
+        bounds = [n["w"] for n in nodes] + [n["report"].exp for n in nodes if n["report"].verdict == "Accept"] + \
+                 [w for w, k in self.lost if any(k in n["keys"] for n in nodes)]
+        return allowed([r for r in live if r.iss <= t < r.exp], [b for b in bounds if b > t])
+
+
+# ---------- ADR-0017 ----------
+# A registry is a sequence of (w, Report | Event). bug names the one condition changed in a mutant.
+def standing(auth, edit, entries, x, w):
+    return bool(entry(entries, x))
+
+
+def trusted(auth, edit, entries, x, w):
+    a = entry(entries, x)
+    return len(a) == 1 and a[0].frm <= w < a[0].until and x.key not in revoked(auth, edit)
+
+
+def signed(check, auth, edit, e, w, r):
+    """The author by the entry of a reviewer, anyone else by the list of editors."""
+    return e.who == r.who and check(auth, edit, auth, e, w) or check(auth, edit, edit, e, w)
+
+
+def force(auth, edit, rows, t, bug=None):
+    """The reports in force."""
+    place = {}
+    for i, (_, x) in enumerate(rows):
+        if is_report(x):
+            place.setdefault(x.id, i)
+
+    def removes(e, w, r):
+        opens = r.verdict in NEG
+        strict = opens and bug != "removal of a Reject needs no trust" or bug == "removal of an Accept needs trust"
+        hit = e.target == r.id or bug == "event hits the author" and \
+            any(is_report(x) and x.id == e.target and x.who == r.who for _, x in rows)
+        return hit and (signed(trusted if strict else standing, auth, edit, e, w, r) or bug == "any signer") and (
+            e.act == "withdraw" or not opens or any(
+                is_report(n) and n.id == e.new and (n.cc == r.cc or bug == "successor on another text")
+                and (place[n.id] > place[r.id] or bug == "successor may be older")
+                and (trusted(auth, edit, auth, n, wn) or bug == "successor needs no trust") for wn, n in rows))
+
+    def holds(r, w):
+        if r.verdict in NEG:
+            return (trusted if bug == "Reject needs trust" else standing)(auth, edit, auth, r, w)
+        return trusted(auth, edit, auth, r, w) and t < r.exp
+
+    return {r for w, r in rows if is_report(r) and holds(r, w) and not any(
+        removes(e, we, r) for we, e in rows if not is_report(e))}
+
+
+def adr(auth, edit, rows, t, bug=None):
+    live = [r for r in force(auth, edit, rows, t, bug) if r.cc == CC]
+    if any(r.verdict in NEG for r in live):
+        return withheld("review_negative")
+    return allowed(live, [r.exp for r in live])
+
+
+# ---------- Histories ----------
+person = lambda who, until=V0: Auth(who, who.lower(), 0, until, None)
+reviewers, editors = tuple(map(person, "ABC")), tuple(map(person, "EF"))
+report = lambda who, verdict, iss=1, exp=40, cc=CC, name=None: Report(name or who, cc, who, who.lower(), verdict, iss, exp)
+withdraw = lambda who, target: Event("withdraw", target, None, who, who.lower())
+supersede = lambda who, target, new: Event("supersede", target, new, who, who.lower())
+
+
+def play(steps, t):
+    """Steps in the order of admission: (w, report), (w, event[, new report[, seen]]) or
+    (w, 'ended' | 'revoked', who). Each rule set admits by its own rules."""
+    auth, edit, old, rows, journal = reviewers, editors, [], [], Pr5(reviewers, editors)
+    for w, x, *more in steps:
+        if isinstance(x, str):
+            change = {"until": w} if x == "ended" else {"revoked": w}
+            auth, edit = (tuple(a._replace(**change) if a.who == more[0] else a for a in l) for l in (auth, edit))
+            if x == "ended":
+                journal.auth, journal.edit = auth, edit
+            else:
+                journal.lost += [(w, a.key) for a in auth + edit if a.who == more[0]]
+            continue
+        new = x if is_report(x) else (more + [None])[0]
+        may = lambda entries, y: trusted(auth, edit, entries, y, w)
+        if is_report(x):
+            journal.register(w, x)
+        else:
+            journal.correct(w, x, new, more[1] if len(more) > 1 else w)
+        if new:
+            old += [new] if entry(auth, new) else []              # S8 of A1-r5
+            rows += [(w, new)] if may(auth, new) and (new.verdict in NEG or new.iss <= w) else []
+        if not is_report(x) and any(is_report(r) and r.id == x.target and
+                                    (r.who == x.who and may(auth, x) or may(edit, x)) for _, r in rows):
+            rows.append((w, x))
+    return s14(auth, old, t), journal.status(t), adr(auth, edit, rows, t)
+
+
+rejA, accB, accC, rejC = report("A", "Reject"), report("B", "Accept"), report("C", "Accept", 4), report("C", "Reject", 4)
+both = [(2, rejA), (3, accB)]
+taken = both + [(5, withdraw("E", "A"))]
+swapped = [(2, rejA), (5, supersede("E", "A", "C"), accC)]
+first, second = (5, withdraw("E", "A"), None, 4), (5, supersede("F", "A", "C"), rejC, 4)
+HISTORIES = [
+    (both, 10),
+    (both + [(6, "ended", "A")], 10),
+    (both + [(6, "revoked", "A")], 10),
+    (taken, 10),
+    (taken + [(12, "revoked", "E")], 13),
+    (taken + [(12, "revoked", "E"), (14, withdraw("F", "A"))], 15),
+    (taken + [(12, "revoked", "A")], 13),
+    (swapped, 10),
+    (swapped + [(12, "revoked", "C")], 13),
+    (swapped + [(12, withdraw("C", "C"))], 13),
+    (swapped, 40),
+    (both + [first, second], 10),
+    (both + [second, first], 10),
+    ([(3, accB), (6, "revoked", "B")], 10),
+    ([(3, accB), (5, withdraw("E", "B")), (12, "revoked", "E")], 13),
+    ([(6, "ended", "B"), (8, report("B", "Accept", 3))], 10),
+    ([(3, accB), (20, report("A", "Reject", 21))], 20),
+]
+
+
+def shown(status):
+    kind, what, _ = status
+    return what if kind == "Withheld" else " ".join((kind,) + what)
+
+
+def published():
+    """The examples given for s14 (A1_ANALYSIS §7) and for pr5 (§7 of its specification)."""
+    A, B = person("A"), person("B")
+    rej, acc = rejA._replace(exp=V0), accB._replace(exp=V0)
+    assert s14((A, B), [acc], 10) == ("Reviewed", ("B",), 100)                                       # R-01
+    assert s14((A, B), [accB], 40)[0] == "Unreviewed" == s14((B,), [rej], 10)[0]                     # R-06, R-15
+    assert s14((A, B), [rejA], 90) == withheld("review_negative") == s14((A, B), [rej, acc], 10)     # R-08, R-09
+    assert s14((A, A._replace(until=9)), [rej], 10) == withheld("review_ambiguous_authority")        # R-14
+    late = [acc, rej._replace(iss=50)]
+    assert s14((A, B), late, 10)[2] == 50 and s14((A, B), late, 60)[1] == "review_negative"          # R-16
+    assert s14((A._replace(revoked=9), B), [rej, acc], 10)[0] == "Reviewed"                          # R-27
+    assert s14((A, B), [acc, rej._replace(iss=21)], 20)[2] == 21                                     # R-28
+    pr5 = lambda steps, t: shown(play(steps, t)[1])
+    ok, other = report("B", "Accept", 7, 30), report("C", "Reject")
+    assert pr5([], 5) == "Unreviewed" == pr5([(7, ok)], 30) and play([(7, ok)], 7)[1] == ("Reviewed", ("B",), 30)
+    assert pr5(both + [(6, "ended", "A")], 10) == "review_negative" and pr5(taken, 10) == "Reviewed B"
+    assert pr5([(2, rejA), (3, withdraw("E", "A"))], 10) == "Unreviewed"
+    assert pr5([(2, rejA), (3, other), (5, supersede("E", "A", "B"), accB)], 10) == "review_negative"
+    assert pr5([(2, rejA), (5, supersede("E", "A", "B"), accB._replace(cc="cx"))], 10) == "review_negative"
+    assert pr5(taken + [(12, "revoked", "E")], 12) == "review_key_uncertain"
+    repaired = taken + [(12, "revoked", "E"), (14, withdraw("F", "A"))]
+    assert pr5(repaired, 15) == "Reviewed B" and pr5(repaired + [(16, "revoked", "A")], 17) == "review_key_uncertain"
+
+
+# ---------- Properties of adr on small registries ----------
+POOL = [(2, x) for x in (rejA, accB, accC._replace(exp=30), rejC._replace(id="C2"),
+                         report("A", "Reject", cc="cx", name="Ax"), report("B", "Accept", cc="cx", name="Bx"))]
+POOL += [(5, x) for x in (withdraw("A", "A"), withdraw("E", "A"), withdraw("B", "A"), withdraw("E", "B"),
+                          withdraw("B", "B"), withdraw("A", "B"), withdraw("F", "C2"), withdraw("E", "Ax"),
+                          supersede("E", "A", "C"), supersede("F", "A", "C2"), supersede("F", "C2", "A"),
+                          supersede("E", "A", "A"), supersede("E", "A", "Bx"), supersede("E", "A", "none"),
+                          supersede("B", "B", "C2"))]
+CHANGES = {"ended": lambda a: (a._replace(until=50),), "revoked": lambda a: (a._replace(revoked=9),),
+           "doubled": lambda a: (a, a._replace(until=60))}
+PROPERTIES = ("authority", "revocation", "ground", "address", "order", "signer", "text", "term")
+MUTANTS = {"Reject needs trust": "authority", "removal of an Accept needs trust": "authority",
+           "removal of a Reject needs no trust": "revocation", "successor needs no trust": "revocation",
+           "successor may be older": "ground", "event hits the author": "address", "any signer": "signer",
+           "successor on another text": "text"}
+
+
+def turned(entries, who, change):
+    return tuple(b for a in entries for b in (CHANGES[change](a) if a.who == who else (a,)))
+
+
+def settled(auth, edit, rows):
+    """The least set of the negative reports on CC answered by a trusted withdraw, by a trusted
+    Accept or by a report of the same set. Written without the places of the rows."""
+    done, reports = set(), [(w, x) for w, x in rows if is_report(x) and x.cc == CC]
+    for _ in reports:
+        done |= {r.id for _, r in reports if r.verdict in NEG and any(
+            not is_report(e) and e.target == r.id and signed(trusted, auth, edit, e, w, r) and (
+                e.act == "withdraw" or any(n.id == e.new and trusted(auth, edit, auth, n, wn) and
+                                           (n.verdict == "Accept" or n.id in done) for wn, n in reports))
+            for w, e in rows)}
+    return done
+
+
+def violations(bug, count, part=0, parts=1):
+    """Names of the properties that fail, case by case, on one part of the registries."""
+    status = lambda auth, edit, rows, t=10: adr(auth, edit, rows, t, bug)
+    registries = chain.from_iterable(combinations(POOL, size) for size in range(5))
+    for rows in islice(registries, part, None, parts):
+        signers = sorted({x.who for _, x in rows})
+        negative = {x.id for _, x in rows if is_report(x) and x.verdict in NEG}
+        authors = {x.id: x.who for _, x in rows if is_report(x)}
+        for lost in product((False, True), repeat=len(signers)):
+            auth, edit = reviewers, editors
+            for who in (who for who, gone in zip(signers, lost) if gone):
+                auth, edit = turned(auth, who, "revoked"), turned(edit, who, "revoked")
+            now, live = status(auth, edit, rows), force(auth, edit, rows, 10, bug)
+            for who, change in product(signers, CHANGES):
+                # The end of an authority changes nothing. A revocation or a second entry
+                # never opens a withheld translation and adds no Accept.
+                count["authority"] += 1
+                after = status(turned(auth, who, change), turned(edit, who, change), rows)
+                if change == "ended" and after != now or not (
+                        after[0] == "Withheld" or now[0] != "Withheld" and set(after[1]) <= set(now[1])):
+                    yield "authority"
+                # A revocation equals the registry without the opening rows of the key.
+                if change == "revoked":
+                    count["revocation"] += 1
+                    news = {x.id for _, x in rows if is_report(x) and x.who == who}
+                    opening = lambda x: x.verdict == "Accept" and x.who == who if is_report(x) else \
+                        x.target in negative and (x.who == who or x.new in news)
+                    if after != status(auth, edit, [r for r in rows if not opening(r[1])]):
+                        yield "revocation"
+            # A translation is allowed only if every objection to it is settled.
+            count["ground"] += 1
+            if now[0] != "Withheld" and {x.id for _, x in rows if is_report(x) and x.cc == CC
+                                         and x.verdict in NEG} - settled(auth, edit, rows):
+                yield "ground"
+            # A row changes the force of the report it names and of no other one.
+            for w, x in POOL:
+                if (w, x) not in rows:
+                    count["address"] += 1
+                    named = {x.target} if not is_report(x) else \
+                        {x.id} | {e.target for _, e in rows if not is_report(e) and e.new == x.id}
+                    if {r.id for r in live ^ force(auth, edit, rows + ((w, x),), 10, bug)} - named:
+                        yield "address"
+            # The order of the events does not matter, nor does a repeated row.
+            count["order"] += 1
+            events = tuple(r for r in rows[::-1] if not is_report(r[1]))
+            other = events + tuple(r for r in rows if is_report(r[1]))
+            if any(live != force(auth, edit, r, 10, bug) for r in (other, rows + rows)):
+                yield "order"
+            # An event of anyone but the author and the editors has no force.
+            count["signer"] += 1
+            fair = lambda x: is_report(x) or x.who in (authors.get(x.target), "E", "F")
+            if live != force(auth, edit, [r for r in rows if fair(r[1])], 10, bug):
+                yield "signer"
+            # The reports on another text change nothing.
+            count["text"] += 1
+            if now != status(auth, edit, [r for r in rows if not is_report(r[1]) or r[1].cc == CC]):
+                yield "text"
+            # The status and the term are constant up to the term.
+            for t in (0, 10, 30, 40):
+                count["term"] += 1
+                s = status(auth, edit, rows, t)
+                if s[2] and any(status(auth, edit, rows, u) != s for u in (s[2] - 1, (t + s[2]) // 2)):
+                    yield "term"
+
+
+def part_of(args):
+    count = dict.fromkeys(PROPERTIES, 0)
+    return sorted(set(violations(None, count, *args))), count
+
+
+def is_caught(bug):
+    return MUTANTS[bug] in violations(bug, dict.fromkeys(PROPERTIES, 0))
+
+
+def main():
+    published()
+    rows = [[c.strip().replace("`", "") for c in line.strip().strip("|").split("|")]
+             for line in open(sys.argv[1], encoding="utf-8") if re.match(r"\|\s*\d+\s*\|", line)]
+    bad = len(rows) != len(HISTORIES)
+    for n, (steps, t) in enumerate(HISTORIES, 1):
+        got = play(steps, t)
+        same = [r[2:5] for r in rows if r[0] == str(n)] == [[shown(s) for s in got]]
+        bad += not same
+        print(f"{'ok  ' if same else 'DIFF'} {n:2} t={t:2} ", " | ".join(
+            f"{shown(s)}{'' if s[2] is None else f' < {s[2]}'}" for s in got))
+    bad += adr(reviewers, editors, (), 10) != ("Unreviewed", (), V0)
+    workers, parts = min(8, os.cpu_count() or 1), 16
+    with ProcessPoolExecutor(workers) as pool:
+        mutants = pool.map(is_caught, MUTANTS)
+        results = list(pool.map(part_of, [(i, parts) for i in range(parts)]))
+    failed = sorted({name for names, _ in results for name in names})
+    count = {name: sum(c[name] for _, c in results) for name in PROPERTIES}
+    print("adr:", ", ".join(f"{name} {n}" for name, n in count.items()), "| failed:", failed or "none")
+    bad += len(failed)
+    for (bug, name), caught in zip(MUTANTS.items(), mutants):
+        print(f"mutant '{bug}': {name} {'fails as expected' if caught else 'is NOT violated'}")
+        bad += not caught
+    print("FAIL" if bad else f"PASS: {len(HISTORIES)} histories, {sum(count.values())} cases, {len(MUTANTS)} mutants")
+    sys.exit(bool(bad))
+
+
+if __name__ == "__main__":
+    main()
