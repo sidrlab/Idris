@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Checks of ../E0B.md: the definitions over the accepted types, the proofs of its properties,
-# the cases and the histories of README.md. Needs Rocq 9.3.1 and python3. Nothing is written to
-# the repository. Usage: e0b-review/reproduce.sh
+# Checks of ../E0B.md: the definitions over the accepted types, the proofs of its properties and of
+# gate_b, the bytes of its tables, the cases and the histories of README.md. Needs Rocq 9.3.1 and
+# python3. Nothing is written to the repository. Usage: e0b-review/reproduce.sh
 # With an argument, as tools/reproduce-at.sh runs it, the accepted modules are built from scratch
 # in the temporary directory; otherwise the cache of tools/build.sh is used.
 set -euo pipefail
@@ -10,7 +10,7 @@ root=$(git -C "$here" rev-parse --show-toplevel)
 work=$(mktemp -d "${TMPDIR:-/tmp}/idris-e0b.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 [ $# -eq 0 ] || export IDRIS_ROCQ_CACHE=$work/accepted
-built=$("$root/verification/evidence-agent/tools/build.sh" AdmissibleA.vo ExamplesA.vo | tail -1)
+built=$("$root/verification/evidence-agent/tools/build.sh" StabA.vo TheoremsT7.vo GateAComplete.vo TheoremsEncT.vo ExamplesA.vo | tail -1)
 base=${built#Build OK in }
 mkdir "$work/check"
 cp "$here"/*.v "$work/check/"
@@ -21,38 +21,53 @@ fi
 python3 -B -I "$here/check_rules.py" "$here/README.md" >rules.out 2>&1 & rules=$!
 compile() { rocq compile -q -Q "$base" Idris -Q . Idris "$1.v" >"$1.out" 2>&1 || { cat "$1.out" >&2; return 1; }; }
 compile E0bReview
+compile E0bGate
+compile E0bCodec & codec=$!
 compile CheckAuthority & authority=$!
 compile CheckForce
 wait "$authority"
 compile CheckStatus
-compile CheckCases
+wait "$codec"
+compile CheckGate
+compile CheckCases & cases=$!
+compile CheckChange
+wait "$cases"
+compile CheckCodec
+compile CheckBytes
 wanted=$(cat ./*.v | grep -c '^Print Assumptions ')
 closed=$(cat ./*.out | grep -c '^Closed under the global context$')
 [ "$wanted" = "$closed" ] || { echo "Closed $closed of $wanted" >&2; exit 1; }
 echo "Rocq $(rocq c --print-version | cut -d' ' -f1): $closed/$wanted closed under the global context"
-# The table of cases has four columns and lists the reports in force, the table of ticks has three
-# and gives the status with the reports in V.
+# The cases list the reports in force, the ticks give the status with the reports in V, the releases
+# give the decision of gate_b with the reports in V and vu.
 python3 -B -I - "$here/README.md" CheckCases.out <<'PY'
 import re, sys
 text, out = (open(name, encoding="utf-8").read() for name in sys.argv[1:])
-numbers = lambda s: sorted(map(int, re.findall(r"\d+", s)))
-rows = [[c.strip() for c in line.strip("| ").split("|")] for line in text.splitlines()
-        if re.match(r"\|\s*\d+\s*\|", line)]
 out = re.sub(r"\s", "", out)
+numbers = lambda s: sorted(map(int, re.findall(r"\d+", s)))
+def rows(title):
+    part = text.split(f"\n## {title}\n", 1)[1].split("\n## ", 1)[0]
+    cells = [[c.strip() for c in line.strip("| ").split("|")] for line in part.splitlines()]
+    return {int(c[0]): c[-1] for c in cells if c[0].isdigit()}
+def decisions(cell):
+    for part in cell.replace("`", "").split(";"):
+        t, name, ids, end = re.fullmatch(r"\s*(\d+) — (\w+)((?: \d+,?)*)(?: до (\d+))?\s*", part).groups()
+        yield int(t), name, numbers(ids), int(end or 0)
 names = {"unavailable": "review_unavailable", "negative": "review_negative",
          "unreviewed": "Unreviewed", "reviewed": "Reviewed"}
-def status(cell):
-    for part in cell.replace("`", "").split(";"):
-        t, name, ids = re.fullmatch(r"\s*(\d+) — (\w+)((?: \d+,?)*)\s*", part).groups()
-        yield int(t), name, numbers(ids)
+TICK, RELEASE = r"\((\d+),([a-z]+)((?:\[[\d;]*\])?)\)", r'\((\d+),\("(\w+)"%string,\(\[([\d;]*)\],(\d+)\)\)\)'
+def computed(item, read):
+    plain = re.sub(r"(?<!\\)\((?!\?)", "(?:", item)
+    return {int(n): [read(*x) for x in re.findall(item, row)]
+            for n, row in re.findall(rf"\((\d+),\[((?:{plain};?)+)\]\)", out)}
 tables = {
-    "cases": ({int(r[0]): numbers(r[3]) for r in rows if len(r) == 4},
+    "cases": ({n: numbers(c) for n, c in rows("Разбор случаев").items()},
               {int(n): numbers(a + " " + b) for n, a, b in
                re.findall(r"\((\d+),\(\[([\d;]*)\],\[([\d;]*)\]\)\)", out)}),
-    "ticks": ({int(r[0]): list(status(r[2])) for r in rows if len(r) == 3},
-              {int(n): [(int(t), names[name], numbers(ids)) for t, name, ids in
-                        re.findall(r"\((\d+),([a-z]+)((?:\[[\d;]*\])?)\)", row)] for n, row in
-               re.findall(r"\((\d+),\[((?:\(\d+,[a-z]+(?:\[[\d;]*\])?\);?)+)\]\)", out)}),
+    "ticks": ({n: list(decisions(c)) for n, c in rows("Статус по тактам").items()},
+              computed(TICK, lambda t, name, ids: (int(t), names[name], numbers(ids), 0))),
+    "releases": ({n: list(decisions(c)) for n, c in rows("Выпуск по тактам").items()},
+                 computed(RELEASE, lambda t, name, ids, end: (int(t), name, numbers(ids), int(end)))),
 }
 failed = False
 for name, (table, got) in tables.items():
@@ -61,6 +76,7 @@ for name, (table, got) in tables.items():
     failed |= bool(bad) or not got
 sys.exit(failed)
 PY
+python3 -B -I "$here/check_bytes.py" "$here/../CODEC.md" "$here/../E0B.md" CheckBytes.out
 wait "$rules" || { cat rules.out >&2; exit 1; }
 tail -1 rules.out
 changes=$(git -C "$root" status --porcelain -- "$here" "$here/../E0B.md" "$root/verification/evidence-agent/rocq")

@@ -1,6 +1,7 @@
 (* The cases of README.md on the synthetic data of ExamplesA.v. *)
 From Stdlib Require Import List Arith Bool String.
-From Idris Require Import Types PolicyTypes W2Types ExamplesA E0bReview CheckForce CheckStatus.
+From Idris Require Import Types PolicyTypes W2Types ViewSpec ExamplesA E0bReview E0bGate CheckForce
+  CheckStatus CheckGate.
 Import ListNotations.
 
 Definition cc0 : CC := canonT (quote0 verified0 28) record0 translated.
@@ -135,3 +136,50 @@ Definition ticks : list (nat * list (Time * Shown)) := [
   (20, at_ticks [10] ABC EF [])
 ].
 Compute ticks.
+
+(* ---------- Release: the decision of gate_b on the translation, tick by tick ---------- *)
+Definition reason_name (w : ReasonB) : string := match w with
+  | By_review review_unavailable => "review_unavailable" | By_review review_negative => "review_negative"
+  | Known_a W2Types.missing_payload => "missing_payload" | Known_a W2Types.permission_unknown => "permission_unknown"
+  | Known_a _ => "another reason" end%string.
+Definition release (reviewers : list AuthEntry) (rv : option Registry) (pl : Payload) (t : Time) :=
+  gate_b p0 rv0 (mkEnv manifest (policy reviewers) [old_policy] [record0] ctx t) rv (mkRawUnit [] pl).
+(* The status, the reports in V and vu, or the reason. *)
+Definition translation_of (U : UnitB) : string * (list nat * nat) := match U with
+  | UnitOkB _ [_; y; _] => match ib_dec y with
+    | DTb tr => match trb_st tr with
+      | Unreviewed_b => ("Unreviewed"%string, ([], trb_vu tr))
+      | Reviewed V => ("Reviewed"%string, (map (fun x => id_nat (snd x)) V, trb_vu tr)) end
+    | DWb w => (reason_name w, ([], 0))
+    | DQb _ => ("a quote"%string, ([], 0)) end
+  | _ => ("no unit"%string, ([], 0)) end.
+Definition at_time (ts : list Time) (rv : option Registry) (pl : Payload) :=
+  map (fun t => (t, translation_of (release ABC rv pl t))) ts.
+Definition rows_of (rows : list Row) : option Registry := Some (mkRegistry (mkId 2) EF rows).
+Definition ending (x id : nat) := dated 1 x 2 id.
+
+Definition releases := [
+  (1, at_time [10] None body);
+  (2, at_time [10; 13; 14] (rows_of []) body);
+  (3, at_time [10; 13; 14] (rows_of [accB]) body);
+  (4, at_time [11; 12] (rows_of [ending 12 2 B Accept]) body);
+  (5, at_time [11; 12; 13] (rows_of [ending 12 2 B Accept; ending 13 6 C Accept]) body);
+  (6, at_time [11; 12] (rows_of [ending 12 1 A Reject; accB]) body);
+  (7, at_time [10] None []);
+  (8, at_time [10] (rows_of [rejA]) [])
+].
+Compute releases.
+(* The header, the quote and the unknown item are those of gate_a with any reviews. *)
+Example quote_is_kept : Forall (fun rv => exists d, release ABC rv body 10 =
+    UnitOkB (mkHeader (mkId 7) (mkId 5) (mkId 2) ctx 10)
+      [mkItemB qid KQ (DQb (quote0 verified0 28)); mkItemB tid (KT qid) d;
+       mkItemB xid (KX 99) (DWb (Known_a unsupported_type))])
+  [None; rows_of [accB]; rows_of [rejA; accB]].
+Proof. repeat constructor; eexists; vm_compute; reflexivity. Qed.
+(* Two Accepts by the protocol 50 and one by 51: V has three pairs, the label two protocols. *)
+Example label_of_three_reports :
+  let B' := scope 51 Any B in let tr := release (B' :: ABC) (rows_of [says 2 8 B' Accept; accB; accC]) body 10 in
+  translation_of tr = ("Reviewed"%string, ([2; 6; 8], 14)) /\
+  match tr with UnitOkB _ [_; y; _] => match blk_b y with TBb b => tb_label b | _ => MachineUnreviewed end
+    | _ => MachineUnreviewed end = ReviewedBy [mkId 50; mkId 51].
+Proof. vm_compute. split; reflexivity. Qed.
