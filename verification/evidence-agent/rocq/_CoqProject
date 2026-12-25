@@ -136,3 +136,4 @@ CodecTypesReflB.v
 TheoremsEncB.v
 TheoremsRegistry.v
 NonVacuityB.v
+AuditE0.v
