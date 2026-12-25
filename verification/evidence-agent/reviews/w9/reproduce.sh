@@ -46,6 +46,10 @@ port_W9() {   # in the build directory
   test "$(grep -cE '^  - intros (x I [(]b & B & E & V[)]|b x B I)[.] apply in_app_iff' IndependentW9Final.v)" = 2
   sed -i -E 's/^  - intros (x I|b x B I)( [(]b & B & E & V[)])?[.] apply in_app_iff/  - intros \1 _\2. apply in_app_iff/' \
     IndependentW9Final.v
+  # The search for forbidden constructs also reads comments. One comment of the reviewer has the
+  # English verb "admit"; the copy says "accept", the rest of the file stays.
+  test "$(grep -cw admit IndependentW9Final2.v)" = 1
+  sed -i 's/ S8 does not admit such a row[.] [*])$/ S8 does not accept such a row. *)/' IndependentW9Final2.v
   python3 -B -I "$root/$review9/tables_b.py" "$root/$research/E0B.md" "$root/$research/CODEC.md" > RowsW9.v
   sed -nE 's/^Theorem ([^ ]+) .*/Print Assumptions \1./p' RowsW9.v > RowsW9.commands
   cat RowsW9.commands >> RowsW9.v
