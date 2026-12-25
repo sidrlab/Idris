@@ -59,7 +59,7 @@ Discovery/read-through: разрешенный поиск, каталожные 
 | libraries | Capability-based адаптеры, discovery/read-through, импорт, технические и правовые контракты | [libraries](docs/specs/libraries.md), [ADR-0008](docs/adr/0008-snapshots-rights.md) |
 | alignment | Единственный владелец TextRevision ↔ Facsimile mapping; OCR/HTR и кандидаты; не меняет оригиналы | [domain](docs/specs/domain.md), [исследование](research/foundations/TEXT_ALIGNMENT.md) |
 | search | Лексический baseline BM25, варианты запросов, индексные поля и обратная карта; dense/hybrid после измерений | [retrieval](docs/specs/retrieval.md) |
-| evidence-core | Малые детерминированные функции разрешения снимка, политики, среза, допуска и проверки пакета; никаких network/LLM/поиска | [evidence-agent](docs/specs/evidence-agent.md) |
+| evidence-core | Малые детерминированные функции разрешения снимка, политики, среза, допуска и проверки пакета; никаких network/LLM/поиска | [evidence-agent](docs/specs/evidence-agent.md), [evidence-core](docs/specs/evidence-core.md) |
 | verification | Формальные модели, спецификации, proof artifacts, тесты соответствия и аудит; не альтернативный путь публикации | [механизация E0a](verification/evidence-agent/README.md) |
 | intelligence | Недоверенные планировщик, переводчик, генератор, семантические рецензенты; необязательный слой поверх режима без LLM (DECISION §37); предложения, не полномочия | [evidence-agent](docs/specs/evidence-agent.md), [translation](docs/specs/translation.md) |
 | knowledge | Рамки высказываний, отношения, разметка, генеалогия; PostgreSQL, графовый экспорт позже | [knowledge](docs/specs/knowledge.md) |

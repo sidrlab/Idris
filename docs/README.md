@@ -11,6 +11,7 @@
 - [Безопасность](specs/security.md)
 - [Качество](specs/quality.md)
 - [Доказательный агент](specs/evidence-agent.md)
+- [evidence-core: граница и представление данных](specs/evidence-core.md)
 - [Реестр ADR](adr/README.md)
 - [Утвержденная визуальная концепция](design/README.md)
 - [Формальная модель](../research/evidence-agent/FORMAL_MODEL.md)
