@@ -16,8 +16,9 @@ cache=${IDRIS_ROCQ_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/idris-rocq}/refinement
 command -v rocq >/dev/null || eval "$(opam env)"
 version=$(rocq c --print-version | cut -d' ' -f1)
 [ "$version" = 9.3.0 ] || { echo "Rocq 9.3.0 required, found $version" >&2; exit 1; }
-[ -z "$(git -C "$root" diff --name-only "$accepted" -- "$model/*.v")" ] ||
-  { echo "the sources of W0-W8 differ from $accepted" >&2; exit 1; }
+# Fails also when the commit is absent, as in a shallow clone.
+git -C "$root" diff --quiet "$accepted" -- "$model/*.v" ||
+  { echo "the sources of W0-W8 differ from $accepted or it is absent" >&2; exit 1; }
 
 # put FROM TO: copy only a changed file, so that make rebuilds only what depends on it.
 put() { cmp -s "$1" "$2" || cp "$1" "$2"; }
