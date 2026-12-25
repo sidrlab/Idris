@@ -137,3 +137,8 @@ TheoremsEncB.v
 TheoremsRegistry.v
 NonVacuityB.v
 AuditE0.v
+ExamplesB.v
+ExamplesS8.v
+ExamplesEncB.v
+OmissionsB.v
+PremisesB.v

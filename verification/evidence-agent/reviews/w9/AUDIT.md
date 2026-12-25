@@ -246,3 +246,66 @@
 - N-GR — условное следствие FV-A4, FV-A5 и FV-A17 ([аудит W8](../w8/AUDIT.md#19-не-механизируются));
 - прежняя NV_b из A1-r5 §14.6 — опровергнута примером КР-03, её заменяет NV_b из E0B.md;
 - T3, E1–E4, семантика перевода, стойкость `Hash` и подписи.
+
+## 4. Примеры и нетривиальность
+
+### 4.1. Вычисленные таблицы
+
+[TablesW9.v](TablesW9.v) печатает таблицы, [tables.py](tables.py) сверяет их с [анализом](../../../../research/evidence-agent/e0b-review/README.md), [check_bytes.py](../../../../research/evidence-agent/e0b-review/check_bytes.py) — байты с E0B.md и CODEC.md.
+
+| Таблица | Имя в Rocq | Строк |
+|---|---|---|
+| Разбор случаев | `ExamplesB.cases` | 41 |
+| Статус по тактам | `ExamplesB.ticks` | 20 |
+| Выпуск по тактам | `ExamplesB.releases` | 9 |
+| Свидетель NV_b | `NonVacuityB.witness_rows` | 8 |
+| Приём строки | `ExamplesS8.admission` | 31 |
+| Приём ревизии | `ExamplesS8.reception` | 37 |
+| Байты под новыми и расширенными метками | `ExamplesEncB.vectors` | 13 |
+
+Два случая сверх таблиц — `ExamplesB.equal_tick_or_date_is_not_later`. Accept автора возражения, принятый в один такт с ним или датированный тем же временем, силы не получает и после снятия возражения. Третья строка примера показывает, что при более позднем такте и более поздней дате он силу имеет.
+
+В таблице выпусков `gate_b` вычислен целиком, а печатается решение о переводе. Заголовок, цитату и соседний элемент сверяет `ExamplesB.only_the_translation_depends_on_reviews` на выпусках 1, 3, 6 и 7, для любого входа это CONS (4). `ExamplesB.label_of_three_reports` вычисляет метку трёх Accept по двум протоколам. Посылки ENC_b и `Enc` каждого выхода свидетеля доказаны в `NonVacuityB.witness_is_encodable`.
+
+### 4.2. Снятие посылок
+
+В каждой строке остальные посылки выполнены, а заключение ложно.
+
+| Утверждение | Снятая посылка | Имя в Rocq |
+|---|---|---|
+| ROT | Ключами новых записей не подписана ни одна строка | `OmissionsB.ROT_needs_new_keys` |
+| ROT | Новых отзывов нет | `OmissionsB.ROT_needs_no_revocation` |
+| TIME | `t′ < e` | `OmissionsB.TIME_needs_an_earlier_moment` |
+| PART | В Γ′ вошли события об этих отчётах | `OmissionsB.PART_needs_the_events` |
+| CONS (1) | `Γ.ppid = Π.pid` | `OmissionsB.CONS_1_needs_the_policy` |
+| CONS (1) | В Γ нет отчётов о переводах из U_a | `OmissionsB.CONS_1_needs_no_reports` |
+| ENC_b | `Enc(Rv)` | `OmissionsB.ENC_b_needs_the_registry` |
+| NV_b (1) | `a.iss ≤ t` в `Acc` | `OmissionsB.NV_b_needs_the_date` |
+| NV_b (2) | `r.repid ≠ a.repid` | `NonVacuityB.one_address_is_not_enough` |
+| Второе следствие T4_b | Нет коллизии `claim` | `OmissionsB.T4_b_needs_no_collision` |
+
+### 4.3. Совместность посылок
+
+| Утверждения | Имя в Rocq | Данные |
+|---|---|---|
+| BIND | `PremisesB.BIND_premise` | Два вызова модели с одним переводом. Для каждого из девяти полей — перевод, который отличается только им |
+| ANS, HELD, метка | `PremisesB.ANS_premise` | Возражение есть, на него ответили заменой |
+| AUTH, TRUST, FALL | `PremisesB.AUTH_premise` | Два отзыва, ранний конец записи, новые рецензент и редактор |
+| ROT | `PremisesB.ROT_premise` | Те же новые лица без отзывов |
+| CLOSE | `PremisesB.CLOSE_premise` | Четыре новые строки, ни одна не открывает |
+| OPEN | `PremisesB.OPEN_premise` | Изменились оба списка и строки, Reviewed сменился отказом |
+| LOC, SET | `PremisesB.LOC_premise`, `PremisesB.SET_premise` | Нет строки о другом отчёте. Обратный порядок с повтором строк |
+| PART, для утверждения и для единицы | `PremisesB.PART_premise` | Убраны отчёт о другом переводе и событие о неизвестном |
+| CONS (1) | `PremisesB.CONS_1_premise` | Оба отчёта — о другом переводе |
+| Второе следствие T4_b | `PremisesB.T4_b_other_premise` | В реестре есть Accept другого `CC`, в V его нет |
+| ACT, LAST | `PremisesB.ACT_premise`, `PremisesB.LAST_premise` | Опубликованная пара с возражением. Reject и более поздний Accept одного автора |
+| RECV, CHAIN | `PremisesB.RECV_premise`, `PremisesB.CHAIN_premise` | Три ревизии, между ними меняются списки и строки. Обратный переход отклонён |
+| EXIT | `PremisesB.EXIT_premise` | Ключ единственного редактора отозван, возражение в силе |
+| C1–C5, чтение `obj`, `dRv` | `PremisesB.Enc_premise` | Значения `vectors` при `ℓ = 32` |
+| Коллизия `claim` | `PremisesB.collision_premise` | Два `CC` с переставленными ревизией и поставщиком |
+| SIGN | `PremisesB.SIGN_premise` | Подпись в один байт. У схемы свидетеля подпись равна сообщению, поэтому её длина не ограничена |
+| TIME, STAB_b | `PremisesB.STAB_premise` | Решения в такты 10 и 12 равны, в такт 13 срок истёк |
+| T1′_b, T5_b, T7_b, UNIQ, CONS (3) | `ExamplesB.releases`, `ExamplesB.only_the_translation_depends_on_reviews` | Выпущенные единицы с цитатой на месте 0 и переводом на месте 1 |
+| ENC_b, NV_b (1)–(3), NV_a (i)–(iv) | `NonVacuityB.witness_is_encodable`, `NonVacuityB.NV_sat_b` | Свидетель |
+
+Посылки `NonVacuityB.kr03_is_never_reviewed` выполнены при пустом реестре по `NonVacuityB.NV_a_with_reviews`. Встречные `Continues` из `TheoremsRegistry.no_way_back` выполнены только у пары с равными списками и строками, `TheoremsRegistry.continues_itself`.
