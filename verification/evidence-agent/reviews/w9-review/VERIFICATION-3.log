@@ -1,0 +1,39 @@
+W9 final review, the third one, mode "итог", 2026-12-26
+Object: 4c8a6486b09469292091f9c8295fb46976b1324a, tag e0a-w9-candidate-3 (the last candidate tag), base e0a-w9-base
+  5c950378fe40bb0106ffb9ad447ec64b01d91d2a. Tip of formal/e0-complete: 333f96f, it only adds the recorded log.
+Rocq 9.3.1, OCaml 5.4.1. E0B.md: tag e0b-frozen = e0d51d7b97c3b2da0000ebda0f1ddc638dbae1b8, blob 78ee32ee91daf0e69ffce3657e29854ee37c7d4d
+  at the tag and at the candidate. A1-r5: blob ac7cbdbecb2ff2bf871a76edd3e95ea0c8abbec5 at the tag and at the candidate.
+
+1. Recorded run LOCAL-4c8a6486b09469292091f9c8295fb46976b1324a.log, read, not repeated
+   sha256 43023cf8b761ea48117a97c6a3ac9438481f3f66f648c6a2d7f05abbee71d28f, 12865 lines
+   first line: Revision 4c8a6486b09469292091f9c8295fb46976b1324a = 4c8a6486b09469292091f9c8295fb46976b1324a
+   Print Assumptions: every audit of W0-W8, W10, W13, W11 and E0 as expected, AuditE0 433/433, IndependentW9 34/34,
+     IndependentW9Unit 27/27, IndependentW9Enc 14/14, IndependentW9EncB 5/5, IndependentW9Final 57/57, IndependentW9Final2
+     22/22, RowsW9 117/117, IndependentW11Final 11/11; 855 declarations of W9, 392 statements and definitions as saved
+   rocq check -o: PASS for 196 libraries, Axioms <none>, no type-in-type, unsafe fixpoints or assumed positivity
+   mutants: 71 of 71 of W9 rejected and refuted; the earlier stages as recorded; Aoff with the shift 0 fails inside refuted
+   last line: LOCAL PASS 4c8a6486b09469292091f9c8295fb46976b1324a verification/evidence-agent/reviews/w9/reproduce.sh
+   Conclusion: the log is complete and belongs to the candidate, no ground for a repeated run.
+2. Clean build from git archive of the candidate outside of the repository: _CoqProject, code 0, 143 .vo, 393s
+3. On this build
+   AuditE0.v: 433 answers, all closed
+   the stage "W9 assumptions and statements" cut from reproduce.sh: 855 declarations closed, 392 statements as saved;
+     from STATEMENTS.txt of 2c57a93 differ only the premises of LOC and ROT with their lemmas and examples and the new example
+   audit.py (two processes instead of four): CUMULATIVE AUDIT PASS. tables.py: 41, 20, 9, 8, 31, 37 rows, no difference.
+     check_bytes.py: 13 values, no difference. check_rules.py: PASS, 23 histories, 16 mutants
+   mutants/run.py (two at a time instead of three): 71 of 71 rejected and refuted, 324s
+   the regressions, two of them with the edits of port_W9: IndependentW9 34/34, IndependentW9Unit 27/27, IndependentW9Enc 14/14,
+     IndependentW9EncB 5/5, IndependentW9Final 57/57, IndependentW9Final2 22/22
+   IndependentW9Loc and IndependentW9Loc2 are refused by the type of objection_is_local, as expected
+4. The text of the seven modules of definitions differs from the reviewed 19cf40a only in comments. Closure of six of them: 25
+     modules without GateA*, GateB*, *Alg, *Refl and Theorems*. No source, scenario or log accepted before W9 has changed
+   The types of all 113 goals of E0a in AUDIT.md, 1.2, printed by Check and read against the column of premises: W9-R-08
+5. IndependentW9Final3.v on this build: code 0, 41/41 closed. sha256 24886c25c8b6810bd639b28727272e654f7fb933f2a281a96b835ef9225093bf
+   rocq check -silent -o of it with the closure (every module of W9 but AuditE0): code 0, Axioms <none>, 251s
+   W9-R-04 and W9-R-05 are closed: accept_premise_is_the_text, objection_premise_is_the_text, ROT_in_every_reading
+   W9-R-07: SIGN_by_the_fields, the_witness_of_the_text
+6. The premise proposed in W9-R-07 on a scratch copy: NonVacuityB, ExamplesS8, OmissionsB, PremisesB with one changed argument,
+   IndependentW9, IndependentW9Unit, IndependentW9Final, IndependentW9Final3 code 0. IndependentW9Final2 needs one changed
+   argument in the proof of SIGN_text, with it code 0. AuditE0 was not built there
+Not run: reproduce.sh as a whole, tools/reproduce-at.sh, tools/check-package.sh 9, the mutants of W0-W13 but as recorded, CI.
+  GitHub was not accessed. No file of the candidate was changed.
