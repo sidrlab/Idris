@@ -27,6 +27,12 @@ digest_id!(
     EvId,
     /// Address of an Anchor (A1-r5 §3).
     AnchorId,
+    /// Identifier of a source DigitalObjectRevision (A1-r5 §2, S4).
+    ObjId,
+    /// Identifier of a FacsimileRevision (A1-r5 §2, S4).
+    FacId,
+    /// Address of the observed import or acquisition record (A1-r5 §3).
+    OriginId,
 );
 
 macro_rules! scalar_id {
@@ -44,6 +50,10 @@ scalar_id!(
     TerrId,
     /// Purpose of the context c.
     PurpId,
+    /// 0-based page or file index of a facsimile (A1-r5 §3), not a printed label.
+    PageIdx,
+    /// Reviewer named by the basis of an Anchor (A1-r5 §3).
+    ReviewerId,
 );
 
 /// A moment: ticks of the device clock (A1-r5 §2, Time).

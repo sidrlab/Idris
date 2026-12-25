@@ -5,4 +5,17 @@
 //! crates it may depend only on `idris-core` and `idris-verifier`, and on no
 //! external crate yet; tools/check-workspace.py enforces this.
 //!
-//! Empty in P1 #71: the workspace and its dependency rules only.
+//! Every function is pure and total: no input makes it panic.
+
+#![forbid(
+    clippy::indexing_slicing,
+    clippy::string_slice,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::unreachable
+)]
+
+mod manifest;
+
+pub use manifest::{Anchor, AnchorBasis, AnchorStatus, Entry, Manifest, lookup};

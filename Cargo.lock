@@ -1449,6 +1449,9 @@ version = "0.0.1"
 [[package]]
 name = "idris-evidence-core"
 version = "0.0.1"
+dependencies = [
+ "idris-core",
+]
 
 [[package]]
 name = "idris-pdf"
