@@ -3,7 +3,7 @@
 From Stdlib Require Import List Arith Bool Lia.
 From Idris Require Import Types PolicyTypes W2Types ExamplesA CodecSpec CodecRefl TheoremsEnc GateA
   NonVacuityA ReviewSpec AdmissibleB CodecSpecB RegistrySpec StatementsB ReviewAlg GateB ReviewRefl
-  RegistryRefl CodecTypesAlgB CodecTypesReflB TheoremsStatus NonVacuityB ExamplesB.
+  RegistryRefl CodecTypesAlgB CodecTypesReflB TheoremsForce TheoremsStatus NonVacuityB ExamplesB.
 Import ListNotations.
 
 Definition reg2 (rows : list RegRow) : Registry := mkRegistry (mkId 2) EF rows.
@@ -21,13 +21,13 @@ Ltac not_status := let H := fresh in intro H; apply status_ref in H; vm_compute 
 Theorem ROT_needs_new_keys : let pi := policy [B] in let pi' := policy [B; window 3 100 A] in
   let g := reg2 [rejA] in
   S7 (reg_rows g) (auth pi) (auth pi') /\ S7 (reg_rows g) (reg_editors g) (reg_editors g) /\
-  (forall x, In x (reg_rows g) -> RevK pi' g (row_key x) -> RevK pi g (row_key x)) /\
+  (forall x, In x (reg_rows g) -> SignedRow rv0 x -> RevK pi' g (row_key x) -> RevK pi g (row_key x)) /\
   (exists rp, NegOn rv0 pi' g d0 l0 rp /\ ~ NegOn rv0 pi g d0 l0 rp) /\
   Status rv0 pi (Some g) cc_a 10 (Admitted_as Unreviewed_b) /\
   Status rv0 pi' (Some g) cc_a 10 (Withheld review_negative).
 Proof.
   cbv zeta. split; [apply s7b_ref; reflexivity|]. split; [apply s7b_ref; reflexivity|].
-  split; [intros x _ (a & I & _ & R); exfalso; apply R; revert I; vm_compute; intuition (subst; reflexivity)|].
+  split; [intros x _ _ (a & I & _ & R); exfalso; apply R; revert I; vm_compute; intuition (subst; reflexivity)|].
   split; [|split; by_status].
   eexists. split; [apply negs_ref; vm_compute; left; reflexivity|not_in_negs].
 Qed.

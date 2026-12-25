@@ -3300,6 +3300,7 @@ TheoremsForce.objection_is_local
         (exists w' : Types.Time,
            List.In (ReviewSpec.RowR w' a) (ReviewSpec.reg_rows g) \/
            List.In (ReviewSpec.RowR w' a) (ReviewSpec.reg_rows g')) ->
+        ReviewSpec.rc_verdict (ReviewSpec.rep_core a) = ReviewSpec.Accept ->
         TheoremsForce.SameOn g g' a /\
         TheoremsForce.SameBy g g' d (ReviewSpec.rc_reviewer (ReviewSpec.rep_core a))) ->
        ReviewSpec.NegOn p pi g' d l rp <-> ReviewSpec.NegOn p pi g d l rp
@@ -3380,15 +3381,18 @@ TheoremsForce.trust_by_entries
         ReviewSpec.TrustE p pi g w e rp l /\
         ~ ReviewSpec.RevK pi' g' (ReviewSpec.ec_key (ReviewSpec.ev_core e)))
 TheoremsForce.known_back
-     : forall (g : ReviewSpec.Registry) (A2 E2 : list PolicyTypes.AuthEntry),
+     : forall (p : ReviewSpec.ReviewParams) (g : ReviewSpec.Registry)
+         (A2 E2 : list PolicyTypes.AuthEntry),
        (forall (b : PolicyTypes.AuthEntry) (x : ReviewSpec.RegRow),
         List.In b (A2 ++ E2) ->
-        List.In x (ReviewSpec.reg_rows g) -> PolicyTypes.auth_key b <> ReviewSpec.row_key x) ->
+        List.In x (ReviewSpec.reg_rows g) ->
+        TheoremsForce.SignedRow p x -> PolicyTypes.auth_key b <> ReviewSpec.row_key x) ->
        forall (L L1 L2 : list PolicyTypes.AuthEntry) (who : Types.ReviewerId)
          (pr : PolicyTypes.ProtoId) (x : ReviewSpec.RegRow) (l : PolicyTypes.Lang),
        ReviewSpec.Extends (ReviewSpec.reg_rows g) L L1 L2 ->
        List.incl L2 (A2 ++ E2) ->
        List.In x (ReviewSpec.reg_rows g) ->
+       TheoremsForce.SignedRow p x ->
        ReviewSpec.Known (L1 ++ L2) who pr (ReviewSpec.row_key x) l ->
        ReviewSpec.Known L who pr (ReviewSpec.row_key x) l
 TheoremsForce.authority_never_opens
@@ -3427,13 +3431,15 @@ TheoremsForce.rotation_changes_nothing
        forall (d : W2Types.Digest) (l : PolicyTypes.Lang),
        (forall x : ReviewSpec.RegRow,
         List.In x (ReviewSpec.reg_rows g) ->
+        TheoremsForce.SignedRow p x ->
         ReviewSpec.RevK pi' g' (ReviewSpec.row_key x) ->
         ReviewSpec.RevK pi g (ReviewSpec.row_key x)) ->
        (forall (b : PolicyTypes.AuthEntry) (x : ReviewSpec.RegRow),
         List.In b
           (ListDef.skipn (length (PolicyTypes.auth pi)) (PolicyTypes.auth pi') ++
            ListDef.skipn (length (ReviewSpec.reg_editors g)) (ReviewSpec.reg_editors g')) ->
-        List.In x (ReviewSpec.reg_rows g) -> PolicyTypes.auth_key b <> ReviewSpec.row_key x) ->
+        List.In x (ReviewSpec.reg_rows g) ->
+        TheoremsForce.SignedRow p x -> PolicyTypes.auth_key b <> ReviewSpec.row_key x) ->
        (forall rp : ReviewSpec.Report,
         ReviewSpec.AccOn p pi' g' d l rp <-> ReviewSpec.AccOn p pi g d l rp) /\
        (forall rp : ReviewSpec.Report,
@@ -3525,13 +3531,15 @@ TheoremsStatus.rotation_keeps_the_status
        ReviewSpec.S7 (ReviewSpec.reg_rows g) (ReviewSpec.reg_editors g) (ReviewSpec.reg_editors g') ->
        (forall x : ReviewSpec.RegRow,
         List.In x (ReviewSpec.reg_rows g) ->
+        TheoremsForce.SignedRow p x ->
         ReviewSpec.RevK pi' g' (ReviewSpec.row_key x) ->
         ReviewSpec.RevK pi g (ReviewSpec.row_key x)) ->
        (forall (b : PolicyTypes.AuthEntry) (x : ReviewSpec.RegRow),
         List.In b
           (ListDef.skipn (length (PolicyTypes.auth pi)) (PolicyTypes.auth pi') ++
            ListDef.skipn (length (ReviewSpec.reg_editors g)) (ReviewSpec.reg_editors g')) ->
-        List.In x (ReviewSpec.reg_rows g) -> PolicyTypes.auth_key b <> ReviewSpec.row_key x) ->
+        List.In x (ReviewSpec.reg_rows g) ->
+        TheoremsForce.SignedRow p x -> PolicyTypes.auth_key b <> ReviewSpec.row_key x) ->
        ReviewSpec.Status p pi (Some g) cc t s <-> ReviewSpec.Status p pi' (Some g') cc t s
 TheoremsStatus.part_accept
      : forall (p : ReviewSpec.ReviewParams) (pi : PolicyTypes.Policy) (g g' : ReviewSpec.Registry)
@@ -4822,6 +4830,7 @@ OmissionsB.ROT_needs_new_keys
        ReviewSpec.S7 (ReviewSpec.reg_rows g) (ReviewSpec.reg_editors g) (ReviewSpec.reg_editors g) /\
        (forall x : ReviewSpec.RegRow,
         List.In x (ReviewSpec.reg_rows g) ->
+        TheoremsForce.SignedRow ExamplesB.rv0 x ->
         ReviewSpec.RevK pi' g (ReviewSpec.row_key x) -> ReviewSpec.RevK pi g (ReviewSpec.row_key x)) /\
        (exists rp : ReviewSpec.Report,
           ReviewSpec.NegOn ExamplesB.rv0 pi' g ExamplesB.d0 ExamplesB.l0 rp /\
@@ -5008,13 +5017,15 @@ PremisesB.ROT_premise
        ReviewSpec.S7 (ReviewSpec.reg_rows g) (ReviewSpec.reg_editors g) (ReviewSpec.reg_editors g') /\
        (forall x : ReviewSpec.RegRow,
         List.In x (ReviewSpec.reg_rows g) ->
+        TheoremsForce.SignedRow ExamplesB.rv0 x ->
         ReviewSpec.RevK pi' g' (ReviewSpec.row_key x) ->
         ReviewSpec.RevK pi g (ReviewSpec.row_key x)) /\
        (forall (b : PolicyTypes.AuthEntry) (x : ReviewSpec.RegRow),
         List.In b
           (ListDef.skipn (length (PolicyTypes.auth pi)) (PolicyTypes.auth pi') ++
            ListDef.skipn (length (ReviewSpec.reg_editors g)) (ReviewSpec.reg_editors g')) ->
-        List.In x (ReviewSpec.reg_rows g) -> PolicyTypes.auth_key b <> ReviewSpec.row_key x) /\
+        List.In x (ReviewSpec.reg_rows g) ->
+        TheoremsForce.SignedRow ExamplesB.rv0 x -> PolicyTypes.auth_key b <> ReviewSpec.row_key x) /\
        ReviewSpec.Status ExamplesB.rv0 pi' (Some g') ExamplesB.cc_a 10
          (ReviewSpec.Admitted_as (ReviewSpec.Reviewed ((Types.mkId 50, Types.mkId 2) :: nil)))
 PremisesB.CLOSE_premise
@@ -5065,6 +5076,7 @@ PremisesB.LOC_premise
           (exists w' : Types.Time,
              List.In (ReviewSpec.RowR w' x) (ReviewSpec.reg_rows g) \/
              List.In (ReviewSpec.RowR w' x) (ReviewSpec.reg_rows g')) ->
+          ReviewSpec.rc_verdict (ReviewSpec.rep_core x) = ReviewSpec.Accept ->
           TheoremsForce.SameOn g g' x /\
           TheoremsForce.SameBy g g' ExamplesB.d0 (ReviewSpec.rc_reviewer (ReviewSpec.rep_core x))) /\
          (forall (pi : PolicyTypes.Policy) (l : PolicyTypes.Lang),
@@ -5072,6 +5084,30 @@ PremisesB.LOC_premise
            ReviewSpec.AccOn ExamplesB.rv0 pi g ExamplesB.d0 l a) /\
           (ReviewSpec.NegOn ExamplesB.rv0 pi g' ExamplesB.d0 l rp <->
            ReviewSpec.NegOn ExamplesB.rv0 pi g ExamplesB.d0 l rp))
+PremisesB.LOC_replaced_by_an_objection
+     : let g :=
+         OmissionsB.reg2
+           (ExamplesB.rejA :: ExamplesB.conC :: ExamplesB.supersede 5 ExamplesB.E 1 3 :: nil)
+         in
+       let g' :=
+         OmissionsB.reg2
+           (ExamplesB.rejA
+            :: ExamplesB.conC
+               :: ExamplesB.supersede 5 ExamplesB.E 1 3
+                  :: ExamplesB.says 6 7 ExamplesB.C ReviewSpec.Reject :: nil)
+         in
+       exists rp a : ReviewSpec.Report,
+         ExamplesB.rejA = ReviewSpec.RowR 2 rp /\
+         ExamplesB.conC = ReviewSpec.RowR 2 a /\
+         (exists (w : Types.Time) (e : ReviewSpec.Event),
+            ReviewSpec.Named g w e rp /\
+            ReviewSpec.ec_act (ReviewSpec.ev_core e) = ReviewSpec.Supersede (ReviewSpec.repid a)) /\
+         ~ TheoremsForce.SameBy g g' ExamplesB.d0 (ReviewSpec.rc_reviewer (ReviewSpec.rep_core a)) /\
+         ReviewSpec.NegOn ExamplesB.rv0 (ExamplesB.policy ExamplesB.ABC) g ExamplesB.d0
+           ExamplesB.l0 rp /\
+         (forall (pi : PolicyTypes.Policy) (l : PolicyTypes.Lang),
+          ReviewSpec.NegOn ExamplesB.rv0 pi g' ExamplesB.d0 l rp <->
+          ReviewSpec.NegOn ExamplesB.rv0 pi g ExamplesB.d0 l rp)
 PremisesB.SET_premise
      : let rows := (List.rev PremisesB.replaced ++ PremisesB.replaced)%list in
        (forall x : ReviewSpec.RegRow, List.In x rows <-> List.In x PremisesB.replaced) /\

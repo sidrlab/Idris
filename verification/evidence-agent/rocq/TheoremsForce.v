@@ -119,11 +119,12 @@ Proof.
 Qed.
 
 (* An objection depends also on the Accept that replaces it. The address of a value a is a free field, so the
-   premise is about the reports with the address new that stand in one of the two registries. *)
+   premise is about the reports with the address new that stand in one of the two registries. A negative report
+   answers no objection, so of these reports only an Accept is asked for anything. *)
 Theorem objection_is_local rp : SameOn rp ->
   (forall w e a, Named g w e rp -> ec_act (ev_core e) = Supersede (repid a) ->
     (exists w', In (RowR w' a) (reg_rows g) \/ In (RowR w' a) (reg_rows g')) ->
-    SameOn a /\ SameBy (rc_reviewer (rep_core a))) ->
+    rc_verdict (rep_core a) = Accept -> SameOn a /\ SameBy (rc_reviewer (rep_core a))) ->
   (NegOn p pi g' d l rp <-> NegOn p pi g d l rp).
 Proof.
   intros R X.
@@ -131,12 +132,12 @@ Proof.
   { split; intros [w [e [N [T C]]]]; exists w, e.
     - assert (Named g w e rp) as M by now apply named_same. split; [exact M|].
       split; [now apply trustE_same|]. destruct C as [C|[a [C A]]]; [now left|right].
-      exists a. split; [exact C|]. pose proof A as [w' [[I _] _]].
-      destruct (X w e a M C (ex_intro _ w' (or_intror I))). now apply accept_is_local.
+      exists a. split; [exact C|]. pose proof A as [w' [[I _] [[V _] _]]].
+      destruct (X w e a M C (ex_intro _ w' (or_intror I)) V). now apply accept_is_local.
     - split; [now apply named_same|]. split; [now apply trustE_same|].
       destruct C as [C|[a [C A]]]; [now left|right]. exists a. split; [exact C|].
-      pose proof A as [w' [[I _] _]].
-      destruct (X w e a N C (ex_intro _ w' (or_introl I))). now apply accept_is_local. }
+      pose proof A as [w' [[I _] [[V _] _]]].
+      destruct (X w e a N C (ex_intro _ w' (or_introl I)) V). now apply accept_is_local. }
   unfold NegOn. rewrite St. split; intros [[w O] N]; (split; [|exact N]); exists w;
     now apply objection_same.
 Qed.
@@ -156,6 +157,10 @@ Proof.
 Qed.
 
 (* ---------- S7. L1 are the previous entries, L2 the new ones ---------- *)
+(* The row x is signed by the key that it names. *)
+Definition SignedRow (p : ReviewParams) (x : RegRow) : Prop := match x with
+  | RowR _ rp => rv_sig_ok p (rc_key (rep_core rp)) (BodyR (rep_core rp)) (rep_sig rp) = true
+  | RowE _ e => rv_sig_ok p (ec_key (ev_core e)) (BodyE (ev_core e)) (ev_sig e) = true end.
 Lemma kept_holds rows a b who pr k : Kept rows a b -> (Holds who pr k a <-> Holds who pr k b).
 Proof. unfold Kept, Holds. intros [[E1 [E2 E3]] _]. rewrite E1, E2, E3. tauto. Qed.
 
@@ -349,20 +354,21 @@ Proof.
         now apply (trusted_keeps _ _ _ _ _ _ _ _ edit_step edit_fresh).
 Qed.
 
-(* No key of a row is newly revoked, and the key of a new entry has signed no row. *)
-Hypothesis no_revocation : forall x, In x (reg_rows g) ->
+(* No key that has signed a row is newly revoked, and the key of a new entry has signed no row. *)
+Hypothesis no_revocation : forall x, In x (reg_rows g) -> SignedRow p x ->
   RevK pi' g' (row_key x) -> RevK pi g (row_key x).
-Hypothesis new_keys : forall b x, In b (A2 ++ E2) -> In x (reg_rows g) -> auth_key b <> row_key x.
+Hypothesis new_keys : forall b x, In b (A2 ++ E2) -> In x (reg_rows g) -> SignedRow p x ->
+  auth_key b <> row_key x.
 
 Lemma known_back L L1 L2 who pr x l : Extends (reg_rows g) L L1 L2 ->
-  incl L2 (A2 ++ E2) -> In x (reg_rows g) ->
+  incl L2 (A2 ++ E2) -> In x (reg_rows g) -> SignedRow p x ->
   Known (L1 ++ L2) who pr (row_key x) l -> Known L who pr (row_key x) l.
 Proof.
-  intros [F _] S I [b [J C]]. apply in_grants in J. destruct J as [J H].
+  intros [F _] S I G [b [J C]]. apply in_grants in J. destruct J as [J H].
   apply in_app_or in J. destruct J as [J|J].
   - apply (kept_covers _ _ _ _ (kept_grants _ _ _ who pr (row_key x) F)).
     exists b. split; [now apply in_grants|exact C].
-  - exfalso. destruct H as [_ [_ K]]. exact (new_keys b x (S b J) I K).
+  - exfalso. destruct H as [_ [_ K]]. exact (new_keys b x (S b J) I G K).
 Qed.
 
 Lemma rotation_by_entries d l :
@@ -379,17 +385,17 @@ Proof.
     KnownE p pi' g' e rp l -> KnownE p pi g e rp l) as Kn.
   { intros w e rp I [S [L [R K]]]. split; [exact S|]. destruct R as [[-> A]| ->].
     - exists (auth pi). split; [now left|]. rewrite auth_is in K.
-      now apply (known_back _ _ _ _ _ (RowE w e) l auth_step (incl_appl _ (incl_refl _)) I).
+      now apply (known_back _ _ _ _ _ (RowE w e) l auth_step (incl_appl _ (incl_refl _)) I S).
     - exists (reg_editors g). split; [now right|]. rewrite edit_is in K.
-      now apply (known_back _ _ _ _ _ (RowE w e) l edit_step (incl_appr _ (incl_refl _)) I). }
+      now apply (known_back _ _ _ _ _ (RowE w e) l edit_step (incl_appr _ (incl_refl _)) I S). }
   assert (forall w rp, Objection p pi' g' d l w rp -> Objection p pi g d l w rp) as Ob.
   { intros w rp [[I D] [V [S K]]]. rewrite same_rows in I. split; [now split|].
     split; [exact V|]. split; [exact S|]. rewrite auth_is in K.
-    now apply (known_back _ _ _ _ _ (RowR w rp) l auth_step (incl_appl _ (incl_refl _)) I). }
+    now apply (known_back _ _ _ _ _ (RowR w rp) l auth_step (incl_appl _ (incl_refl _)) I S). }
   assert (forall rp, AccOn p pi g d l rp -> AccOn p pi' g' d l rp) as Acc'.
   { intros rp [w [[I D] [V [T [N O]]]]]. exists w.
     split; [split; [now rewrite same_rows|exact D]|]. split; [exact V|]. split; [|split].
-    - apply TR; [exact I|]. split; [exact T|]. intro R. exact (VR w rp T (no_revocation (RowR w rp) I R)).
+    - apply TR; [exact I|]. split; [exact T|]. intro R. exact (VR w rp T (no_revocation (RowR w rp) I (proj1 T) R)).
     - intros [w' [e [[J E] K]]]. rewrite same_rows in J. apply N. exists w', e.
       split; [now split|]. now apply (Kn w').
     - intros [w' [o (J & C & W & V' & [S (a & A & R)] & H)]]. rewrite same_rows in J. apply O. exists w', o.
@@ -398,12 +404,12 @@ Proof.
       + destruct auth_step as [F _]. clear - F A R. induction F as [|x y L L1 K _ IH]; [easy|].
         destruct A as [->|A]; [|destruct (IH A) as (c & I & Q); exists c; split; [now right|exact Q]].
         exists x. destruct K as [[Q1 [_ Q3]] _]. rewrite Q1, Q3 in R. split; [now left|exact R].
-      + exfalso. apply (new_keys a (RowR w' o)); [apply in_or_app; now left|exact J|exact (proj2 R)]. }
+      + exfalso. apply (new_keys a (RowR w' o)); [apply in_or_app; now left|exact J|exact S|exact (proj2 R)]. }
   split; [intro rp; split; [apply Acc|apply Acc']|]. intro rp. split; [|apply Neg].
   intros [[w O] N]. split; [exists w; now apply Ob|].
   intros [w' [e [[J E] [T C]]]]. apply N. exists w', e.
   split; [split; [now rewrite same_rows|exact E]|]. split.
-  - apply TE; [exact J|]. split; [exact T|]. intro R. exact (VE w' e rp T (no_revocation (RowE w' e) J R)).
+  - apply TE; [exact J|]. split; [exact T|]. intro R. exact (VE w' e rp T (no_revocation (RowE w' e) J (proj1 T) R)).
   - destruct C as [C|[rp' [C A]]]; [now left|right]. exists rp'. split; [exact C|now apply Acc'].
 Qed.
 End Entries.
@@ -438,12 +444,12 @@ Proof.
 Qed.
 
 (* S7 keeps every earlier entry at its place, so the new entries of a list are those after the first
-   length L of them. A revocation is new if it takes the key of a row that had not been revoked. *)
+   length L of them. A revocation is new if it takes a key that has signed a row and had not been revoked. *)
 Theorem rotation_changes_nothing d l :
-  (forall x, In x (reg_rows g) -> RevK pi' g' (row_key x) -> RevK pi g (row_key x)) ->
+  (forall x, In x (reg_rows g) -> SignedRow p x -> RevK pi' g' (row_key x) -> RevK pi g (row_key x)) ->
   (forall b x, In b (skipn (length (auth pi)) (auth pi') ++
       skipn (length (reg_editors g)) (reg_editors g')) ->
-    In x (reg_rows g) -> auth_key b <> row_key x) ->
+    In x (reg_rows g) -> SignedRow p x -> auth_key b <> row_key x) ->
   (forall rp, AccOn p pi' g' d l rp <-> AccOn p pi g d l rp) /\
   (forall rp, NegOn p pi' g' d l rp <-> NegOn p pi g d l rp).
 Proof.

@@ -41,6 +41,11 @@ modules9=("${definitions[@]}" T5AdmissibleB ReviewAlg ReviewRefl GateB RegistryA
 # RowsW9 states every row of the tables of E0B.md and CODEC.md about CodecSpecB, as
 # in reproduce-independent.sh of the definitions review.
 port_W9() {   # in the build directory
+  # W9-R-05: the premises of ROT are about signed rows now. The proof of ROT_text gets one more
+  # argument for each of them, which it does not use. Its statement is the reviewer's.
+  test "$(grep -cE '^  - intros (x I [(]b & B & E & V[)]|b x B I)[.] apply in_app_iff' IndependentW9Final.v)" = 2
+  sed -i -E 's/^  - intros (x I|b x B I)( [(]b & B & E & V[)])?[.] apply in_app_iff/  - intros \1 _\2. apply in_app_iff/' \
+    IndependentW9Final.v
   python3 -B -I "$root/$review9/tables_b.py" "$root/$research/E0B.md" "$root/$research/CODEC.md" > RowsW9.v
   sed -nE 's/^Theorem ([^ ]+) .*/Print Assumptions \1./p' RowsW9.v > RowsW9.commands
   cat RowsW9.commands >> RowsW9.v
@@ -54,12 +59,13 @@ check_blobs "$start9" "^$reviews/" 144
 check_blobs "$reviewed9" "^$reviews/w9-review/" 9'
   replace cumulative 'w11/LinkW11:58' 'w11/LinkW11:58 w11-review/IndependentW11Final:11
   w9-review/IndependentW9:34 w9-review/IndependentW9Unit:27 w9-review/IndependentW9Enc:14
-  w9-review/IndependentW9EncB:5 w9-review/IndependentW9Final:57'
+  w9-review/IndependentW9EncB:5 w9-review/IndependentW9Final:57
+  w9-review/IndependentW9Final2:22'
   replace cumulative $'\nport_W11\n' $'\nport_W11\nport_W9\n'
   # Two definition modules of W9 end in B. Their closure is compared below.
   replace cumulative 'x == "W2Types" || x == "OrderInstances") continue' \
     'x == "W2Types" || x == "OrderInstances" || x == "AdmissibleB" || x == "CodecSpecB") continue'
-  replace cumulative 'AuditW11Lemmas:193' 'AuditW11Lemmas:193 AuditE0:432'
+  replace cumulative 'AuditW11Lemmas:193' 'AuditW11Lemmas:193 AuditE0:433'
   # A mutant of W8 that the compiler rejects leaves a cut .glob beside the intact .vo.
   replace cumulative 'sha1sum -- *.vo > pristine.sha1' 'sha1sum -- *.vo > pristine.sha1
 mkdir globs; cp -- *.glob globs/'
@@ -72,7 +78,7 @@ replace cumulative11 'cmp w11.project _CoqProject' \
   'head -n "$(wc -l < w11.project)" _CoqProject | cmp w11.project -'
 # shellcheck source=/dev/null
 source /dev/stdin <<< "$cumulative11"
-test "${expected_closed[AuditE0]}" = 432
+test "${expected_closed[AuditE0]}" = 433
 
 # ---------- W9 ----------
 stage 'W9 project, definitions and declarative closure'

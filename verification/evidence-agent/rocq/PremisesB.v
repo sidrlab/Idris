@@ -57,14 +57,15 @@ Example ROT_premise : let pi := policy ABC in let pi' := policy [until 50 A; B; 
   let g := reg2 rows_l in
   let g' := mkRegistry (mkId 2) [E; until 60 F; window 6 100 G] rows_l in
   S7 (reg_rows g) (auth pi) (auth pi') /\ S7 (reg_rows g) (reg_editors g) (reg_editors g') /\
-  (forall x, In x (reg_rows g) -> RevK pi' g' (row_key x) -> RevK pi g (row_key x)) /\
+  (forall x, In x (reg_rows g) -> SignedRow rv0 x -> RevK pi' g' (row_key x) -> RevK pi g (row_key x)) /\
   (forall b x, In b (skipn (length (auth pi)) (auth pi') ++
-      skipn (length (reg_editors g)) (reg_editors g')) -> In x (reg_rows g) -> auth_key b <> row_key x) /\
+      skipn (length (reg_editors g)) (reg_editors g')) ->
+    In x (reg_rows g) -> SignedRow rv0 x -> auth_key b <> row_key x) /\
   Status rv0 pi' (Some g') cc_a 10 (Admitted_as (Reviewed [(mkId 50, mkId 2)])).
 Proof.
   cbv zeta. do 2 (split; [apply s7b_ref; vm_compute; reflexivity|]).
-  split; [intros x _ (a & I & _ & R); exfalso; apply R; revert I; vm_compute; intuition (subst; reflexivity)|].
-  split; [|by_status]. intros b x [<-|[<-|[]]] [<-|[<-|[<-|[]]]]; discriminate.
+  split; [intros x _ _ (a & I & _ & R); exfalso; apply R; revert I; vm_compute; intuition (subst; reflexivity)|].
+  split; [|by_status]. intros b x [<-|[<-|[]]] [<-|[<-|[<-|[]]]] _; discriminate.
 Qed.
 
 (* ---------- CLOSE and OPEN ---------- *)
@@ -100,7 +101,7 @@ Example LOC_premise : let g := reg2 (conC :: replaced) in let g' := reg2 replace
   (exists w e, Named g w e rp /\ ec_act (ev_core e) = Supersede (repid a)) /\
   (forall w e x, Named g w e rp -> ec_act (ev_core e) = Supersede (repid x) ->
     (exists w', In (RowR w' x) (reg_rows g) \/ In (RowR w' x) (reg_rows g')) ->
-    SameOn g g' x /\ SameBy g g' d0 (rc_reviewer (rep_core x))) /\
+    rc_verdict (rep_core x) = Accept -> SameOn g g' x /\ SameBy g g' d0 (rc_reviewer (rep_core x))) /\
   forall pi l, (AccOn rv0 pi g' d0 l a <-> AccOn rv0 pi g d0 l a) /\
     (NegOn rv0 pi g' d0 l rp <-> NegOn rv0 pi g d0 l rp).
 Proof.
@@ -114,7 +115,7 @@ Proof.
   - intros w rp C V W. unfold g, g'. cbn [reg_rows reg2 In replaced]. split; [tauto|]. intros [H|H]; [|exact H].
     injection H as <- <-. discriminate W.
   - do 2 eexists. split; [split; [do 3 right; left; reflexivity|reflexivity]|reflexivity].
-  - intros w e x [I _] Ac [w' J].
+  - intros w e x [I _] Ac [w' J] _.
     assert (repid x = mkId 2) as Rx.
     { destruct I as [I|[I|[I|[I|[]]]]]; try discriminate I. injection I as <- <-. injection Ac as Ac. now symmetry. }
     assert (In (RowR w' x) (reg_rows g)) as K by (destruct J as [J|J]; [exact J|now right]).
@@ -122,6 +123,30 @@ Proof.
     split; [exact A1|exact A2].
   - intros pi l. split; [exact (accept_is_local rv0 pi g g' d0 l eq_refl _ A1 A2)|].
     exact (objection_is_local rv0 pi g g' d0 l eq_refl _ R1 X).
+Qed.
+(* An objection replaced by another objection, after which C signs one more Reject. The negative reports of C are
+   not the same, and nothing is asked of them: C has no Accept in this history. *)
+Example LOC_replaced_by_an_objection : let g := reg2 [rejA; conC; supersede 5 E 1 3] in
+  let g' := reg2 [rejA; conC; supersede 5 E 1 3; says 6 7 C Reject] in
+  exists rp a, rejA = RowR 2 rp /\ conC = RowR 2 a /\
+  (exists w e, Named g w e rp /\ ec_act (ev_core e) = Supersede (repid a)) /\
+  ~ SameBy g g' d0 (rc_reviewer (rep_core a)) /\ NegOn rv0 (policy ABC) g d0 l0 rp /\
+  forall pi l, NegOn rv0 pi g' d0 l rp <-> NegOn rv0 pi g d0 l rp.
+Proof.
+  intros g g'. do 2 eexists. split; [reflexivity|]. split; [reflexivity|].
+  split; [do 2 eexists; split; [split; [do 2 right; left; reflexivity|reflexivity]|reflexivity]|].
+  split; [|split; [in_negs|]].
+  - intro H. eassert (In (RowR 6 _) (reg_rows g)) as Q
+      by (refine (proj1 (H 6 _ _ _ _) _); [| | |do 3 right; left; reflexivity]; (reflexivity || discriminate)).
+    destruct Q as [Q|[Q|[Q|[]]]]; discriminate Q.
+  - intros pi l. apply (objection_is_local rv0 pi g g' d0 l eq_refl).
+    + split; [intro w|intros w e T]; unfold g, g'; cbn [reg_rows reg2 In]; split; intro H;
+        repeat destruct H as [H|H]; try (rewrite <- H; tauto); try contradiction; try discriminate H; tauto.
+    + intros w e x [I _] Ac [w' J] V. exfalso.
+      assert (repid x = mkId 3) as Rx.
+      { destruct I as [I|[I|[I|[]]]]; try discriminate I. injection I as <- <-. injection Ac as Ac. now symmetry. }
+      destruct J as [J|J]; repeat destruct J as [J|J]; try discriminate J; try contradiction;
+        injection J as <- <-; discriminate.
 Qed.
 Example SET_premise : let rows := rev replaced ++ replaced in
   (forall x, In x rows <-> In x replaced) /\ rows <> replaced /\

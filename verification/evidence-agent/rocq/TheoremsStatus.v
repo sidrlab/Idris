@@ -165,10 +165,10 @@ Qed.
 Theorem rotation_keeps_the_status p pi pi' g g' cc t s :
   reg_ppid g = policy_id pi -> reg_ppid g' = policy_id pi' -> reg_rows g' = reg_rows g ->
   S7 (reg_rows g) (auth pi) (auth pi') -> S7 (reg_rows g) (reg_editors g) (reg_editors g') ->
-  (forall x, In x (reg_rows g) -> RevK pi' g' (row_key x) -> RevK pi g (row_key x)) ->
+  (forall x, In x (reg_rows g) -> SignedRow p x -> RevK pi' g' (row_key x) -> RevK pi g (row_key x)) ->
   (forall b x, In b (skipn (length (auth pi)) (auth pi') ++
       skipn (length (reg_editors g)) (reg_editors g')) ->
-    In x (reg_rows g) -> auth_key b <> row_key x) ->
+    In x (reg_rows g) -> SignedRow p x -> auth_key b <> row_key x) ->
   (Status p pi (Some g) cc t s <-> Status p pi' (Some g') cc t s).
 Proof.
   intros P P' R Sa Se V K.

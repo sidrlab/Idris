@@ -269,6 +269,7 @@ Print Assumptions ReviewSpec.Part.
 Print Assumptions ReviewSpec.Concerns.
 Print Assumptions TheoremsForce.SameOn.
 Print Assumptions TheoremsForce.SameBy.
+Print Assumptions TheoremsForce.SignedRow.
 Print Assumptions GateA.gate_a.
 Print Assumptions StatementsB.Releases.
 Print Assumptions StatementsB.ReleasesB.
