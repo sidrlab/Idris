@@ -105,6 +105,8 @@ Rocq: штатный `Primitives.v` не годится, это подтверд
 
 ## Воспроизведение
 
+Сценарий разведки — [`regenerate.sh` из `f71faaf`](https://github.com/sidrlab/Idris/blob/f71faaf6b51cf0da0f8bf00e9c46b4e56c0f74be/verification/evidence-agent/refinement/regenerate.sh). С шага 12.1б файл с этим именем переводит новый срез и пишет `gen/`.
+
 ```text
 refinement/regenerate.sh           # два перевода из чистых копий, запись в scout/
 refinement/regenerate.sh --check   # то же и сравнение с scout/

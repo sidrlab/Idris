@@ -205,7 +205,10 @@ verification/evidence-agent/
     SCOUT.md             отчёт 12.1а
     scout/               вывод 12.1а для Rocq и Lean на прежнем срезе, без правок
     regenerate.sh        чистая копия среза → Charon → Aeneas; --check сверяет с gen/
+    build.sh             локальная сборка и векторы, без аудита
+    LIBRARY.md           сверка библиотеки с std и ветвей перевода с исходником
     lib/                 своя библиотека std
+    vectors/             векторы библиотеки: Rocq и Rust
     gen/                 вывод Aeneas без правок
     gen/MANIFEST.txt     версии, ключи, SHA-256 входов, .llbc и вывода
     proofs/              представление, цели, примеры, аудит

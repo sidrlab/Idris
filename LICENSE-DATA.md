@@ -6,6 +6,7 @@
 |---|---|
 | Исходный код, доказательства Rocq, сценарии, конфигурация сборки | [MPL-2.0](LICENSE) |
 | Крейт проверяющего модуля evidence-core ([ADR-0012](docs/adr/0012-open-core-web.md)) | [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) |
+| `verification/evidence-agent/refinement/lib/Primitives.v`: имена и часть определений из Aeneas | [Apache-2.0](verification/evidence-agent/refinement/lib/LICENSE) |
 | Документация (файлы Markdown, кроме `LICENSE*`, и изображения в `docs/`) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/legalcode) |
 | Данные и разметка, созданные проектом: **Frame**, **Anchor**, результаты **Alignment**, глоссарии перевода, синтетические fixtures | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/legalcode) |
 
