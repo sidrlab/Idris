@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MPL-2.0
 # Recompute from the accepted Rocq model, GateA.admitQ of the commit MODEL below:
 # admit_q.txt, the expected values of tests/composition.rs, on the cases of
-# admit_q.v; admit_q_examples.txt, the examples of docs/specs/evidence-core.md,
+# admit_q.v; admit_q_examples.txt, the examples of docs/specs/evidence-core-examples.md,
 # on those of admit_q_examples.v. Needs rocq; works in a temporary directory.
 # Usage: generate.sh          rewrite the two .txt files
 #        generate.sh --check  compare with them, exit code 1 on a difference

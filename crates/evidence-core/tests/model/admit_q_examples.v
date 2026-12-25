@@ -1,7 +1,7 @@
 (* SPDX-License-Identifier: MPL-2.0 *)
-(* The examples of the section admitQ of docs/specs/evidence-core.md: the
-   answers of GateA.admitQ of the accepted model. Synthetic data. No theorem is
-   stated here. Run by generate.sh. *)
+(* The examples of docs/specs/evidence-core-examples.md: the answers of
+   GateA.admitQ of the accepted model. Synthetic data. No theorem is stated
+   here. Run by generate.sh. *)
 From Stdlib Require Import List Arith Bool String DecimalString.
 From Idris Require Import Types PolicyTypes W2Types ManifestAlg PolicyAlg InputAlg GateA.
 Import ListNotations.
