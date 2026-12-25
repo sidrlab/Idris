@@ -12,15 +12,26 @@ Intelligent Islamic Digital Library and Research Environment.
 
 ## Сборка
 
-Rust workspace (`crates/`, `apps/client` на Tauri 2) с инструментами spike P0: Rust из `rust-toolchain.toml`, Node из `apps/client/.node-version`, для Android — SDK и NDK (`NDK_HOME`). Те же шаги выполняет CI [product](.github/workflows/product.yml) — по тегу, когда подзадаче он нужен (DECISION §44); зависимости и их проверка — [docs/dependencies.md](docs/dependencies.md).
+Rust workspace (`crates/`, `apps/client` на Tauri 2) с инструментами spike P0: Rust из `rust-toolchain.toml`, Node из `apps/client/.node-version`, для Android — SDK и NDK (`NDK_HOME`). Зависимости и их проверка — [docs/dependencies.md](docs/dependencies.md).
 
 ```sh
 tools/fetch-pdfium.sh                      # закреплённый PDFium для процесса pdf (ADR-0016)
-cargo test --workspace --locked
-python3 -I tools/check-workspace.py        # направление зависимостей, лицензии крейтов, SPDX
-cargo deny --locked check licenses advisories bans sources
-cd apps/client && npm ci && npm run build:ui && npm run test:ui
+cd apps/client && npm ci
 npx tauri dev                              # Linux
 npx tauri android build --debug --apk      # Android; Gradle собирает и библиотеки процесса pdf (tools/android-pdf-libs.sh)
-tools/android-pdf-check.sh                 # процесс pdf на телефоне arm64 по adb (ADR-0016)
 ```
+
+## Проверки
+
+Выполняются из корня перед сдачей подзадачи с кодом. Те же проверки выполняет CI [product](.github/workflows/product.yml) — по тегу, когда подзадаче он нужен (DECISION §44).
+
+```sh
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+tools/fetch-pdfium.sh && cargo test --workspace --locked   # тестам процесса pdf нужен PDFium
+python3 -I tools/check-workspace.py        # направление зависимостей, лицензии крейтов, SPDX
+cargo deny --locked check licenses advisories bans sources
+(cd apps/client && npm ci && npm run build:ui && npm run test:ui)
+```
+
+Если менялся процесс pdf на Android — ещё `tools/android-pdf-check.sh` на телефоне arm64 по adb (ADR-0016); в CI её нет.
