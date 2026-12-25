@@ -6,10 +6,12 @@
 #   - FINDINGS*.md of the stage were committed once and never edited;
 #   - frozen A1 files and every .v of the accepted tags are unchanged at the candidate and at head;
 #   - since the stage base only new stage files, _CoqProject (prefix kept), WN_STATUS.md and,
-#     in the acceptance commit, DECISION.md and ROADMAP.md changed;
+#     in the acceptance commit, DECISION.md and ROADMAP.md changed; for W12 also refinement/ and the
+#     shared files that its owner's decisions and its task name (list below);
 #   - after the candidate only WN_STATUS.md, reviews/wN-review/, DECISION.md and ROADMAP.md changed,
 #     and the text of reviews/wN/AUDIT.md with the same Rocq names in its tables.
-# Usage: tools/check-package.sh N [head] [base]
+# Usage: tools/check-package.sh N [head] [base]; the base of W12 is the last commit of p1 in it:
+#   tools/check-package.sh 12 HEAD "$(git merge-base HEAD origin/p1)"
 #   head — stage branch head (default HEAD); base — stage base (default: merge-base of head and origin/main).
 set -euo pipefail
 n=${1:?usage: check-package.sh N [head] [base]}
@@ -89,7 +91,15 @@ done
 
 # Changes since the stage base.
 sec=0
+also=
+if [ "$n" = 12 ]; then
+  # Rocq 9.3.1 (rocq.yml, README.md, build.sh, REVIEW_PROMPT.md), the licence of refinement/lib, UPSTREAM.md and its
+  # link, this script.
+  also=".github/workflows/rocq.yml LICENSE-DATA.md docs/README.md $ea/README.md $ea/UPSTREAM.md
+    $ea/REVIEW_PROMPT.md $ea/tools/build.sh $ea/tools/check-package.sh"
+fi
 while IFS=$'\t' read -r st path; do
+  if [ "$n" = 12 ] && [[ $path == "$ea/refinement/"* || " ${also//$'\n'/ } " == *" $path "* ]]; then continue; fi
   case "$st:$path" in
     "A:$ea/rocq/"*|"A:$ea/reviews/w$n/"*|"A:$rdir/"*) ;;
     "M:$ea/rocq/_CoqProject"|"M:$status"|"M:docs/architecture-v0.2/DECISION.md"|"M:ROADMAP.md") ;;
@@ -98,7 +108,7 @@ while IFS=$'\t' read -r st path; do
 done < <(git diff --name-status --no-renames "$base" "$head")
 b=$(git show "$base:$ea/rocq/_CoqProject"); h=$(git show "$head:$ea/rocq/_CoqProject")
 [[ $h == "$b"* ]] || bad "_CoqProject: the base part changed"
-[ $sec = 1 ] || ok "since base ${base:0:7}: only new stage files, appended _CoqProject, $status, DECISION, ROADMAP"
+[ $sec = 1 ] || ok "since base ${base:0:7}: only new stage files, appended _CoqProject, $status, DECISION, ROADMAP${also:+, refinement/, the shared files of W12}"
 
 # Changes after the candidate. The report reviews/wN/AUDIT.md may change in its
 # text only: the Rocq names of its marked tables, which the stage scenario checks,

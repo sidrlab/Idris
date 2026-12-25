@@ -10,9 +10,32 @@
 |---|---|---|
 | **[Aeneas](https://github.com/AeneasVerif/aeneas), библиотека Lean** | модели и леммы для `Iterator::find` (в том числе у `slice::Iter`), `bool::then_some`, `Result::ok`, `usize::try_from(u64)`; оператор `?` на `Option` ([#1629](https://github.com/AeneasVerif/aeneas/issues/1629), открыт). На `e70d34e` их нет. Для `find` одной модели мало: Aeneas отвергает его сигнатуру ([#1227](https://github.com/AeneasVerif/aeneas/issues/1227), открыт; [SCOUT](refinement/SCOUT.md#разрыв-1-iteratorfind)). Соседние методы уже предложены в открытых [#1544](https://github.com/AeneasVerif/aeneas/pull/1544) (`any`) и [#1573](https://github.com/AeneasVerif/aeneas/pull/1573) (`position`, `find_map`): форму брать оттуда | хорошие: README приветствует внешний вклад, крупное просит сначала обсудить |
 | **[hax](https://github.com/cryspen/hax)** | сообщить: `checked_add` в библиотеке для Rocq всегда возвращает `Some` (`Core_Array_Rec_bundle_579704328.v:1441`, `main` на `9eb0656b8`) | неплохие: проект активен, но Rocq-бэкенд там экспериментальный |
+| **Aeneas, общая часть** | сообщить о двух отказах в циклах, минимальные примеры — [ниже](#отказы-aeneas-из-125). Одинаковы для Rocq и Lean, второй сам просит завести issue | хорошие; искать существующий issue ещё не начинали |
 | **Aeneas, внутреннее представление** | поддержать выгрузку чистого представления ([#1680](https://github.com/AeneasVerif/aeneas/issues/1680), открыт, есть прототип) и показать на ней внешнюю печать в Rocq — «малый мост» W12 | неизвестны: ответа мейнтейнеров нет |
-| **Aeneas, Rocq и F\*** | ошибка: `core_mem_replace x y` возвращает `(x, x)` вместо `(x, y)`; для Rocq проверено вычислением, в Lean верно | малые: бэкенды не сопровождаются ([#1116](https://github.com/AeneasVerif/aeneas/issues/1116)) |
-| **Всем** | открытый отчёт W12: одни и те же функции, модель, тесты и мутанты | зависит только от нас |
+| **Aeneas, Rocq и F\*** | ошибка: `core_mem_replace x y` возвращает `(x, x)` вместо `(x, y)`; для Rocq проверено вычислением, в Lean верно. Ошибка: переменная Rust с именем `at` печатается без изменений, а это ключевое слово Rocq — `Definition keyword (at : u64)` не разбирается | малые: бэкенды не сопровождаются ([#1116](https://github.com/AeneasVerif/aeneas/issues/1116)) |
+| **Всем** | открытый [отчёт W12](reviews/w12/AUDIT.md): функции, модель, тесты и мутанты от Rust до опровержения | зависит только от нас |
+
+### Отказы Aeneas из 12.5
+
+Получены на закреплённых версиях (Charon 0.1.322, Aeneas `2e3d448`) при подготовке мутантов. Перевод останавливается до печати.
+
+```rust
+// interp/InterpReduceCollapse.ml:781: "found a loan and its corresponding borrow in the same
+// region abstraction"
+pub fn last_ref(xs: &[u64], y: u64) -> Option<&u64> {
+    let mut found = None;
+    for x in xs.iter() { if *x == y { found = Some(x); } }
+    found
+}
+
+// interp/InterpReduceCollapse.ml:1151: "Internal error, please file an issue"
+pub fn last_rev(xs: &[u64], y: u64) -> Option<&u64> {
+    for x in xs.iter().rev() { if *x == y { return Some(x); } }
+    None
+}
+```
+
+Ещё одна форма `slice` с `?` внутри `while` отвергнута с «Early returns inside of loops are not supported yet» (`PrePasses.ml:575`). Восемь меньших примеров с `?` в цикле переводятся, поэтому причина не найдена и сообщать пока нечего.
 
 ## Разобранные инструменты
 

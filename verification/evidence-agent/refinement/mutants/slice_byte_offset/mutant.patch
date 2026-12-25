@@ -1,0 +1,26 @@
+--- a/crates/evidence-core/src/span.rs
++++ b/crates/evidence-core/src/span.rs
+@@ -21,12 +21,19 @@
+ /// off + len ≤ |x| (Lemma 2.2), otherwise `None`, never a shortened slice.
+ /// A span accepted by [`quote_end`] for `x.len()` always has one.
+ pub fn slice(x: &[char], off: u64, len: u64) -> Option<&[char]> {
+-    // A number that does not fit into usize exceeds |x|.
+-    let Ok(end) = usize::try_from(off.checked_add(len)?) else {
++    let Ok(off) = usize::try_from(off) else {
+         return None;
+     };
+-    let Ok(start) = usize::try_from(off) else {
++    let Ok(len) = usize::try_from(len) else {
+         return None;
+     };
+-    x.get(start..end)
++    let mut bytes = 0;
++    let mut start: usize = 0;
++    for c in x.iter() {
++        if bytes < off {
++            bytes += c.len_utf8();
++            start += 1;
++        }
++    }
++    x.get(start..start.checked_add(len)?)
+ }

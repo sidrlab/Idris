@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # W12: translate the slice of evidence-core to Rocq with Charon and Aeneas, twice, each time
-# from a clean copy, and store the output unedited in gen/.
+# from a clean copy, and store the output unedited in gen/. Then translate each mutant,
+# mutants/*/mutant.patch applied to a clean copy, into mutants/*/gen.
 # Usage: refinement/regenerate.sh [--check]
-#   --check compares a new translation with gen/ and writes nothing there.
+#   --check compares a new translation with gen/ and mutants/ and writes nothing there.
 # Fails when a tool, an input or the result differs: another version, another blob, a nonzero
 # exit code of Aeneas, a translation with --release that is not the same bytes.
 # Needs charon and aeneas in PATH in the pinned versions, git, nix-store.
@@ -38,6 +39,7 @@ esac
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 root=$(git -C "$here" rev-parse --show-toplevel)
 gen=$here/gen
+mutants=$here/mutants
 
 store_hash() { nix-store -q --hash "$(readlink -f "$(command -v "$1")" | cut -d/ -f1-4)"; }
 [ "$(store_hash charon)" = "$charon_hash" ] || { echo "charon is not the pinned build" >&2; exit 1; }
@@ -56,21 +58,27 @@ run() {
   timeout 600 "$@" >"$log" 2>&1 || { echo "failed: $1, $log" >&2; cat "$log" >&2; return 1; }
 }
 
+# tools DIR VARIANT [CARGO OPTION]: Charon and Aeneas on DIR/src, the output into DIR/VARIANT.
+tools() {
+  local d=$1 v=$2
+  shift 2
+  mkdir -p "$d/llbc/$v"
+  (cd "$d/src/crates/evidence-core" &&
+    CARGO_TARGET_DIR=$d/target run "$d/charon-$v.log" charon cargo --preset=aeneas \
+      "${starts[@]}" "${includes[@]}" --dest-file "$d/llbc/$v/idris_evidence_core.llbc" -- \
+      -p idris-evidence-core --locked --offline --target "$target" "$@")
+  run "$d/aeneas-$v.log" aeneas "${flags[@]}" -no-progress-bar -print-error-emitters \
+    -dest "$d/$v" "$d/llbc/$v/idris_evidence_core.llbc"
+}
+
+copy() { mkdir -p "$1/src" && git -C "$root" archive "$slice" | tar -x -C "$1/src"; }
+
 # translate DIR: from a clean copy into DIR/out, with the dev and the release profile.
 translate() {
-  local d=$1 v extra
-  mkdir -p "$d/src" "$d/llbc/dev" "$d/llbc/release"
-  git -C "$root" archive "$slice" | tar -x -C "$d/src"
-  for v in dev release; do
-    extra=()
-    [ "$v" = dev ] || extra=(--release)
-    (cd "$d/src/crates/evidence-core" &&
-      CARGO_TARGET_DIR=$d/target run "$d/charon-$v.log" charon cargo --preset=aeneas \
-        "${starts[@]}" "${includes[@]}" --dest-file "$d/llbc/$v/idris_evidence_core.llbc" -- \
-        -p idris-evidence-core --locked --offline --target "$target" "${extra[@]}")
-    run "$d/aeneas-$v.log" aeneas "${flags[@]}" -no-progress-bar -print-error-emitters \
-      -dest "$d/$v" "$d/llbc/$v/idris_evidence_core.llbc"
-  done
+  local d=$1
+  copy "$d"
+  tools "$d" dev
+  tools "$d" release --release
   diff -r "$d/dev" "$d/release" >&2 || { echo "the release profile translates differently" >&2; return 1; }
   cp -r "$d/dev" "$d/out"
   {
@@ -88,18 +96,62 @@ translate() {
   } >"$d/out/MANIFEST.txt"
 }
 
+# mutant NAME: the dev profile, once.
+mutant() {
+  local d=$tmp/mutant-$1
+  copy "$d"
+  patch -s -p1 --no-backup-if-mismatch -d "$d/src" <"$mutants/$1/mutant.patch"
+  tools "$d" dev
+}
+
 translate "$tmp/one" & a=$!
 translate "$tmp/second-copy" & b=$!
+names=() pids=()
+for f in "$mutants"/*/mutant.patch; do
+  f=${f%/mutant.patch}
+  names+=("${f##*/}")
+  mutant "${f##*/}" & pids+=($!)
+done
 wait "$a"
 wait "$b"
 diff -r "$tmp/one/out" "$tmp/second-copy/out" || { echo "Two translations differ" >&2; exit 1; }
 echo "Two translations from clean copies are equal, --release changes nothing"
 
+# Only the functions of a mutant may differ from gen/, not the types.
+for i in "${!pids[@]}"; do
+  wait "${pids[$i]}" || { echo "mutant ${names[$i]} failed" >&2; exit 1; }
+  for f in Types TypesExternal_Template; do
+    cmp "$tmp/mutant-${names[$i]}/dev/IdrisEvidenceCore_$f.v" "$tmp/one/out/IdrisEvidenceCore_$f.v" >&2
+  done
+done
+{
+  echo "slice $slice"
+  echo "tools and options: as in ../gen/MANIFEST.txt, without --release"
+  echo "sha256:"
+  for n in "${names[@]}"; do
+    (cd "$tmp/mutant-$n" && sha256sum llbc/dev/idris_evidence_core.llbc | sed "s,llbc/dev/idris_evidence_core,llbc/$n,")
+    (cd "$mutants" && sha256sum "./$n/mutant.patch")
+    (cd "$tmp/mutant-$n/dev" && sha256sum IdrisEvidenceCore_Funs.v | sed "s,  ,  ./$n/gen/,")
+    (cd "$tmp/mutant-$n/dev" && sha256sum IdrisEvidenceCore_FunsExternal_Template.v | sed "s,  ,  not stored: $n/,")
+  done
+} >"$tmp/MANIFEST.txt"
+
 if [ "$check" = 1 ]; then
   diff -r "$tmp/one/out" "$gen" || { echo "gen/ differs from the translation" >&2; exit 1; }
   echo "gen/ equals the translation"
+  for n in "${names[@]}"; do
+    diff "$tmp/mutant-$n/dev/IdrisEvidenceCore_Funs.v" "$mutants/$n/gen/IdrisEvidenceCore_Funs.v" ||
+      { echo "mutants/$n/gen differs from the translation" >&2; exit 1; }
+  done
+  diff "$tmp/MANIFEST.txt" "$mutants/MANIFEST.txt" || { echo "mutants/MANIFEST.txt differs" >&2; exit 1; }
+  echo "The ${#names[@]} mutants equal their translations"
 else
   rm -rf "$gen"
   cp -r "$tmp/one/out" "$gen"
-  echo "gen/ written"
+  for n in "${names[@]}"; do
+    mkdir -p "$mutants/$n/gen"
+    cp "$tmp/mutant-$n/dev/IdrisEvidenceCore_Funs.v" "$mutants/$n/gen/"
+  done
+  cp "$tmp/MANIFEST.txt" "$mutants/MANIFEST.txt"
+  echo "gen/ and the ${#names[@]} mutants written"
 fi
