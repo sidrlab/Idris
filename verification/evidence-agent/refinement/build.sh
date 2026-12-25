@@ -13,11 +13,12 @@ slice=ae5e72f8fbaacdf70aab7b5b1c667277d629ccdb # as in regenerate.sh
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 root=$(git -C "$here" rev-parse --show-toplevel)
 model=verification/evidence-agent/rocq
-cache=${IDRIS_ROCQ_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/idris-rocq}/refinement-$(printf '%s' "$root" | sha1sum | cut -c1-12)
+required=9.3.1 # rocq/W12_STATUS.md, "Инструменты и сборка"
+cache=${IDRIS_ROCQ_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/idris-rocq}/refinement-$(printf '%s' "$root" | sha1sum | cut -c1-12)-$required
 
 command -v rocq >/dev/null || eval "$(opam env)"
 version=$(rocq c --print-version | cut -d' ' -f1)
-[ "$version" = 9.3.0 ] || { echo "Rocq 9.3.0 required, found $version" >&2; exit 1; }
+[ "$version" = "$required" ] || { echo "Rocq $required required, found $version" >&2; exit 1; }
 # Fails also when the commit is absent, as in a shallow clone.
 git -C "$root" diff --quiet "$accepted" -- "$model/*.v" ||
   { echo "the sources of W0-W8 differ from $accepted or it is absent" >&2; exit 1; }
