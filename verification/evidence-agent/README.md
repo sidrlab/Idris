@@ -6,6 +6,7 @@
 
 - [PROOF_PLAN.md](PROOF_PLAN.md) — цели этапов W0–W9 и порядок.
 - `rocq/` — исходники, `_CoqProject` и файлы этапов `WN_STATUS.md`: сверху задание, снизу итог.
+- `refinement/` — пилот W12: перевод Rust в Rocq, библиотека std, доказательства соответствия и мутанты.
 - `reviews/` — сценарии проверки `reproduce.sh`, журналы, материалы рецензий и регрессии.
 - `tools/` — локальные инструменты, см. ниже.
 
@@ -13,15 +14,22 @@
 
 ## Окружение
 
-Rocq 9.1.1, Stdlib 9.1.0, OCaml 5.4.1. Версия закреплена до конца E0a; сценарии этапов проверяют её сами. Установка через opam:
+Новая работа ведётся на Rocq 9.3.1. Принятые сценарии W0–W8 рассчитаны на Rocq 9.1.1 и воспроизводятся на нём без изменений. Каждый сценарий начиная с W2 сам проверяет версию.
+
+| | Rocq | Stdlib | OCaml | Образ CI `rocq/rocq-prover` |
+|---|---|---|---|---|
+| Текущая работа | 9.3.1 | 9.2.0 | 5.4.1 | `sha256:c384dc49c7bdee964c9e96bf48bb3576c84cba3d5f439ad6cac554348f856dfc` (OCaml 5.4.1) |
+| Принятые сценарии W0–W8 | 9.1.1 | 9.1.0 | 5.4.1 | `sha256:9a1e969649a3cc3c6f310d5be5a842e2187384560337c6c0807aba9f8565efba` (OCaml 4.14.2) |
+
+В образе 9.3.1 `awk` — это mawk 1.3.4, `python3` — 3.11, а локаль не задана. Локально эти программы новее, поэтому сценарии должны работать и там, и там.
+
+Каждая версия ставится в свой switch opam, активируется тот, что нужен сценарию:
 
 ```bash
-opam switch create idris-rocq ocaml-base-compiler.5.4.1
-opam install rocq-core.9.1.1 rocq-stdlib.9.1.0
-eval "$(opam env)"
+opam switch create rocq-9.3.1 ocaml-base-compiler.5.4.1
+opam install --switch=rocq-9.3.1 rocq-core.9.3.1 rocq-stdlib.9.2.0
+eval "$(opam env --switch=rocq-9.3.1 --set-switch)"
 ```
-
-В CI используется образ `rocq/rocq-prover@sha256:9a1e969649a3cc3c6f310d5be5a842e2187384560337c6c0807aba9f8565efba` с тем же Rocq 9.1.1; OCaml в образе — 4.14.2. Сценарии проверяют версию Rocq.
 
 ## Работа
 
@@ -46,4 +54,4 @@ eval "$(opam env)"
 
 ## CI
 
-Один прогон на кандидата: тег `e0a-wN-candidate` (повторный кандидат — `e0a-wN-candidate-2` и т. д.) запускает [rocq.yml](../../.github/workflows/rocq.yml), который выполняет `reviews/wN/reproduce.sh` в закреплённом образе. Workflow `rocq-w0…w3*.yml` сохраняются как история принятых этапов.
+Один прогон на кандидата: тег `e0a-wN-candidate` (повторный кандидат — `e0a-wN-candidate-2` и т. д.) запускает [rocq.yml](../../.github/workflows/rocq.yml), который выполняет `reviews/wN/reproduce.sh` в закреплённом образе. Для W0–W8 это образ 9.1.1, для следующих этапов — 9.3.1; при ручном запуске версия выбирается. Workflow `rocq-w0…w3*.yml` сохраняются как история принятых этапов.

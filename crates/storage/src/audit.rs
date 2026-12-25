@@ -1,0 +1,251 @@
+// SPDX-License-Identifier: MPL-2.0
+//! AuditLog (ADR-0015): the protected audit of A1-r5 §16.4 and the log of
+//! decisions of gate and PEP. A record has no text: its fields are numbers and
+//! identifiers of fixed width, so source text, questions and search queries
+//! cannot get into it (PEP-3).
+
+use idris_core::{Context, Digest, Op, PolicyId, PurpId, RevId, SubjId, TerrId, Time};
+use rusqlite::{Row, params};
+
+use crate::transition::time_to_sql;
+use crate::{Error, Store, Transition, digest_from_sql, time_from_sql};
+
+/// Result of eval (A1-r5 Def. 5.3).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Outcome {
+    Allow,
+    DenyRule,
+    DenyRevoked,
+    Unknown,
+}
+
+const OUTCOMES: [Outcome; 4] = [
+    Outcome::Allow,
+    Outcome::DenyRule,
+    Outcome::DenyRevoked,
+    Outcome::Unknown,
+];
+
+/// Decide of the PEP for a protected operation (A1-r5 §16.4): the request
+/// ⟨c, obj, op⟩, the revision of Π it was evaluated by, the result and its
+/// lease (A1-r5 Def. 5.4), which bounds the executions it covers.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Decision {
+    pub op: Op,
+    pub ctx: Context,
+    pub obj: RevId,
+    pub ppid: PolicyId,
+    pub outcome: Outcome,
+    pub lease: Time,
+}
+
+/// Number of the Decide record in AuditLog (did).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct DecisionId(pub u64);
+
+/// What an execution passed on (ADR-0014): the object itself (storage, index,
+/// cache), a ReleaseUnit by digest, a range or a page of the object.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Shown {
+    Object,
+    Unit(Digest),
+    Range { off: u64, len: u64 },
+    Page(u64),
+}
+
+/// Exec of a protected operation (A1-r5 §16.4), recorded before its
+/// irreversible effect (ADR-0015).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Execution {
+    pub decision: DecisionId,
+    pub ctx: Context,
+    pub op: Op,
+    pub obj: RevId,
+    pub ppid: PolicyId,
+    pub shown: Shown,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum AuditEvent {
+    PolicyPublished { ppid: PolicyId },
+    Decide { id: DecisionId, decision: Decision },
+    Exec(Execution),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct AuditRecord {
+    pub seq: u64,
+    pub t: Time,
+    pub event: AuditEvent,
+}
+
+const POLICY_PUBLISHED: i64 = 1;
+const DECIDE: i64 = 2;
+const EXEC: i64 = 3;
+
+fn int(v: u64) -> Result<i64, Error> {
+    i64::try_from(v).map_err(|_| Error::OutOfRange)
+}
+
+fn outcome_code(o: Outcome) -> i64 {
+    OUTCOMES.iter().position(|x| *x == o).unwrap() as i64
+}
+
+impl Transition<'_> {
+    pub(crate) fn record_publication(&mut self, ppid: PolicyId) -> Result<(), Error> {
+        self.step(|tx, t| {
+            tx.execute(
+                "INSERT INTO audit_log (t, event, ppid) VALUES (?1, ?2, ?3)",
+                params![time_to_sql(t)?, POLICY_PUBLISHED, &ppid.0.0[..]],
+            )?;
+            Ok(())
+        })
+    }
+
+    /// Record Decide at the moment of this transition. Refused if `ppid` is
+    /// not Cur, the operation is not protected, the lease is not after t, or
+    /// the decision is outside Fresh of Cur or its lease after Π.iss + Π.Δ.
+    pub fn decide(&mut self, d: &Decision) -> Result<DecisionId, Error> {
+        self.step(|tx, t| {
+            tx.execute(
+                "INSERT INTO audit_log (t, event, op, outcome, ppid, subj, ter, pur, obj, lease) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                params![
+                    time_to_sql(t)?,
+                    DECIDE,
+                    d.op.code(),
+                    outcome_code(d.outcome),
+                    &d.ppid.0.0[..],
+                    &d.ctx.subj.0.to_be_bytes()[..],
+                    &d.ctx.ter.0.to_be_bytes()[..],
+                    &d.ctx.pur.0.to_be_bytes()[..],
+                    &d.obj.0.0[..],
+                    time_to_sql(d.lease)?,
+                ],
+            )?;
+            Ok(DecisionId(tx.last_insert_rowid() as u64))
+        })
+    }
+
+    /// Record Exec. Refused unless it refers to an Allow decision of the same
+    /// operation, object and context under the same Cur, and t is before the
+    /// lease of that decision (PEP-1).
+    pub fn execute(&mut self, e: &Execution) -> Result<(), Error> {
+        self.step(|tx, t| {
+            let (unit, off, len, page) = match e.shown {
+                Shown::Object => (None, None, None, None),
+                Shown::Unit(d) => (Some(d.0), None, None, None),
+                Shown::Range { off, len } => (None, Some(int(off)?), Some(int(len)?), None),
+                Shown::Page(p) => (None, None, None, Some(int(p)?)),
+            };
+            tx.execute(
+                "INSERT INTO audit_log \
+                 (t, event, op, ppid, subj, ter, pur, obj, unit, off, len, page, decision) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+                params![
+                    time_to_sql(t)?,
+                    EXEC,
+                    e.op.code(),
+                    &e.ppid.0.0[..],
+                    &e.ctx.subj.0.to_be_bytes()[..],
+                    &e.ctx.ter.0.to_be_bytes()[..],
+                    &e.ctx.pur.0.to_be_bytes()[..],
+                    &e.obj.0.0[..],
+                    unit.as_ref().map(|u| &u[..]),
+                    off,
+                    len,
+                    page,
+                    int(e.decision.0)?,
+                ],
+            )?;
+            Ok(())
+        })
+    }
+}
+
+impl Store {
+    /// All records of AuditLog in order. History of reading is user data (А4):
+    /// it stays on the device.
+    pub fn audit_records(&self) -> Result<Vec<AuditRecord>, Error> {
+        let mut st = self.conn.prepare(
+            "SELECT seq, t, event, op, outcome, ppid, subj, ter, pur, obj, unit, off, len, page, \
+             decision, lease FROM audit_log ORDER BY seq",
+        )?;
+        let rows = st.query_map([], |r| Ok(read_record(r)))?;
+        rows.map(|r| r?).collect()
+    }
+}
+
+fn read_record(r: &Row<'_>) -> Result<AuditRecord, Error> {
+    let seq: i64 = r.get(0)?;
+    let event: i64 = r.get(2)?;
+    let digest = |i: usize| -> Result<Digest, Error> { digest_from_sql(&r.get::<_, Vec<u8>>(i)?) };
+    let scalar = |i: usize| -> Result<u64, Error> {
+        let b: Vec<u8> = r.get(i)?;
+        <[u8; 8]>::try_from(&b[..])
+            .map(u64::from_be_bytes)
+            .map_err(|_| Error::Corrupt("scalar"))
+    };
+    let uint = |i: usize| -> Result<u64, Error> {
+        u64::try_from(r.get::<_, i64>(i)?).map_err(|_| Error::Corrupt("integer"))
+    };
+    let ctx = || -> Result<Context, Error> {
+        Ok(Context {
+            subj: SubjId(scalar(6)?),
+            ter: TerrId(scalar(7)?),
+            pur: PurpId(scalar(8)?),
+        })
+    };
+    let op = || -> Result<Op, Error> {
+        u8::try_from(r.get::<_, i64>(3)?)
+            .ok()
+            .and_then(Op::from_code)
+            .ok_or(Error::Corrupt("op"))
+    };
+    let event = match event {
+        POLICY_PUBLISHED => AuditEvent::PolicyPublished {
+            ppid: PolicyId(digest(5)?),
+        },
+        DECIDE => AuditEvent::Decide {
+            id: DecisionId(seq as u64),
+            decision: Decision {
+                op: op()?,
+                ctx: ctx()?,
+                obj: RevId(digest(9)?),
+                ppid: PolicyId(digest(5)?),
+                outcome: *OUTCOMES
+                    .get(uint(4)? as usize)
+                    .ok_or(Error::Corrupt("outcome"))?,
+                lease: Time(uint(15)?),
+            },
+        },
+        EXEC => {
+            let shown = if r.get::<_, Option<Vec<u8>>>(10)?.is_some() {
+                Shown::Unit(digest(10)?)
+            } else if r.get::<_, Option<i64>>(11)?.is_some() {
+                Shown::Range {
+                    off: uint(11)?,
+                    len: uint(12)?,
+                }
+            } else if r.get::<_, Option<i64>>(13)?.is_some() {
+                Shown::Page(uint(13)?)
+            } else {
+                Shown::Object
+            };
+            AuditEvent::Exec(Execution {
+                decision: DecisionId(uint(14)?),
+                ctx: ctx()?,
+                op: op()?,
+                obj: RevId(digest(9)?),
+                ppid: PolicyId(digest(5)?),
+                shown,
+            })
+        }
+        _ => return Err(Error::Corrupt("audit event")),
+    };
+    Ok(AuditRecord {
+        seq: seq as u64,
+        t: time_from_sql(r.get(1)?)?,
+        event,
+    })
+}

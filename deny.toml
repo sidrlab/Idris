@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: MPL-2.0
+# cargo-deny for the product workspace (AGENTS rule 10), on the platforms of
+# P1 (DECISION §42: Linux and Android) and the two of #47 (DECISION §36):
+#   cargo deny --locked check licenses advisories bans sources
+# DECISION §27, §39: no GPL, AGPL or LGPL in what ships; MPL-2.0 is allowed with
+# the notice of MPL §3.2. Advisories come from the RustSec database; the Tauri
+# lower bound GHSA-w28w-mhc8-qvjv (tauri >= 2.11.6) is not in it and is pinned
+# in apps/client/src-tauri/Cargo.toml (research/spikes/p0/DEPENDENCIES.md, risk 9).
+
+[graph]
+targets = [
+    "x86_64-unknown-linux-gnu",
+    "aarch64-linux-android",
+    "x86_64-linux-android",
+    "x86_64-pc-windows-msvc",
+    "aarch64-apple-darwin",
+]
+exclude-dev = true
+
+[advisories]
+unmaintained = "all"
+unsound = "all"
+yanked = "deny"
+ignore = []
+
+[licenses]
+confidence-threshold = 0.93
+# Our own crates are publish = false: they are the product's code, not a
+# third-party dependency. Their licences are checked by tools/check-workspace.py.
+private = { ignore = true }
+allow = [
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-3-Clause",
+    "CC0-1.0",
+    # libloading, through pdfium-render (#75); permissive, as in spike P0
+    # (research/spikes/p0/deny.toml, DEPENDENCIES.md).
+    "ISC",
+    "MIT",
+    "MIT-0",
+    "MPL-2.0",
+    "Unicode-3.0",
+    "Unlicense",
+    "Zlib",
+]
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

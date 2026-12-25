@@ -1,0 +1,10 @@
+--- a/crates/evidence-core/src/span.rs
++++ b/crates/evidence-core/src/span.rs
+@@ -28,5 +28,7 @@
+     let Ok(start) = usize::try_from(off) else {
+         return None;
+     };
++    let n = x.len();
++    let end = if end <= n { end } else { n };
+     x.get(start..end)
+ }

@@ -5,6 +5,8 @@
 *.pem
 *.key
 *.pdf
+# Facsimiles of sources with a recorded basis (AGENTS rule 7, DECISION §41).
+!fixtures/source/*/facsimile/*.pdf
 *.epub
 *.sqlite*
 *.db

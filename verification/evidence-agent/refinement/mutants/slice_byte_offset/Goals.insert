@@ -1,0 +1,5 @@
+(* Mutant only: its loop needs a bound, so the translated function has one argument more. One
+   step for each scalar and one for the end are enough, as for lookup. The statements below
+   stay as they are and speak of the function with this bound. *)
+Definition span_slice (x : slice char) (off len : u64) : result (option (slice char)) :=
+  IdrisEvidenceCore_Funs.span_slice (S (length (slice_to_list x))) x off len.
