@@ -537,3 +537,44 @@ CONS (1), (3) и (4) — условия `NoReports`, `KeepsUnreviewed` и `OnlyT
 Субагентов не было, по [таблице](#субагенты-исполнители) шаг не делится.
 
 **Проверено.** `tools/build.sh TheoremsRegistry.vo` — код 0. `Print Assumptions` для всех 49 лемм и теорем модуля дают `Closed under the global context`. Вне репозитория, проверкой этапа не считается, на этом модуле собраны остальные 7 черновиков, вывод `CheckCases`, `CheckRefusals`, `CheckWitness` и `CheckBytes` не изменился. Сценарий этапа не запускался, его ещё нет.
+
+### Шаг 9.11
+
+Записан `NonVacuityB` — NV_b, SIGN, NV_sat_b и КР-03. Посылок сверх E0B.md нет, определения спецификации не менялись.
+
+| Утверждение | Имена |
+|---|---|
+| NV_b (1) | `reviewed_is_reachable`, необходимость Accept — `reviewed_is_signed`, построение пары — `accept_opens` |
+| NV_b (2) | `objection_is_answered` |
+| NV_b (3) | `NV_b_holds`, перевод из NV_a (i) — `NV_a_i_releases` |
+| Выпуски NV_a (i)–(iv) при реестре без отчётов | `NV_a_with_reviews` |
+| КР-03 | `kr03_meets_the_old_premise`, `kr03_is_never_reviewed`, `kr03_has_no_signed_accept`, `kr03_refutes_NV_SIG_b` |
+| SIGN | `SIGN_holds`, вместе с NV_b (3) — `reviewed_by_the_owner_of_a_key`, собственный адрес Π′ — `policy_carries_its_address` |
+| NV_sat_b | `NV_sat_b`, `witness_is_published`, `witness_is_encodable`, `the_decisions`, `one_signature_one_row` |
+
+**Формулировки NV_b (2) и SIGN** (W9-D-04) записаны и проверены на типы до доказательств. Прочтения, которые текст оставляет открытыми:
+
+- **NV_b (2).** Π′ и список редакторов одни для всех четырёх реестров. Все строки приняты в один момент, это дата `iss` самого Accept. Язык отчёта `r` может отличаться от `cc.tlang`, текст этого не запрещает. Годится любой `pid` нужной ширины, и хотя бы один такой есть, оба факта стоят в заключении.
+- **SIGN.** Проверка `verify` связана с `sig_ok` условием `SigOk`. Условие на длину относится ко всему полю `sig`, то есть к `enc_Bytes(pk) ‖ enc_Bytes(sg)`. NV-SIG_b — третья часть того же заключения.
+- **NV_sat_b.** Экзистенциальная форма сразу называет свидетеля — 𝒫₀, `Hash₀`, `n = 1`, `claim₀` и `verify₀`. Посылки п. 2 выполнены на одном входе для обоих действий. Посылки ENC_b — на том же входе с опубликованным реестром из трёх строк.
+
+W9-D-03 закрыто. В NV_b (1)–(3) и NV_sat_b стоит `s := gp_scheme p`, SIGN верен для любой `s`, а `reviewed_by_the_owner_of_a_key` применяет его при `s := gp_scheme p`.
+
+**Вычисленный выход.** `the_decisions` вычисляет `gate_b` целиком на восьми реестрах [таблицы свидетеля](../../../research/evidence-agent/e0b-review/README.md#свидетель-nv_b) и совпадает с ней. Reviewed выпущен в строках 6–8.
+
+**Отличия от черновиков.** Опубликованные пары записаны через `PublishedBy`. SIGN в черновике был доказан для одной функции разбора, теперь — для любой `sig_ok` с `SigOk`, а `sig_ok_of_reads_the_field` показывает, что такая `sig_ok` есть.
+
+Замены при переносе следующих черновиков.
+
+| Черновик | W9 |
+|---|---|
+| `CheckReach`, `CheckSignature`, `CheckWitness` | `NonVacuityB`, перенесены полностью |
+| `cc_w` | `cc0` из `RegistrySpec` |
+| `key`, `signature`, `says`, `answers` | `key_w`, `signature_w`, `report_w`, `answer_w` |
+| `decide`, `shown`, `number`, `registries`, `witness` | `decide_w`, `shown_w`, `report_no`, `registries_w`, `witness_rows` |
+
+`one_address_is_not_enough` перенесён сюда, потому что использует свидетеля. Снятие `a.iss ≤ t` в NV_b (1) и печать таблиц остаются на 9.V.
+
+Субагентов не было, по [таблице](#субагенты-исполнители) шаг не делится.
+
+**Проверено.** `tools/build.sh NonVacuityB.vo` — код 0. `Print Assumptions` для всех 61 леммы, теоремы и примера модуля дают `Closed under the global context`. Вне репозитория, проверкой этапа не считается, на этом модуле собраны остальные 4 черновика, вывод `CheckCases`, `CheckRefusals` и `CheckBytes` не изменился. Сценарий этапа не запускался, его ещё нет.
