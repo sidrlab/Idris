@@ -16,3 +16,12 @@ pub fn quote_end(off: u64, len: u64, n: usize) -> Option<u64> {
     let end = off.checked_add(len)?;
     (end <= n as u64).then_some(end)
 }
+
+/// The scalars [off, off + len) of `x`: exactly `len` of them when
+/// off + len ≤ |x| (Lemma 2.2), otherwise `None`, never a shortened slice.
+/// A span accepted by [`quote_end`] for `x.len()` always has one.
+pub fn slice(x: &[char], off: u64, len: u64) -> Option<&[char]> {
+    // A number that does not fit into usize exceeds |x|.
+    let end = usize::try_from(off.checked_add(len)?).ok()?;
+    x.get(usize::try_from(off).ok()?..end)
+}
