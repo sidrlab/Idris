@@ -60,6 +60,9 @@ check_blobs "$reviewed9" "^$reviews/w9-review/" 9'
   replace cumulative 'x == "W2Types" || x == "OrderInstances") continue' \
     'x == "W2Types" || x == "OrderInstances" || x == "AdmissibleB" || x == "CodecSpecB") continue'
   replace cumulative 'AuditW11Lemmas:193' 'AuditW11Lemmas:193 AuditE0:432'
+  # A mutant of W8 that the compiler rejects leaves a cut .glob beside the intact .vo.
+  replace cumulative 'sha1sum -- *.vo > pristine.sha1' 'sha1sum -- *.vo > pristine.sha1
+mkdir globs; cp -- *.glob globs/'
 }
 cumulative11=$(cat "$scenario11")
 replace cumulative11 '":(exclude)$ea/reviews/*/VERIFICATION-*.log"' "$runs"
@@ -73,6 +76,7 @@ test "${expected_closed[AuditE0]}" = 432
 
 # ---------- W9 ----------
 stage 'W9 project, definitions and declarative closure'
+cp globs/*.glob .   # those of the build that the kernel has checked
 git -C "$root" show "$accepted11:$src/_CoqProject" > w9.project
 printf '%s.v\n' "${modules9[@]}" >> w9.project
 cmp w9.project _CoqProject
