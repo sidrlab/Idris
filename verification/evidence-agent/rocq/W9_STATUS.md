@@ -364,3 +364,38 @@ forall x, In x (reg_rows g) -> RevK pi' g' (row_key x) -> RevK pi g (row_key x)
 Субагентов не было. Доказательства обеих частей есть в черновиках, и ни одна часть не достигает порога из [раздела о субагентах](#субагенты-исполнители).
 
 **Проверено.** `tools/build.sh TheoremsForce.vo TheoremsStatus.vo` — код 0. `Print Assumptions` для всех имён таблицы и `part_ends` дают `Closed under the global context`. Вне репозитория, проверкой этапа не считается, на этих модулях собраны остальные черновики, вывод `CheckCases`, `CheckRefusals`, `CheckWitness` и `CheckBytes` не изменился. Различающие случаи и снятие посылок войдут в примеры на 9.V. Сценарий этапа не запускался, его ещё нет.
+
+### Шаг 9.6
+
+Записаны `GateBSound` — допустимость, единственность и полнота выхода `gate_b`, и `FirstFailureB` — точная причина и единственность выхода. Все утверждения доказаны для самого `gate_b`, посылок сверх E0B.md нет.
+
+| Утверждение | Модуль | Имена |
+|---|---|---|
+| T4_b | `GateBSound` | `T4_b` |
+| Первое следствие T4_b | `GateBSound` | `T4_b_unopposed` |
+| Второе следствие T4_b | `GateBSound` | `T4_b_attested` для первого предложения, `T4_b_other_translation` для обоих |
+| UNIQ | `GateBSound` | `UNIQ` |
+| T4c_b | `GateBSound` | `T4c_b` |
+| T4r_b | `FirstFailureB` | `T4r_b` |
+| DET | `FirstFailureB` | `one_output`, `DET` |
+
+Формулировки — `Admissible_b`, `Unopposed`, `Attested`, `Complete`, `Reasons` и `Meets` из [слоя определений](#шаг-93), в которые подставлен `gate_b`. `T4_b_other_translation` дословно повторяет формулу из [шага 9.E](#шаг-9e) и закрывает W9-D-01.
+
+- **Следствия не пусты.** `release_has_one_cc` — у каждого перевода из `gate_b` есть `cc`, к которому относятся следствия, и он один. `release_has_the_status` — статус перевода взят для этого `cc`.
+- **`missing_basis` из `dec_b`.** По `trans_basis` у каждого перевода `gate_a` цитата в единице есть. По `reason_of_a` причина E0a стоит у `gate_b` только там, где её поставил `gate_a`. Это закрывает вопрос [шага 9.4](#шаг-94).
+- **Леммы [шага 9.3](#шаг-93).** `translation_only_at_ST` — `AdmT_b` ложен вне ST. `admitted_cc` — по AT8b `canonT(q,r,τ.segs) = ccOf(q,τ)`. `at1_of_the_quotes` — AT1 на `quotes_of` это AT1 на самой единице. `first_b_is_the_table` — `First_b` для ST равносилен первому отказу в таблице из 11 строк.
+- **Таблица из 11 строк** (`RowB`, `PrefixB`, `FirstB`, `TSB`) — запись цепочки для сверки с текстом. Ни T4r_b, ни DET её не используют, поэтому к определениям спецификации она не относится.
+
+Замены при переносе следующих черновиков.
+
+| Черновик | W9 |
+|---|---|
+| `gate_b_is_admissible`, `AdmT_b_is_functional`, `gate_b_is_complete` | `T4_b`, `UNIQ`, `T4c_b` |
+| `T4r_with_reviews`, `the_output_of_gate_b` | `T4r_b`, `DET` |
+| `raise`, `lower` | `admissible_with_reviews`, `admissible_without_reviews` |
+| `no_translation_without_a_registry`, `no_translation_with_an_objection` | `T4_b_unopposed` |
+| `trans_basis` из `CheckChange`, `quote_of_a` и `trans_of_a` из `CheckTheorems` | `GateBSound` |
+
+Субагентов не было по той же причине, что и на [шаге 9.5](#шаг-95).
+
+**Проверено.** `tools/build.sh GateBSound.vo FirstFailureB.vo` — код 0. `Print Assumptions` для всех имён таблицы и для шести лемм из списка выше, кроме `trans_basis` и `reason_of_a`, дают `Closed under the global context`. Вне репозитория, проверкой этапа не считается, на этих модулях собраны остальные 13 черновиков, вывод `CheckCases`, `CheckRefusals`, `CheckWitness` и `CheckBytes` не изменился. Различающие случаи войдут в примеры и мутанты на 9.V. Сценарий этапа не запускался, его ещё нет.

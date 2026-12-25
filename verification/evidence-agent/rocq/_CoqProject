@@ -127,3 +127,5 @@ RegistryAlg.v
 RegistryRefl.v
 TheoremsForce.v
 TheoremsStatus.v
+GateBSound.v
+FirstFailureB.v
