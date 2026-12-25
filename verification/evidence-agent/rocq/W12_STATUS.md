@@ -1,6 +1,6 @@
 # W12 — пилот Charon и Aeneas
 
-**Статус: разрешён 2026-12-25** ([DECISION §65](../../../docs/architecture-v0.2/DECISION.md#65-2026-12-25--w12-разрешён)). Путь — Rocq, новый срез ([DECISION §66](../../../docs/architecture-v0.2/DECISION.md#66-2026-12-25--w12-путь-rocq-новый-срез)). Шаг 12.6 выполнен: все цели доказаны, семь мутантов отвергнуты, есть [отчёт](../reviews/w12/AUDIT.md); две [независимые рецензии](../reviews/w12-review/FINDINGS.md) — PASS WITH NON-BLOCKING REMARKS. Ждёт приёмки владельца. Порядок шагов и методика — [CORE_PLAN](../CORE_PLAN.md#w12-пилот-charon-и-aeneas).
+**Статус: принят 2026-12-25** ([DECISION §67](../../../docs/architecture-v0.2/DECISION.md#67-2026-12-25--w12-принят)), тег `e0a-w12-accepted` на кандидате 2. Все цели доказаны, семь мутантов отвергнуты: [отчёт](../reviews/w12/AUDIT.md), [рецензии](../reviews/w12-review/FINDINGS.md). Разрешён в [DECISION §65](../../../docs/architecture-v0.2/DECISION.md#65-2026-12-25--w12-разрешён); путь — Rocq, новый срез ([§66](../../../docs/architecture-v0.2/DECISION.md#66-2026-12-25--w12-путь-rocq-новый-срез)). Следующий шаг — K.5. Порядок шагов и методика — [CORE_PLAN](../CORE_PLAN.md#w12-пилот-charon-и-aeneas).
 
 ## Решения владельца
 
