@@ -17,5 +17,7 @@
 )]
 
 mod manifest;
+mod span;
 
 pub use manifest::{Anchor, AnchorBasis, AnchorStatus, Entry, Manifest, lookup};
+pub use span::quote_end;
