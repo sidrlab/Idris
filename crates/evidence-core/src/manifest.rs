@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 //! The release manifest M (A1-r5 §3) and the lookup of an Entry by address.
 //!
-//! Field names and order are those of the model (rocq/Types.v). Text is an
-//! array of Unicode scalar values, so every offset and length counts scalars.
+//! Fields stand in the order of the model (rocq/Types.v) under the names of
+//! A1-r5 §3; `entries` and `anchors` are E and A there. The model prefixes some
+//! names: `eid`, `erev`, `eobj`, `arev`, `aoff`, `alen`, `ast`. Text is an array
+//! of Unicode scalar values, so every offset and length counts scalars.
 
 use idris_core::{AnchorId, EvId, FacId, ObjId, OriginId, PageIdx, RevId, ReviewerId};
 
