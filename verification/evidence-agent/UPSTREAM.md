@@ -10,16 +10,46 @@
 |---|---|---|
 | **[Aeneas](https://github.com/AeneasVerif/aeneas), библиотека Lean** | модели и леммы для `Iterator::find` (в том числе у `slice::Iter`), `bool::then_some`, `Result::ok`, `usize::try_from(u64)`; оператор `?` на `Option` ([#1629](https://github.com/AeneasVerif/aeneas/issues/1629), открыт). На `e70d34e` их нет. Соседние методы уже предложены в открытых [#1544](https://github.com/AeneasVerif/aeneas/pull/1544) (`any`) и [#1573](https://github.com/AeneasVerif/aeneas/pull/1573) (`position`, `find_map`): форму брать оттуда | хорошие: README приветствует внешний вклад, крупное просит сначала обсудить |
 | **[hax](https://github.com/cryspen/hax)** | сообщить: `checked_add` в библиотеке для Rocq всегда возвращает `Some` (`Core_Array_Rec_bundle_579704328.v:1441`, `main` на `9eb0656b8`) | неплохие: проект активен, но Rocq-бэкенд там экспериментальный |
-| **[RefinedRust](https://plv.mpi-sws.org/refinedrust)** | отчёт о трёх функциях; возможно, спецификации std | неизвестны: правила вклада не прочитаны |
+| **Aeneas, внутреннее представление** | поддержать выгрузку чистого представления ([#1680](https://github.com/AeneasVerif/aeneas/issues/1680), открыт, есть прототип) и показать на ней внешнюю печать в Rocq — «малый мост» W12 | неизвестны: ответа мейнтейнеров нет |
 | **Aeneas, Rocq и F\*** | ошибка: `core_mem_replace x y` возвращает `(x, x)` вместо `(x, y)`; для Rocq проверено вычислением, в Lean верно | малые: бэкенды не сопровождаются ([#1116](https://github.com/AeneasVerif/aeneas/issues/1116)) |
 | **Всем** | открытый отчёт W12: одни и те же функции, модель, тесты и мутанты | зависит только от нас |
 
-## Почему не все инструменты подходят
+## Разобранные инструменты
 
-Для самого пилота отклонены:
-- **hax.** Для Lean он вызывает Charon и Aeneas. В библиотеке для Rocq, кроме `checked_add`, `usize` всегда 64-битный, а часть лемм — `Admitted`.
-- **[rocq-of-rust](https://github.com/formal-land/rocq-of-rust).** Требует Rocq `>= 9.0 & < 9.1`, `usize` жёстко равен 2⁶⁴−1, в связках для `slice`, `iter` и `num` есть `Admitted` и аксиомы.
-- **Creusot, Verus, Prusti, Kani, VeriFast.** Доказательство не в Rocq; понадобилась бы вторая спецификация, а [PROOF_PLAN §7](PROOF_PLAN.md#7-связь-с-продуктом) её не допускает.
+Прочитаны репозитории и документация, ничего не собиралось. Кандидаты W12 — Aeneas → Rocq и Aeneas → Lean, они описаны в [задании](rocq/W12_STATUS.md#выбор-пути).
+
+**Rust → доказатель**
+
+| Инструмент | Вывод для W12 |
+|---|---|
+| [RefinedRust](https://gitlab.mpi-sws.org/lgaeher/refinedrust-dev), `16087d8` | запасной. Доказательство проверяет Rocq, на нашу модель можно ссылаться. Но нужны аннотации в исходнике и ровно Rocq 9.2.0; `usize` только 64-битный (`theories/refinedrust/radium/int_type.v:157`); нет спецификаций `Iterator::find`, `get` по диапазону, `then_some`, `Result::ok`; `slice::Iter::next` и `Option::branch` приняты без доказательства; гарантируется отсутствие UB и паники, завершение в статье не заявлено |
+| [rocq-of-rust](https://github.com/formal-land/rocq-of-rust), `d2213a7` | нет. Слой `simulate` не умеет циклы (`simulate/M.v:341`, `TodoLoop`); `slice::Iter`, `get` по диапазону, `checked_add` и `?` на `Option` не доказаны; 17 `Axiom` и `Parameter` в `M.v`; только Rocq 9.0 и nightly 2025-12-07 |
+| [hax](https://github.com/cryspen/hax) → Rocq, `9eb0656b8` | нет. `checked_add` всегда `Some`, `usize` всегда 64-битный, часть лемм — `Admitted`. Для Lean hax сам вызывает Aeneas |
+| [Kani](https://github.com/model-checking/kani) | не доказательство соответствия, а отдельная проверка кода в P1 ([#94](https://github.com/sidrlab/Idris/issues/94)) |
+| Creusot, Verus, Prusti, VeriFast | нет. Понадобилась бы вторая спецификация, а [PROOF_PLAN §7](PROOF_PLAN.md#7-связь-с-продуктом) её не допускает |
+
+**Rocq → код**
+
+| Инструмент | Вывод |
+|---|---|
+| [CertiRocq](https://github.com/CertiRocq/certirocq) (прежде CertiCoq) | компилирует в C и WebAssembly, не в Rust |
+| [Peregrine](https://github.com/peregrine-project/peregrine-tool) | печатает Rust: стирание типов доказано, печать нет; Rocq 9.1.1; числа — Peano или непроверенные подмены |
+| [Crane](https://github.com/bloomberg/crane) | C++, экспериментальный |
+
+Ядро этим не заменяется: у модели `nat` и списки вместо `u64` и `&[char]`. Полезное применение — исполняемый эталон для дифференциальных тестов на больших числах, где `nat` в Rocq не считается; начать с обычной экстракции в OCaml. Вопрос к K.5.
+
+**Другой язык ядра.** Для C есть VST, RefinedC и CompCert (лицензия некоммерческая), для C++ — BRiCk, для Zig зрелого инструмента не нашлось. Ядро остаётся на Rust: в C пришлось бы доказывать ещё и работу с памятью, а вызов из Rust потребовал бы `unsafe`. Контракты самого Rust (`core::contracts`) [нестабильны](https://github.com/rust-lang/rust/issues/128044) и проверяют условия при выполнении, а не доказывают.
+
+**Свой мост.** Полный транслятор не делаем. Малый мост — печать в Rocq поверх представления Aeneas — третий путь W12.
+
+## Опыт SRES
+
+Программа [SRES](https://github.com/Sidrlabs/sres) уже прошла этот путь: случай CS001 и [PR №1 в rocq-skills](https://github.com/LLM4Rocq/rocq-skills/pull/1), открыт с 2026-12-12, ответа пока нет. Что из него взять:
+
+- **Аудит допущений — по скомпилированным объектам.** Поиск по тексту давал ложное «чисто»: пропускал файлы из одних аксиом и импортированные допущения ([ASA-F02](https://github.com/Sidrlabs/sres/blob/main/research/FINDINGS.md)). Проверенный исход — не только «да» и «нет», но и «не определено».
+- **Свой инструмент тоже ошибается** (ASA-F11): независимая рецензия нашла ошибки в эталонах и в первом исправлении.
+- **Форма вклада:** минимальный пример, точные ревизии, раздел об ограничениях, прямое указание на помощь ИИ.
+- **Сначала проверить, жив ли проект.** Репозиторий `rocq-skills` последний раз обновлялся 2026-04-02.
 
 ## Порядок
 
@@ -27,8 +57,9 @@
 2. Сначала искать существующий issue или PR, затем спрашивать, затем писать код.
 3. Перед отправкой повторить проверку на свежей ревизии инструмента и указать её в тексте.
 4. Помощь ИИ называть прямо: так делают в PR Aeneas.
-5. Aeneas и hax — под Apache-2.0. Свой код для них отдаётся на этих условиях; чужой код из Idris не отправлять.
-6. Отправленное записывать сюда ссылкой.
+5. Перед работой проверить, когда проект последний раз принимал внешний вклад.
+6. Aeneas и hax — под Apache-2.0. Свой код для них отдаётся на этих условиях; чужой код из Idris не отправлять.
+7. Отправленное записывать сюда ссылкой.
 
 ## Черновик вопроса для Aeneas
 
@@ -47,6 +78,8 @@
 > - `Try` and `FromResidual` for `Option`, i.e. `?` (#1629).
 >
 > These all have short safe bodies in `core`. Do you prefer hand-written models in the library, or translating the bodies with Charon's `--include`? If models are welcome, we could contribute `find` and `then_some` with specs in the style of #1573, once the pilot confirms that we need them. Is anyone already working on these, or on #1629?
+>
+> **3. An external printer.** If the Rocq backend goes away, we would consider a small Rocq printer outside your repository. Would you accept an opt-in export of the pure IR, as asked in #1680?
 >
 > This message was prepared with the help of an LLM and checked by a human.
 
