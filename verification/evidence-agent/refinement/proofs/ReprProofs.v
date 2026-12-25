@@ -1,9 +1,10 @@
 (* SPDX-License-Identifier: MPL-2.0 *)
-(* W12: proofs of the goals R of Goals.v. R1 and R3 are here. R1: two values of Rust with the
-   same image in the model are the same value, so the relation of Repr.v loses nothing. *)
+(* W12: proofs of the goals R of Goals.v. R1: two values of Rust with the same image in the
+   model are the same value, so the relation of Repr.v loses nothing. R2: which values of the
+   model are images. *)
 From Stdlib Require Import ZArith List Bool Eqdep_dec Lia.
 Import ListNotations.
-From Idris Require Types.
+From Idris Require Types TextSpec.
 Require Import Primitives.
 Import Primitives.
 Require Import IdrisEvidenceCore_Types.
@@ -148,8 +149,76 @@ Proof.
   - apply content_inj. exact (map_inj _ absA_inj _ _ (f_equal Types.anchors H)).
 Qed.
 
+(*** Images: texts and digests *)
+
+(* The bounds of TextSpec.scalar are numerals of nat, too large to compute in unary; lia gets
+   their decimal digits instead. *)
+Lemma scalar_char_in_S (n : nat) : TextSpec.scalar n <-> char_in_S (Z.of_nat n) = true.
+Proof.
+  unfold TextSpec.scalar, char_in_S. rewrite !andb_true_iff, negb_true_iff, andb_false_iff.
+  rewrite Z.leb_le, Z.ltb_lt, !Z.leb_gt.
+  cbv [Nat.of_num_uint Nat.of_uint Nat.of_uint_acc]. rewrite !Nat.tail_mul_spec. lia.
+Qed.
+
+Theorem R2_valid_holds : R2_valid.
+Proof.
+  intro x. apply Forall_map, Forall_forall. intros c _. apply scalar_char_in_S.
+  rewrite Z2Nat.id by apply char_nonneg. exact (proj2_sig c).
+Qed.
+
+Theorem R2_text_holds : R2_text.
+Proof.
+  intros t V L.
+  assert (exists l : list char, map (fun c => Z.to_nat (char_to_Z c)) l = t) as [l <-].
+  { clear L. induction V as [|n t S _ [l <-]]; [exists []; reflexivity|].
+    apply scalar_char_in_S in S. exists (exist _ (Z.of_nat n) S :: l).
+    cbn. rewrite Nat2Z.id. reflexivity. }
+  rewrite length_map in L. apply Z.leb_le in L. exists (exist _ l L). reflexivity.
+Qed.
+
+Lemma be_Z_bound : forall (l : list u8) a,
+  (fold_left (fun acc x => 256 * acc + to_Z x) l a < (a + 1) * 256 ^ Z.of_nat (length l))%Z.
+Proof.
+  induction l as [|x l IH]; intro a; [cbn; lia|].
+  cbn [fold_left length]. rewrite Nat2Z.inj_succ, Z.pow_succ_r by apply Nat2Z.is_nonneg.
+  specialize (IH (256 * a + to_Z x)%Z). pose proof (to_Z_bounds x) as X.
+  change (scalar_max U8) with 255%Z in X.
+  pose proof (Z.pow_nonneg 256 (Z.of_nat (length l)) ltac:(discriminate)). nia.
+Qed.
+
+Theorem R2_digest_bound_holds : R2_digest_bound.
+Proof.
+  intro d. unfold digest_num. rewrite Z2Nat.id by (apply be_Z_nonneg; reflexivity).
+  pose proof (be_Z_bound (array_to_list d) 0) as B. rewrite array_length in B. exact B.
+Qed.
+
+(* The last byte of k is the remainder by 256. *)
+Lemma be_Z_onto : forall k z, (0 <= z < 256 ^ Z.of_nat k)%Z ->
+  exists l, length l = k /\ be_Z l = z.
+Proof.
+  induction k as [|k IH]; intros z Z; [exists []; split; [reflexivity|cbn in *; lia]|].
+  rewrite Nat2Z.inj_succ, Z.pow_succ_r in Z by apply Nat2Z.is_nonneg.
+  destruct (IH (z / 256)%Z) as (l & L & E).
+  { split; [apply Z.div_pos; lia|apply Z.div_lt_upper_bound; lia]. }
+  pose proof (Z.mod_pos_bound z 256 eq_refl) as M.
+  assert (B : scalar_in_bounds U8 (z mod 256) = true)
+    by (apply andb_true_iff; rewrite !Z.leb_le; change (scalar_max U8) with 255%Z; lia).
+  exists (l ++ [exist _ _ B]). split; [rewrite length_app, L; cbn; lia|].
+  unfold be_Z. rewrite fold_left_app. change (256 * be_Z l + z mod 256 = z)%Z. rewrite E.
+  symmetry. apply Z.div_mod. discriminate.
+Qed.
+
+Theorem R2_digest_holds : R2_digest.
+Proof.
+  intros n B. destruct (be_Z_onto 32 (Z.of_nat n)) as (l & L & E).
+  { split; [apply Nat2Z.is_nonneg|exact B]. }
+  assert (F : (Z.of_nat (length l) =? to_Z 32%usize)%Z = true) by (rewrite L; reflexivity).
+  exists (exist _ l F). unfold digest_num. cbn [array_to_list proj1_sig]. rewrite E.
+  apply Nat2Z.id.
+Qed.
+
 (*** The width of usize *)
 
-(* The goals L and Q do not need it: usize_max <= u64_max is enough for them. *)
+(* The goals L and Q do not need it: usize_max <= u64_max is enough for them. S does. *)
 Theorem R3_holds : R3.
 Proof. reflexivity. Qed.

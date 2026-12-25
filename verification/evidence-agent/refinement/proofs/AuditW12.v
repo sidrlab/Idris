@@ -1,8 +1,8 @@
 (* SPDX-License-Identifier: MPL-2.0 *)
 (* Assumption audit of W12: every lemma, theorem and example of proofs/. Each must be closed
    under the global context. *)
-Require Import ReprProofs LookupProofs QuoteEndProofs ExamplesRepr ExamplesLookup
-  ExamplesQuoteEnd.
+Require Import ReprProofs LookupProofs QuoteEndProofs SliceProofs CompositionProofs
+  ExamplesRepr ExamplesLookup ExamplesQuoteEnd ExamplesSlice ExamplesComposition.
 Print Assumptions content_inj.
 Print Assumptions to_Z_bounds.
 Print Assumptions num_inj.
@@ -20,6 +20,13 @@ Print Assumptions R1_entry_holds.
 Print Assumptions absBasis_inj.
 Print Assumptions absA_inj.
 Print Assumptions R1_manifest_holds.
+Print Assumptions scalar_char_in_S.
+Print Assumptions R2_valid_holds.
+Print Assumptions R2_text_holds.
+Print Assumptions be_Z_bound.
+Print Assumptions R2_digest_bound_holds.
+Print Assumptions be_Z_onto.
+Print Assumptions R2_digest_holds.
 Print Assumptions R3_holds.
 Print Assumptions array_eq_u8.
 Print Assumptions L2_holds.
@@ -33,6 +40,16 @@ Print Assumptions widening_cast.
 Print Assumptions Q1_holds.
 Print Assumptions Q2_admissible_holds.
 Print Assumptions Q2_gate_holds.
+Print Assumptions u64_max_usize.
+Print Assumptions absT_length.
+Print Assumptions S1_holds.
+Print Assumptions S2_holds.
+Print Assumptions num_slice_len.
+Print Assumptions text_length.
+Print Assumptions C1_holds.
+Print Assumptions C2_holds.
+Print Assumptions C3_missing_holds.
+Print Assumptions C3_span_holds.
 Print Assumptions digest_big_endian.
 Print Assumptions every_field_in_its_place.
 Print Assumptions empty_manifest_has_no_entry.
@@ -53,3 +70,18 @@ Print Assumptions sum_beyond_u64_is_refused_for_the_longest_text_and_does_not_sa
 Print Assumptions numbers_are_not_narrowed_to_32_bits.
 Print Assumptions long_texts_keep_their_full_length.
 Print Assumptions span_that_cuts_a_grapheme_cluster_passes_this_step.
+Print Assumptions whole_text_is_its_own_slice.
+Print Assumptions first_and_last_scalars_are_sliced.
+Print Assumptions offset_and_length_count_scalars_not_bytes.
+Print Assumptions combining_mark_is_a_scalar_of_its_own.
+Print Assumptions span_past_the_end_is_none_and_not_shortened.
+Print Assumptions the_model_shortens_the_same_span.
+Print Assumptions zero_length_gives_the_empty_slice_up_to_the_end_of_the_text.
+Print Assumptions sums_beyond_u64_are_none.
+Print Assumptions spans_are_not_narrowed_to_32_bits.
+Print Assumptions every_accepted_span_of_a_small_text_has_its_exact_slice.
+Print Assumptions the_manifest_of_the_set.
+Print Assumptions the_addresses_of_the_set.
+Print Assumptions outcomes_agree_with_the_gate.
+Print Assumptions the_set_has_every_outcome.
+Print Assumptions the_length_checked_is_that_of_the_text_found.

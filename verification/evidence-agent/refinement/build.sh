@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Local incremental build of W12: the modules of W0-W8 that the goals use, lib/, gen/,
-# proofs/ and vectors/. Products live outside the repository. Then the vectors of the library:
-# Rocq computes vectors/vectors.txt, Rust recomputes every line.
+# proofs/, vectors/ and the differential cases of the slice, tests/model/admit_q.v. Products
+# live outside the repository. Then the vectors of the library: Rocq computes
+# vectors/vectors.txt, Rust recomputes every line.
 # Usage: refinement/build.sh
 # Not a substitute for reviews/w12/reproduce.sh: no audit and no mutants.
 set -euo pipefail
 shopt -s nullglob
 export LC_ALL=C
 accepted=34f4b7dce0afd70b010084e6d8554bf779b226ad # W0-W8, the source W of CORE_PLAN
+slice=ae5e72f8fbaacdf70aab7b5b1c667277d629ccdb # as in regenerate.sh
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 root=$(git -C "$here" rev-parse --show-toplevel)
 model=verification/evidence-agent/rocq
@@ -22,7 +24,7 @@ git -C "$root" diff --quiet "$accepted" -- "$model/*.v" ||
 
 # put FROM TO: copy only a changed file, so that make rebuilds only what depends on it.
 put() { cmp -s "$1" "$2" || cp "$1" "$2"; }
-mkdir -p "$cache"/{model,lib,gen,proofs,vectors}
+mkdir -p "$cache"/{model,lib,gen,proofs,vectors,cases}
 for d in lib gen proofs vectors; do
   for f in "$here/$d"/*.v; do put "$f" "$cache/$d/${f##*/}"; done
   for f in "$cache/$d"/*.v; do
@@ -30,16 +32,19 @@ for d in lib gen proofs vectors; do
   done
 done
 for f in "$root/$model"/*.v; do put "$f" "$cache/model/${f##*/}"; done
+git -C "$root" show "$slice:crates/evidence-core/tests/model/admit_q.v" >"$cache/cases/new"
+put "$cache/cases/new" "$cache/cases/admit_q.v"
 
 cd "$cache"
-paths=(-Q model Idris -R lib IdrisRefinement -R gen IdrisRefinement -R proofs IdrisRefinement)
+paths=(-Q model Idris -R lib IdrisRefinement -R gen IdrisRefinement -R cases IdrisRefinement
+  -R proofs IdrisRefinement)
 # The templates of the external files are axioms by design; they are never compiled.
 mapfile -t own < <(ls lib/*.v gen/*.v proofs/*.v | grep -v _Template)
 # Of the model only what the own files need.
 need=$(rocq dep "${paths[@]}" -sort "${own[@]}" | tr ' ' '\n' | grep .)
 {
   printf -- '%s\n' "-Q model Idris" "-R lib IdrisRefinement" "-R gen IdrisRefinement" \
-    "-R proofs IdrisRefinement"
+    "-R cases IdrisRefinement" "-R proofs IdrisRefinement"
   echo "$need"
 } >_CoqProject.new
 put _CoqProject.new _CoqProject
