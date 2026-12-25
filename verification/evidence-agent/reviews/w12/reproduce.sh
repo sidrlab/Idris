@@ -7,7 +7,11 @@
 # Only Rocq is needed. Not checked here, because CI has no Charon, Aeneas and Rust:
 #   - that gen/ and mutants/*/gen are the translation of the Rust source
 #     (refinement/regenerate.sh --check);
-#   - that Rust gives the values of vectors/vectors.txt (refinement/build.sh).
+#   - that Rust gives the values of vectors/vectors.txt (refinement/build.sh);
+#   - that admit_q.txt, which the tests of the crate read, has the outcomes of admit_q.v
+#     (crates/evidence-core/tests/model/generate.sh --check).
+# The regressions of the reviews of W0-W8 are not built: their modules are unchanged, and the
+# scenario of W8 builds them.
 # After the build the independent parts run at the same time, at most $jobs of them.
 set -euo pipefail
 shopt -s nullglob
@@ -72,20 +76,22 @@ diff <(cut -d' ' -f1 <<<"$mutants" | sort) <(cd "$ref/mutants" && ls -d -- */ | 
 echo "The Rust sources of the slice $slice; gen/ and mutants/ have the bytes of their MANIFEST.txt"
 
 stage 'Build'
-mkdir "$work"/{model,lib,gen,proofs,vectors,cases,parts}
+mkdir "$work"/{model,lib,gen,proofs,vectors,cases,reviews,parts}
 cp "$root/$ea/rocq/"*.v "$work/model/"
 for d in lib gen proofs vectors; do cp "$ref/$d/"*.v "$work/$d/"; done
+cp "$root/$ea/reviews/w12-review/"*.v "$work/reviews/"
 git -C "$root" show "$slice:crates/evidence-core/tests/model/admit_q.v" >"$work/cases/admit_q.v"
 cd "$work"
-own_paths=(-R lib IdrisRefinement -R gen IdrisRefinement -R cases IdrisRefinement -R proofs IdrisRefinement)
+own_paths=(-R lib IdrisRefinement -R gen IdrisRefinement -R cases IdrisRefinement -R proofs IdrisRefinement
+  -R reviews IdrisRefinement)
 paths=(-Q model Idris "${own_paths[@]}")
 # The templates of the external files are axioms by design; nothing may load them.
 rm gen/*_Template.v
-own=(lib/*.v gen/*.v cases/*.v proofs/*.v)
+own=(lib/*.v gen/*.v cases/*.v proofs/*.v reviews/*.v)
 # Of the model only what the own files need. AuditW12 is compiled below, for its output.
 mapfile -t files < <(rocq dep "${paths[@]}" -sort "${own[@]}" | tr ' ' '\n' | grep . | grep -v AuditW12)
 { printf '%s\n' '-Q model Idris' '-R lib IdrisRefinement' '-R gen IdrisRefinement' \
-    '-R cases IdrisRefinement' '-R proofs IdrisRefinement' "${files[@]}"; } >_CoqProject
+    '-R cases IdrisRefinement' '-R proofs IdrisRefinement' '-R reviews IdrisRefinement' "${files[@]}"; } >_CoqProject
 rocq makefile -f _CoqProject -o Makefile.rocq >makefile.log 2>&1 || { cat makefile.log; exit 1; }
 make -f Makefile.rocq -j"$jobs" >build.log 2>&1 || { cat build.log; exit 1; }
 for f in "${files[@]}"; do test -s "${f%.v}.vo" || die "$f is not compiled"; done
@@ -114,6 +120,17 @@ audit() {
   test "$(grep -c '^Closed under the global context$' parts/audit.out)" = "$n"
   test "$(wc -l <parts/audit.out)" = "$n"
   echo "Print Assumptions: $n of $n results of proofs/ closed under the global context"
+}
+
+review() { # FILE
+  # A module of a reviewer. The build and `kernel` have it too; here is its output, from a copy,
+  # so that `kernel` does not read a file that is being written.
+  local f=$1 n out=parts/${1%.v}.out
+  cp "$f" parts/reviews/
+  n=$(grep -c '^Print Assumptions ' "$f")
+  rocq c -q "${paths[@]}" "parts/$f" >"$out"
+  test "$(grep -c '^Closed under the global context$' "$out")" = "$n"
+  echo "Review ${f##*/}: $n of $n results closed under the global context"
 }
 
 goals() {
@@ -194,9 +211,10 @@ mutant() { # NAME FILE THEOREM GOAL
   end=$(awk -v b="$begin" 'NR > b && /^Qed\.$/ { print NR; exit }' "$d/$file.v")
   test -n "$line" && test "$line" -ge "$begin" && test "$line" -le "$end" ||
     { cat "$d/reject.log"; echo "$name: the error is not inside $theorem, lines $begin-$end"; return 1; }
-  # The same statement is false for the mutant.
-  grep -qx "Theorem refuted : ~ $goal\." "$d/Refutation.v"
+  # The same statement is false for the mutant. Rocq checks that it is the one of Goals.v.
   rocq c -q -Q model Idris -R "$d" IdrisRefinement "$d/Refutation.v" >"$d/refuted.log"
+  printf 'Require Goals Refutation.\nCheck (Refutation.refuted : ~ Goals.%s).\n' "$goal" >"$d/Refuted.v"
+  rocq c -q -Q model Idris -R "$d" IdrisRefinement "$d/Refuted.v" >"$d/goal.log"
   test "$(cat "$d/refuted.log")" = 'Closed under the global context'
   # Only what is compiled here: the rest are copies of the modules that `kernel` checks. A
   # module that is not checked again counts with its sealed parts as an axiom, so the list may
@@ -221,6 +239,8 @@ part() { # NAME COMMAND...
 }
 part kernel kernel
 part audit audit
+mkdir parts/reviews
+for f in reviews/*.v; do part "review-$(basename "$f" .v)" review "$f"; done
 part vectors vectors
 part goals goals
 while read -r name file theorem goal; do

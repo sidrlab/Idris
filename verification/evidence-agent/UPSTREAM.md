@@ -17,7 +17,7 @@
 
 ### Отказы Aeneas из 12.5
 
-Получены на закреплённых версиях (Charon 0.1.322, Aeneas `2e3d448`) при подготовке мутантов. Перевод останавливается до печати.
+Получены на закреплённых версиях (Charon 0.1.322, Aeneas `2e3d448`) при подготовке мутантов. Aeneas завершается с кодом 1, но пишет частичные файлы: вместо тела функции в них `admit`.
 
 ```rust
 // interp/InterpReduceCollapse.ml:781: "found a loan and its corresponding borrow in the same
