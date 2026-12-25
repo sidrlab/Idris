@@ -1,0 +1,74 @@
+# W12 final review, reviewer A - machine verification, 2026-12-25
+# Object: be880f0e623976e923f65d037a3442a27273738e (tag e0a-w12-candidate), branch formal/a2-e0a-w12,
+#   HEAD d98d713 (differs from the candidate only in rocq/W12_STATUS.md, 8 lines).
+# Local: Rocq 9.3.1 (OCaml 5.4.1), opam switch default; rustc 1.100.1 (20ddd0171); charon and aeneas from PATH.
+# Paths are relative to verification/evidence-agent. Clones, caches and logs were outside the repository.
+
+## 1. CI run of the candidate
+gh run list --workflow rocq.yml
+  51843139983  e0a-w12-candidate  push  headSha be880f0e623976e923f65d037a3442a27273738e  completed success
+  git rev-parse e0a-w12-candidate^{commit} = be880f0e623976e923f65d037a3442a27273738e
+gh run view 51843139983 --log - key lines:
+  image rocq/rocq-prover@sha256:c384dc49c7bdee964c9e96bf48bb3576c84cba3d5f439ad6cac554348f856dfc
+  W12 candidate be880f0e...; The Rocq Prover, version 9.3.1; OCaml 5.4.1; Stdlib: 9.2.0
+  Frozen A1-r4 and A1-r5; the 78 modules of W0-W8 at 34f4b7dce0afd70b010084e6d8554bf779b226ad
+  gen/ and mutants/ have the bytes of their MANIFEST.txt
+  46 modules, 27 of them of the model
+  rocq check -o: 19 own modules with all they depend on, no axioms
+  Print Assumptions: 82 of 82 results of proofs/ closed under the global context
+  Vectors: Rocq computes the 833 lines of vectors.txt
+  Goals: the 21 statements of Goals.v are the types of 20 theorems, as AUDIT.md says
+  lookup_last               rejected at LookupProofs.v:41 inside L2_holds;    ~ L2_some proved, closed
+  lookup_part_of_key        rejected at LookupProofs.v:50 inside L2_holds;    ~ L2_some proved, closed
+  quote_end_wrapping_add    rejected at QuoteEndProofs.v:66 inside Q1_holds;  ~ Q1 proved, closed
+  quote_end_saturating_add  rejected at QuoteEndProofs.v:66 inside Q1_holds;  ~ Q1 proved, closed
+  quote_end_strict_bound    rejected at QuoteEndProofs.v:66 inside Q1_holds;  ~ Q1 proved, closed
+  slice_shortened           rejected at SliceProofs.v:42 inside S1_holds;     ~ S1 proved, closed
+  slice_byte_offset         rejected at SliceProofs.v:36 inside S1_holds;     ~ S1 proved, closed
+  W12 MACHINE PASS in 44s
+
+## 2. Translation (required of each reviewer by the assignment, step 12.6)
+refinement/regenerate.sh --check                                              exit 0, 9 s
+  Two translations from clean copies are equal, --release changes nothing
+  gen/ equals the translation
+  The 7 mutants equal their translations
+
+## 3. Local build with a cache of my own
+IDRIS_ROCQ_CACHE=<scratch> refinement/build.sh                                exit 0
+  Build OK; Vectors OK: 833 lines, rustc 1.100.1 (20ddd0171 2026-11-25)
+
+## 4. Independent module
+rocq c IndependentW12A.v (paths of refinement/build.sh)                       exit 0
+  9 results, each "Closed under the global context"
+rocq check -o of its closure                                                  exit 0
+  Axioms <none>; type-in-type <none>; unsafe (co)fixpoints <none>; positivity assumed <none>
+IndependentW12.v of the definitions review on the candidate, Rocq 9.3.1       exit 0
+
+## 5. The scenario: does it fail when something is wrong?
+reviews/w12/reproduce.sh on clones of be880f0, one change in each:
+  no change                                                                   exit 0, MACHINE PASS
+  an unused Axiom in proofs/Values.v                                          exit 1, kernel: Axioms not empty
+  `get` with a < b instead of a <= b in lib/Primitives.v                      exit 1, ExamplesSlice does not compile
+  the row of C3_span removed from AUDIT.md                                    exit 1, goals
+  C2_holds removed from AuditW12.v                                            exit 1, audit
+  `Definition Q1 : Prop := False.` put before `refuted` in the Refutation.v
+    of quote_end_wrapping_add                                                 exit 0, MACHINE PASS  <- W12-RA-01
+The same scenario with one more line for each mutant, `Check (Refutation.refuted : ~ Goals.<goal>)`:
+  no change                                                                   exit 0, the 7 refutations have this type
+  the changed Refutation.v                                                    exit 1, mutant-quote_end_wrapping_add
+regenerate.sh --check on a clone with gen/IdrisEvidenceCore_Funs.v edited by hand and its
+  SHA-256 in MANIFEST.txt adjusted                                            exit 1, gen/ differs
+
+## 6. Statements of the report
+cargo test -p idris-evidence-core --locked --offline on ae5e72f               exit 0
+  the same with each of the 7 mutant.patch                                    exit 101 for each
+usize_max := 2^32 - 1 in a copy of lib/: with R3_holds deleted, ReprProofs, LookupProofs and
+  QuoteEndProofs compile; SliceProofs does not (it uses R3_holds)
+The two minimal examples of UPSTREAM.md, "Отказы Aeneas из 12.5": the same messages at
+  InterpReduceCollapse.ml:781 and :1151
+Bodies of std at the lines of LIBRARY.md: read in the nightly of Charon, as described there
+
+## 7. Not run
+tools/reproduce-at.sh with the scenario on the candidate (CI passed; the scenario ran on a clone, section 5);
+tools/build.sh and the scenarios of W0-W8; tools/check-package.sh; tests/model/generate.sh --check.
+Not checked: the lines of std 1.100.1 and of the Lean library named in LIBRARY.md.
