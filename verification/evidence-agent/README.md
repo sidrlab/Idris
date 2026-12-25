@@ -54,4 +54,4 @@ eval "$(opam env --switch=rocq-9.3.1 --set-switch)"
 
 ## CI
 
-Один прогон на кандидата: тег `e0a-wN-candidate` (повторный кандидат — `e0a-wN-candidate-2` и т. д.) запускает [rocq.yml](../../.github/workflows/rocq.yml), который выполняет `reviews/wN/reproduce.sh` в закреплённом образе. До слияния W12 `rocq.yml` и `tools/build.sh` в `p1` и `main` ещё требуют 9.1.1; их версии для 9.3.1 — в ветке `formal/a2-e0a-w12`. Workflow `rocq-w0…w3*.yml` сохраняются как история принятых этапов.
+Один прогон на кандидата: тег `e0a-wN-candidate` (повторный кандидат — `e0a-wN-candidate-2` и т. д.) запускает [rocq.yml](../../.github/workflows/rocq.yml), который выполняет `reviews/wN/reproduce.sh` в закреплённом образе. Для W0–W8 это образ 9.1.1, для следующих этапов — 9.3.1; при ручном запуске версия выбирается. Workflow `rocq-w0…w3*.yml` сохраняются как история принятых этапов.
