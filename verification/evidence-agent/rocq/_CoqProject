@@ -134,3 +134,4 @@ TheoremsB.v
 CodecTypesAlgB.v
 CodecTypesReflB.v
 TheoremsEncB.v
+TheoremsRegistry.v
