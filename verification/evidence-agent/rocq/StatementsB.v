@@ -10,7 +10,7 @@ From Idris Require Import Types PolicyTypes W2Types InputSpec AdmissibleA FirstF
 Import ListNotations.
 
 (* ---------- The translation at the place i ---------- *)
-(* The unit has the translation tr at the place i, cc is its claim. The basis q of tr is the quote of
+(* The unit has the translation tr at the place i, cc is its CC. The basis q of tr is the quote of
    the unit with the pid that tr refers to. *)
 Definition Releases (U : Unit) (i : nat) (tr : TransOut) (cc : CC) : Prop :=
   exists h items x j q, U = UnitOk h items /\ nth_error items i = Some x /\ item_dec x = DT tr /\
@@ -48,6 +48,8 @@ Definition Held (pb : ReviewParams) (pi : Policy) (cc : CC) (t : Time) (g : Regi
     (V : list (ProtoId * ReportId)) : Prop := V <> [] /\
   forall pr id, In (pr, id) V <-> exists w rp,
     rc_proto (rep_core rp) = pr /\ repid rp = id /\ Stands pb pi cc t g w rp.
+(* The first sentence of the second consequence. The second one, on a report about another CC, has a
+   premise on the collision of the claim and is stated in GateBSound. *)
 Definition Attested (pb : ReviewParams) (e : Env) (rv : option Registry) (U : UnitB) : Prop :=
   forall i tr cc V, ReleasesB U i tr cc -> trb_st tr = Reviewed V ->
     exists g, Has (env_policy e) rv g /\ Held pb (env_policy e) cc (env_t e) g V.

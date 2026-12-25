@@ -11,8 +11,8 @@ Import ListNotations.
 (* ---------- T1′_b ---------- *)
 Section Gate.
 Variable gate : Env -> RawUnit -> UnitB.
-(* (a)-(g) for items[i] = ⟨id, k, DQ q⟩. T1_f ends at t < q.vu, the two lines after it are the rest of
-   (f): Fresh and Permitted on [t, q.vu), and the decision on q that gate does not change there. *)
+(* (a)-(g) for items[i] = ⟨id, k, DQ q⟩. T1_f ends at t < q.vu, the two conditions after it are the rest
+   of (f): Fresh and Permitted on [t, q.vu), and the decision on q that gate does not change there. *)
 Definition T1_of (p : GateParams) (e : Env) (u : RawUnit) (h : Header) (items : list ItemB) (i : nat)
     (id : PropId) (k : Kind) (q : QuoteOut) : Prop := k = KQ /\ exists sk ev off len preq,
   gp_dec_sk p (sb u) = Some sk /\ nth_error (sk_items sk) i = Some (SQ id ev off len preq) /\

@@ -85,7 +85,7 @@ Definition Continues (pi : Policy) (g : Registry) (pi' : Policy) (g' : Registry)
   S7 (reg_rows g) (reg_editors g) (reg_editors g').
 
 (* ---------- A reviewer can sign an Accept of cc₀ ---------- *)
-(* cc₀ is the claim of the translation that gate_a releases in NV_a (i). *)
+(* cc₀ is the CC of the translation that gate_a releases in NV_a (i). *)
 Definition cc0 : CC := mkCC (mkId 10) 0 1 [1576] (mkId 2) gs0 (mkId 3) (mkId 4) None.
 Definition NV_SIG_b : Prop := exists a, SignedAccept cc0 1 a.
 End Rows.

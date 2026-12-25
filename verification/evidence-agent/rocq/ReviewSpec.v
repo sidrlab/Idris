@@ -1,4 +1,4 @@
-(* W9. The data and the predicates of the reviews of E0b: the claim of a translation, reports, events
+(* W9. The data and the predicates of the reviews of E0b: the CC of a translation, reports, events
    and the registry, authority, force, status, the order of FALL, the part of PART, S7. Formulas
    follow research/evidence-agent/E0B.md at the tag e0b-frozen (DECISION §63).
    Specification layer: no GateA*, GateB*, *Alg, *Refl or Theorems*. *)
@@ -6,7 +6,7 @@ From Stdlib Require Import List Arith.
 From Idris Require Import Types PolicyTypes PolicySpec W2Types InputSpec GenericSpec.
 Import ListNotations.
 
-(* ---------- The translation and the claim of a report ---------- *)
+(* ---------- The CC of a translation ---------- *)
 (* CC: what fixes the exact translation of the exact span. *)
 Record CC := mkCC {
   cc_rev : RevId; cc_aoff : nat; cc_len : nat; cc_src : Text; cc_tlang : Lang;
@@ -83,7 +83,8 @@ Definition Authentic (rp : Report) : Prop :=
   let c := rep_core rp in rv_sig_ok p (rc_key c) (BodyR c) (rep_sig rp) = true /\
   exists a, In a (auth pi) /\ auth_reviewer a = rc_reviewer c /\ auth_key a = rc_key c.
 
-(* The author of the report acts by the list of reviewers, anyone else by the list of editors. *)
+(* The author of the report acts by the list of reviewers. By the list of editors acts anyone who is in
+   it, the author too. *)
 Definition Right (e : Event) (rp : Report) (L : list AuthEntry) : Prop :=
   (L = auth pi /\ ec_actor (ev_core e) = rc_reviewer (rep_core rp)) \/ L = reg_editors g.
 Definition KnownE (e : Event) (rp : Report) (l : Lang) : Prop :=

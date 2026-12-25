@@ -1,4 +1,4 @@
-(* W9. The output of gate_b, the embedding of the units of E0a, the claim read from a unit, AdmT_b and
+(* W9. The output of gate_b, the embedding of the units of E0a, the CC read from a unit, AdmT_b and
    Admissible_b. Formulas follow the sections on the output and on the admissibility predicate of
    research/evidence-agent/E0B.md at the tag e0b-frozen (DECISION §63). AT1-AT7 are those of A1-r5 §11.
    Specification layer: no GateA*, GateB*, *Alg, *Refl or Theorems*. *)
@@ -37,7 +37,7 @@ Definition on_items (f : Decision -> DecisionB) (items : list Item) : list ItemB
 Definition iota (U : Unit) : UnitB := match U with
   | UnitW w => UnitWB (Known_a w) | UnitOk h items => UnitOkB h (on_items iota_dec items) end.
 
-(* ---------- ccOf(q,τ), the claim read from the unit ---------- *)
+(* ---------- ccOf(q,τ), the CC read from the unit ---------- *)
 (* q is the quote that the translation refers to. The same formula for a unit of gate_a and of gate_b. *)
 Definition cc_of (q : QuoteOut) (tr : TransOut) : CC :=
   mkCC (tr_rev tr) (tr_aoff tr) (tr_len tr) (q_txt q) (tr_tlang tr) (tr_segs tr)
@@ -61,7 +61,7 @@ Definition AT1b (items : list ItemB) (i j : nat) (qr : PropId) (q : QuoteOut) : 
 Definition as_a (tr : TransOutB) : TransOut :=
   mkTrans (trb_pid tr) (trb_qref tr) (trb_rev tr) (trb_aoff tr) (trb_len tr) (trb_tlang tr)
     (trb_segs tr) Unreviewed (trb_rid tr) (trb_prov tr) (trb_mver tr) (trb_gl tr) (trb_vu tr).
-(* The status and the end are taken for the claim of the basis q, of the record r and of the segments. *)
+(* The status and the end are taken for the CC of the basis q, of the record r and of the segments. *)
 Definition AT8b (pb : ReviewParams) (rv : option Registry) (e : Env) (id qr : PropId)
     (q : QuoteOut) (r : PepRecord) (vT vD : Time) (tr : TransOutB) : Prop :=
   tr = mkTransB id qr (q_rev q) (q_aoff q) (q_len q) (rec_tlang r) (trb_segs tr) (trb_st tr)
