@@ -302,18 +302,22 @@ forall x, In x (reg_rows g) -> RevK pi' g' (row_key x) -> RevK pi g (row_key x)
 
 **Проверено.** `tools/build.sh` на изменённых модулях — код 0, пересобраны семь модулей определений. Текст всех семи модулей без комментариев совпадает с `19cf40a`, запрещённых импортов в замыкании первых шести нет. Вне репозитория, проверкой этапа не считается, второе предложение выведено из `Attested`, а черновик ROT проходит с новой посылкой, обе теоремы `Closed under the global context`. Сценарий этапа не запускался, его ещё нет.
 
-### Шаг 9.4, первая часть
+### Шаг 9.4
 
-Записаны `ReviewAlg`, `GateB` и `ReviewRefl` — вычисления статуса, срока и `gate_b`, CALC и ONE. Осталась вторая часть, `RegistryAlg` и `RegistryRefl` с разрешимостью S8.
+Записаны `ReviewAlg`, `GateB` и `ReviewRefl` — вычисления статуса, срока и `gate_b`, CALC и ONE. `RegistryAlg` вычисляет условия S7 и S8, `RegistryRefl` доказывает, что вычисления с ними совпадают.
 
-| Утверждение | Имена в `ReviewRefl` |
-|---|---|
-| CALC | `accs_ref`, `negs_ref`, `status_ref`, `end_is_computed`, `end_b_is_min` |
-| ONE | `one_branch` |
+| Утверждение | Модуль | Имена |
+|---|---|---|
+| CALC | `ReviewRefl` | `accs_ref`, `negs_ref`, `status_ref`, `end_is_computed`, `end_b_is_min` |
+| ONE | `ReviewRefl` | `one_branch` |
+| Разрешимость S8 | `RegistryRefl` | `joinsb_ref` для `Joins`, `fitsb_ref` для `PairFits`, `continuesb_ref` для `Continues` |
+| Разрешимость S7 и `Owned` | `RegistryRefl` | `s7b_ref`, `one_ownerb_ref` |
 
 `end_b_is_min` записывает формулу `end_b = min({v₀} ∪ Ends)` буквально, `end_is_computed` — то же через `EndOK`. Поэтому `EndOK_is_min` из [шага 9.3](#шаг-93) стоит здесь, а не в `GateBSound`. Посылок у этих теорем нет.
 
 `gate_b` — функция `review` от результата принятого `GateA.gate_a`, срок перевода берёт из `end_b`. Для перевода без цитаты в единице `dec_b` даёт `missing_basis`, как в E0B.md. Что `gate_a` таких единиц не выпускает, ещё предстоит вывести из T4 на шаге 9.6.
+
+`joinsb`, `fitsb` и `continuesb` — булевы функции, посылок у трёх теорем о них тоже нет. `continuesb` не зависит от хеша, номера схемы и проверки подписи. Равенство строк, тел и шаблонов языка в `RegistryAlg` записано булевыми функциями, поэтому модуль не импортирует ни одного `*Refl`. В черновике для этого стояли процедуры `decide equality`.
 
 Замены при переносе следующих черновиков.
 
@@ -324,7 +328,11 @@ forall x, In x (reg_rows g) -> RevK pi' g' (row_key x) -> RevK pi g (row_key x)
 | `future_min t cap (ends …)` | `end_b p pi rv cc t cap` |
 | `review_dec` | `dec_b` |
 | `closed_ref` | `closing_ref`, прежнее имя занято в `ManifestRefl` |
+| `in_grants` из `CheckAuthority`, `no_grants` из `CheckRefusals` | `ReviewRefl`, нужны на 9.5 и 9.10 |
+| Вычисления S8 и их леммы из `CheckRefusals` | `RegistryAlg`, `RegistryRefl` |
+| `all_ref`, `implb_ref` | принятые `ManifestRefl.allb_ref`, `pairb_ref`, `guard_ref` |
+| `after_ref` | `afterb_ref` |
 
-**Проверено.** `tools/build.sh ReviewRefl.vo GateB.vo` — код 0. `Print Assumptions` для семи теорем и лемм CALC и ONE, `end_unreviewed` и `gate_b` дают `Closed under the global context`.
+**Проверено.** `tools/build.sh ReviewRefl.vo GateB.vo` и `tools/build.sh RegistryRefl.vo` — код 0. `Print Assumptions` для семи теорем и лемм CALC и ONE, `end_unreviewed`, `gate_b`, пяти теорем и лемм S7 и S8 из таблицы, `row_okb_ref`, `in_grants` и `no_grants` дают `Closed under the global context`.
 
-Вне репозитория, проверкой этапа не считается, на этих модулях собраны все перенесённые черновики. Вывод Rocq совпал с таблицами README анализа — 41 случай, 20 тактов, 9 выпусков, 8 свидетелей, 31 строка, 37 ревизий. Строки и ревизии пока считает черновик S8. Два новых случая из [задания](#примеры-и-нетривиальность) войдут в примеры на 9.V. Сценарий этапа не запускался, его ещё нет.
+Вне репозитория, проверкой этапа не считается, на этих модулях собраны все перенесённые черновики. Вывод Rocq совпал с таблицами README анализа — 41 случай, 20 тактов, 9 выпусков, 8 свидетелей, 31 строка, 37 ревизий. Строки и ревизии считают `joinsb`, `fitsb` и `continuesb` из `RegistryAlg`. Два новых случая из [задания](#примеры-и-нетривиальность) войдут в примеры на 9.V. Сценарий этапа не запускался, его ещё нет.

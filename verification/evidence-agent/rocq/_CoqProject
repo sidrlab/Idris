@@ -123,3 +123,5 @@ T5AdmissibleB.v
 ReviewAlg.v
 ReviewRefl.v
 GateB.v
+RegistryAlg.v
+RegistryRefl.v

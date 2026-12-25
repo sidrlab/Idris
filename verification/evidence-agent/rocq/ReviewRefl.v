@@ -7,6 +7,15 @@ From Idris Require Import Types PolicyTypes PolicySpec PolicyAlg PolicyRefl W2Ty
 Import ListNotations.
 
 (* ---------- Authority ---------- *)
+Lemma in_grants L who pr k a : In a (grants L who pr k) <-> In a L /\ Holds who pr k a.
+Proof. unfold grants. rewrite filter_In. destruct (holds_dec who pr k a); intuition discriminate. Qed.
+Lemma no_grants L who pr k : grants L who pr k = [] <-> forall b, In b L -> ~ Holds who pr k b.
+Proof.
+  split.
+  - intros E b I H. assert (In b (grants L who pr k)) as J by now apply in_grants. now rewrite E in J.
+  - intro N. destruct (grants L who pr k) as [|b M] eqn:E; [reflexivity|]. exfalso.
+    assert (In b (grants L who pr k)) as J by (rewrite E; now left). apply in_grants in J. now apply (N b).
+Qed.
 Lemma knownb_ref L who pr k l : knownb L who pr k l = true <-> Known L who pr k l.
 Proof.
   unfold knownb, Known. rewrite existsb_exists. split; intros [a [I C]]; exists a;
