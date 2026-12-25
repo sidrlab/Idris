@@ -118,9 +118,11 @@ Proof.
     split; [now apply named_same|now apply knownE_same].
 Qed.
 
-(* An objection depends also on the Accept that replaces it. *)
+(* An objection depends also on the Accept that replaces it. The address of a value a is a free field, so the
+   premise is about the reports with the address new that stand in one of the two registries. *)
 Theorem objection_is_local rp : SameOn rp ->
   (forall w e a, Named g w e rp -> ec_act (ev_core e) = Supersede (repid a) ->
+    (exists w', In (RowR w' a) (reg_rows g) \/ In (RowR w' a) (reg_rows g')) ->
     SameOn a /\ SameBy (rc_reviewer (rep_core a))) ->
   (NegOn p pi g' d l rp <-> NegOn p pi g d l rp).
 Proof.
@@ -129,10 +131,12 @@ Proof.
   { split; intros [w [e [N [T C]]]]; exists w, e.
     - assert (Named g w e rp) as M by now apply named_same. split; [exact M|].
       split; [now apply trustE_same|]. destruct C as [C|[a [C A]]]; [now left|right].
-      exists a. split; [exact C|]. destruct (X w e a M C). now apply accept_is_local.
+      exists a. split; [exact C|]. pose proof A as [w' [[I _] _]].
+      destruct (X w e a M C (ex_intro _ w' (or_intror I))). now apply accept_is_local.
     - split; [now apply named_same|]. split; [now apply trustE_same|].
       destruct C as [C|[a [C A]]]; [now left|right]. exists a. split; [exact C|].
-      destruct (X w e a N C). now apply accept_is_local. }
+      pose proof A as [w' [[I _] _]].
+      destruct (X w e a N C (ex_intro _ w' (or_introl I))). now apply accept_is_local. }
   unfold NegOn. rewrite St. split; intros [[w O] N]; (split; [|exact N]); exists w;
     now apply objection_same.
 Qed.

@@ -3297,6 +3297,9 @@ TheoremsForce.objection_is_local
        (forall (w : Types.Time) (e : ReviewSpec.Event) (a : ReviewSpec.Report),
         ReviewSpec.Named g w e rp ->
         ReviewSpec.ec_act (ReviewSpec.ev_core e) = ReviewSpec.Supersede (ReviewSpec.repid a) ->
+        (exists w' : Types.Time,
+           List.In (ReviewSpec.RowR w' a) (ReviewSpec.reg_rows g) \/
+           List.In (ReviewSpec.RowR w' a) (ReviewSpec.reg_rows g')) ->
         TheoremsForce.SameOn g g' a /\
         TheoremsForce.SameBy g g' d (ReviewSpec.rc_reviewer (ReviewSpec.rep_core a))) ->
        ReviewSpec.NegOn p pi g' d l rp <-> ReviewSpec.NegOn p pi g d l rp
@@ -5047,15 +5050,28 @@ PremisesB.LOC_premise
      : let g := OmissionsB.reg2 (ExamplesB.conC :: PremisesB.replaced) in
        let g' := OmissionsB.reg2 PremisesB.replaced in
        exists rp a : ReviewSpec.Report,
-         List.In (ReviewSpec.RowR 2 rp) (ReviewSpec.reg_rows g) /\
-         List.In (ReviewSpec.RowR 2 a) (ReviewSpec.reg_rows g) /\
-         TheoremsForce.SameOn g g' rp /\
+         ExamplesB.rejA = ReviewSpec.RowR 2 rp /\
+         ExamplesB.accB = ReviewSpec.RowR 2 a /\
+         ~ List.In ExamplesB.conC (ReviewSpec.reg_rows g') /\
          TheoremsForce.SameOn g g' a /\
          TheoremsForce.SameBy g g' ExamplesB.d0 (ReviewSpec.rc_reviewer (ReviewSpec.rep_core a)) /\
-         (forall (w : Types.Time) (e : ReviewSpec.Event) (a' : ReviewSpec.Report),
+         TheoremsForce.SameOn g g' rp /\
+         (exists (w : Types.Time) (e : ReviewSpec.Event),
+            ReviewSpec.Named g w e rp /\
+            ReviewSpec.ec_act (ReviewSpec.ev_core e) = ReviewSpec.Supersede (ReviewSpec.repid a)) /\
+         (forall (w : Types.Time) (e : ReviewSpec.Event) (x : ReviewSpec.Report),
           ReviewSpec.Named g w e rp ->
-          ReviewSpec.ec_act (ReviewSpec.ev_core e) = ReviewSpec.Supersede (ReviewSpec.repid a') ->
-          TheoremsForce.SameOn g g' a /\ ReviewSpec.repid a' = ReviewSpec.repid a)
+          ReviewSpec.ec_act (ReviewSpec.ev_core e) = ReviewSpec.Supersede (ReviewSpec.repid x) ->
+          (exists w' : Types.Time,
+             List.In (ReviewSpec.RowR w' x) (ReviewSpec.reg_rows g) \/
+             List.In (ReviewSpec.RowR w' x) (ReviewSpec.reg_rows g')) ->
+          TheoremsForce.SameOn g g' x /\
+          TheoremsForce.SameBy g g' ExamplesB.d0 (ReviewSpec.rc_reviewer (ReviewSpec.rep_core x))) /\
+         (forall (pi : PolicyTypes.Policy) (l : PolicyTypes.Lang),
+          (ReviewSpec.AccOn ExamplesB.rv0 pi g' ExamplesB.d0 l a <->
+           ReviewSpec.AccOn ExamplesB.rv0 pi g ExamplesB.d0 l a) /\
+          (ReviewSpec.NegOn ExamplesB.rv0 pi g' ExamplesB.d0 l rp <->
+           ReviewSpec.NegOn ExamplesB.rv0 pi g ExamplesB.d0 l rp))
 PremisesB.SET_premise
      : let rows := (List.rev PremisesB.replaced ++ PremisesB.replaced)%list in
        (forall x : ReviewSpec.RegRow, List.In x rows <-> List.In x PremisesB.replaced) /\

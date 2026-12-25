@@ -91,23 +91,37 @@ Proof.
 Qed.
 
 (* ---------- LOC and SET ---------- *)
-(* The other registry has no Contested of C. The replacement of the objection stands in both. *)
+(* The other registry has no Contested of C, a stranger to the objection of A and to the Accept of B that
+   replaces it. The replacement stands in both. The last part is the two theorems applied to these premises. *)
 Definition replaced : list RegRow := [rejA; accB; supersede 5 E 1 2].
 Example LOC_premise : let g := reg2 (conC :: replaced) in let g' := reg2 replaced in
-  exists rp a, In (RowR 2 rp) (reg_rows g) /\ In (RowR 2 a) (reg_rows g) /\ SameOn g g' rp /\ SameOn g g' a /\
-  SameBy g g' d0 (rc_reviewer (rep_core a)) /\
-  forall w e a', Named g w e rp -> ec_act (ev_core e) = Supersede (repid a') ->
-    SameOn g g' a /\ repid a' = repid a.
+  exists rp a, rejA = RowR 2 rp /\ accB = RowR 2 a /\ ~ In conC (reg_rows g') /\
+  SameOn g g' a /\ SameBy g g' d0 (rc_reviewer (rep_core a)) /\ SameOn g g' rp /\
+  (exists w e, Named g w e rp /\ ec_act (ev_core e) = Supersede (repid a)) /\
+  (forall w e x, Named g w e rp -> ec_act (ev_core e) = Supersede (repid x) ->
+    (exists w', In (RowR w' x) (reg_rows g) \/ In (RowR w' x) (reg_rows g')) ->
+    SameOn g g' x /\ SameBy g g' d0 (rc_reviewer (rep_core x))) /\
+  forall pi l, (AccOn rv0 pi g' d0 l a <-> AccOn rv0 pi g d0 l a) /\
+    (NegOn rv0 pi g' d0 l rp <-> NegOn rv0 pi g d0 l rp).
 Proof.
-  cbv zeta. do 2 eexists. split; [right; left; reflexivity|]. split; [do 2 right; left; reflexivity|].
-  match goal with |- ?P /\ ?Q /\ _ => assert P as S1; [|assert Q as S2; [|split; [exact S1|split; [exact S2|]]]] end.
-  1, 2: split; [intro w|intros w e T]; cbn [reg_rows reg2 In replaced]; split; intro H;
+  intros g g'. do 2 eexists. split; [reflexivity|]. split; [reflexivity|].
+  split; [intro H; repeat destruct H as [H|H]; try discriminate H; exact H|].
+  match goal with |- ?P /\ ?Q /\ ?R /\ ?S /\ ?T /\ _ =>
+    assert P as A1; [|assert Q as A2; [|assert R as R1; [|assert S as N; [|assert T as X;
+      [|split; [exact A1|split; [exact A2|split; [exact R1|split; [exact N|split; [exact X|]]]]]]]]]] end.
+  1, 3: split; [intro w|intros w e T]; unfold g, g'; cbn [reg_rows reg2 In replaced]; split; intro H;
     repeat destruct H as [H|H]; try (rewrite <- H; tauto); try contradiction; try discriminate H; tauto.
-  split.
-  - intros w rp C V W. cbn [reg_rows reg2 In replaced]. split; [tauto|]. intros [H|H]; [|exact H].
+  - intros w rp C V W. unfold g, g'. cbn [reg_rows reg2 In replaced]. split; [tauto|]. intros [H|H]; [|exact H].
     injection H as <- <-. discriminate W.
-  - intros w e a' [I _] Ac. split; [exact S2|]. destruct I as [I|[I|[I|[I|[]]]]]; try discriminate I.
-    injection I as <- <-. injection Ac as Ac. now symmetry.
+  - do 2 eexists. split; [split; [do 3 right; left; reflexivity|reflexivity]|reflexivity].
+  - intros w e x [I _] Ac [w' J].
+    assert (repid x = mkId 2) as Rx.
+    { destruct I as [I|[I|[I|[I|[]]]]]; try discriminate I. injection I as <- <-. injection Ac as Ac. now symmetry. }
+    assert (In (RowR w' x) (reg_rows g)) as K by (destruct J as [J|J]; [exact J|now right]).
+    destruct K as [K|[K|[K|[K|[]]]]]; try discriminate K; injection K as <- <-; try discriminate Rx.
+    split; [exact A1|exact A2].
+  - intros pi l. split; [exact (accept_is_local rv0 pi g g' d0 l eq_refl _ A1 A2)|].
+    exact (objection_is_local rv0 pi g g' d0 l eq_refl _ R1 X).
 Qed.
 Example SET_premise : let rows := rev replaced ++ replaced in
   (forall x, In x rows <-> In x replaced) /\ rows <> replaced /\

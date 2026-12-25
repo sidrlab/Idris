@@ -2,8 +2,8 @@
 # W9 on Rocq 9.3.1, with the cumulative audit of E0. Run on an exact revision:
 #   tools/reproduce-at.sh --record 9 <SHA>
 # The pinned scenario of W0–W11 is extended in memory: the modules of W9, the
-# regressions of its definitions review and of the final review of W11 and the audit
-# AuditE0 enter its graph, build and kernel check. The stages after it check what
+# regressions of its reviews and of the final review of W11 and the audit AuditE0
+# enter its graph, build and kernel check. The stages after it check what
 # belongs to W9 alone. Needs python3.
 set -euo pipefail
 root=$(git -C "${1:-.}" rev-parse --show-toplevel)
@@ -25,10 +25,10 @@ for revision in "$start9" "$definitions9" "$reviewed9" HEAD; do
   git -C "$root" merge-base --is-ancestor "$previous" "$revision"
   previous=$revision
 done
-# Recorded runs keep the spaces their programs print, they are compared as blobs.
-runs='":(exclude)$ea/reviews/*/VERIFICATION-*.log" ":(exclude)$analysis/independent-[23]/RUN.log"'
+# Recorded runs and answers of the reviewers are kept as they are, with their spaces.
+runs='":(exclude)$ea/reviews/*/VERIFICATION-*.log" ":(exclude)$analysis/independent-[23]/RUN.log" ":(exclude)$ea/reviews/w9-review/FINDINGS*.md"'
 git -C "$root" diff --check "$start9" HEAD -- . ":(exclude)$ea/reviews/*/LOCAL-*.log" \
-  ":(exclude)$review9/VERIFICATION-*.log"
+  ":(exclude)$review9/VERIFICATION-*.log" ":(exclude)$review9/FINDINGS*.md"
 scenario11=$root/$ea/reviews/w11/reproduce.sh
 test "$(git hash-object --no-filters "$scenario11")" = 3bff522a3279ff3ac8524bf566a8470dcc67f3a9
 
@@ -54,7 +54,7 @@ check_blobs "$start9" "^$reviews/" 144
 check_blobs "$reviewed9" "^$reviews/w9-review/" 9'
   replace cumulative 'w11/LinkW11:58' 'w11/LinkW11:58 w11-review/IndependentW11Final:11
   w9-review/IndependentW9:34 w9-review/IndependentW9Unit:27 w9-review/IndependentW9Enc:14
-  w9-review/IndependentW9EncB:5'
+  w9-review/IndependentW9EncB:5 w9-review/IndependentW9Final:57'
   replace cumulative $'\nport_W11\n' $'\nport_W11\nport_W9\n'
   # Two definition modules of W9 end in B. Their closure is compared below.
   replace cumulative 'x == "W2Types" || x == "OrderInstances") continue' \

@@ -127,7 +127,7 @@
 | TRUST | `TheoremsForce.trust_until_revoked` | Оба списка изменены по S7, строка из Γ | — |
 | ROT | `TheoremsForce.rotation_changes_nothing`, `TheoremsStatus.rotation_keeps_the_status` | Условия AUTH. Для каждой строки Γ, если её ключ отозван в Γ′, он отозван и в Γ. Ключами новых записей не подписана ни одна строка Γ. Для статуса ещё `ppid = pid` у обеих пар | — |
 | CLOSE | `TheoremsForce.only_an_opening_row_opens` | Π и редакторы те же, строки добавлены в конец, ни для одной из них нет `Opens′` | — |
-| LOC | `TheoremsForce.accept_is_local`, `TheoremsForce.objection_is_local` | Π и редакторы те же, `SameOn` для отчёта, `SameBy` для автора Accept. Для возражения оба условия — у каждого отчёта, на который его заменяют | — |
+| LOC | `TheoremsForce.accept_is_local`, `TheoremsForce.objection_is_local` | Π и редакторы те же, `SameOn` для отчёта, `SameBy` для автора Accept. Для возражения ещё оба условия у каждого отчёта из Γ или Γ′, на который его заменяет событие Γ | — |
 | SET | `TheoremsForce.rows_are_a_set` | Π и редакторы те же, множества строк равны | `objection_is_local` |
 | ONE | `ReviewRefl.one_branch` | Нет | `status_ref` |
 | CALC | `ReviewRefl.accs_ref`, `ReviewRefl.negs_ref`, `ReviewRefl.status_ref`, `ReviewRefl.end_is_computed`, `ReviewRefl.end_b_is_min` | Нет | `LG_1`, `LG_2` |
@@ -296,7 +296,7 @@
 | ROT | `PremisesB.ROT_premise` | Те же новые лица без отзывов |
 | CLOSE | `PremisesB.CLOSE_premise` | Четыре новые строки, ни одна не открывает |
 | OPEN | `PremisesB.OPEN_premise` | Изменились оба списка и строки, Reviewed сменился отказом |
-| LOC, SET | `PremisesB.LOC_premise`, `PremisesB.SET_premise` | Нет строки о другом отчёте. Обратный порядок с повтором строк |
+| LOC, SET | `PremisesB.LOC_premise`, `PremisesB.SET_premise` | В Γ′ нет Contested постороннего рецензента, возражение заменено в обоих реестрах. Пример применяет обе теоремы LOC к своим посылкам. Обратный порядок с повтором строк |
 | PART, для утверждения и для единицы | `PremisesB.PART_premise` | Убраны отчёт о другом переводе и событие о неизвестном |
 | CONS (1) | `PremisesB.CONS_1_premise` | Оба отчёта — о другом переводе |
 | Второе следствие T4_b | `PremisesB.T4_b_other_premise` | В реестре есть Accept другого `CC`, в V его нет |
