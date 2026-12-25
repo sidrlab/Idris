@@ -4,11 +4,16 @@
 
 **Посылки** — то, что стоит в самой теореме. Слово «нет» означает, что теорема верна для любых аргументов. Условие вида «`gate_b` выпустил единицу» ограничивает случай, о котором идёт речь, и к предположениям о мире не относится.
 
-**Сверка имён.** Имена Rocq записаны как `Модуль.имя` и стоят между пометками `rocq-names`. [AuditE0.v](../../rocq/AuditE0.v) печатает посылки каждого из них. При составлении таблиц проверено, что
+**Сверка.** Имена Rocq записаны как `Модуль.имя` и стоят между пометками `rocq-names`. [AuditE0.v](../../rocq/AuditE0.v) печатает посылки каждого из них. [audit.py](audit.py) сверяет таблицы с репозиторием и со сборкой, в сценарий этапа он войдёт на шаге 9.V. Он проверяет, что
 
-- в таблицах и в `AuditE0.v` одни и те же 432 имени, и каждое даёт `Closed under the global context`;
-- в разделе 1 названы ровно 113 теорем, которые стоят в таблицах целей принятых аудитов W8, W10, W13 и W11, а исходники этих этапов совпадают с их тегами;
-- в разделе 2 названы все 197 определений семи модулей спецификации E0b, и тип каждой из 34 теорем [раздела 2.3](#23-утверждения-о-выходе-gate_b) говорит о `GateB.gate_b`.
+- в таблицах и в `AuditE0` одни и те же 432 имени, и каждое даёт `Closed under the global context`;
+- в разделе 1 названы ровно 113 теорем, которые стоят в таблицах целей принятых аудитов W8, W10, W13 и W11, и для каждой указан этап, на котором появился её модуль;
+- в разделе 2 названы все 197 определений семи модулей спецификации E0b по спискам объявлений компилятора, а тип каждой из 34 теорем [раздела 2.3](#23-утверждения-о-выходе-gate_b) говорит о `GateB.gate_b`;
+- столбец «Опирается на» совпадает с выводом `Print Opaque Dependencies`;
+- SHA этапов совпадают с тегами и решениями о приёмке, а принятые исходники, сценарии и журналы — с тегами. В журналах W10, W13 и W11 стоит `LOCAL PASS` на принятом SHA;
+- материалы рецензий и `research/evidence-agent` не изменились с базы W9, обе спецификации совпадают со своими тегами.
+
+После приёмки W9 то же проверяется и для неё самой.
 
 Смысл формулировок и посылок машина не сверяет, это предмет рецензии. Примеры, снятие посылок и подмены в таблицах ещё не указаны.
 
@@ -108,7 +113,7 @@
 
 ### 2.2. Утверждения о правилах, реестре и кодировании
 
-Все утверждения верны для любых 𝒫_b, а те, где есть адреса, — и для любых `Hash` и `n`. «Опирается на» — ближайшие из утверждений разделов 1.2, 2.2 и 2.3, найденные в доказательстве командой `Print Opaque Dependencies`. Прочерк — только определения и вспомогательные леммы.
+Все утверждения верны для любых 𝒫_b, а те, где есть адреса, — и для любых `Hash` и `n`. «Опирается на» — ближайшие из утверждений разделов 1.2, 2.2 и 2.3, найденные в доказательстве командой `Print Opaque Dependencies`. В строке с несколькими именами — опоры всех её теорем, кроме них самих. Прочерк — только определения и вспомогательные леммы.
 
 <!-- rocq-names: properties -->
 
@@ -129,7 +134,7 @@
 | FALL | `TheoremsStatus.status_never_rises`, `TheoremsStatus.time_never_raises` | `ppid = pid` у обеих пар, `AccOn′ → AccOn` и `NegOn → NegOn′` для этого `cc`, `t ≤ t′`. Для одного времени — только `t ≤ t′` | `status_ref` |
 | OPEN | `TheoremsStatus.revision_never_raises` | `ppid = pid` у обеих пар, `Continues`, `t ≤ t′`, ни для одной новой строки нет `Opens′` | `authority_never_opens`, `only_an_opening_row_opens`, `status_never_rises` |
 | PART | `TheoremsStatus.part_status_and_ends` | `Part` для `claim(cc)` | — |
-| UNIQ | `GateBSound.UNIQ` | `NoDup` по `pid`, два `AdmT_b` с равными прочими аргументами | `LG_2` |
+| UNIQ | `GateBSound.UNIQ` | `NoDup` по `pid`, два `AdmT_b` с равными прочими аргументами | `L10_4_payload`, `L10_4_record`, `LG_2` |
 | DET, единственность | `FirstFailureB.one_output` | `Meets` для двух единиц | — |
 | T5_b (f) для списка | `TheoremsB.view_shows_every_element` | Список выровнен как допустимая единица, четыре условия. Их снимает `T5_b_holds` | — |
 | ι на наблюдениях, `lab` | `TheoremsCons.hiQ_of_iota`, `TheoremsCons.view_of_iota`, `TheoremsCons.view_t_of_iota`, `TheoremsCons.label_names_the_protocols` | Нет. О метке — `Status(Reviewed V)` | — |
@@ -140,10 +145,10 @@
 | EXIT | `TheoremsRegistry.the_translation_is_reviewed_again` | `Owned`, `iss` этого Accept позже всех строк, `iss < exp`, `t < exp`. Редактор подписывает любое событие ключом `k₁`. Accept о `cc` с верными адресом и подписью, его автора в отчётах Γ нет, `k₂ ≠ k₁`, оба ключа новые, адрес Accept новый | `one_branch` |
 | Разрешимость S7 и S8 | `RegistryRefl.joinsb_ref`, `RegistryRefl.fitsb_ref`, `RegistryRefl.s7b_ref`, `RegistryRefl.one_ownerb_ref`, `RegistryRefl.continuesb_ref` | Нет | — |
 | C1–C3 для 15 типов и типов под 20 метками | `TheoremsEncB.C123_b` | `Enc` в C1 и C3, в C2 — нет. Условия на `ℓ` нет | — |
-| C4 и метки | `TheoremsEncB.C4_b`, `TheoremsEncB.labels_b_distinct` | `Enc` обоих значений. О метках — нет | `C4_any_holds` |
+| C4 и метки | `TheoremsEncB.C4_b`, `TheoremsEncB.labels_b_distinct` | `Enc` обоих значений. О метках — нет | `C4_any_holds`, `label_ds_inj` |
 | Порядок V | `TheoremsEncB.pairs_by_bytes`, `TheoremsEncB.V_by_bytes` | `Enc` пар | `C5_holds` |
 | Прежние байты и адреса | `TheoremsEncB.E0a_keeps_its_bytes`, `TheoremsEncB.old_trans`, `TheoremsEncB.old_input_Rv_keeps_its_bytes`, `TheoremsEncB.old_labels_keep_their_types`, `TheoremsEncB.E0a_keeps_its_addresses` | Нет | — |
-| Чтение `obj`, закон адреса | `TheoremsEncB.Obj_b`, `TheoremsEncB.other_objects_b`, `TheoremsEncB.Digest_b` | Отказ на чужой метке — её длина меньше `2^64`, на чужом номере — оба номера меньше `2^64`. Адрес — `\|Hash(b)\| = ℓ` | — |
+| Чтение `obj`, закон адреса | `TheoremsEncB.Obj_b`, `TheoremsEncB.other_objects_b`, `TheoremsEncB.Digest_b` | Отказ на чужой метке — её длина меньше `2^64`, на чужом номере — оба номера меньше `2^64`. Адрес — `\|Hash(b)\| = ℓ` | `label_ds_inj` |
 | `dRv` | `TheoremsEncB.input_Rv_tells_the_registry` | `n < 2^64`, `Enc` обоих реестров | — |
 | `CC` и коллизия | `TheoremsEncB.released_claims_are_encodable`, `TheoremsEncB.one_claim_two_translations` | `Enc` единицы. Для второго — `\|Hash(b)\| = ℓ`, `Enc` двух разных `CC`, равные адреса | `Digest_b` |
 | Основа NV_b (3) | `NonVacuityB.NV_a_i_releases` | `ℓ ≥ 1`, `N_max ≥ 2`, NV-GB, NV-DEC | — |
@@ -166,7 +171,7 @@
 | Второе следствие T4_b | `GateBSound.T4_b_attested`, `GateBSound.T4_b_other_translation` | Перевод выпущен со статусом Reviewed. Для отчёта о другом `CC` — у этой пары `CC` нет коллизии `claim` | `release_has_the_status`, `reviewed_is_held` |
 | `cc` и статус выпущенного перевода | `GateBSound.release_has_one_cc`, `GateBSound.release_has_the_status` | Перевод выпущен | `negs_ref`, `T4` |
 | T4c_b | `GateBSound.T4c_b` | Skeleton разобран, `AdmUnit` | `status_ref`, `T4_b`, `T4c`, `T4c_Q_iff`, `T4c_T_iff` |
-| T4r_b | `FirstFailureB.T4r_b` | Нет. Для элементов — skeleton разобран, `AdmUnit` | `claim_of_the_unit`, `status_ref`, `T4r` |
+| T4r_b | `FirstFailureB.T4r_b` | Нет. Для элементов — skeleton разобран, `AdmUnit` | `claim_of_the_unit`, `status_ref`, `T4r`, `T4r_item_success` |
 | DET | `FirstFailureB.DET` | Нет | `one_output`, `T4c_b`, `T4r_b` |
 | T1′_b | `TheoremsB.T1'_b`, `TheoremsB.T1'_b_h` | Единица выпущена, на месте `i` стоит DQ. Для (h) и (h′) — две такие единицы, прочие условия — внутри пунктов, как у T1′ | `STAB_b`, `T1'_full`, `T1'_h`, `T1'_h'` |
 | T5_b | `TheoremsB.T5_b_holds`, `TheoremsB.T5_b_to_e` | Единица выпущена | `claim_of_the_unit`, `T1'_b`, `T5`, `view_shows_every_element` |
