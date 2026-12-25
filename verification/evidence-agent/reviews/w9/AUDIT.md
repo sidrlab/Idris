@@ -4,7 +4,7 @@
 
 **Посылки** — то, что стоит в самой теореме. Слово «нет» означает, что теорема верна для любых аргументов. Условие вида «`gate_b` выпустил единицу» ограничивает случай, о котором идёт речь, и к предположениям о мире не относится.
 
-**Сверка.** Имена Rocq записаны как `Модуль.имя` и стоят между пометками `rocq-names`. [AuditE0.v](../../rocq/AuditE0.v) печатает посылки каждого из них. [audit.py](audit.py) сверяет таблицы с репозиторием и со сборкой, в сценарий этапа он войдёт на шаге 9.V. Он проверяет, что
+**Сверка.** Имена Rocq записаны как `Модуль.имя` и стоят между пометками `rocq-names`. [AuditE0.v](../../rocq/AuditE0.v) печатает посылки каждого из них. [audit.py](audit.py) сверяет таблицы с репозиторием и со сборкой, его запускает [сценарий этапа](reproduce.sh). Он проверяет, что
 
 - в таблицах и в `AuditE0` одни и те же 432 имени, и каждое даёт `Closed under the global context`;
 - в разделе 1 названы ровно 113 теорем, которые стоят в таблицах целей принятых аудитов W8, W10, W13 и W11, и для каждой указан этап, на котором появился её модуль;
@@ -15,7 +15,9 @@
 
 После приёмки W9 то же проверяется и для неё самой.
 
-Смысл формулировок и посылок машина не сверяет, это предмет рецензии. Примеры, снятие посылок и подмены в таблицах ещё не указаны.
+Сценарий, кроме того, печатает посылки всех 853 объявлений W9, сверяет с [STATEMENTS.txt](STATEMENTS.txt) определения спецификации и типы всех утверждений W9, названных здесь, и сверяет [таблицу мутантов](#45-мутанты) с их файлами.
+
+Смысл формулировок и посылок машина не сверяет, это предмет рецензии.
 
 ## 1. E0a
 
@@ -309,3 +311,95 @@
 | ENC_b, NV_b (1)–(3), NV_a (i)–(iv) | `NonVacuityB.witness_is_encodable`, `NonVacuityB.NV_sat_b` | Свидетель |
 
 Посылки `NonVacuityB.kr03_is_never_reviewed` выполнены при пустом реестре по `NonVacuityB.NV_a_with_reviews`. Встречные `Continues` из `TheoremsRegistry.no_way_back` выполнены только у пары с равными списками и строками, `TheoremsRegistry.continues_itself`.
+
+### 4.4. Где используются прочие посылки
+
+Посылки из раздела 4.2 здесь не повторены. Имя — утверждение или лемма, в доказательство которой входит посылка. Для лемм это место, где она нужна по существу, а в самом утверждении она только передаётся дальше.
+
+| Утверждение | Посылка | Где используется |
+|---|---|---|
+| BIND | Равенство двух `canonT` | `TheoremsForce.BIND`, поля сравниваются по одному |
+| ANS | Ни для одного отчёта нет `NegOn` | `TheoremsForce.every_objection_is_answered`, противоречие с возражением без ответа |
+| ANS для статуса | Статус допущен | `TheoremsStatus.admitted_is_answered`, даёт реестр и отсутствие отрицательных отчётов в силе |
+| AUTH | Строки те же | `TheoremsForce.authority_by_entries` |
+| AUTH | Оба списка изменены по S7 | `TheoremsForce.known_grows` — прежние записи остаются, `TheoremsForce.trusted_shrinks` — новые начинаются позже всех строк |
+| TRUST | Оба списка изменены по S7 | `TheoremsForce.trusted_shrinks`, в обратную сторону `TheoremsForce.trusted_keeps` и `TheoremsForce.grants_new` — тройка новой записи новая |
+| TRUST | Строка из Γ | `TheoremsForce.trusted_shrinks`, `TheoremsForce.trusted_keeps`, такт строки не позже нового конца записи |
+| ROT | Условия AUTH | `TheoremsForce.authority_by_entries`, `TheoremsForce.trust_by_entries`, `TheoremsForce.known_back` |
+| ROT для статуса | `ppid = pid` у обеих пар | `TheoremsStatus.same_status` |
+| CLOSE | Π и редакторы те же, строки добавлены в конец, нет `Opens′` | `TheoremsForce.only_an_opening_row_opens`. Прежние строки остаются, новая строка в основе силы или ответа была бы открывающей |
+| LOC | Редакторы те же | `TheoremsForce.revk_same`, `TheoremsForce.knownE_same` |
+| LOC | `SameOn` | `TheoremsForce.named_same`, `TheoremsForce.objection_same` |
+| LOC | `SameBy` | `TheoremsForce.disowned_same`. Для возражения оба условия на заменяющий Accept входят через `TheoremsForce.accept_is_local` |
+| SET | Редакторы те же, множества строк равны | `TheoremsForce.rows_are_a_set`, из них следуют `SameOn` и `SameBy` для любого отчёта |
+| HELD, метка | `Status(Reviewed V)` | `TheoremsStatus.reviewed_is_held`, `TheoremsCons.label_names_the_protocols` |
+| TIME | `t ≤ t′`, каждый срок `Ends` позже `t′` | `TheoremsStatus.status_holds_until_exp`, `ValidAcc` в оба момента один и тот же |
+| FALL | `ppid = pid` у обеих пар, `AccOn′ → AccOn`, `NegOn → NegOn′`, `t ≤ t′` | `TheoremsStatus.status_never_rises` |
+| OPEN | `Continues`, нет `Opens′` | `TheoremsForce.authority_never_opens` для списков, `TheoremsForce.only_an_opening_row_opens` для строк |
+| OPEN | `ppid = pid`, `t ≤ t′` | `TheoremsStatus.status_never_rises` |
+| PART | Остальные условия `Part` | `TheoremsStatus.part_accept`, `TheoremsStatus.part_objects` |
+| PART для единицы | `Part` для `claim` каждого перевода из `U_a` | `TheoremsStatus.part_status_and_ends` |
+| UNIQ | `NoDup` по `pid`, два `AdmT_b` | `GateBSound.UNIQ`. По `NoDup` обе цитаты под одним `pid` — один элемент |
+| DET | `Meets` для двух единиц | `FirstFailureB.one_output` |
+| ACT | Пара опубликована | `TheoremsRegistry.published_acts`, шаг — `TheoremsRegistry.step_keeps` |
+| ACT для возражения, LAST | `Fits` | `TheoremsRegistry.accepted_objection_acts`, `TheoremsRegistry.no_accept_after_an_objection`, автор каждой строки известен |
+| LAST | `AccOn(a)`, тот же `claim` и автор | `TheoremsRegistry.no_accept_after_an_objection`, иначе верно `Disowned` |
+| RECV | `Fits` прежней пары, достижимость | `TheoremsRegistry.step_fits`, `TheoremsRegistry.revisions_compose` |
+| RECV | Строки не позже `now` | `TheoremsRegistry.later_shrinks` |
+| CHAIN | Два `Continues` подряд | `TheoremsRegistry.S7_joins` |
+| CHAIN | Два `Continues` навстречу | `TheoremsRegistry.S7_no_way_back`, `TheoremsRegistry.no_way_back`, длины списков равны |
+| EXIT | Все | `TheoremsRegistry.exit_is_reachable`, `TheoremsRegistry.nothing_against`, `TheoremsRegistry.the_accept_is_on`. Подпись любого события — `TheoremsRegistry.signatures` |
+| C1–C5 | `Enc` | `CodecTypesReflB.laws_all_b`, `CodecTypesReflB.laws_label_b`, для порядка V — `TheoremsEncB.pairs_by_bytes` |
+| Чтение `obj` | Длина чужой метки, оба номера меньше `2^64` | `TheoremsEncB.Obj_b` |
+| `dRv`, коллизия `claim` | `n < 2^64`, `Enc`, `\|Hash(b)\| = ℓ` | `TheoremsEncB.input_Rv_tells_the_registry`, `TheoremsEncB.one_claim_two_translations`, `TheoremsEncB.Digest_b` |
+| T4_b, следствия | Перевод выпущен, статус Reviewed | `GateBSound.release_has_the_status`, `TheoremsStatus.reviewed_is_held` |
+| T4c_b, T4r_b для элементов | Skeleton разобран, `AdmUnit` | `GateAComplete.T4c`, `FirstFailure.T4r` |
+| T1′_b, T5_b | Единица выпущена, на месте `i` стоит DQ | `GateBSound.quote_of_a`, `GateBSound.review_ok` |
+| T7_b | Равные разборы, общие 𝒫, M, Π, c и t | `TheoremsT7.T7` |
+| STAB_b | Единица выпущена, `t ≤ t′ < vu` | `StabA.STAB_a`, `TheoremsStatus.status_holds_until_exp` |
+| CONS (3) | Статус Unreviewed | `ReviewRefl.end_unreviewed` |
+| ENC_b | Посылки ENC | `TheoremsEncT.ENC_holds` |
+| NV_b (1) | `gate_a` выпустил перевод, `a ∈ Acc(cc,t)`, `pid < 2^(8·ℓ)` | `NonVacuityB.accept_opens` |
+| NV_b (1), КР-03 | `gate_b` выпустил Reviewed | `NonVacuityB.reviewed_is_signed` |
+| NV_b (2) | Условия на `r`, `η` и ключи | `NonVacuityB.history_is_published`, `NonVacuityB.objection_and_answer` |
+| NV_b (3), NV_a (i)–(iv) | `ℓ ≥ 1`, `N_max ≥ 2`, NV-GB, NV-DEC, NV-FR | `NonVacuityB.NV_a_i_releases`, `NonVacuityA.NV_a_iii_holds` |
+| NV_b (3) | NV-SIG_b | `NonVacuityB.reviewed_is_reachable` |
+| SIGN | `\|Hash(b)\| = ℓ`, `SigOk`, владелец подписывает любое сообщение, длины | `NonVacuityB.owner_signs`. Адрес `claim(cc₀)` — `NonVacuityB.owner_accepts` |
+| NV_sat_b о подписи | `Enc` обоих тел | `NonVacuityB.one_signature_one_row` |
+
+### 4.5. Мутанты
+
+Все строки [таблицы задания](../../rocq/W9_STATUS.md#мутанты), 71 мутант. Подмена, цель и случай записаны в первом комментарии файла `mutants/<группа>/<мутант>.v`. [run.py](mutants/run.py) собирает каждый на своей копии. Файл мутанта опровергает изменённую формулу без допущений, а первая ошибка сборки лежит внутри доказательства, указанного здесь. Сценарий сверяет таблицу с файлами.
+
+| Где отказ | Группа | Мутанты |
+|---|---|---|
+| `ReviewRefl.acceptsb_ref` | status | `AcceptAnyLanguage` |
+| `ReviewRefl.accs_ref` | status | `KnownAccept`, `TrustedClosing` |
+| `ReviewRefl.answered_ref` | status | `AnyReplacement`, `KnownAnswer` |
+| `ReviewRefl.authenticb_ref` | status | `AnyKey`, `Unsigned` |
+| `ReviewRefl.end_ok` | status | `EndWithoutExp` |
+| `ReviewRefl.left_ref` | status | `ByLanguage`, `ByProtocol`, `DisownedNever`, `EarlierOfTwo`, `OnlyDates`, `OnlyMoments`, `SameDate`, `SameTick` |
+| `ReviewRefl.objectsb_ref` | status | `ObjectionOneLanguage`, `TrustedObjection` |
+| `ReviewRefl.st_b_status` | status | `AcceptWins`, `AnyPolicy`, `NoneIsEmpty` |
+| `ReviewRefl.trustedb_ref` | status | `RevokedEntry` |
+| `ReviewRefl.valid_pairs_ref` | status | `LastTick` |
+| `RegistryRefl.continuesb_ref` | s8 | `ContinuesEditors`, `ContinuesOtherRows`, `ContinuesReviewers` |
+| `RegistryRefl.fitsb_ref` | s8 | `FitsAnyOrder`, `FitsFutureRow`, `FitsOtherPolicy`, `FitsSharedKey`, `FitsTwice` |
+| `RegistryRefl.formedb_ref` | s8 | `FormedAnyAddress`, `FormedExpired`, `FormedFuture` |
+| `RegistryRefl.joinsb_ref` | s8 | `JoinsAnyOrder`, `JoinsDisowned`, `JoinsTwice`, `JoinsUntrusted`, `JoinsUntrustedEvent` |
+| `RegistryRefl.keptb_ref` | s8 | `EndsBeforeRows`, `EntryExtended`, `OtherLanguages`, `OtherStart`, `OtherTriple`, `RevocationUndone` |
+| `RegistryRefl.namesb_ref` | s8 | `RefersExpired`, `RefersOtherClaim`, `RefersToItself`, `RefersUnknown` |
+| `RegistryRefl.newtriplesb_ref` | s8 | `OldTriple` |
+| `RegistryRefl.row_okb_ref` | s8 | `FitsUnknownAuthor` |
+| `RegistryRefl.s7b_ref` | s8 | `StartsBeforeRows` |
+| `TheoremsForce.BIND` | bind | `Glossary`, `Language`, `Length`, `Model`, `Offset`, `Provider`, `Rev`, `Segments`, `Source` |
+| `TheoremsEncB.labels_b_distinct` | codec | `OneLabel` |
+| `TheoremsEncB.old_reason` | codec | `ReasonNumbers` |
+| `FirstFailureB.reason_of_a` | theorems | `ReviewsFirst` |
+| `GateBSound.UNIQ` | theorems | `TwoStatuses` |
+| `NonVacuityB.accept_opens` | theorems | `WideKey` |
+| `TheoremsB.STAB_b` | theorems | `StableToTheEnd` |
+| `TheoremsCons.CONS_4` | theorems | `SameEnd` |
+| `TheoremsCons.label_names_the_protocols` | theorems | `LabelRepeats` |
+| `TheoremsCons.reviews_keep_hiQ` | theorems | `QuoteWithheld` |
+| `TheoremsStatus.revision_never_raises` | theorems | `OpenByAnyRow` |

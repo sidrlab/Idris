@@ -8,7 +8,7 @@ From Idris Require Import Types PolicyTypes PolicySpec PolicyAlg PolicyRefl W2Ty
 Import ListNotations.
 
 (* ---------- ANS and HELD for an admitted translation ---------- *)
-Section Admitted.
+Section ForAdmitted.
 Variables (p : ReviewParams) (pi : Policy) (rv : option Registry) (cc : CC) (t : Time).
 
 Theorem admitted_is_answered st : Status p pi rv cc t (Admitted_as st) -> exists g, Has pi rv g /\
@@ -19,7 +19,7 @@ Proof.
     by (destruct st; destruct H as [g H]; exists g; tauto).
   exists g. split; [exact Hg|]. apply every_objection_is_answered. intros rp A. apply N. now exists rp.
 Qed.
-End Admitted.
+End ForAdmitted.
 (* Stands is ValidAcc with Disowned written out, so Held says who stands behind V. *)
 Lemma stands_is_valid p pi cc t g rp : (exists w, Stands p pi cc t g w rp) <-> ValidAcc p pi cc t g rp.
 Proof.
