@@ -4,7 +4,7 @@ Usage: python3 -B -I run.py LIBRARY [NAME...]
 LIBRARY is the build directory of ../reproduce.sh with every module compiled, NAME is a mutant as
 status/Disowned or a group as status. A mutant is a file GROUP/NAME.v. Its first comment has a title and
 the lines
-  change MODULE          the module that is changed, then for each place
+  change MODULE          a module that is changed, then for each place in it
   - OLD                  the only occurrence of this text in the module, ⏎ ends a line of it
   + NEW                  what stands there instead
   target MODULE NAME     the statement whose proof has to reject the change
@@ -96,7 +96,7 @@ def before(module, name):
 
 def compiled(folder, module):
     run = subprocess.run(["rocq", "compile", "-q", "-w", "-abstract-large-number", "-Q", ".", "Idris",
-                          f"{module}.v"], cwd=folder, capture_output=True, text=True, timeout=300)
+                          f"{module}.v"], cwd=folder, capture_output=True, text=True, timeout=90)
     return run.returncode == 0, run.stdout + run.stderr
 
 
@@ -128,11 +128,11 @@ class Mutant:
         for line in map(str.strip, head[1:]):
             word, _, rest = line.partition(" ")
             if word == "change":
-                self.module = rest
+                module = rest
             elif word == "-":
-                self.changes.append([rest.replace("⏎", "\n"), None])
+                self.changes.append([module, rest.replace("⏎", "\n"), None])
             elif word == "+":
-                self.changes[-1][1] = rest.replace("⏎", "\n")
+                self.changes[-1][2] = rest.replace("⏎", "\n")
             elif word == "target":
                 self.target = tuple(rest.split())
         common = path.parent / "Common.v"
@@ -179,11 +179,12 @@ class Mutant:
 
     def run(self, work):
         began, folder = time.time(), work / self.group / self.name
-        source = SOURCE[self.module]
-        for old, new in self.changes:
+        changed = {}
+        for module, old, new in self.changes:
+            source = changed.get(module, SOURCE[module])
             check(source.count(old) == 1, f"{source.count(old)} occurrences of {old}")
-            source = source.replace(old, new)
-        self.enter(folder, {self.module: source})
+            changed[module] = source.replace(old, new)
+        self.enter(folder, changed)
         (folder / f"{self.name}.v").write_text(self.text)
         out = must(folder, self.name)
         check(out.count("Closed under the global context") == 1, f"not closed\n{out[:800]}")
