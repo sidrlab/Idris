@@ -1,6 +1,6 @@
 (* SPDX-License-Identifier: MPL-2.0 *)
-(* W12: proofs of the goals R of Goals.v. R1 is here: two values of Rust with the same image
-   in the model are the same value, so the relation of Repr.v loses nothing. *)
+(* W12: proofs of the goals R of Goals.v. R1 and R3 are here. R1: two values of Rust with the
+   same image in the model are the same value, so the relation of Repr.v loses nothing. *)
 From Stdlib Require Import ZArith List Bool Eqdep_dec Lia.
 Import ListNotations.
 From Idris Require Types.
@@ -147,3 +147,9 @@ Proof.
   - apply content_inj. exact (map_inj _ R1_entry_holds _ _ (f_equal Types.entries H)).
   - apply content_inj. exact (map_inj _ absA_inj _ _ (f_equal Types.anchors H)).
 Qed.
+
+(*** The width of usize *)
+
+(* The goals L and Q do not need it: usize_max <= u64_max is enough for them. *)
+Theorem R3_holds : R3.
+Proof. reflexivity. Qed.
