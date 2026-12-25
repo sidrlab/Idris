@@ -1,0 +1,40 @@
+W9 definitions review, candidate 19cf40af8a5068e99b129312e231d2513cbd839e, 2026-12-25.
+Rocq 9.3.1 (OCaml 5.4.1), opam root ~/.opam-rocq-9.3.1, switch rocq-9.3.1.
+Mode: definitions (9.D). Branch tip = candidate, working tree clean before the review. No e0a-w9-candidate tag exists,
+only e0a-w9-base.
+
+1. tools/build.sh with its own cache (IDRIS_ROCQ_CACHE), first the seven modules, then without targets: exit 0,
+   "Build OK", 121 of 121 modules of _CoqProject, no warning in the seven modules.
+2. bash verification/evidence-agent/reviews/w9-review/reproduce-independent.sh check: exit 0, 2 min 47 s.
+   | Candidate 19cf40af8a5068e99b129312e231d2513cbd839e; Rocq 9.3.1 5.4.1
+   | Sources: E0B.md = blob of DECISION §63, A1-r5 = frozen, seven new modules, accepted modules untouched
+   | Layer: 197 definitions, closure of six modules is 25 modules without *Alg, *Refl, Gate*, Theorems*
+   | Built 86 modules; (* 32 fields of 6 records, 37 constructors, 7 labels of E0B.md, 13 labels of CODEC.md, 117 statements *)
+   | Review modules: 80 theorems, all closed under the global context
+   | Tables: 11 altered copies of E0B.md refused by Rocq
+   | rocq check: code 0, no axioms
+   | INDEPENDENT PASS 19cf40af8a5068e99b129312e231d2513cbd839e
+3. The same script with "altered": exit 0, 3 min 56 s. 27 definitions of the candidate changed one at a time, each
+   refused inside a proof of a review module (Trusted, RevK, Disowned, KnownE, AccOn, ValidAcc, Status, Kept, Concerns,
+   canonT, AT8b twice, Admissible_b, First_b, OnlyTranslations, Stays, Joins, a_row, Refers, Formed, protocols,
+   blk_t_b, hi_item_b, T5b_c, fReviewReason, Signature twice). A refusal of a proof, not a refutation of each formula.
+4. The 197 names of the request = the 197 Definition/Fixpoint/Inductive/Record of the seven files, by module
+   55, 20, 23, 44, 19, 22, 14. None of the 315 names with constructors and fields is taken by an accepted module
+   (Audit*, Examples*, Mutant*, Omissions* not compared).
+5. T5AdmissibleB: no GateA*, GateB*, Theorems* in the closure. Among the constants of T5b_b, T1b_h, T5b_cde, T5b_f
+   (Print All Dependencies) the only one from *Alg or *Refl is TextAlg.slice of the accepted T1_c.
+6. IndependentW9.v: a second transcription of the text and equivalence for all values. Grant, Known, RevK, Trusted,
+   KnownR, TrustR, Authentic, Right, KnownE, TrustE, Objection, Disowned, AccOn, Answered, NegOn, Opens, Status, minimum
+   with Ends, Stands = ValidAcc, Held, Below, Part, S7, Signed, Acc, NV_SIG_b, Joins, RowOk, Fits, Step, Reachable;
+   Status_one (at most one decision).
+   IndependentW9Unit.v: ccOf, literal chain of 11 rows = First_b, Meets_one (at most one unit), the relation Second of
+   the second pass over gate_a gives T4_b, T4c_b, T4r_b, both consequences, CONS (1)-(4), STAB_b, T1′_b (a)-(g),
+   T5_b (b)-(e); hiQ, view, view_t and T5 (f) on ι(U); the label.
+   IndependentW9Enc.v: C1, C2, C3, C1r with readers of the review for the closed list, C4 for the 20 labels, 25 different
+   strings, bytes of ι(U), dRv(None), C5 for PairLt, digest, SIGN, NV-SIG_b, one key in sig.
+   IndependentW9EncB.v: R_ENC_b for every unit of Second; a published pair Reject, Accept, Withdraw with Reviewed.
+Not run: reviews/w9/reproduce.sh (does not exist at this SHA), tools/reproduce-at.sh, tools/check-package.sh 9,
+e0b-review/reproduce.sh, check_bytes.py, check_rules.py, the drafts of the executor on the new definitions, CI.
+Not proved here: the existence half of ONE, CALC, ANS, AUTH, TRUST, ROT, CLOSE, LOC, SET, FALL, OPEN, PART, ACT, LAST,
+RECV, CHAIN, EXIT, NV_b, T7-view, and T5_b (f) for a unit with Reviewed as a whole (only its label clause).
+No candidate file was changed.
