@@ -399,3 +399,36 @@ forall x, In x (reg_rows g) -> RevK pi' g' (row_key x) -> RevK pi g (row_key x)
 Субагентов не было по той же причине, что и на [шаге 9.5](#шаг-95).
 
 **Проверено.** `tools/build.sh GateBSound.vo FirstFailureB.vo` — код 0. `Print Assumptions` для всех имён таблицы и для шести лемм из списка выше, кроме `trans_basis` и `reason_of_a`, дают `Closed under the global context`. Вне репозитория, проверкой этапа не считается, на этих модулях собраны остальные 13 черновиков, вывод `CheckCases`, `CheckRefusals`, `CheckWitness` и `CheckBytes` не изменился. Различающие случаи войдут в примеры и мутанты на 9.V. Сценарий этапа не запускался, его ещё нет.
+
+### Шаг 9.7
+
+Записан `TheoremsCons` — что `gate_b` сохраняет от единицы `gate_a` и что видно наблюдателю. Посылок сверх E0B.md нет.
+
+| Утверждение | Имена |
+|---|---|
+| Наблюдения | `hiQ_of_iota`, `view_of_iota`, `view_t_of_iota`, `label_names_the_protocols` |
+| T7_b | `T7_b`, лемма 13.4.1 — `L13_4_1_b`, T7-view — `T7_view_b` |
+| CONS (1) | `CONS_1`, для реестра без отчётов `CONS_1_no_reports` |
+| CONS (2) | `CONS_2`, через ι на `hiQ` — `reviews_keep_hiQ` |
+| CONS (3), (4) | `CONS_3`, `CONS_4` |
+| PART для единицы | `rows_about_the_unit_are_enough` |
+
+CONS (1), (3) и (4) — условия `NoReports`, `KeepsUnreviewed` и `OnlyTranslations` из [слоя определений](#шаг-93), в которые подставлены `gate_a` и `gate_b`.
+
+- **T7_b.** `claim`, `sig_ok`, H, O, `Rv` и u у двух единиц разные, общие только 𝒫, M, Π, c и t. T7-view выведена из `view_of_a` — головы групп и `shape` у `gate_b` те же, что у `gate_a`.
+- **PART для единицы.** Посылка — `Part` для `claim` каждого перевода, который есть в единице `gate_a` (`Releases`). Заключение — равенство всей единицы вместе со сроками. E0B.md формулирует PART для одного `cc`, она доказана на [шаге 9.5](#шаг-95).
+- **Метка.** `label_names_the_protocols` — список метки не пуст, строго упорядочен и состоит ровно из протоколов V, поэтому каждый протокол назван один раз.
+
+Замены при переносе следующих черновиков.
+
+| Черновик | W9 |
+|---|---|
+| `T7_with_reviews`, `T7_view_with_reviews`, `quote_is_local` | `T7_b`, `T7_view_b`, `L13_4_1_b` |
+| Части `CheckChange` и `CheckTheorems` о `hiQ`, `view`, метке, CONS и PART | `TheoremsCons` |
+| `CONS_3` с равенством, выписанным через поля | `KeepsUnreviewed` |
+
+В `CheckChange` осталась STAB_b, в `CheckTheorems` — T1′_b и T5_b, это шаг 9.8. Пример `two_sets_one_label`, два V с одной меткой, войдёт в примеры на 9.V вместе с остальными различающими случаями.
+
+Субагентов не было по той же причине, что и на [шаге 9.5](#шаг-95).
+
+**Проверено.** `tools/build.sh TheoremsCons.vo` — код 0. `Print Assumptions` для всех 14 имён таблицы дают `Closed under the global context`. Вне репозитория, проверкой этапа не считается, на этом модуле собраны остальные 13 черновиков, вывод `CheckCases`, `CheckRefusals`, `CheckWitness` и `CheckBytes` не изменился. Сценарий этапа не запускался, его ещё нет.
