@@ -22,6 +22,11 @@ pub fn quote_end(off: u64, len: u64, n: usize) -> Option<u64> {
 /// A span accepted by [`quote_end`] for `x.len()` always has one.
 pub fn slice(x: &[char], off: u64, len: u64) -> Option<&[char]> {
     // A number that does not fit into usize exceeds |x|.
-    let end = usize::try_from(off.checked_add(len)?).ok()?;
-    x.get(usize::try_from(off).ok()?..end)
+    let Ok(end) = usize::try_from(off.checked_add(len)?) else {
+        return None;
+    };
+    let Ok(start) = usize::try_from(off) else {
+        return None;
+    };
+    x.get(start..end)
 }

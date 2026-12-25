@@ -71,6 +71,15 @@ pub struct Manifest {
 /// lookup(M, ev) of Def. 10.1: the first entry of M.E with e.id = ev, or
 /// `None` exactly when there is none. Uniqueness (K1) is neither assumed nor
 /// checked.
+#[allow(
+    clippy::manual_find,
+    reason = "Aeneas does not translate Iterator::find (DECISION §66)"
+)]
 pub fn lookup(ev: EvId, m: &Manifest) -> Option<&Entry> {
-    m.entries.iter().find(|e| e.id == ev)
+    for e in m.entries.iter() {
+        if e.id == ev {
+            return Some(e);
+        }
+    }
+    None
 }
