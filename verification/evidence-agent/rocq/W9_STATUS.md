@@ -336,3 +336,31 @@ forall x, In x (reg_rows g) -> RevK pi' g' (row_key x) -> RevK pi g (row_key x)
 **Проверено.** `tools/build.sh ReviewRefl.vo GateB.vo` и `tools/build.sh RegistryRefl.vo` — код 0. `Print Assumptions` для семи теорем и лемм CALC и ONE, `end_unreviewed`, `gate_b`, пяти теорем и лемм S7 и S8 из таблицы, `row_okb_ref`, `in_grants` и `no_grants` дают `Closed under the global context`.
 
 Вне репозитория, проверкой этапа не считается, на этих модулях собраны все перенесённые черновики. Вывод Rocq совпал с таблицами README анализа — 41 случай, 20 тактов, 9 выпусков, 8 свидетелей, 31 строка, 37 ревизий. Строки и ревизии считают `joinsb`, `fitsb` и `continuesb` из `RegistryAlg`. Два новых случая из [задания](#примеры-и-нетривиальность) войдут в примеры на 9.V. Сценарий этапа не запускался, его ещё нет.
+
+### Шаг 9.5
+
+Записаны `TheoremsForce` — свойства силы, и `TheoremsStatus` — свойства статуса. Посылок сверх E0B.md нет.
+
+| Утверждение | Модуль | Имена |
+|---|---|---|
+| BIND | `TheoremsForce` | `BIND`, `claim_of_the_unit` |
+| ANS | `TheoremsForce`, для статуса `TheoremsStatus` | `every_objection_is_answered`, `admitted_is_answered` |
+| CLOSE | `TheoremsForce` | `only_an_opening_row_opens` |
+| LOC, SET | `TheoremsForce` | `accept_is_local`, `objection_is_local`, `rows_are_a_set` |
+| AUTH, TRUST, ROT | `TheoremsForce` | `authority_never_opens`, `trust_until_revoked`, `rotation_changes_nothing` |
+| HELD | `TheoremsStatus` | `reviewed_is_held` |
+| TIME | `TheoremsStatus` | `time_withholds_nothing`, `status_holds_until_exp` |
+| FALL, OPEN | `TheoremsStatus` | `status_never_rises`, `time_never_raises`, `revision_never_raises` |
+| ROT для статуса | `TheoremsStatus` | `rotation_keeps_the_status` |
+| PART | `TheoremsStatus` | `part_status_and_ends`. Для единицы — `TheoremsCons` на шаге 9.7 |
+
+**Формулировки, которые текст оставляет открытыми** (W9-D-04).
+
+- **ROT.** Новые отзывы — по ключам строк Γ, как выбрано на [шаге 9.E](#шаг-9e). S7 оставляет каждую прежнюю запись на её месте, поэтому новые записи списка `L′` — это `skipn (length L) L′`. То же и в `rotation_keeps_the_status`.
+- **LOC.** `SameOn rp` — в обоих реестрах одни и те же строки с самим `rp` и события, которые его называют. `SameBy who` — одни и те же отрицательные отчёты автора `who` с `claim = d`. Для возражения оба условия требуются и от каждого отчёта, на который его заменяет событие Γ. От других отчётов с тем же адресом ничего не требуется, в черновике требовалось.
+
+**Отличия от черновиков.** AUTH, TRUST и ROT записаны через S7, OPEN — через `Continues`, TIME и PART — через `Ends`, HELD — через `Held`. CLOSE верна и при другом `ppid`, на силу он не влияет. Формы с явными списками прежних и новых записей остались леммами `authority_by_entries`, `trust_by_entries` и `rotation_by_entries`, первой из них не нужна уникальность троек. `Stands_is_ValidAcc` из [шага 9.3](#шаг-93) называется `stands_is_valid`. Композиция S7 из `CheckAuthority` относится к CHAIN и войдёт в `TheoremsRegistry` на шаге 9.10.
+
+Субагентов не было. Доказательства обеих частей есть в черновиках, и ни одна часть не достигает порога из [раздела о субагентах](#субагенты-исполнители).
+
+**Проверено.** `tools/build.sh TheoremsForce.vo TheoremsStatus.vo` — код 0. `Print Assumptions` для всех имён таблицы и `part_ends` дают `Closed under the global context`. Вне репозитория, проверкой этапа не считается, на этих модулях собраны остальные черновики, вывод `CheckCases`, `CheckRefusals`, `CheckWitness` и `CheckBytes` не изменился. Различающие случаи и снятие посылок войдут в примеры на 9.V. Сценарий этапа не запускался, его ещё нет.
