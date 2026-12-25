@@ -464,3 +464,40 @@ CONS (1), (3) и (4) — условия `NoReports`, `KeepsUnreviewed` и `OnlyT
 Субагентов не было, шаг [не делится](#субагенты-исполнители).
 
 **Проверено.** `tools/build.sh TheoremsB.vo` — код 0. `Print Assumptions` для шести имён таблицы и для `end_later` и `end_after_now` дают `Closed under the global context`. Вне репозитория, проверкой этапа не считается, на этом модуле собраны остальные 11 черновиков, вывод `CheckCases`, `CheckRefusals`, `CheckWitness` и `CheckBytes` не изменился. Сценарий этапа не запускался, его ещё нет.
+
+### Шаг 9.9
+
+Записаны `CodecTypesAlgB` (разбор новых типов, типов под метками и `obj`), `CodecTypesReflB` (законы разбора) и `TheoremsEncB`. Посылок сверх E0B.md нет, определения спецификации не менялись.
+
+| Утверждение | Имена |
+|---|---|
+| C1–C3 для 15 типов и для типов под всеми 20 метками | `C123_b`, законы разбора — `laws_all_b`, `laws_label_b` |
+| C4 и различие меток, вместе с пятью занятыми | `C4_b`, `labels_b_distinct` |
+| Порядок V — порядок кодировок | `pairs_by_bytes`, `V_by_bytes` |
+| Прежние байты и адреса | `E0a_keeps_its_bytes`, `old_trans`, `old_input_Rv_keeps_its_bytes`, `old_labels_keep_their_types`, `E0a_keeps_its_addresses` |
+| Чтение `obj` и закон адреса ([W9-D-02](#шаг-9e)) | `Obj_b`, `other_objects_b`, `Digest_b` |
+| `dRv` | `input_Rv_tells_the_registry` |
+| ENC_b | `ENC_b` |
+| `CC` выпущенного перевода кодируем | `released_claims_are_encodable`, `released_claims_are_encodable_a`, `one_claim_two_translations` |
+
+- **C1–C3.** Условия на `ℓ` нет, рамки элемента ни в одном из этих типов нет. C1 доказан и с остатком после значения.
+- **W9-D-02 закрыто.** `Obj_b` и `Digest_b` повторяют форму `Obj_codec` и `Digest_codec` для всех меток `LabelB`. `other_objects_b` добавляет отказ на объекты под пятью метками без типа, с содержимым любого типа.
+- **`dRv`.** При одном `n` объекты под `idris:e0:input-Rv` для выпуска `gate_a`, для `gate_b` без реестра и для каждой ревизии различны. Речь об объектах, для самих адресов нужно отсутствие коллизии `Hash`.
+- **ENC_b.** `gate_a` кодируем по `ENC_holds`. V кодируема, потому что её пары взяты из строк Γ без повторов, срок перевода при втором проходе не растёт.
+- **`CC`.** Черновик говорил о единице E0a. Основная форма теперь о единице `gate_b` (`ReleasesB`), прежняя сохранена с окончанием `_a`. `one_claim_two_translations` выводит из равенства `claim` у двух разных `CC` коллизию `Hash`.
+
+Замены при переносе следующих черновиков.
+
+| Черновик | W9 |
+|---|---|
+| `CheckCodec` | `CodecTypesAlgB`, `CodecTypesReflB`, `TheoremsEncB`, перенесён полностью |
+| `C123_b s m` для метки | `laws_label_b`, `C123_b s` теперь о всех типах списка |
+| `still_reserved` | `reserved_labelsB` из `CodecSpecB` |
+| `pRowOf`, `laws_row_of` | `pRegRow`, `laws_reg_row` |
+| `ENC_b` с посылкой `Premises` | `ENC_b` в форме `R_ENC_b`, посылки по отдельности |
+
+Различающие случаи — `UnitW invalid_record`, пустой реестр и его отсутствие в `dRv`, снятие `Enc(Rv)` — войдут в примеры на 9.V.
+
+Субагентов не было. Черновик покрывал почти весь шаг, и каждая часть оказалась меньше старта субагента.
+
+**Проверено.** `tools/build.sh TheoremsEncB.vo` — код 0. `Print Assumptions` для всех 46 лемм и теорем `CodecTypesReflB` и `TheoremsEncB` дают `Closed under the global context`. Вне репозитория, проверкой этапа не считается, на этих модулях собраны остальные 10 черновиков, вывод `CheckCases`, `CheckRefusals`, `CheckWitness` и `CheckBytes` не изменился. Сценарий этапа не запускался, его ещё нет.

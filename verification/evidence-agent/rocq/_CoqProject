@@ -131,3 +131,6 @@ GateBSound.v
 FirstFailureB.v
 TheoremsCons.v
 TheoremsB.v
+CodecTypesAlgB.v
+CodecTypesReflB.v
+TheoremsEncB.v
