@@ -339,7 +339,7 @@ Inductive admit_PageState_t :=
 .
 
 (** [idris_evidence_core::admit::QuoteOut]
-    Source: 'crates/evidence-core/src/admit.rs', lines 66:0-82:1
+    Source: 'crates/evidence-core/src/admit.rs', lines 66:0-85:1
     Visibility: public *)
 Record admit_QuoteOut_t :=
 mkadmit_QuoteOut_t {
@@ -360,7 +360,7 @@ mkadmit_QuoteOut_t {
 .
 
 (** [idris_evidence_core::admit::QuoteRefusal]
-    Source: 'crates/evidence-core/src/admit.rs', lines 86:0-96:1
+    Source: 'crates/evidence-core/src/admit.rs', lines 90:0-112:1
     Visibility: public *)
 Inductive admit_QuoteRefusal_t :=
 | Admit_QuoteRefusal_MissingEntry : admit_QuoteRefusal_t
@@ -375,7 +375,7 @@ Inductive admit_QuoteRefusal_t :=
 .
 
 (** [idris_evidence_core::policy::Pat]
-    Source: 'crates/evidence-core/src/policy.rs', lines 18:0-21:1
+    Source: 'crates/evidence-core/src/policy.rs', lines 19:0-22:1
     Visibility: public *)
 Inductive policy_Pat_t (T : Type) :=
 | Policy_Pat_Any : policy_Pat_t T
@@ -386,7 +386,7 @@ Arguments Policy_Pat_Any { _ }.
 Arguments Policy_Pat_OneOf { _ }.
 
 (** [idris_evidence_core::policy::Req]
-    Source: 'crates/evidence-core/src/policy.rs', lines 78:0-86:1 *)
+    Source: 'crates/evidence-core/src/policy.rs', lines 79:0-87:1 *)
 Record policy_Req_t :=
 mkpolicy_Req_t {
   policy_Req_subj : idris_core_SubjId_t;
@@ -400,7 +400,7 @@ mkpolicy_Req_t {
 .
 
 (** [idris_evidence_core::policy::Effect]
-    Source: 'crates/evidence-core/src/policy.rs', lines 24:0-27:1
+    Source: 'crates/evidence-core/src/policy.rs', lines 25:0-28:1
     Visibility: public *)
 Inductive policy_Effect_t :=
 | Policy_Effect_Allow : policy_Effect_t
@@ -408,7 +408,7 @@ Inductive policy_Effect_t :=
 .
 
 (** [idris_evidence_core::policy::Rule]
-    Source: 'crates/evidence-core/src/policy.rs', lines 31:0-45:1
+    Source: 'crates/evidence-core/src/policy.rs', lines 32:0-46:1
     Visibility: public *)
 Record policy_Rule_t :=
 mkpolicy_Rule_t {
@@ -427,7 +427,7 @@ mkpolicy_Rule_t {
 .
 
 (** [idris_evidence_core::policy::AuthEntry]
-    Source: 'crates/evidence-core/src/policy.rs', lines 49:0-57:1
+    Source: 'crates/evidence-core/src/policy.rs', lines 50:0-58:1
     Visibility: public *)
 Record policy_AuthEntry_t :=
 mkpolicy_AuthEntry_t {
@@ -442,7 +442,7 @@ mkpolicy_AuthEntry_t {
 .
 
 (** [idris_evidence_core::policy::Policy]
-    Source: 'crates/evidence-core/src/policy.rs', lines 61:0-74:1
+    Source: 'crates/evidence-core/src/policy.rs', lines 62:0-75:1
     Visibility: public *)
 Record policy_Policy_t :=
 mkpolicy_Policy_t {
@@ -546,7 +546,7 @@ mkmanifest_Manifest_t {
 .
 
 (** [idris_evidence_core::policy::PolicyDecision]
-    Source: 'crates/evidence-core/src/policy.rs', lines 90:0-95:1 *)
+    Source: 'crates/evidence-core/src/policy.rs', lines 91:0-96:1 *)
 Inductive policy_PolicyDecision_t :=
 | Policy_PolicyDecision_Allow : policy_PolicyDecision_t
 | Policy_PolicyDecision_DenyRevoked : policy_PolicyDecision_t
@@ -555,7 +555,7 @@ Inductive policy_PolicyDecision_t :=
 .
 
 (** [idris_evidence_core::boundary::Window]
-    Source: 'crates/evidence-core/src/boundary.rs', lines 27:0-31:1 *)
+    Source: 'crates/evidence-core/src/boundary.rs', lines 32:0-36:1 *)
 Record boundary_Window_t :=
 mkboundary_Window_t {
   boundary_Window_win : alloc_vec_Vec char;
@@ -565,7 +565,7 @@ mkboundary_Window_t {
 .
 
 (** [idris_evidence_core::boundary::Boundary]
-    Source: 'crates/evidence-core/src/boundary.rs', lines 20:0-24:1 *)
+    Source: 'crates/evidence-core/src/boundary.rs', lines 25:0-29:1 *)
 Inductive boundary_Boundary_t :=
 | Boundary_Boundary_Yes : boundary_Boundary_t
 | Boundary_Boundary_No : boundary_Boundary_t
@@ -573,7 +573,7 @@ Inductive boundary_Boundary_t :=
 .
 
 (** Trait declaration: [idris_evidence_core::boundary::Graphemes]
-    Source: 'crates/evidence-core/src/boundary.rs', lines 14:0-16:1
+    Source: 'crates/evidence-core/src/boundary.rs', lines 19:0-21:1
     Visibility: public *)
 Record boundary_Graphemes_t (Self : Type) := mkboundary_Graphemes_t {
   boundary_Graphemes_t_boundary : Self -> slice char -> bool -> bool -> usize

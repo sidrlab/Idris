@@ -273,7 +273,7 @@ Definition idris_core_Op_code (self : idris_core_Op_t) : result u8 :=
 .
 
 (** [idris_evidence_core::admit::selected]:
-    Source: 'crates/evidence-core/src/admit.rs', lines 99:0-104:1 *)
+    Source: 'crates/evidence-core/src/admit.rs', lines 116:0-121:1 *)
 Definition admit_selected
   (sel : option idris_core_RevId_t) (rev : idris_core_RevId_t) : result bool :=
   match sel with
@@ -283,7 +283,7 @@ Definition admit_selected
 .
 
 (** [idris_evidence_core::policy::sooner]:
-    Source: 'crates/evidence-core/src/policy.rs', lines 183:0-185:1 *)
+    Source: 'crates/evidence-core/src/policy.rs', lines 184:0-186:1 *)
 Definition policy_sooner
   (t : idris_core_Time_t) (cap : idris_core_Time_t) (x : idris_core_Time_t) :
   result idris_core_Time_t
@@ -292,7 +292,7 @@ Definition policy_sooner
 .
 
 (** [idris_evidence_core::policy::next_revocation]: loop 0:
-    Source: 'crates/evidence-core/src/policy.rs', lines 190:4-194:5 *)
+    Source: 'crates/evidence-core/src/policy.rs', lines 191:4-195:5 *)
 Fixpoint policy_next_revocation_loop
   {T : Type} (corecmpPartialEqInst : core_cmp_PartialEq_t T T) (n : nat)
   (iter : core_slice_iter_Iter_t (T * idris_core_Time_t)) (x : T)
@@ -321,7 +321,7 @@ Fixpoint policy_next_revocation_loop
 .
 
 (** [idris_evidence_core::policy::next_revocation]:
-    Source: 'crates/evidence-core/src/policy.rs', lines 188:0-196:1 *)
+    Source: 'crates/evidence-core/src/policy.rs', lines 189:0-197:1 *)
 Definition policy_next_revocation
   {T : Type} (corecmpPartialEqInst : core_cmp_PartialEq_t T T) (n : nat)
   (l : slice (T * idris_core_Time_t)) (x : T) (t : idris_core_Time_t)
@@ -333,7 +333,7 @@ Definition policy_next_revocation
 .
 
 (** [idris_evidence_core::policy::{idris_evidence_core::policy::Pat<T>}::matches]: loop 0:
-    Source: 'crates/evidence-core/src/policy.rs', lines 103:16-111:5 *)
+    Source: 'crates/evidence-core/src/policy.rs', lines 104:16-112:5 *)
 Fixpoint policy_Pat_matches_loop
   {T : Type} (corecmpPartialEqInst : core_cmp_PartialEq_t T T) (n : nat)
   (iter : core_slice_iter_Iter_t T) (v : T) :
@@ -358,7 +358,7 @@ Fixpoint policy_Pat_matches_loop
 .
 
 (** [idris_evidence_core::policy::{idris_evidence_core::policy::Pat<T>}::matches]:
-    Source: 'crates/evidence-core/src/policy.rs', lines 99:4-111:5 *)
+    Source: 'crates/evidence-core/src/policy.rs', lines 100:4-112:5 *)
 Definition policy_Pat_matches
   {T : Type} (corecmpPartialEqInst : core_cmp_PartialEq_t T T) (n : nat)
   (self : policy_Pat_t T) (v : T) :
@@ -374,7 +374,7 @@ Definition policy_Pat_matches
 .
 
 (** [idris_evidence_core::policy::{idris_evidence_core::policy::Pat<T>}::matches_option]:
-    Source: 'crates/evidence-core/src/policy.rs', lines 114:4-120:5 *)
+    Source: 'crates/evidence-core/src/policy.rs', lines 115:4-121:5 *)
 Definition policy_Pat_matches_option
   {T : Type} (corecmpPartialEqInst : core_cmp_PartialEq_t T T) (n : nat)
   (self : policy_Pat_t T) (v : option T) :
@@ -391,7 +391,7 @@ Definition policy_Pat_matches_option
 .
 
 (** [idris_evidence_core::policy::{idris_evidence_core::policy::Rule}::matches]:
-    Source: 'crates/evidence-core/src/policy.rs', lines 125:4-132:5 *)
+    Source: 'crates/evidence-core/src/policy.rs', lines 126:4-133:5 *)
 Definition policy_Rule_matches
   (n : nat) (self : policy_Rule_t) (rq : policy_Req_t) : result bool :=
   b <-
@@ -429,7 +429,7 @@ Definition policy_Rule_matches
 .
 
 (** [idris_evidence_core::policy::lease]: loop 0:
-    Source: 'crates/evidence-core/src/policy.rs', lines 210:4-216:5 *)
+    Source: 'crates/evidence-core/src/policy.rs', lines 211:4-217:5 *)
 Fixpoint policy_lease_loop
   (n : nat) (iter : core_slice_iter_Iter_t policy_Rule_t)
   (v : alloc_vec_Vec (idris_core_BasisId_t * idris_core_Time_t))
@@ -463,7 +463,7 @@ Fixpoint policy_lease_loop
 .
 
 (** [idris_evidence_core::policy::lease]:
-    Source: 'crates/evidence-core/src/policy.rs', lines 205:0-218:1 *)
+    Source: 'crates/evidence-core/src/policy.rs', lines 206:0-219:1 *)
 Definition policy_lease
   (n : nat) (pi : policy_Policy_t) (rq : policy_Req_t) :
   result idris_core_Time_t
@@ -481,7 +481,7 @@ Definition policy_lease
 .
 
 (** [idris_evidence_core::policy::lease_q]: loop 0:
-    Source: 'crates/evidence-core/src/policy.rs', lines 224:4-226:5 *)
+    Source: 'crates/evidence-core/src/policy.rs', lines 225:4-227:5 *)
 Fixpoint policy_lease_q_loop
   (n : nat) (iter : core_slice_iter_Iter_t idris_core_AnchorId_t)
   (v : alloc_vec_Vec (idris_core_AnchorId_t * idris_core_Time_t))
@@ -508,7 +508,7 @@ Fixpoint policy_lease_q_loop
 .
 
 (** [idris_evidence_core::policy::lease_q]:
-    Source: 'crates/evidence-core/src/policy.rs', lines 222:0-228:1 *)
+    Source: 'crates/evidence-core/src/policy.rs', lines 223:0-229:1 *)
 Definition policy_lease_q
   (n : nat) (pi : policy_Policy_t) (rq : policy_Req_t) (ev : idris_core_EvId_t)
   (used : slice idris_core_AnchorId_t) :
@@ -524,7 +524,7 @@ Definition policy_lease_q
 .
 
 (** [idris_evidence_core::page::less]:
-    Source: 'crates/evidence-core/src/page.rs', lines 135:0-137:1 *)
+    Source: 'crates/evidence-core/src/page.rs', lines 137:0-139:1 *)
 Definition page_less
   (x : idris_core_AnchorId_t) (y : idris_core_AnchorId_t) : result bool :=
   o <- idris_core_AnchorId_Insts_CoreCmpOrd_cmp x y;
@@ -536,7 +536,7 @@ Definition page_less
 .
 
 (** [idris_evidence_core::page::next_address]: loop 0:
-    Source: 'crates/evidence-core/src/page.rs', lines 142:4-154:5 *)
+    Source: 'crates/evidence-core/src/page.rs', lines 144:4-156:5 *)
 Fixpoint page_next_address_loop
   (n : nat) (iter : core_slice_iter_Iter_t page_Piece_t)
   (last : option idris_core_AnchorId_t) (best : option idris_core_AnchorId_t) :
@@ -575,7 +575,7 @@ Fixpoint page_next_address_loop
 .
 
 (** [idris_evidence_core::page::next_address]:
-    Source: 'crates/evidence-core/src/page.rs', lines 140:0-156:1 *)
+    Source: 'crates/evidence-core/src/page.rs', lines 142:0-158:1 *)
 Definition page_next_address
   (n : nat) (pieces : slice page_Piece_t) (last : option idris_core_AnchorId_t)
   :
@@ -585,7 +585,7 @@ Definition page_next_address
 .
 
 (** [idris_evidence_core::page::addresses]: loop 0:
-    Source: 'crates/evidence-core/src/page.rs', lines 127:4-130:5 *)
+    Source: 'crates/evidence-core/src/page.rs', lines 129:4-132:5 *)
 Fixpoint page_addresses_loop
   (n : nat) (last : option idris_core_AnchorId_t) (pieces : slice page_Piece_t)
   (out : alloc_vec_Vec idris_core_AnchorId_t) :
@@ -604,7 +604,7 @@ Fixpoint page_addresses_loop
 .
 
 (** [idris_evidence_core::page::addresses]:
-    Source: 'crates/evidence-core/src/page.rs', lines 124:0-132:1 *)
+    Source: 'crates/evidence-core/src/page.rs', lines 126:0-134:1 *)
 Definition page_addresses
   (n : nat) (pieces : slice page_Piece_t) :
   result (alloc_vec_Vec idris_core_AnchorId_t)
@@ -613,14 +613,14 @@ Definition page_addresses
 .
 
 (** [idris_evidence_core::page::contains]:
-    Source: 'crates/evidence-core/src/page.rs', lines 66:0-71:1 *)
+    Source: 'crates/evidence-core/src/page.rs', lines 67:0-72:1 *)
 Definition page_contains (off : u64) (len : u64) (p : u64) : result bool :=
   let o := U64_checked_sub p off in
   match o with | None => Ok false | Some d => Ok (d s< len) end
 .
 
 (** [idris_evidence_core::page::page_at]: loop 0:
-    Source: 'crates/evidence-core/src/page.rs', lines 87:4-101:1 *)
+    Source: 'crates/evidence-core/src/page.rs', lines 88:4-103:1 *)
 Fixpoint page_page_at_loop
   (n : nat) (iter : core_slice_iter_Iter_t page_Piece_t) (p : u64)
   (page : option idris_core_PageIdx_t) :
@@ -653,7 +653,7 @@ Fixpoint page_page_at_loop
 .
 
 (** [idris_evidence_core::page::page_at]:
-    Source: 'crates/evidence-core/src/page.rs', lines 85:0-101:1 *)
+    Source: 'crates/evidence-core/src/page.rs', lines 86:0-103:1 *)
 Definition page_page_at
   (n : nat) (pieces : slice page_Piece_t) (p : u64) :
   result (option idris_core_PageIdx_t)
@@ -662,7 +662,7 @@ Definition page_page_at
 .
 
 (** [idris_evidence_core::page::pages]: loop 0:
-    Source: 'crates/evidence-core/src/page.rs', lines 107:4-121:1 *)
+    Source: 'crates/evidence-core/src/page.rs', lines 109:4-123:1 *)
 Fixpoint page_pages_loop
   (n : nat) (pieces : slice page_Piece_t) (end1 : u64)
   (out : alloc_vec_Vec idris_core_PageIdx_t)
@@ -706,7 +706,7 @@ Fixpoint page_pages_loop
 .
 
 (** [idris_evidence_core::page::pages]:
-    Source: 'crates/evidence-core/src/page.rs', lines 103:0-121:1 *)
+    Source: 'crates/evidence-core/src/page.rs', lines 105:0-123:1 *)
 Definition page_pages
   (n : nat) (pieces : slice page_Piece_t) (start : u64) (end1 : u64) :
   result (option (alloc_vec_Vec idris_core_PageIdx_t))
@@ -716,7 +716,7 @@ Definition page_pages
 .
 
 (** [idris_evidence_core::page::overlaps]:
-    Source: 'crates/evidence-core/src/page.rs', lines 75:0-81:1 *)
+    Source: 'crates/evidence-core/src/page.rs', lines 76:0-82:1 *)
 Definition page_overlaps
   (off : u64) (len : u64) (start : u64) (end1 : u64) : result bool :=
   if off s<= start
@@ -725,7 +725,7 @@ Definition page_overlaps
 .
 
 (** [idris_evidence_core::policy::revoked]: loop 0:
-    Source: 'crates/evidence-core/src/policy.rs', lines 142:4-148:1 *)
+    Source: 'crates/evidence-core/src/policy.rs', lines 143:4-149:1 *)
 Fixpoint policy_revoked_loop
   {T : Type} (corecmpPartialEqInst : core_cmp_PartialEq_t T T) (n : nat)
   (iter : core_slice_iter_Iter_t (T * idris_core_Time_t)) (x : T)
@@ -755,7 +755,7 @@ Fixpoint policy_revoked_loop
 .
 
 (** [idris_evidence_core::policy::revoked]:
-    Source: 'crates/evidence-core/src/policy.rs', lines 141:0-148:1 *)
+    Source: 'crates/evidence-core/src/policy.rs', lines 142:0-149:1 *)
 Definition policy_revoked
   {T : Type} (corecmpPartialEqInst : core_cmp_PartialEq_t T T) (n : nat)
   (l : slice (T * idris_core_Time_t)) (x : T) (t : idris_core_Time_t) :
@@ -766,7 +766,7 @@ Definition policy_revoked
 .
 
 (** [idris_evidence_core::page::live]:
-    Source: 'crates/evidence-core/src/page.rs', lines 58:0-63:1 *)
+    Source: 'crates/evidence-core/src/page.rs', lines 59:0-64:1 *)
 Definition page_live
   (n : nat) (a : manifest_Anchor_t) (pi : policy_Policy_t)
   (t : idris_core_Time_t) (rev : idris_core_RevId_t) (fac : idris_core_FacId_t)
@@ -800,7 +800,7 @@ Definition page_live
 .
 
 (** [idris_evidence_core::page::cover]: loop 0:
-    Source: 'crates/evidence-core/src/page.rs', lines 42:4-51:5 *)
+    Source: 'crates/evidence-core/src/page.rs', lines 43:4-52:5 *)
 Fixpoint page_cover_loop
   (n : nat) (iter : core_slice_iter_Iter_t manifest_Anchor_t)
   (pi : policy_Policy_t) (t : idris_core_Time_t) (rev : idris_core_RevId_t)
@@ -842,7 +842,7 @@ Fixpoint page_cover_loop
 .
 
 (** [idris_evidence_core::page::cover]:
-    Source: 'crates/evidence-core/src/page.rs', lines 32:0-56:1 *)
+    Source: 'crates/evidence-core/src/page.rs', lines 33:0-57:1 *)
 Definition page_cover
   (n : nat) (m : manifest_Manifest_t) (pi : policy_Policy_t)
   (t : idris_core_Time_t) (rev : idris_core_RevId_t) (fac : idris_core_FacId_t)
@@ -862,7 +862,7 @@ Definition page_cover
 .
 
 (** [idris_evidence_core::admit::page_claim]:
-    Source: 'crates/evidence-core/src/admit.rs', lines 112:0-138:1 *)
+    Source: 'crates/evidence-core/src/admit.rs', lines 129:0-155:1 *)
 Definition admit_page_claim
   (n : nat) (m : manifest_Manifest_t) (pi : policy_Policy_t)
   (rq : policy_Req_t) (ev : idris_core_EvId_t)
@@ -893,7 +893,7 @@ Definition admit_page_claim
 .
 
 (** [idris_evidence_core::span::append]: loop 0:
-    Source: 'crates/evidence-core/src/span.rs', lines 38:4-40:5 *)
+    Source: 'crates/evidence-core/src/span.rs', lines 39:4-41:5 *)
 Fixpoint span_append_loop
   (n : nat) (iter : core_slice_iter_Iter_t char) (out : alloc_vec_Vec char) :
   result (alloc_vec_Vec char)
@@ -914,7 +914,7 @@ Fixpoint span_append_loop
 .
 
 (** [idris_evidence_core::span::append]:
-    Source: 'crates/evidence-core/src/span.rs', lines 37:0-41:1 *)
+    Source: 'crates/evidence-core/src/span.rs', lines 38:0-42:1 *)
 Definition span_append
   (n : nat) (out : alloc_vec_Vec char) (x : slice char) :
   result (alloc_vec_Vec char)
@@ -923,7 +923,7 @@ Definition span_append
 .
 
 (** [idris_evidence_core::span::slice]:
-    Source: 'crates/evidence-core/src/span.rs', lines 25:0-34:1
+    Source: 'crates/evidence-core/src/span.rs', lines 25:0-35:1
     Visibility: public *)
 Definition span_slice
   (x : slice char) (off : u64) (len : u64) : result (option (slice char)) :=
@@ -973,7 +973,7 @@ Definition span_quote_end
 .
 
 (** [idris_evidence_core::policy::{idris_evidence_core::policy::Rule}::active]:
-    Source: 'crates/evidence-core/src/policy.rs', lines 135:4-137:5 *)
+    Source: 'crates/evidence-core/src/policy.rs', lines 136:4-138:5 *)
 Definition policy_Rule_active
   (self : policy_Rule_t) (t : idris_core_Time_t) : result bool :=
   let i := self.(policy_Rule_from) in
@@ -983,7 +983,7 @@ Definition policy_Rule_active
 .
 
 (** [idris_evidence_core::policy::eval]: loop 0:
-    Source: 'crates/evidence-core/src/policy.rs', lines 159:4-180:1 *)
+    Source: 'crates/evidence-core/src/policy.rs', lines 160:4-181:1 *)
 Fixpoint policy_eval_loop
   (n : nat) (iter : core_slice_iter_Iter_t policy_Rule_t)
   (v : alloc_vec_Vec (idris_core_BasisId_t * idris_core_Time_t))
@@ -1043,7 +1043,7 @@ Fixpoint policy_eval_loop
 .
 
 (** [idris_evidence_core::policy::eval]:
-    Source: 'crates/evidence-core/src/policy.rs', lines 153:0-180:1 *)
+    Source: 'crates/evidence-core/src/policy.rs', lines 154:0-181:1 *)
 Definition policy_eval
   (n : nat) (pi : policy_Policy_t) (rq : policy_Req_t) :
   result policy_PolicyDecision_t
@@ -1100,7 +1100,7 @@ Definition manifest_lookup
 .
 
 (** [idris_evidence_core::boundary::confirmed]: loop 0:
-    Source: 'crates/evidence-core/src/boundary.rs', lines 89:4-95:1 *)
+    Source: 'crates/evidence-core/src/boundary.rs', lines 94:4-100:1 *)
 Fixpoint boundary_confirmed_loop
   (n : nat) (iter : core_slice_iter_Iter_t u64) (position : u64) :
   result bool
@@ -1123,7 +1123,7 @@ Fixpoint boundary_confirmed_loop
 .
 
 (** [idris_evidence_core::boundary::confirmed]:
-    Source: 'crates/evidence-core/src/boundary.rs', lines 85:0-95:1 *)
+    Source: 'crates/evidence-core/src/boundary.rs', lines 90:0-100:1 *)
 Definition boundary_confirmed
   (n : nat) (e : manifest_Entry_t) (i : u64) : result bool :=
   let o := U64_checked_add e.(manifest_Entry_base) i in
@@ -1137,7 +1137,7 @@ Definition boundary_confirmed
 .
 
 (** [idris_evidence_core::boundary::bstat]:
-    Source: 'crates/evidence-core/src/boundary.rs', lines 63:0-82:1 *)
+    Source: 'crates/evidence-core/src/boundary.rs', lines 68:0-87:1 *)
 Definition boundary_bstat
   {G : Type} (graphemesInst : boundary_Graphemes_t G) (n : nat) (g : G)
   (e : manifest_Entry_t) (w : boundary_Window_t) (i : u64) :
@@ -1169,7 +1169,7 @@ Definition boundary_bstat
 .
 
 (** [idris_evidence_core::boundary::ends_revision]:
-    Source: 'crates/evidence-core/src/boundary.rs', lines 47:0-58:1 *)
+    Source: 'crates/evidence-core/src/boundary.rs', lines 52:0-63:1 *)
 Definition boundary_ends_revision (e : manifest_Entry_t) : result bool :=
   match e.(manifest_Entry_rlen) with
   | None => Ok false
@@ -1189,7 +1189,7 @@ Definition boundary_ends_revision (e : manifest_Entry_t) : result bool :=
 .
 
 (** [idris_evidence_core::boundary::window]:
-    Source: 'crates/evidence-core/src/boundary.rs', lines 33:0-43:1 *)
+    Source: 'crates/evidence-core/src/boundary.rs', lines 38:0-48:1 *)
 Definition boundary_window
   (n : nat) (e : manifest_Entry_t) : result boundary_Window_t :=
   let s := alloc_vec_Vec_deref e.(manifest_Entry_cl) in
@@ -1210,7 +1210,7 @@ Definition boundary_window
 .
 
 (** [idris_evidence_core::admit::admit_q]:
-    Source: 'crates/evidence-core/src/admit.rs', lines 149:0-233:1
+    Source: 'crates/evidence-core/src/admit.rs', lines 169:0-254:1
     Visibility: public *)
 Definition admit_admit_q
   {G : Type} (boundaryGraphemesInst : boundary_Graphemes_t G) (n : nat) 
