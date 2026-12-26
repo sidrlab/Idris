@@ -32,3 +32,10 @@ pub fn slice(x: &[char], off: u64, len: u64) -> Option<&[char]> {
     };
     x.get(start..end)
 }
+
+/// `out.extend_from_slice(x)`; in this form for the translation, see `policy`.
+pub(crate) fn append(out: &mut Vec<char>, x: &[char]) {
+    for c in x.iter() {
+        out.push(*c);
+    }
+}

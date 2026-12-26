@@ -2,6 +2,7 @@
 //! Grapheme boundaries of an Entry (A1-r5 §4), step QS3 of the gate.
 
 use crate::Entry;
+use crate::span::append;
 
 /// The parameter gbw of the model (Def. 4.1): is there a boundary of extended
 /// grapheme clusters between `win[j - 1]` and `win[j]`? `sot` and `eot` say
@@ -31,9 +32,9 @@ pub(crate) struct Window {
 
 pub(crate) fn window(e: &Entry) -> Window {
     let mut win = Vec::new();
-    win.extend_from_slice(&e.cl);
-    win.extend_from_slice(&e.txt);
-    win.extend_from_slice(&e.cr);
+    append(&mut win, &e.cl);
+    append(&mut win, &e.txt);
+    append(&mut win, &e.cr);
     Window {
         win,
         sot: e.cl.len() as u64 == e.base,

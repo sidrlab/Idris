@@ -2,6 +2,8 @@
 //! The facsimile pages of a span (cover and used of A1-r5 Def. 10.2), step QS6
 //! of the gate. Positions are absolute, in the revision.
 
+use std::cmp::Ordering;
+
 use idris_core::{AnchorId, FacId, PageIdx, RevId, Time};
 
 use crate::policy::revoked;
@@ -87,9 +89,10 @@ fn page_at(pieces: &[Piece], p: u64) -> Option<PageIdx> {
             match page {
                 None => page = Some(a.page),
                 Some(g) => {
-                    if g != a.page {
-                        return None;
+                    if g == a.page {
+                        continue;
                     }
+                    return None;
                 }
             }
         }
@@ -103,7 +106,11 @@ fn pages(pieces: &[Piece], start: u64, end: u64) -> Option<Vec<PageIdx>> {
     let mut p = start;
     while p < end {
         let g = page_at(pieces, p)?;
-        if last != Some(g) {
+        let repeated = match last {
+            None => false,
+            Some(x) => x == g,
+        };
+        if !repeated {
             out.push(g);
             last = Some(g);
         }
@@ -124,17 +131,22 @@ fn addresses(pieces: &[Piece]) -> Vec<AnchorId> {
     out
 }
 
+/// x < y; in this form for the translation, see `policy`.
+fn less(x: AnchorId, y: AnchorId) -> bool {
+    matches!(x.cmp(&y), Ordering::Less)
+}
+
 /// The least address greater than `last`, or the least of all.
 fn next_address(pieces: &[Piece], last: Option<AnchorId>) -> Option<AnchorId> {
     let mut best: Option<AnchorId> = None;
     for a in pieces.iter() {
         let after = match last {
             None => true,
-            Some(x) => x < a.aid,
+            Some(x) => less(x, a.aid),
         };
         let better = match best {
             None => true,
-            Some(b) => a.aid < b,
+            Some(b) => less(a.aid, b),
         };
         if after && better {
             best = Some(a.aid);

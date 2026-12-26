@@ -3,7 +3,9 @@
 //!
 //! Loops and `match` stand here where std has a shorter form: Aeneas does not
 //! translate `Iterator::find` (DECISION §66), nor `==` and `as` of an enum
-//! without fields (contract docs/specs/evidence-core.md).
+//! without fields; `<`, `<=` and `!=` of a type of ours give an instance of the
+//! trait that refers to itself, which Rocq rejects. So moments are compared as
+//! numbers (contract docs/specs/evidence-core.md).
 
 use idris_core::{
     AnchorId, BasisId, EvId, KeyId, Lang, Op, PolicyId, ProtoId, ProvId, PurpId, RevId, ReviewerId,
@@ -153,14 +155,14 @@ impl Rule {
 
     /// active(ρ, t) of Def. 5.2.
     fn active(&self, t: Time) -> bool {
-        self.from <= t && t < self.until
+        self.from.0 <= t.0 && t.0 < self.until.0
     }
 }
 
 /// RevB, RevO, RevE and RevA of Def. 5.2: some (x, θ) of the list has θ ≤ t.
 pub(crate) fn revoked<T: PartialEq>(l: &[(T, Time)], x: &T, t: Time) -> bool {
     for (y, since) in l.iter() {
-        if y == x && *since <= t {
+        if y == x && since.0 <= t.0 {
             return true;
         }
     }
@@ -201,7 +203,7 @@ pub(crate) fn eval(pi: &Policy, rq: &Req) -> PolicyDecision {
 
 /// min(cap, x) when x is after t, otherwise cap.
 fn sooner(t: Time, cap: Time, x: Time) -> Time {
-    if t < x && x < cap { x } else { cap }
+    if t.0 < x.0 && x.0 < cap.0 { x } else { cap }
 }
 
 /// The least of cap and the moments after t at which x is revoked.

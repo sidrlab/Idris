@@ -10,6 +10,7 @@ use idris_core::{
 use crate::boundary::{Boundary, Graphemes, bstat, window};
 use crate::page::cover;
 use crate::policy::{PolicyDecision, Req, eval, lease_q, revoked};
+use crate::span::append;
 use crate::{Manifest, Policy, lookup, quote_end, slice};
 
 /// The context c of the gate (Def. 6.1). `idris_core::Context` is only the
@@ -94,6 +95,14 @@ pub enum QuoteRefusal {
     UnverifiedPage,
 }
 
+/// QS4: `rev` is the revision selected, or none is.
+fn selected(sel: Option<RevId>, rev: RevId) -> bool {
+    match sel {
+        None => true,
+        Some(sel) => sel == rev,
+    }
+}
+
 /// admitQ(M, Π, c, t, s) of Def. 10.2: the quote, or the reason of the first of
 /// the steps QS1-QS7 that fails. `kid` is the digest of `m`, `g` the parameter
 /// gbw.
@@ -140,9 +149,7 @@ pub fn admit_q<G: Graphemes>(
     }
 
     // QS4
-    if let Some(sel) = c.sel
-        && sel != e.rev
-    {
+    if !selected(c.sel, e.rev) {
         return Err(QuoteRefusal::ContextMismatch);
     }
 
@@ -192,9 +199,11 @@ pub fn admit_q<G: Graphemes>(
     };
 
     // QS7
+    let mut text = Vec::new();
+    append(&mut text, txt);
     Ok(QuoteOut {
         pid: s.pid,
-        txt: txt.to_vec(),
+        txt: text,
         ev: s.ev,
         off: s.off,
         len: s.len,
