@@ -4,8 +4,9 @@
 //! Loops and `match` stand here where std has a shorter form: Aeneas does not
 //! translate `Iterator::find` (DECISION §66), nor `==` and `as` of an enum
 //! without fields; `<`, `<=` and `!=` of a type of ours give an instance of the
-//! trait that refers to itself, which Rocq rejects. So moments are compared as
-//! numbers (contract docs/specs/evidence-core.md).
+//! trait that refers to itself, which Rocq rejects, and so does `Clone` of
+//! `char` in `to_vec` and `extend_from_slice`. So moments are compared as
+//! numbers, and text is copied by `span::append`.
 
 use idris_core::{
     AnchorId, BasisId, EvId, KeyId, Lang, Op, PolicyId, ProtoId, ProvId, PurpId, RevId, ReviewerId,

@@ -83,6 +83,18 @@ fn anchors_are_listed_by_address_and_once() {
 }
 
 #[test]
+fn anchors_that_differ_only_in_the_first_byte_of_the_address_are_both_listed() {
+    let mut far = digest(1);
+    far.0[0] = 1;
+    let far = AnchorId(far);
+    let mut w = with(vec![anchor(1, 100, 4, 7), anchor(1, 100, 4, 7)]);
+    w.m.anchors[0].aid = far;
+    w.pi.rva = vec![(far, Time(60))];
+    assert_eq!(w.verified(), (vec![7], vec![aid(1), far]));
+    assert_eq!(w.vu(), 60);
+}
+
+#[test]
 fn a_position_without_an_anchor_leaves_the_page_unverified() {
     let gaps = [
         vec![],
