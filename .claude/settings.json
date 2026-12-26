@@ -23,6 +23,8 @@
       "Bash(git rev-parse*)",
       "Bash(git merge-base*)",
       "Bash(git worktree list*)",
+      "Bash(gh issue view*)",
+      "Bash(gh issue list*)",
       "Bash(gh pr view*)",
       "Bash(gh pr list*)",
       "Bash(gh pr checks*)",
@@ -31,7 +33,14 @@
       "Bash(cargo build*)",
       "Bash(cargo test*)",
       "Bash(cargo clippy*)",
-      "Bash(cargo fmt --check*)"
+      "Bash(cargo fmt --check*)",
+      "Bash(cargo fmt --all --check*)",
+      "Bash(cargo deny --locked check*)",
+      "Bash(python3 -I tools/check-workspace.py*)",
+      "Bash(tools/fetch-pdfium.sh*)",
+      "Bash(npm ci*)",
+      "Bash(npm run build:ui*)",
+      "Bash(npm run test:ui*)"
     ]
   }
 }
