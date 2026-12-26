@@ -27,8 +27,9 @@ pub(crate) struct Cover {
 
 /// cover and used of Def. 10.2 for the span [start, end), start < end: As are
 /// the Anchors of `rev` and `fac` that are verified, not revoked at t and
-/// share a position with the span. The work is the length of the span times
-/// |As|, and |As|² for the addresses.
+/// share a position with the span. The work is one pass over the Anchors of `m`,
+/// for each a pass over the revocations; then the length of the span times |As|,
+/// and |As|² for the addresses.
 pub(crate) fn cover(
     m: &Manifest,
     pi: &Policy,
@@ -89,6 +90,7 @@ fn page_at(pieces: &[Piece], p: u64) -> Option<PageIdx> {
             match page {
                 None => page = Some(a.page),
                 Some(g) => {
+                    // In place of `!=`, see `policy`.
                     if g == a.page {
                         continue;
                     }

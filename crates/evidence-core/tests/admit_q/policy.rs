@@ -33,7 +33,7 @@ type Miss = (&'static str, fn(&mut Rule));
 
 /// Each field of a rule set to miss the request: subject 4, revision 10,
 /// citation, territory 5, purpose 6, no provider.
-const MISSES: [Miss; 11] = [
+const MISSES: [Miss; 12] = [
     ("subj", |r| r.subj = Pat::OneOf(vec![SubjId(5), SubjId(6)])),
     ("obj", |r| r.obj = Pat::OneOf(vec![rev(11), rev(1)])),
     ("op translation", |r| r.op = Op::Translation),
@@ -44,6 +44,7 @@ const MISSES: [Miss; 11] = [
     ("subj, empty list", |r| r.subj = Pat::OneOf(vec![])),
     ("obj, empty list", |r| r.obj = Pat::OneOf(vec![])),
     ("ter, empty list", |r| r.ter = Pat::OneOf(vec![])),
+    ("pur, empty list", |r| r.pur = Pat::OneOf(vec![])),
     ("prv, empty list", |r| r.prv = Pat::OneOf(vec![])),
 ];
 

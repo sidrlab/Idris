@@ -6,8 +6,13 @@ use crate::span::append;
 
 /// The parameter gbw of the model (Def. 4.1): is there a boundary of extended
 /// grapheme clusters between `win[j - 1]` and `win[j]`? `sot` and `eot` say
-/// that the window starts and ends the text; `None` means that the window does
-/// not decide.
+/// that the window starts and ends the whole revision. `Some` must be the truth
+/// about the revision, whatever lies beyond the window; `None` means that the
+/// window does not decide.
+///
+/// `admit_q` asks for 0 ≤ j ≤ |win|. At j = 0 with `sot` and at j = |win| with
+/// `eot` there is a boundary. Without the flag the neighbour is not in the
+/// window, and the answer is `Some` only when the other scalar decides alone.
 ///
 /// The caller promises a pure function that answers on every input, of the
 /// Unicode version fixed by the schema of the manifest.

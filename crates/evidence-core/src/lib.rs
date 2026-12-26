@@ -6,7 +6,8 @@
 //! `idris-core` and `idris-verifier`, and on no external crate yet;
 //! tools/check-workspace.py enforces this.
 //!
-//! Every function is pure and total: no input makes it panic.
+//! Every function is pure and total: no input makes it panic. For `admit_q`
+//! this holds when it holds for the [`Graphemes`] it is given.
 
 #![forbid(
     clippy::indexing_slicing,

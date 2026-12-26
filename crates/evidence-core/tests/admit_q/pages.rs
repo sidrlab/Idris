@@ -73,7 +73,7 @@ fn overlapping_anchors_that_agree_support_the_page() {
 
 #[test]
 fn anchors_are_listed_by_address_and_once() {
-    // 256 and 1 differ in the order of their first and of their last bytes.
+    // Compared from the last byte on, 256 would come before 1.
     let w = with(
         [256, 3, 1, 256, 2, 1]
             .map(|n| anchor(n, 100, 4, 7))

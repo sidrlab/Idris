@@ -125,8 +125,8 @@ impl Op {
         Op::Redistribution,
     ];
 
-    /// A `match` and not `self as u8`, which Aeneas does not translate
-    /// (contract docs/specs/evidence-core.md).
+    /// A `match` and not `self as u8`: Aeneas translates neither `as` nor `==`
+    /// of an enum without fields, so kinds are compared by this code.
     pub fn code(self) -> u8 {
         match self {
             Op::Citation => 0,

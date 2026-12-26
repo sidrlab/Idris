@@ -12,7 +12,8 @@ const MAX: u64 = u64::MAX;
 #[test]
 fn a_span_whose_end_in_the_revision_exceeds_u64_is_refused() {
     let mut w = world();
-    // 2⁶⁴ − 5 + 4 = 2⁶⁴ − 1, the last position that fits.
+    // The end 2⁶⁴ − 5 + 4 = 2⁶⁴ − 1 is the last that fits. One further the last
+    // scalar still has a position in u64, but the end, 2⁶⁴, does not fit.
     w.entry().base = MAX - 4;
     assert_eq!(w.admit().expect("a quote").aoff, MAX - 4);
     for base in [MAX - 3, MAX] {
@@ -72,7 +73,7 @@ fn a_policy_that_ends_beyond_u64_leaves_the_other_limits() {
 }
 
 #[test]
-fn an_unknown_boundary_beyond_u64_is_not_confirmed() {
+fn an_unknown_boundary_is_confirmed_up_to_the_last_position_and_not_beyond() {
     // The end lies at 2⁶⁴ + 3: neither 3 nor 2⁶⁴ − 1 confirms it.
     let mut w = world();
     w.entry().base = MAX;

@@ -77,25 +77,42 @@ pub struct QuoteOut {
     pub kid: Digest,
     pub ppid: PolicyId,
     pub page: PageState,
-    /// The first moment at which the answer can change.
+    /// The deadline, leaseQ of Def. 5.4: with the same other inputs every
+    /// moment of [t, vu) gets this same quote (A1-r5 §13.6). It may end before
+    /// anything changes, since every matching rule counts, in force or not.
+    /// After G4, the check that the policy is fresh, it is after t.
     pub vu: Time,
 }
 
-/// The reasons of Def. 9.2 that admitQ can give, DW of the model.
+/// The reasons of Def. 9.2 that admitQ can give, DW of the model. One reason
+/// can have several causes; the model does not tell them apart either.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum QuoteRefusal {
+    /// QS1: no entry has the address `ev`.
     MissingEntry,
+    /// QS1: the entry is revoked at t.
     EvidenceRevoked,
+    /// QS2: the span is empty or leaves the text. QS3: an end of it cuts a
+    /// grapheme cluster. QS6: its end in the revision exceeds u64.
     BadSpan,
+    /// QS3: no end cuts a cluster, but for one of them this is not known.
     UnverifiedBoundary,
+    /// QS4: the user selected another revision.
     ContextMismatch,
+    /// QS5: a matching Deny is in force.
     PermissionDenied,
+    /// QS5: no matching rule is in force.
     PermissionUnknown,
+    /// QS5: the revision is revoked, or no Deny is in force and the basis of
+    /// every matching Allow in force is.
     PermissionRevoked,
+    /// QS6: pages were requested without a fallback, and some position of the
+    /// span has no verified Anchor or has two that name different pages.
     UnverifiedPage,
 }
 
-/// QS4: `rev` is the revision selected, or none is.
+/// QS4: `rev` is the revision selected, or none is. A function of its own: as a
+/// `match` that gives a `bool` inside `admit_q` Aeneas does not translate it.
 fn selected(sel: Option<RevId>, rev: RevId) -> bool {
     match sel {
         None => true,
@@ -143,9 +160,12 @@ fn page_claim(
 ///
 /// The answer is that of the model, with one exception: when
 /// base + off + len ≥ 2⁶⁴, QS6 refuses with `BadSpan`, whatever the page
-/// request. G2 (K3) excludes such an entry before the gate gets here. The
-/// checks G1-G6 are the caller's: neither the uniqueness of the address nor the
-/// freshness of `pi` is checked.
+/// request. G2 (K3) excludes such an entry before the gate gets here.
+///
+/// The checks G1-G6 are the caller's. Here nothing checks that the address is
+/// unique, that `pi` is fresh at `t` (an expired one still gives a quote, with
+/// `vu` ≤ t), that `kid` belongs to `m`, or that the contexts, `base` and `rlen`
+/// of the entry agree.
 pub fn admit_q<G: Graphemes>(
     g: &G,
     kid: Digest,
@@ -204,7 +224,8 @@ pub fn admit_q<G: Graphemes>(
         PolicyDecision::Unknown => return Err(QuoteRefusal::PermissionUnknown),
     }
 
-    // QS6. Beyond this refusal every position of the span fits into u64.
+    // QS6. Beyond this refusal `aoff` and every position of the span fit into
+    // u64; it does not wait for a request of pages.
     let (Some(start), Some(stop)) = (e.base.checked_add(s.off), e.base.checked_add(end)) else {
         return Err(QuoteRefusal::BadSpan);
     };

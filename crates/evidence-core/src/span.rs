@@ -23,7 +23,8 @@ pub fn quote_end(off: u64, len: u64, n: usize) -> Option<u64> {
 /// A span accepted by [`quote_end`] for `x.len()` always has one.
 #[must_use]
 pub fn slice(x: &[char], off: u64, len: u64) -> Option<&[char]> {
-    // A number that does not fit into usize exceeds |x|.
+    // A number that does not fit into usize exceeds |x|. `let else` and not
+    // `.ok()?`: Aeneas does not translate `Result::ok` (DECISION §66).
     let Ok(end) = usize::try_from(off.checked_add(len)?) else {
         return None;
     };

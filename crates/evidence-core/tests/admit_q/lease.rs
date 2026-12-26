@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 //! The deadline of QS7, leaseQ of Def. 5.4: the least of iss + Δ and the
-//! moments after t at which the answer can change. In `world` it is 900, the
-//! end of the rule; t = 50.
+//! moments of Chg and ChgK after t. In `world` it is 900, the end of the rule;
+//! t = 50.
 
 use idris_core::*;
 use idris_evidence_core::*;
@@ -95,9 +95,9 @@ fn moments_up_to_now_do_not_limit_the_deadline() {
 }
 
 #[test]
-fn a_rule_not_in_force_limits_the_deadline_by_its_basis_too() {
-    // Chg takes every matching rule, active or not, and the end of a rule
-    // whose basis is already withdrawn.
+fn a_rule_that_permits_nothing_now_limits_the_deadline_too() {
+    // Chg takes every matching rule: the basis of one that has ended, and the
+    // end of one whose basis is withdrawn.
     let mut w = world();
     w.pi.rules.push(allow(2, 0, 40));
     w.pi.rvb = vec![(BasisId(2), Time(300))];
@@ -107,6 +107,16 @@ fn a_rule_not_in_force_limits_the_deadline_by_its_basis_too() {
     w.pi.rules.push(allow(2, 0, 300));
     w.pi.rvb = vec![(BasisId(2), Time(40))];
     assert_eq!(w.vu(), 300);
+}
+
+#[test]
+fn a_policy_that_is_not_fresh_gives_a_quote_with_its_own_end_as_deadline() {
+    // Freshness is G4, before QS1: t = 50 is after 0 + 40, then before 60.
+    let mut w = world();
+    w.pi.delta = 40;
+    assert_eq!(w.vu(), 40);
+    (w.pi.iss, w.pi.delta) = (Time(60), 100);
+    assert_eq!(w.vu(), 160);
 }
 
 #[test]
