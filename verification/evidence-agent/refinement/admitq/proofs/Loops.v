@@ -1,14 +1,15 @@
 (* SPDX-License-Identifier: MPL-2.0 *)
-(* W13: what the proofs about gen/ have in common: the numbers of machine integers, `==` of
-   identifiers, and the bound k on the iterations of a loop. Of gen/ only the instances of
+(* W13: what the proofs about gen/ have in common: the numbers of machine integers, Vec, `==`
+   of identifiers, and the bound k on the iterations of a loop. Of gen/ only the instances of
    PartialEq are named here, so a mutant of a function of the crate does not reach this file. *)
 From Stdlib Require Import ZArith List Bool PeanoNat Lia.
+Import ListNotations.
 From Idris Require Types ManifestAlg.
 Require Import Primitives.
 Import Primitives.
 Require Import IdrisEvidenceCore_Types IdrisEvidenceCore_FunsExternal IdrisEvidenceCore_Funs.
 Import IdrisEvidenceCore_Types IdrisEvidenceCore_FunsExternal IdrisEvidenceCore_Funs.
-Require Import Repr ReprProofs LookupProofs ReprAdmitQ.
+Require Import Repr ReprProofs LookupProofs QuoteEndProofs ReprAdmitQ.
 
 (*** Machine integers *)
 
@@ -26,6 +27,45 @@ Qed.
 Lemma num_ltb {ty} (x y : scalar ty) : scalar_ltb x y = (num x <? num y).
 Proof.
   apply eq_true_iff_eq. unfold scalar_ltb. rewrite Z.ltb_lt, Nat.ltb_lt, <- !num_Z. lia.
+Qed.
+
+(* None of checked_add: the sum exceeds every u64. *)
+Lemma checked_add_num (x y : u64) :
+  match U64_checked_add x y with
+  | Some z => num z = num x + num y
+  | None => forall z : u64, num z < num x + num y
+  end.
+Proof.
+  pose proof (checked_add_spec x y) as Sum. destruct (U64_checked_add x y) as [z|].
+  - apply Nat2Z.inj. rewrite Nat2Z.inj_add, !num_Z. exact Sum.
+  - intro z. apply Nat2Z.inj_lt. rewrite Nat2Z.inj_add, !num_Z.
+    pose proof (to_Z_bounds z) as B. change (scalar_max U64) with u64_max in B. lia.
+Qed.
+
+(*** Vec *)
+
+Lemma vec_fits {T} (v : alloc_vec_Vec T) : fits_usize (alloc_vec_Vec_to_list v) = true.
+Proof. exact (proj2_sig v). Qed.
+
+(* The length as a u64, `v.len() as u64`. *)
+Lemma vec_len_u64 {T} (v : alloc_vec_Vec T) : exists n,
+  scalar_cast Usize U64 (alloc_vec_Vec_len v) = Ok n /\
+  num n = length (alloc_vec_Vec_to_list v).
+Proof.
+  destruct (widening_cast (tgt := U64) (alloc_vec_Vec_len v) usize_max_u64) as (n & E & N).
+  exists n. split; [exact E|]. unfold num. rewrite N. apply Nat2Z.id.
+Qed.
+
+(* A push that returns gives the content with x at the end. It returns whenever that content
+   fits, that is, when some w has it. *)
+Lemma push_ok {T} (v : alloc_vec_Vec T) x w : alloc_vec_Vec_push v x = Ok w <->
+  alloc_vec_Vec_to_list w = alloc_vec_Vec_to_list v ++ [x].
+Proof.
+  unfold alloc_vec_Vec_push. destruct (Sumbool.sumbool_of_bool _) as [F|F]; split; intro H.
+  - injection H as <-. reflexivity.
+  - f_equal. apply content_inj. symmetry. exact H.
+  - discriminate H.
+  - rewrite <- H in F. rewrite vec_fits in F. discriminate F.
 Qed.
 
 (*** `==` of identifiers *)
@@ -91,6 +131,10 @@ Proof.
   intros E F r H. destruct a as [x|e]; [|discriminate H].
   rewrite (E x eq_refl). exact (F x r H).
 Qed.
+
+Lemma bind_ok {A B} (a : result A) (f : A -> result B) r :
+  bind a f = Ok r -> exists x, a = Ok x /\ f x = Ok r.
+Proof. destruct a as [x|e]; intro H; [exists x; auto|discriminate H]. Qed.
 
 (* For two copies of one body with different bounds: goes through it in step, and closes the
    calls of other functions and of the loop itself by the hypotheses and by the base extends. *)

@@ -1,6 +1,6 @@
 # W13 — доказательство `admit_q`
 
-**Статус: разрешён 2026-12-26** ([DECISION §70](../../../docs/architecture-v0.2/DECISION.md#70-2026-12-26--w13-разрешён)). Шаг 13.1 закончен, в 13.2 остался пример, см. [итог](#итог). Это шаг 4 [порядка для кода ядра](../STAGE_CYCLE.md#доказательства-для-кода-ядра); метод и место в очереди — [DECISION §68](../../../docs/architecture-v0.2/DECISION.md#68-2026-12-26--k5-метод-проверки-следующих-функций-ядра) и [§69](../../../docs/architecture-v0.2/DECISION.md#69-2026-12-26--ядро-доказывается-сразу-после-кода). Образец — [W12](W12_STATUS.md).
+**Статус: разрешён 2026-12-26** ([DECISION §70](../../../docs/architecture-v0.2/DECISION.md#70-2026-12-26--w13-разрешён)). Шаги 13.1–13.3 закончены, см. [итог](#итог). Это шаг 4 [порядка для кода ядра](../STAGE_CYCLE.md#доказательства-для-кода-ядра); метод и место в очереди — [DECISION §68](../../../docs/architecture-v0.2/DECISION.md#68-2026-12-26--k5-метод-проверки-следующих-функций-ядра) и [§69](../../../docs/architecture-v0.2/DECISION.md#69-2026-12-26--ядро-доказывается-сразу-после-кода). Образец — [W12](W12_STATUS.md).
 
 ## Решения владельца
 
@@ -199,19 +199,22 @@ verification/evidence-agent/
 
 **Рецензия определений** ревизии `e07751f` — PASS WITH NON-BLOCKING REMARKS, [FINDINGS-definitions](../reviews/w13-review/FINDINGS-definitions.md). Определения и формулировки после неё не менялись. Решения:
 
-- W13-D-01 — принято, в 13.2: пример с попарно разными полями для новых `abs…`, по образцу [`ExamplesRepr.v`](../refinement/proofs/ExamplesRepr.v); в нём и `absAuth`, полей которого `admit_q` не читает;
+- W13-D-01 — исправлено в 13.2: пример с попарно разными полями для новых `abs…`, и для `absAuth`, полей которого `admit_q` не читает;
 - W13-D-02 — исправлено в `LIBRARY.md`;
 - W13-D-03, W13-D-04 — приняты, в отчёт 13.6: `push` мягче Rust рядом с A1 и A3, предел `gp_kid` 2²⁵⁶ рядом с посылкой о `kid`;
 - W13-D-05 — принято: контракт обновляется в `p1`, когда этап закончен.
 
-**13.2: цели закрыты за одну сессию из двух, остался пример.** Оценка для Pol подтвердилась, новый лимит не нужен. Доказано, формулировки `GoalsAdmitQ.v` не менялись:
+**13.2 и 13.3 закончены (5 сессий из 11: на 13.2 и 13.3 вместе ушло две).** Оценка для Pol подтвердилась, новый лимит не нужен. Доказано, формулировки `GoalsAdmitQ.v` не менялись:
 
 - R4 (шесть теорем) и R5 (две) — [`proofs/ReprAdmitQProofs.v`](../refinement/admitq/proofs/ReprAdmitQProofs.v);
 - Pol1–Pol3 — [`proofs/PolicyProofs.v`](../refinement/admitq/proofs/PolicyProofs.v). Там же `eval_any_bound`: ответ `eval` при любом запасе — ответ модели;
-- общие леммы — [`proofs/Loops.v`](../refinement/admitq/proofs/Loops.v): сравнения чисел, `==` идентификаторов и `extends` (больший запас не меняет ответа). Они нужны и в 13.3–13.5, `extends` — для «любого k» в A2.
+- `append`, Bnd1 и Bnd2 — [`proofs/BoundaryProofs.v`](../refinement/admitq/proofs/BoundaryProofs.v). Там же для «любого k» в A2: `window_any_bound` — окно, полученное при любом запасе, есть окно модели; `window_returned_fits` — раз `window` вернула `Ok`, окно помещается;
+- общие леммы — [`proofs/Loops.v`](../refinement/admitq/proofs/Loops.v): числа, `checked_add`, `Vec::push`, `==` идентификаторов и `extends` (больший запас не меняет ответа).
 
-`build.sh` — код 0; `Print Assumptions` всех 11 теорем — `Closed under the global context`. Вне репозитория правкой перевода, а не Rust, проверено, что мутанты Pol1, Pol2 и Pol3 из [таблицы](#примеры-и-мутанты) отвергаются внутри своих теорем. Сами мутанты с опровержениями — в 13.6.
+Представление сверено примером [`proofs/ExamplesReprAdmitQ.v`](../refinement/admitq/proofs/ExamplesReprAdmitQ.v) (W13-D-01): все поля и конструкторы новых `abs…`. Он отвергает перестановки `iss` и `ttl`, `auth_from` и `auth_until`, двух операций.
 
-**Следующее — закончить 13.2:** пример из W13-D-01, файл `proofs/ExamplesReprAdmitQ.v` по образцу [`ExamplesRepr.v`](../refinement/proofs/ExamplesRepr.v), со значениями из `Values.v`. Попарно разные поля для `absP` (с `absAuth`), `absC`, `absItem` и `absD`; все конструкторы `absOp`, `absW`, `absDecision`, `absBoundary`, `absOrdering`. Готовые примеры `fields_…` есть у рецензента в [`IndependentW13.v`](../reviews/w13-review/IndependentW13.v). Затем 13.3: `append`, Bnd1, Bnd2.
+`build.sh` — код 0; `Print Assumptions` всех 13 теорем — `Closed under the global context`. Вне репозитория правкой перевода, а не Rust, проверено, что мутанты Pol1–Pol3, Bnd1 и Bnd2 из [таблицы](#примеры-и-мутанты) отвергаются внутри своих теорем. Сами мутанты с опровержениями — в 13.6.
+
+**Следующее — 13.4:** Pag1 и Pag2, файл `proofs/PageProofs.v`. Начать с `page_*` в [`gen/`](../refinement/admitq/gen/IdrisEvidenceCore_Funs.v), `PageAlg` и `PageRefl`. `push` и `checked_add` уже есть в `Loops.v`, `revoked` — в Pol1. Для A2 из 13.4 понадобится и ответ `cover` при любом запасе, как `eval_any_bound`.
 
 Отложено: мутанты в `regenerate.sh` — в 13.6; `Run.v` убрать, когда его примеры войдут в 13.5.
