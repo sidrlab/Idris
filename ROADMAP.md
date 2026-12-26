@@ -19,7 +19,7 @@
 | A2: W13 (T4r) | принят | [DECISION §57](docs/architecture-v0.2/DECISION.md#57-2026-12-23--w13-принят) |
 | A2: W11 (C1–C5, ENC) | принят | [DECISION §61](docs/architecture-v0.2/DECISION.md#61-2026-12-24--w11-принят) |
 | E0b, спецификация | frozen 2026-12-24 | тег `e0b-frozen`, [DECISION §63](docs/architecture-v0.2/DECISION.md#63-2026-12-24--e0b-заморожена-adr-0017-принят) |
-| A2: W9 (E0b) | открыт | [DECISION §65](docs/architecture-v0.2/DECISION.md#65-2026-12-25--w9-разрешён) |
+| A2: W9 (E0b) | принят | [DECISION §67](docs/architecture-v0.2/DECISION.md#67-2026-12-26--w9-принят) |
 | A3–A5 | не начаты | — |
 
 | Этап | Результат | Вход / критерии выхода |

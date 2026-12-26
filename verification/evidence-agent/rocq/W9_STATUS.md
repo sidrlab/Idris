@@ -794,3 +794,5 @@ python3 -B -I "$root/research/evidence-agent/e0b-review/check_bytes.py" "$root/r
 | [Итоговая](../reviews/w9-review/FINDINGS.md) | `c7c827d` | REVISE, W9-R-01…03 | [Первый разбор](#шаг-9f). R-01 и R-02 исправлены, R-03 — отклонение выше |
 | [Повторная](../reviews/w9-review/FINDINGS-2.md) | `2c57a93` | REVISE, W9-R-04…06 | [Второй разбор](#шаг-9f-второй-разбор), исправлены |
 | [Третья](../reviews/w9-review/FINDINGS-3.md) | `4c8a648` | PASS WITH NON-BLOCKING REMARKS, W9-R-07 и W9-R-08 | [Третий разбор](#шаг-9f-третий-разбор). R-07 — прочтение записано, R-08 исправлено |
+
+**Решение владельца о приёмке** — [DECISION §67](../../../docs/architecture-v0.2/DECISION.md#67-2026-12-26--w9-принят).
