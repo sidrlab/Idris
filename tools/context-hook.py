@@ -1,13 +1,15 @@
 #!/usr/bin/env -S python3 -I
 # SPDX-License-Identifier: MPL-2.0
-"""Claude Code hook: tell the agent the context size near the ceiling of a step.
+"""Claude Code hook: tell the agent that the context has reached a threshold, and what to do.
 
 Runs on UserPromptSubmit and PostToolBatch (.claude/settings.json). PostToolBatch,
 not PostToolUse: that one runs once per call, so parallel calls would repeat the message.
 Started directly, not as `python3 FILE`: on a branch without this file python3 exits with 2,
 which blocks the prompt, while a failed start does not.
-Silent below WARN and in subagents; then speaks once per STEP tokens. The size is that
-of the request behind the latest answer, the same number as in the status line.
+Speaks once per threshold of AGENTS, «Граница сессии»; silent below the first one and in
+subagents. A bare number, or one every few turns, would push the agent to hurry or to stop
+in the middle of a proof, so each message says what to do and that there is no hurry. The size
+is that of the request behind the latest answer, the same number as in the status line.
 """
 import json
 import mmap
@@ -16,7 +18,15 @@ import pathlib
 import sys
 import tempfile
 
-WARN, CEILING, STEP = 160_000, 200_000, 10_000
+THRESHOLDS = [
+    (160_000, 'Это справка, а не сигнал спешить: начатую часть шага доведи до конца в обычном порядке, '
+              'проверки не сокращай, новую часть не начинай.'),
+    (200_000, 'Остановись в ближайшей удобной точке: лемма закрыта, причина ошибки найдена, замечание '
+              'рецензии разобрано или тупик чётко описан. Доказательство, отладку и разбор рецензии '
+              'посередине не прерывай. Не спеши и проверки не сокращай.'),
+    (300_000, 'Запиши состояние сейчас, даже посреди доказательства: текущая цель, что пробовали, '
+              'что не вышло. Затем спроси владельца, продолжать ли в этой сессии.'),
+]
 KEYS = ('input_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens')
 
 
@@ -56,20 +66,21 @@ def main():
     if event.get('agent_id'):
         return
     size = context_size(event['transcript_path'])
-    # The step already told. A lost file only repeats the message once.
+    reached = [(limit, text) for limit, text in THRESHOLDS if size >= limit]
+    # The threshold already told. A lost file only repeats the message once.
     told_file = pathlib.Path(os.environ.get('XDG_RUNTIME_DIR') or tempfile.gettempdir(),
                              f'idris-context-{event["session_id"]}')
-    if size < WARN:
+    if not reached:
         told_file.unlink(missing_ok=True)
         return
-    step, told = size // STEP, int(told_file.read_text()) if told_file.exists() else 0
-    if told - 1 <= step <= told:  # the same step, or a small dip below it
+    limit, text = reached[-1]
+    if told_file.exists() and told_file.read_text() == str(limit):
         return
-    told_file.write_text(str(step))
+    told_file.write_text(str(limit))
     print(json.dumps({'hookSpecificOutput': {
         'hookEventName': event['hook_event_name'],
-        'additionalContext': f'Контекст {size // 1000} тыс. токенов, потолок шага '
-                             f'{CEILING // 1000} тыс. (AGENTS, «Граница сессии»).'}}, ensure_ascii=False))
+        'additionalContext': f'Контекст {size // 1000} тыс. токенов. {text} '
+                             '(AGENTS, «Граница сессии»)'}}, ensure_ascii=False))
 
 
 if __name__ == '__main__':
