@@ -158,18 +158,6 @@ Definition idris_core_EvId_t : Type := idris_core_Digest_t.
     Visibility: public *)
 Definition idris_core_RevId_t : Type := idris_core_Digest_t.
 
-(** [idris_core::AnchorId]
-    Source: 'crates/core/src/lib.rs', lines 17:8-17:37; this code is generated from a macro invocation at: 'crates/core/src/lib.rs', lines 21:0-40:1
-    Name pattern: [idris_core::AnchorId]
-    Visibility: public *)
-Definition idris_core_AnchorId_t : Type := idris_core_Digest_t.
-
-(** [idris_core::FacId]
-    Source: 'crates/core/src/lib.rs', lines 17:8-17:37; this code is generated from a macro invocation at: 'crates/core/src/lib.rs', lines 21:0-40:1
-    Name pattern: [idris_core::FacId]
-    Visibility: public *)
-Definition idris_core_FacId_t : Type := idris_core_Digest_t.
-
 (** [idris_core::ObjId]
     Source: 'crates/core/src/lib.rs', lines 17:8-17:37; this code is generated from a macro invocation at: 'crates/core/src/lib.rs', lines 21:0-40:1
     Name pattern: [idris_core::ObjId]
@@ -187,6 +175,18 @@ Definition idris_core_OriginId_t : Type := idris_core_Digest_t.
     Name pattern: [idris_core::PolicyId]
     Visibility: public *)
 Definition idris_core_PolicyId_t : Type := idris_core_Digest_t.
+
+(** [idris_core::AnchorId]
+    Source: 'crates/core/src/lib.rs', lines 17:8-17:37; this code is generated from a macro invocation at: 'crates/core/src/lib.rs', lines 21:0-40:1
+    Name pattern: [idris_core::AnchorId]
+    Visibility: public *)
+Definition idris_core_AnchorId_t : Type := idris_core_Digest_t.
+
+(** [idris_core::FacId]
+    Source: 'crates/core/src/lib.rs', lines 17:8-17:37; this code is generated from a macro invocation at: 'crates/core/src/lib.rs', lines 21:0-40:1
+    Name pattern: [idris_core::FacId]
+    Visibility: public *)
+Definition idris_core_FacId_t : Type := idris_core_Digest_t.
 
 (** [idris_core::KeyId]
     Source: 'crates/core/src/lib.rs', lines 17:8-17:37; this code is generated from a macro invocation at: 'crates/core/src/lib.rs', lines 21:0-40:1
@@ -224,12 +224,6 @@ Definition idris_core_PurpId_t : Type := u64.
     Visibility: public *)
 Definition idris_core_ProvId_t : Type := u64.
 
-(** [idris_core::PageIdx]
-    Source: 'crates/core/src/lib.rs', lines 46:8-46:34; this code is generated from a macro invocation at: 'crates/core/src/lib.rs', lines 50:0-71:1
-    Name pattern: [idris_core::PageIdx]
-    Visibility: public *)
-Definition idris_core_PageIdx_t : Type := u64.
-
 (** [idris_core::PropId]
     Source: 'crates/core/src/lib.rs', lines 46:8-46:34; this code is generated from a macro invocation at: 'crates/core/src/lib.rs', lines 50:0-71:1
     Name pattern: [idris_core::PropId]
@@ -247,6 +241,12 @@ Definition idris_core_BasisId_t : Type := u64.
     Name pattern: [idris_core::Lang]
     Visibility: public *)
 Definition idris_core_Lang_t : Type := u64.
+
+(** [idris_core::PageIdx]
+    Source: 'crates/core/src/lib.rs', lines 46:8-46:34; this code is generated from a macro invocation at: 'crates/core/src/lib.rs', lines 50:0-71:1
+    Name pattern: [idris_core::PageIdx]
+    Visibility: public *)
+Definition idris_core_PageIdx_t : Type := u64.
 
 (** [idris_core::RuleId]
     Source: 'crates/core/src/lib.rs', lines 46:8-46:34; this code is generated from a macro invocation at: 'crates/core/src/lib.rs', lines 50:0-71:1
@@ -459,15 +459,6 @@ mkpolicy_Policy_t {
 }
 .
 
-(** [idris_evidence_core::policy::PolicyDecision]
-    Source: 'crates/evidence-core/src/policy.rs', lines 90:0-95:1 *)
-Inductive policy_PolicyDecision_t :=
-| Policy_PolicyDecision_Allow : policy_PolicyDecision_t
-| Policy_PolicyDecision_DenyRevoked : policy_PolicyDecision_t
-| Policy_PolicyDecision_DenyRule : policy_PolicyDecision_t
-| Policy_PolicyDecision_Unknown : policy_PolicyDecision_t
-.
-
 (** [idris_evidence_core::page::Piece]
     Source: 'crates/evidence-core/src/page.rs', lines 13:0-18:1 *)
 Record page_Piece_t :=
@@ -552,6 +543,15 @@ mkmanifest_Manifest_t {
   manifest_Manifest_entries : alloc_vec_Vec manifest_Entry_t;
   manifest_Manifest_anchors : alloc_vec_Vec manifest_Anchor_t;
 }
+.
+
+(** [idris_evidence_core::policy::PolicyDecision]
+    Source: 'crates/evidence-core/src/policy.rs', lines 90:0-95:1 *)
+Inductive policy_PolicyDecision_t :=
+| Policy_PolicyDecision_Allow : policy_PolicyDecision_t
+| Policy_PolicyDecision_DenyRevoked : policy_PolicyDecision_t
+| Policy_PolicyDecision_DenyRule : policy_PolicyDecision_t
+| Policy_PolicyDecision_Unknown : policy_PolicyDecision_t
 .
 
 (** [idris_evidence_core::boundary::Window]

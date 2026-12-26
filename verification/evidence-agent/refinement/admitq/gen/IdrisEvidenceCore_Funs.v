@@ -247,6 +247,31 @@ Definition idris_core_PageIdx_Insts_CoreCmpPartialEqPageIdx_eq
   Ok (self s= other)
 .
 
+(** [idris_core::{idris_core::Op}::code]:
+    Source: 'crates/core/src/lib.rs', lines 130:4-130:27
+    Name pattern: [idris_core::{idris_core::Op}::code]
+    Visibility: public *)
+Definition idris_core_Op_code (self : idris_core_Op_t) : result u8 :=
+  match self with
+  | Idris_core_Op_Citation => Ok 0%u8
+  | Idris_core_Op_Translation => Ok 1%u8
+  | Idris_core_Op_DerivedDisplay => Ok 2%u8
+  | Idris_core_Op_ExternalModel => Ok 3%u8
+  | Idris_core_Op_Ocr => Ok 4%u8
+  | Idris_core_Op_Acquisition => Ok 5%u8
+  | Idris_core_Op_Storage => Ok 6%u8
+  | Idris_core_Op_Index => Ok 7%u8
+  | Idris_core_Op_Discovery => Ok 8%u8
+  | Idris_core_Op_RemoteView => Ok 9%u8
+  | Idris_core_Op_Export => Ok 10%u8
+  | Idris_core_Op_Log => Ok 11%u8
+  | Idris_core_Op_Debug => Ok 12%u8
+  | Idris_core_Op_Cache => Ok 13%u8
+  | Idris_core_Op_Offline => Ok 14%u8
+  | Idris_core_Op_Redistribution => Ok 15%u8
+  end
+.
+
 (** [idris_evidence_core::admit::selected]:
     Source: 'crates/evidence-core/src/admit.rs', lines 99:0-104:1 *)
 Definition admit_selected
@@ -257,88 +282,8 @@ Definition admit_selected
   end
 .
 
-(** [idris_evidence_core::span::append]: loop 0:
-    Source: 'crates/evidence-core/src/span.rs', lines 38:4-40:5 *)
-Fixpoint span_append_loop
-  (n : nat) (iter : core_slice_iter_Iter_t char) (out : alloc_vec_Vec char) :
-  result (alloc_vec_Vec char)
-  :=
-  match n with
-  | O => Fail_ OutOfFuel
-  | S n1 =>
-    p <-
-      core_slice_iter_Iter_Insts_CoreIterTraitsIteratorIteratorSharedAT_next
-        iter;
-    let (o, iter1) := p in
-    match o with
-    | None => Ok out
-    | Some c =>
-      out1 <- alloc_vec_Vec_push out c; span_append_loop n1 iter1 out1
-    end
-  end
-.
-
-(** [idris_evidence_core::span::append]:
-    Source: 'crates/evidence-core/src/span.rs', lines 37:0-41:1 *)
-Definition span_append
-  (n : nat) (out : alloc_vec_Vec char) (x : slice char) :
-  result (alloc_vec_Vec char)
-  :=
-  iter <- core_slice_Slice_iter x; span_append_loop n iter out
-.
-
-(** [idris_evidence_core::span::slice]:
-    Source: 'crates/evidence-core/src/span.rs', lines 25:0-34:1
-    Visibility: public *)
-Definition span_slice
-  (x : slice char) (off : u64) (len : u64) : result (option (slice char)) :=
-  let o := U64_checked_add off len in
-  cf <- core_option_Option_Insts_CoreOpsTry_traitTry_branch o;
-  match cf with
-  | Core_ops_control_flow_ControlFlow_Continue val =>
-    r <- Usize_Insts_CoreConvertTryFromU64TryFromIntError_try_from val;
-    match r with
-    | Core_result_Result_Ok end1 =>
-      r1 <- Usize_Insts_CoreConvertTryFromU64TryFromIntError_try_from off;
-      match r1 with
-      | Core_result_Result_Ok start =>
-        core_slice_Slice_get (core_slice_index_SliceIndexRangeUsizeSliceInst
-          char) x
-          {|
-            core_ops_range_Range_start := start;
-            core_ops_range_Range_end_ := end1
-          |}
-      | Core_result_Result_Err _ => Ok None
-      end
-    | Core_result_Result_Err _ => Ok None
-    end
-  | Core_ops_control_flow_ControlFlow_Break residual =>
-    core_option_Option_Insts_CoreOpsTry_traitFromResidualOptionNever_from_residual
-      (slice char) residual
-  end
-.
-
-(** [idris_evidence_core::span::quote_end]:
-    Source: 'crates/evidence-core/src/span.rs', lines 11:0-19:1
-    Visibility: public *)
-Definition span_quote_end
-  (off : u64) (len : u64) (n : usize) : result (option u64) :=
-  if len s= 0%u64
-  then Ok None
-  else (
-    let o := U64_checked_add off len in
-    cf <- core_option_Option_Insts_CoreOpsTry_traitTry_branch o;
-    match cf with
-    | Core_ops_control_flow_ControlFlow_Continue val =>
-      i <- scalar_cast Usize U64 n; core_bool_Bool_then_some (val s<= i) val
-    | Core_ops_control_flow_ControlFlow_Break residual =>
-      core_option_Option_Insts_CoreOpsTry_traitFromResidualOptionNever_from_residual
-        u64 residual
-    end)
-.
-
 (** [idris_evidence_core::policy::sooner]:
-    Source: 'crates/evidence-core/src/policy.rs', lines 205:0-207:1 *)
+    Source: 'crates/evidence-core/src/policy.rs', lines 183:0-185:1 *)
 Definition policy_sooner
   (t : idris_core_Time_t) (cap : idris_core_Time_t) (x : idris_core_Time_t) :
   result idris_core_Time_t
@@ -347,7 +292,7 @@ Definition policy_sooner
 .
 
 (** [idris_evidence_core::policy::next_revocation]: loop 0:
-    Source: 'crates/evidence-core/src/policy.rs', lines 212:4-216:5 *)
+    Source: 'crates/evidence-core/src/policy.rs', lines 190:4-194:5 *)
 Fixpoint policy_next_revocation_loop
   {T : Type} (corecmpPartialEqInst : core_cmp_PartialEq_t T T) (n : nat)
   (iter : core_slice_iter_Iter_t (T * idris_core_Time_t)) (x : T)
@@ -376,7 +321,7 @@ Fixpoint policy_next_revocation_loop
 .
 
 (** [idris_evidence_core::policy::next_revocation]:
-    Source: 'crates/evidence-core/src/policy.rs', lines 210:0-218:1 *)
+    Source: 'crates/evidence-core/src/policy.rs', lines 188:0-196:1 *)
 Definition policy_next_revocation
   {T : Type} (corecmpPartialEqInst : core_cmp_PartialEq_t T T) (n : nat)
   (l : slice (T * idris_core_Time_t)) (x : T) (t : idris_core_Time_t)
@@ -385,318 +330,6 @@ Definition policy_next_revocation
   :=
   iter <- core_slice_Slice_iter l;
   policy_next_revocation_loop corecmpPartialEqInst n iter x t cap
-.
-
-(** [idris_evidence_core::policy::same_op]:
-    Source: 'crates/evidence-core/src/policy.rs', lines 123:0-143:1 *)
-Definition policy_same_op
-  (a : idris_core_Op_t) (b : idris_core_Op_t) : result bool :=
-  match a with
-  | Idris_core_Op_Citation =>
-    match b with
-    | Idris_core_Op_Citation => Ok true
-    | Idris_core_Op_Translation => Ok false
-    | Idris_core_Op_DerivedDisplay => Ok false
-    | Idris_core_Op_ExternalModel => Ok false
-    | Idris_core_Op_Ocr => Ok false
-    | Idris_core_Op_Acquisition => Ok false
-    | Idris_core_Op_Storage => Ok false
-    | Idris_core_Op_Index => Ok false
-    | Idris_core_Op_Discovery => Ok false
-    | Idris_core_Op_RemoteView => Ok false
-    | Idris_core_Op_Export => Ok false
-    | Idris_core_Op_Log => Ok false
-    | Idris_core_Op_Debug => Ok false
-    | Idris_core_Op_Cache => Ok false
-    | Idris_core_Op_Offline => Ok false
-    | Idris_core_Op_Redistribution => Ok false
-    end
-  | Idris_core_Op_Translation =>
-    match b with
-    | Idris_core_Op_Citation => Ok false
-    | Idris_core_Op_Translation => Ok true
-    | Idris_core_Op_DerivedDisplay => Ok false
-    | Idris_core_Op_ExternalModel => Ok false
-    | Idris_core_Op_Ocr => Ok false
-    | Idris_core_Op_Acquisition => Ok false
-    | Idris_core_Op_Storage => Ok false
-    | Idris_core_Op_Index => Ok false
-    | Idris_core_Op_Discovery => Ok false
-    | Idris_core_Op_RemoteView => Ok false
-    | Idris_core_Op_Export => Ok false
-    | Idris_core_Op_Log => Ok false
-    | Idris_core_Op_Debug => Ok false
-    | Idris_core_Op_Cache => Ok false
-    | Idris_core_Op_Offline => Ok false
-    | Idris_core_Op_Redistribution => Ok false
-    end
-  | Idris_core_Op_DerivedDisplay =>
-    match b with
-    | Idris_core_Op_Citation => Ok false
-    | Idris_core_Op_Translation => Ok false
-    | Idris_core_Op_DerivedDisplay => Ok true
-    | Idris_core_Op_ExternalModel => Ok false
-    | Idris_core_Op_Ocr => Ok false
-    | Idris_core_Op_Acquisition => Ok false
-    | Idris_core_Op_Storage => Ok false
-    | Idris_core_Op_Index => Ok false
-    | Idris_core_Op_Discovery => Ok false
-    | Idris_core_Op_RemoteView => Ok false
-    | Idris_core_Op_Export => Ok false
-    | Idris_core_Op_Log => Ok false
-    | Idris_core_Op_Debug => Ok false
-    | Idris_core_Op_Cache => Ok false
-    | Idris_core_Op_Offline => Ok false
-    | Idris_core_Op_Redistribution => Ok false
-    end
-  | Idris_core_Op_ExternalModel =>
-    match b with
-    | Idris_core_Op_Citation => Ok false
-    | Idris_core_Op_Translation => Ok false
-    | Idris_core_Op_DerivedDisplay => Ok false
-    | Idris_core_Op_ExternalModel => Ok true
-    | Idris_core_Op_Ocr => Ok false
-    | Idris_core_Op_Acquisition => Ok false
-    | Idris_core_Op_Storage => Ok false
-    | Idris_core_Op_Index => Ok false
-    | Idris_core_Op_Discovery => Ok false
-    | Idris_core_Op_RemoteView => Ok false
-    | Idris_core_Op_Export => Ok false
-    | Idris_core_Op_Log => Ok false
-    | Idris_core_Op_Debug => Ok false
-    | Idris_core_Op_Cache => Ok false
-    | Idris_core_Op_Offline => Ok false
-    | Idris_core_Op_Redistribution => Ok false
-    end
-  | Idris_core_Op_Ocr =>
-    match b with
-    | Idris_core_Op_Citation => Ok false
-    | Idris_core_Op_Translation => Ok false
-    | Idris_core_Op_DerivedDisplay => Ok false
-    | Idris_core_Op_ExternalModel => Ok false
-    | Idris_core_Op_Ocr => Ok true
-    | Idris_core_Op_Acquisition => Ok false
-    | Idris_core_Op_Storage => Ok false
-    | Idris_core_Op_Index => Ok false
-    | Idris_core_Op_Discovery => Ok false
-    | Idris_core_Op_RemoteView => Ok false
-    | Idris_core_Op_Export => Ok false
-    | Idris_core_Op_Log => Ok false
-    | Idris_core_Op_Debug => Ok false
-    | Idris_core_Op_Cache => Ok false
-    | Idris_core_Op_Offline => Ok false
-    | Idris_core_Op_Redistribution => Ok false
-    end
-  | Idris_core_Op_Acquisition =>
-    match b with
-    | Idris_core_Op_Citation => Ok false
-    | Idris_core_Op_Translation => Ok false
-    | Idris_core_Op_DerivedDisplay => Ok false
-    | Idris_core_Op_ExternalModel => Ok false
-    | Idris_core_Op_Ocr => Ok false
-    | Idris_core_Op_Acquisition => Ok true
-    | Idris_core_Op_Storage => Ok false
-    | Idris_core_Op_Index => Ok false
-    | Idris_core_Op_Discovery => Ok false
-    | Idris_core_Op_RemoteView => Ok false
-    | Idris_core_Op_Export => Ok false
-    | Idris_core_Op_Log => Ok false
-    | Idris_core_Op_Debug => Ok false
-    | Idris_core_Op_Cache => Ok false
-    | Idris_core_Op_Offline => Ok false
-    | Idris_core_Op_Redistribution => Ok false
-    end
-  | Idris_core_Op_Storage =>
-    match b with
-    | Idris_core_Op_Citation => Ok false
-    | Idris_core_Op_Translation => Ok false
-    | Idris_core_Op_DerivedDisplay => Ok false
-    | Idris_core_Op_ExternalModel => Ok false
-    | Idris_core_Op_Ocr => Ok false
-    | Idris_core_Op_Acquisition => Ok false
-    | Idris_core_Op_Storage => Ok true
-    | Idris_core_Op_Index => Ok false
-    | Idris_core_Op_Discovery => Ok false
-    | Idris_core_Op_RemoteView => Ok false
-    | Idris_core_Op_Export => Ok false
-    | Idris_core_Op_Log => Ok false
-    | Idris_core_Op_Debug => Ok false
-    | Idris_core_Op_Cache => Ok false
-    | Idris_core_Op_Offline => Ok false
-    | Idris_core_Op_Redistribution => Ok false
-    end
-  | Idris_core_Op_Index =>
-    match b with
-    | Idris_core_Op_Citation => Ok false
-    | Idris_core_Op_Translation => Ok false
-    | Idris_core_Op_DerivedDisplay => Ok false
-    | Idris_core_Op_ExternalModel => Ok false
-    | Idris_core_Op_Ocr => Ok false
-    | Idris_core_Op_Acquisition => Ok false
-    | Idris_core_Op_Storage => Ok false
-    | Idris_core_Op_Index => Ok true
-    | Idris_core_Op_Discovery => Ok false
-    | Idris_core_Op_RemoteView => Ok false
-    | Idris_core_Op_Export => Ok false
-    | Idris_core_Op_Log => Ok false
-    | Idris_core_Op_Debug => Ok false
-    | Idris_core_Op_Cache => Ok false
-    | Idris_core_Op_Offline => Ok false
-    | Idris_core_Op_Redistribution => Ok false
-    end
-  | Idris_core_Op_Discovery =>
-    match b with
-    | Idris_core_Op_Citation => Ok false
-    | Idris_core_Op_Translation => Ok false
-    | Idris_core_Op_DerivedDisplay => Ok false
-    | Idris_core_Op_ExternalModel => Ok false
-    | Idris_core_Op_Ocr => Ok false
-    | Idris_core_Op_Acquisition => Ok false
-    | Idris_core_Op_Storage => Ok false
-    | Idris_core_Op_Index => Ok false
-    | Idris_core_Op_Discovery => Ok true
-    | Idris_core_Op_RemoteView => Ok false
-    | Idris_core_Op_Export => Ok false
-    | Idris_core_Op_Log => Ok false
-    | Idris_core_Op_Debug => Ok false
-    | Idris_core_Op_Cache => Ok false
-    | Idris_core_Op_Offline => Ok false
-    | Idris_core_Op_Redistribution => Ok false
-    end
-  | Idris_core_Op_RemoteView =>
-    match b with
-    | Idris_core_Op_Citation => Ok false
-    | Idris_core_Op_Translation => Ok false
-    | Idris_core_Op_DerivedDisplay => Ok false
-    | Idris_core_Op_ExternalModel => Ok false
-    | Idris_core_Op_Ocr => Ok false
-    | Idris_core_Op_Acquisition => Ok false
-    | Idris_core_Op_Storage => Ok false
-    | Idris_core_Op_Index => Ok false
-    | Idris_core_Op_Discovery => Ok false
-    | Idris_core_Op_RemoteView => Ok true
-    | Idris_core_Op_Export => Ok false
-    | Idris_core_Op_Log => Ok false
-    | Idris_core_Op_Debug => Ok false
-    | Idris_core_Op_Cache => Ok false
-    | Idris_core_Op_Offline => Ok false
-    | Idris_core_Op_Redistribution => Ok false
-    end
-  | Idris_core_Op_Export =>
-    match b with
-    | Idris_core_Op_Citation => Ok false
-    | Idris_core_Op_Translation => Ok false
-    | Idris_core_Op_DerivedDisplay => Ok false
-    | Idris_core_Op_ExternalModel => Ok false
-    | Idris_core_Op_Ocr => Ok false
-    | Idris_core_Op_Acquisition => Ok false
-    | Idris_core_Op_Storage => Ok false
-    | Idris_core_Op_Index => Ok false
-    | Idris_core_Op_Discovery => Ok false
-    | Idris_core_Op_RemoteView => Ok false
-    | Idris_core_Op_Export => Ok true
-    | Idris_core_Op_Log => Ok false
-    | Idris_core_Op_Debug => Ok false
-    | Idris_core_Op_Cache => Ok false
-    | Idris_core_Op_Offline => Ok false
-    | Idris_core_Op_Redistribution => Ok false
-    end
-  | Idris_core_Op_Log =>
-    match b with
-    | Idris_core_Op_Citation => Ok false
-    | Idris_core_Op_Translation => Ok false
-    | Idris_core_Op_DerivedDisplay => Ok false
-    | Idris_core_Op_ExternalModel => Ok false
-    | Idris_core_Op_Ocr => Ok false
-    | Idris_core_Op_Acquisition => Ok false
-    | Idris_core_Op_Storage => Ok false
-    | Idris_core_Op_Index => Ok false
-    | Idris_core_Op_Discovery => Ok false
-    | Idris_core_Op_RemoteView => Ok false
-    | Idris_core_Op_Export => Ok false
-    | Idris_core_Op_Log => Ok true
-    | Idris_core_Op_Debug => Ok false
-    | Idris_core_Op_Cache => Ok false
-    | Idris_core_Op_Offline => Ok false
-    | Idris_core_Op_Redistribution => Ok false
-    end
-  | Idris_core_Op_Debug =>
-    match b with
-    | Idris_core_Op_Citation => Ok false
-    | Idris_core_Op_Translation => Ok false
-    | Idris_core_Op_DerivedDisplay => Ok false
-    | Idris_core_Op_ExternalModel => Ok false
-    | Idris_core_Op_Ocr => Ok false
-    | Idris_core_Op_Acquisition => Ok false
-    | Idris_core_Op_Storage => Ok false
-    | Idris_core_Op_Index => Ok false
-    | Idris_core_Op_Discovery => Ok false
-    | Idris_core_Op_RemoteView => Ok false
-    | Idris_core_Op_Export => Ok false
-    | Idris_core_Op_Log => Ok false
-    | Idris_core_Op_Debug => Ok true
-    | Idris_core_Op_Cache => Ok false
-    | Idris_core_Op_Offline => Ok false
-    | Idris_core_Op_Redistribution => Ok false
-    end
-  | Idris_core_Op_Cache =>
-    match b with
-    | Idris_core_Op_Citation => Ok false
-    | Idris_core_Op_Translation => Ok false
-    | Idris_core_Op_DerivedDisplay => Ok false
-    | Idris_core_Op_ExternalModel => Ok false
-    | Idris_core_Op_Ocr => Ok false
-    | Idris_core_Op_Acquisition => Ok false
-    | Idris_core_Op_Storage => Ok false
-    | Idris_core_Op_Index => Ok false
-    | Idris_core_Op_Discovery => Ok false
-    | Idris_core_Op_RemoteView => Ok false
-    | Idris_core_Op_Export => Ok false
-    | Idris_core_Op_Log => Ok false
-    | Idris_core_Op_Debug => Ok false
-    | Idris_core_Op_Cache => Ok true
-    | Idris_core_Op_Offline => Ok false
-    | Idris_core_Op_Redistribution => Ok false
-    end
-  | Idris_core_Op_Offline =>
-    match b with
-    | Idris_core_Op_Citation => Ok false
-    | Idris_core_Op_Translation => Ok false
-    | Idris_core_Op_DerivedDisplay => Ok false
-    | Idris_core_Op_ExternalModel => Ok false
-    | Idris_core_Op_Ocr => Ok false
-    | Idris_core_Op_Acquisition => Ok false
-    | Idris_core_Op_Storage => Ok false
-    | Idris_core_Op_Index => Ok false
-    | Idris_core_Op_Discovery => Ok false
-    | Idris_core_Op_RemoteView => Ok false
-    | Idris_core_Op_Export => Ok false
-    | Idris_core_Op_Log => Ok false
-    | Idris_core_Op_Debug => Ok false
-    | Idris_core_Op_Cache => Ok false
-    | Idris_core_Op_Offline => Ok true
-    | Idris_core_Op_Redistribution => Ok false
-    end
-  | Idris_core_Op_Redistribution =>
-    match b with
-    | Idris_core_Op_Citation => Ok false
-    | Idris_core_Op_Translation => Ok false
-    | Idris_core_Op_DerivedDisplay => Ok false
-    | Idris_core_Op_ExternalModel => Ok false
-    | Idris_core_Op_Ocr => Ok false
-    | Idris_core_Op_Acquisition => Ok false
-    | Idris_core_Op_Storage => Ok false
-    | Idris_core_Op_Index => Ok false
-    | Idris_core_Op_Discovery => Ok false
-    | Idris_core_Op_RemoteView => Ok false
-    | Idris_core_Op_Export => Ok false
-    | Idris_core_Op_Log => Ok false
-    | Idris_core_Op_Debug => Ok false
-    | Idris_core_Op_Cache => Ok false
-    | Idris_core_Op_Offline => Ok false
-    | Idris_core_Op_Redistribution => Ok true
-    end
-  end
 .
 
 (** [idris_evidence_core::policy::{idris_evidence_core::policy::Pat<T>}::matches]: loop 0:
@@ -758,7 +391,7 @@ Definition policy_Pat_matches_option
 .
 
 (** [idris_evidence_core::policy::{idris_evidence_core::policy::Rule}::matches]:
-    Source: 'crates/evidence-core/src/policy.rs', lines 147:4-154:5 *)
+    Source: 'crates/evidence-core/src/policy.rs', lines 125:4-132:5 *)
 Definition policy_Rule_matches
   (n : nat) (self : policy_Rule_t) (rq : policy_Req_t) : result bool :=
   b <-
@@ -771,18 +404,19 @@ Definition policy_Rule_matches
         self.(policy_Rule_obj) rq.(policy_Req_obj);
     if b1
     then (
-      b2 <- policy_same_op self.(policy_Rule_op) rq.(policy_Req_op);
-      if b2
+      i <- idris_core_Op_code self.(policy_Rule_op);
+      i1 <- idris_core_Op_code rq.(policy_Req_op);
+      if i s= i1
       then (
-        b3 <-
+        b2 <-
           policy_Pat_matches idris_core_TerrId_Insts_CoreCmpPartialEqTerrId n
             self.(policy_Rule_ter) rq.(policy_Req_ter);
-        if b3
+        if b2
         then (
-          b4 <-
+          b3 <-
             policy_Pat_matches idris_core_PurpId_Insts_CoreCmpPartialEqPurpId n
               self.(policy_Rule_pur) rq.(policy_Req_pur);
-          if b4
+          if b3
           then
             policy_Pat_matches_option
               idris_core_ProvId_Insts_CoreCmpPartialEqProvId n
@@ -795,7 +429,7 @@ Definition policy_Rule_matches
 .
 
 (** [idris_evidence_core::policy::lease]: loop 0:
-    Source: 'crates/evidence-core/src/policy.rs', lines 232:4-238:5 *)
+    Source: 'crates/evidence-core/src/policy.rs', lines 210:4-216:5 *)
 Fixpoint policy_lease_loop
   (n : nat) (iter : core_slice_iter_Iter_t policy_Rule_t)
   (v : alloc_vec_Vec (idris_core_BasisId_t * idris_core_Time_t))
@@ -829,7 +463,7 @@ Fixpoint policy_lease_loop
 .
 
 (** [idris_evidence_core::policy::lease]:
-    Source: 'crates/evidence-core/src/policy.rs', lines 227:0-240:1 *)
+    Source: 'crates/evidence-core/src/policy.rs', lines 205:0-218:1 *)
 Definition policy_lease
   (n : nat) (pi : policy_Policy_t) (rq : policy_Req_t) :
   result idris_core_Time_t
@@ -847,7 +481,7 @@ Definition policy_lease
 .
 
 (** [idris_evidence_core::policy::lease_q]: loop 0:
-    Source: 'crates/evidence-core/src/policy.rs', lines 246:4-248:5 *)
+    Source: 'crates/evidence-core/src/policy.rs', lines 224:4-226:5 *)
 Fixpoint policy_lease_q_loop
   (n : nat) (iter : core_slice_iter_Iter_t idris_core_AnchorId_t)
   (v : alloc_vec_Vec (idris_core_AnchorId_t * idris_core_Time_t))
@@ -874,7 +508,7 @@ Fixpoint policy_lease_q_loop
 .
 
 (** [idris_evidence_core::policy::lease_q]:
-    Source: 'crates/evidence-core/src/policy.rs', lines 244:0-250:1 *)
+    Source: 'crates/evidence-core/src/policy.rs', lines 222:0-228:1 *)
 Definition policy_lease_q
   (n : nat) (pi : policy_Policy_t) (rq : policy_Req_t) (ev : idris_core_EvId_t)
   (used : slice idris_core_AnchorId_t) :
@@ -887,137 +521,6 @@ Definition policy_lease_q
       rq.(policy_Req_at) t;
   iter <- core_slice_Slice_iter used;
   policy_lease_q_loop n iter pi.(policy_Policy_rva) rq.(policy_Req_at) v
-.
-
-(** [idris_evidence_core::policy::revoked]: loop 0:
-    Source: 'crates/evidence-core/src/policy.rs', lines 164:4-170:1 *)
-Fixpoint policy_revoked_loop
-  {T : Type} (corecmpPartialEqInst : core_cmp_PartialEq_t T T) (n : nat)
-  (iter : core_slice_iter_Iter_t (T * idris_core_Time_t)) (x : T)
-  (t : idris_core_Time_t) :
-  result bool
-  :=
-  match n with
-  | O => Fail_ OutOfFuel
-  | S n1 =>
-    p <-
-      core_slice_iter_Iter_Insts_CoreIterTraitsIteratorIteratorSharedAT_next
-        iter;
-    let (o, iter1) := p in
-    match o with
-    | None => Ok false
-    | Some p1 =>
-      let (y, since) := p1 in
-      b <- Shared1A_Insts_CoreCmpPartialEqShared0B_eq corecmpPartialEqInst y x;
-      if b
-      then
-        if since s<= t
-        then Ok true
-        else policy_revoked_loop corecmpPartialEqInst n1 iter1 x t
-      else policy_revoked_loop corecmpPartialEqInst n1 iter1 x t
-    end
-  end
-.
-
-(** [idris_evidence_core::policy::revoked]:
-    Source: 'crates/evidence-core/src/policy.rs', lines 163:0-170:1 *)
-Definition policy_revoked
-  {T : Type} (corecmpPartialEqInst : core_cmp_PartialEq_t T T) (n : nat)
-  (l : slice (T * idris_core_Time_t)) (x : T) (t : idris_core_Time_t) :
-  result bool
-  :=
-  iter <- core_slice_Slice_iter l;
-  policy_revoked_loop corecmpPartialEqInst n iter x t
-.
-
-(** [idris_evidence_core::policy::{idris_evidence_core::policy::Rule}::active]:
-    Source: 'crates/evidence-core/src/policy.rs', lines 157:4-159:5 *)
-Definition policy_Rule_active
-  (self : policy_Rule_t) (t : idris_core_Time_t) : result bool :=
-  let i := self.(policy_Rule_from) in
-  if i s<= t
-  then let i1 := self.(policy_Rule_until) in Ok (t s< i1)
-  else Ok false
-.
-
-(** [idris_evidence_core::policy::eval]: loop 0:
-    Source: 'crates/evidence-core/src/policy.rs', lines 181:4-202:1 *)
-Fixpoint policy_eval_loop
-  (n : nat) (iter : core_slice_iter_Iter_t policy_Rule_t)
-  (v : alloc_vec_Vec (idris_core_BasisId_t * idris_core_Time_t))
-  (si : idris_core_SubjId_t) (ri : idris_core_RevId_t) (o : idris_core_Op_t)
-  (ti : idris_core_TerrId_t) (pi : idris_core_PurpId_t)
-  (o1 : option idris_core_ProvId_t) (t : idris_core_Time_t) (live : bool)
-  (withdrawn : bool) :
-  result policy_PolicyDecision_t
-  :=
-  match n with
-  | O => Fail_ OutOfFuel
-  | S n1 =>
-    p <-
-      core_slice_iter_Iter_Insts_CoreIterTraitsIteratorIteratorSharedAT_next
-        iter;
-    let (o2, iter1) := p in
-    match o2 with
-    | None =>
-      if live
-      then Ok Policy_PolicyDecision_Allow
-      else
-        if withdrawn
-        then Ok Policy_PolicyDecision_DenyRevoked
-        else Ok Policy_PolicyDecision_Unknown
-    | Some r =>
-      b <-
-        policy_Rule_matches n1 r
-          {|
-            policy_Req_subj := si;
-            policy_Req_obj := ri;
-            policy_Req_op := o;
-            policy_Req_ter := ti;
-            policy_Req_pur := pi;
-            policy_Req_prv := o1;
-            policy_Req_at := t
-          |};
-      if b
-      then (
-        b1 <- policy_Rule_active r t;
-        if b1
-        then
-          match r.(policy_Rule_eff) with
-          | Policy_Effect_Allow =>
-            let s := alloc_vec_Vec_deref v in
-            b2 <-
-              policy_revoked idris_core_BasisId_Insts_CoreCmpPartialEqBasisId
-                n1 s r.(policy_Rule_basis) t;
-            if b2
-            then policy_eval_loop n1 iter1 v si ri o ti pi o1 t live true
-            else policy_eval_loop n1 iter1 v si ri o ti pi o1 t true withdrawn
-          | Policy_Effect_Deny => Ok Policy_PolicyDecision_DenyRule
-          end
-        else policy_eval_loop n1 iter1 v si ri o ti pi o1 t live withdrawn)
-      else policy_eval_loop n1 iter1 v si ri o ti pi o1 t live withdrawn
-    end
-  end
-.
-
-(** [idris_evidence_core::policy::eval]:
-    Source: 'crates/evidence-core/src/policy.rs', lines 175:0-202:1 *)
-Definition policy_eval
-  (n : nat) (pi : policy_Policy_t) (rq : policy_Req_t) :
-  result policy_PolicyDecision_t
-  :=
-  let s := alloc_vec_Vec_deref pi.(policy_Policy_rvo) in
-  b <-
-    policy_revoked idris_core_RevId_Insts_CoreCmpPartialEqRevId n s
-      rq.(policy_Req_obj) rq.(policy_Req_at);
-  if b
-  then Ok Policy_PolicyDecision_DenyRevoked
-  else (
-    let s1 := alloc_vec_Vec_deref pi.(policy_Policy_rules) in
-    iter <- core_slice_Slice_iter s1;
-    policy_eval_loop n iter pi.(policy_Policy_rvb) rq.(policy_Req_subj)
-      rq.(policy_Req_obj) rq.(policy_Req_op) rq.(policy_Req_ter)
-      rq.(policy_Req_pur) rq.(policy_Req_prv) rq.(policy_Req_at) false false)
 .
 
 (** [idris_evidence_core::page::less]:
@@ -1221,6 +724,47 @@ Definition page_overlaps
   else if off s< end1 then Ok (len s> 0%u64) else Ok false
 .
 
+(** [idris_evidence_core::policy::revoked]: loop 0:
+    Source: 'crates/evidence-core/src/policy.rs', lines 142:4-148:1 *)
+Fixpoint policy_revoked_loop
+  {T : Type} (corecmpPartialEqInst : core_cmp_PartialEq_t T T) (n : nat)
+  (iter : core_slice_iter_Iter_t (T * idris_core_Time_t)) (x : T)
+  (t : idris_core_Time_t) :
+  result bool
+  :=
+  match n with
+  | O => Fail_ OutOfFuel
+  | S n1 =>
+    p <-
+      core_slice_iter_Iter_Insts_CoreIterTraitsIteratorIteratorSharedAT_next
+        iter;
+    let (o, iter1) := p in
+    match o with
+    | None => Ok false
+    | Some p1 =>
+      let (y, since) := p1 in
+      b <- Shared1A_Insts_CoreCmpPartialEqShared0B_eq corecmpPartialEqInst y x;
+      if b
+      then
+        if since s<= t
+        then Ok true
+        else policy_revoked_loop corecmpPartialEqInst n1 iter1 x t
+      else policy_revoked_loop corecmpPartialEqInst n1 iter1 x t
+    end
+  end
+.
+
+(** [idris_evidence_core::policy::revoked]:
+    Source: 'crates/evidence-core/src/policy.rs', lines 141:0-148:1 *)
+Definition policy_revoked
+  {T : Type} (corecmpPartialEqInst : core_cmp_PartialEq_t T T) (n : nat)
+  (l : slice (T * idris_core_Time_t)) (x : T) (t : idris_core_Time_t) :
+  result bool
+  :=
+  iter <- core_slice_Slice_iter l;
+  policy_revoked_loop corecmpPartialEqInst n iter x t
+.
+
 (** [idris_evidence_core::page::live]:
     Source: 'crates/evidence-core/src/page.rs', lines 58:0-63:1 *)
 Definition page_live
@@ -1315,6 +859,207 @@ Definition page_cover
   let s2 := alloc_vec_Vec_deref pieces in
   v <- page_addresses n s2;
   Ok {| page_Cover_pages := o; page_Cover_used := v |}
+.
+
+(** [idris_evidence_core::admit::page_claim]:
+    Source: 'crates/evidence-core/src/admit.rs', lines 112:0-138:1 *)
+Definition admit_page_claim
+  (n : nat) (m : manifest_Manifest_t) (pi : policy_Policy_t)
+  (rq : policy_Req_t) (ev : idris_core_EvId_t)
+  (preq : option admit_PageRequest_t) (start : u64) (stop : u64) :
+  result (option (admit_PageState_t * idris_core_Time_t))
+  :=
+  match preq with
+  | None =>
+    let s := array_to_slice (Array_empty idris_core_AnchorId_t) in
+    t <- policy_lease_q n pi rq ev s;
+    Ok (Some (Admit_PageState_NoClaim, t))
+  | Some p =>
+    found <-
+      page_cover n m pi rq.(policy_Req_at) rq.(policy_Req_obj)
+        p.(admit_PageRequest_fac) start stop;
+    let s := alloc_vec_Vec_deref found.(page_Cover_used) in
+    vu <- policy_lease_q n pi rq ev s;
+    match found.(page_Cover_pages) with
+    | None =>
+      if p.(admit_PageRequest_fallback)
+      then Ok (Some (Admit_PageState_TextOnly p.(admit_PageRequest_fac), vu))
+      else Ok None
+    | Some pages =>
+      Ok (Some (Admit_PageState_Verified p.(admit_PageRequest_fac) pages
+        found.(page_Cover_used), vu))
+    end
+  end
+.
+
+(** [idris_evidence_core::span::append]: loop 0:
+    Source: 'crates/evidence-core/src/span.rs', lines 38:4-40:5 *)
+Fixpoint span_append_loop
+  (n : nat) (iter : core_slice_iter_Iter_t char) (out : alloc_vec_Vec char) :
+  result (alloc_vec_Vec char)
+  :=
+  match n with
+  | O => Fail_ OutOfFuel
+  | S n1 =>
+    p <-
+      core_slice_iter_Iter_Insts_CoreIterTraitsIteratorIteratorSharedAT_next
+        iter;
+    let (o, iter1) := p in
+    match o with
+    | None => Ok out
+    | Some c =>
+      out1 <- alloc_vec_Vec_push out c; span_append_loop n1 iter1 out1
+    end
+  end
+.
+
+(** [idris_evidence_core::span::append]:
+    Source: 'crates/evidence-core/src/span.rs', lines 37:0-41:1 *)
+Definition span_append
+  (n : nat) (out : alloc_vec_Vec char) (x : slice char) :
+  result (alloc_vec_Vec char)
+  :=
+  iter <- core_slice_Slice_iter x; span_append_loop n iter out
+.
+
+(** [idris_evidence_core::span::slice]:
+    Source: 'crates/evidence-core/src/span.rs', lines 25:0-34:1
+    Visibility: public *)
+Definition span_slice
+  (x : slice char) (off : u64) (len : u64) : result (option (slice char)) :=
+  let o := U64_checked_add off len in
+  cf <- core_option_Option_Insts_CoreOpsTry_traitTry_branch o;
+  match cf with
+  | Core_ops_control_flow_ControlFlow_Continue val =>
+    r <- Usize_Insts_CoreConvertTryFromU64TryFromIntError_try_from val;
+    match r with
+    | Core_result_Result_Ok end1 =>
+      r1 <- Usize_Insts_CoreConvertTryFromU64TryFromIntError_try_from off;
+      match r1 with
+      | Core_result_Result_Ok start =>
+        core_slice_Slice_get (core_slice_index_SliceIndexRangeUsizeSliceInst
+          char) x
+          {|
+            core_ops_range_Range_start := start;
+            core_ops_range_Range_end_ := end1
+          |}
+      | Core_result_Result_Err _ => Ok None
+      end
+    | Core_result_Result_Err _ => Ok None
+    end
+  | Core_ops_control_flow_ControlFlow_Break residual =>
+    core_option_Option_Insts_CoreOpsTry_traitFromResidualOptionNever_from_residual
+      (slice char) residual
+  end
+.
+
+(** [idris_evidence_core::span::quote_end]:
+    Source: 'crates/evidence-core/src/span.rs', lines 11:0-19:1
+    Visibility: public *)
+Definition span_quote_end
+  (off : u64) (len : u64) (n : usize) : result (option u64) :=
+  if len s= 0%u64
+  then Ok None
+  else (
+    let o := U64_checked_add off len in
+    cf <- core_option_Option_Insts_CoreOpsTry_traitTry_branch o;
+    match cf with
+    | Core_ops_control_flow_ControlFlow_Continue val =>
+      i <- scalar_cast Usize U64 n; core_bool_Bool_then_some (val s<= i) val
+    | Core_ops_control_flow_ControlFlow_Break residual =>
+      core_option_Option_Insts_CoreOpsTry_traitFromResidualOptionNever_from_residual
+        u64 residual
+    end)
+.
+
+(** [idris_evidence_core::policy::{idris_evidence_core::policy::Rule}::active]:
+    Source: 'crates/evidence-core/src/policy.rs', lines 135:4-137:5 *)
+Definition policy_Rule_active
+  (self : policy_Rule_t) (t : idris_core_Time_t) : result bool :=
+  let i := self.(policy_Rule_from) in
+  if i s<= t
+  then let i1 := self.(policy_Rule_until) in Ok (t s< i1)
+  else Ok false
+.
+
+(** [idris_evidence_core::policy::eval]: loop 0:
+    Source: 'crates/evidence-core/src/policy.rs', lines 159:4-180:1 *)
+Fixpoint policy_eval_loop
+  (n : nat) (iter : core_slice_iter_Iter_t policy_Rule_t)
+  (v : alloc_vec_Vec (idris_core_BasisId_t * idris_core_Time_t))
+  (si : idris_core_SubjId_t) (ri : idris_core_RevId_t) (o : idris_core_Op_t)
+  (ti : idris_core_TerrId_t) (pi : idris_core_PurpId_t)
+  (o1 : option idris_core_ProvId_t) (t : idris_core_Time_t) (live : bool)
+  (withdrawn : bool) :
+  result policy_PolicyDecision_t
+  :=
+  match n with
+  | O => Fail_ OutOfFuel
+  | S n1 =>
+    p <-
+      core_slice_iter_Iter_Insts_CoreIterTraitsIteratorIteratorSharedAT_next
+        iter;
+    let (o2, iter1) := p in
+    match o2 with
+    | None =>
+      if live
+      then Ok Policy_PolicyDecision_Allow
+      else
+        if withdrawn
+        then Ok Policy_PolicyDecision_DenyRevoked
+        else Ok Policy_PolicyDecision_Unknown
+    | Some r =>
+      b <-
+        policy_Rule_matches n1 r
+          {|
+            policy_Req_subj := si;
+            policy_Req_obj := ri;
+            policy_Req_op := o;
+            policy_Req_ter := ti;
+            policy_Req_pur := pi;
+            policy_Req_prv := o1;
+            policy_Req_at := t
+          |};
+      if b
+      then (
+        b1 <- policy_Rule_active r t;
+        if b1
+        then
+          match r.(policy_Rule_eff) with
+          | Policy_Effect_Allow =>
+            let s := alloc_vec_Vec_deref v in
+            b2 <-
+              policy_revoked idris_core_BasisId_Insts_CoreCmpPartialEqBasisId
+                n1 s r.(policy_Rule_basis) t;
+            if b2
+            then policy_eval_loop n1 iter1 v si ri o ti pi o1 t live true
+            else policy_eval_loop n1 iter1 v si ri o ti pi o1 t true withdrawn
+          | Policy_Effect_Deny => Ok Policy_PolicyDecision_DenyRule
+          end
+        else policy_eval_loop n1 iter1 v si ri o ti pi o1 t live withdrawn)
+      else policy_eval_loop n1 iter1 v si ri o ti pi o1 t live withdrawn
+    end
+  end
+.
+
+(** [idris_evidence_core::policy::eval]:
+    Source: 'crates/evidence-core/src/policy.rs', lines 153:0-180:1 *)
+Definition policy_eval
+  (n : nat) (pi : policy_Policy_t) (rq : policy_Req_t) :
+  result policy_PolicyDecision_t
+  :=
+  let s := alloc_vec_Vec_deref pi.(policy_Policy_rvo) in
+  b <-
+    policy_revoked idris_core_RevId_Insts_CoreCmpPartialEqRevId n s
+      rq.(policy_Req_obj) rq.(policy_Req_at);
+  if b
+  then Ok Policy_PolicyDecision_DenyRevoked
+  else (
+    let s1 := alloc_vec_Vec_deref pi.(policy_Policy_rules) in
+    iter <- core_slice_Slice_iter s1;
+    policy_eval_loop n iter pi.(policy_Policy_rvb) rq.(policy_Req_subj)
+      rq.(policy_Req_obj) rq.(policy_Req_op) rq.(policy_Req_ter)
+      rq.(policy_Req_pur) rq.(policy_Req_prv) rq.(policy_Req_at) false false)
 .
 
 (** [idris_evidence_core::manifest::lookup]: loop 0:
@@ -1465,7 +1210,7 @@ Definition boundary_window
 .
 
 (** [idris_evidence_core::admit::admit_q]:
-    Source: 'crates/evidence-core/src/admit.rs', lines 115:0-219:1
+    Source: 'crates/evidence-core/src/admit.rs', lines 149:0-233:1
     Visibility: public *)
 Definition admit_admit_q
   {G : Type} (boundaryGraphemesInst : boundary_Graphemes_t G) (n : nat) 
@@ -1535,22 +1280,24 @@ Definition admit_admit_q
                     | None =>
                       Ok (Core_result_Result_Err Admit_QuoteRefusal_BadSpan)
                     | Some stop =>
-                      match s.(admit_QuoteItem_preq) with
+                      o5 <-
+                        admit_page_claim n m pi
+                          {|
+                            policy_Req_subj := c.(admit_RequestContext_subj);
+                            policy_Req_obj := e.(manifest_Entry_rev);
+                            policy_Req_op := Idris_core_Op_Citation;
+                            policy_Req_ter := c.(admit_RequestContext_ter);
+                            policy_Req_pur := c.(admit_RequestContext_pur);
+                            policy_Req_prv := None;
+                            policy_Req_at := t
+                          |} e.(manifest_Entry_id) s.(admit_QuoteItem_preq)
+                          start stop;
+                      match o5 with
                       | None =>
-                        let s3 :=
-                          array_to_slice (Array_empty idris_core_AnchorId_t)
-                        in
-                        vu <-
-                          policy_lease_q n pi
-                            {|
-                              policy_Req_subj := c.(admit_RequestContext_subj);
-                              policy_Req_obj := e.(manifest_Entry_rev);
-                              policy_Req_op := Idris_core_Op_Citation;
-                              policy_Req_ter := c.(admit_RequestContext_ter);
-                              policy_Req_pur := c.(admit_RequestContext_pur);
-                              policy_Req_prv := None;
-                              policy_Req_at := t
-                            |} e.(manifest_Entry_id) s3;
+                        Ok (Core_result_Result_Err
+                          Admit_QuoteRefusal_UnverifiedPage)
+                      | Some p =>
+                        let (page, vu) := p in
                         text <- span_append n (alloc_vec_Vec_new char) txt;
                         Ok (Core_result_Result_Ok
                           {|
@@ -1565,75 +1312,9 @@ Definition admit_admit_q
                             admit_QuoteOut_aoff := start;
                             admit_QuoteOut_kid := kid;
                             admit_QuoteOut_ppid := pi.(policy_Policy_pid);
-                            admit_QuoteOut_page := Admit_PageState_NoClaim;
+                            admit_QuoteOut_page := page;
                             admit_QuoteOut_vu := vu
                           |})
-                      | Some p =>
-                        found <-
-                          page_cover n m pi t e.(manifest_Entry_rev)
-                            p.(admit_PageRequest_fac) start stop;
-                        let s3 := alloc_vec_Vec_deref found.(page_Cover_used)
-                        in
-                        vu <-
-                          policy_lease_q n pi
-                            {|
-                              policy_Req_subj := c.(admit_RequestContext_subj);
-                              policy_Req_obj := e.(manifest_Entry_rev);
-                              policy_Req_op := Idris_core_Op_Citation;
-                              policy_Req_ter := c.(admit_RequestContext_ter);
-                              policy_Req_pur := c.(admit_RequestContext_pur);
-                              policy_Req_prv := None;
-                              policy_Req_at := t
-                            |} e.(manifest_Entry_id) s3;
-                        match found.(page_Cover_pages) with
-                        | None =>
-                          if p.(admit_PageRequest_fallback)
-                          then (
-                            text <- span_append n (alloc_vec_Vec_new char) txt;
-                            Ok (Core_result_Result_Ok
-                              {|
-                                admit_QuoteOut_pid := s.(admit_QuoteItem_pid);
-                                admit_QuoteOut_txt := text;
-                                admit_QuoteOut_ev := s.(admit_QuoteItem_ev);
-                                admit_QuoteOut_off := s.(admit_QuoteItem_off);
-                                admit_QuoteOut_len := s.(admit_QuoteItem_len);
-                                admit_QuoteOut_rev := e.(manifest_Entry_rev);
-                                admit_QuoteOut_obj := e.(manifest_Entry_obj);
-                                admit_QuoteOut_orig := e.(manifest_Entry_orig);
-                                admit_QuoteOut_aoff := start;
-                                admit_QuoteOut_kid := kid;
-                                admit_QuoteOut_ppid := pi.(policy_Policy_pid);
-                                admit_QuoteOut_page :=
-                                  (Admit_PageState_TextOnly
-                                    p.(admit_PageRequest_fac));
-                                admit_QuoteOut_vu := vu
-                              |}))
-                          else
-                            Ok (Core_result_Result_Err
-                              Admit_QuoteRefusal_UnverifiedPage)
-                        | Some pages =>
-                          text <- span_append n (alloc_vec_Vec_new char) txt;
-                          Ok (Core_result_Result_Ok
-                            {|
-                              admit_QuoteOut_pid := s.(admit_QuoteItem_pid);
-                              admit_QuoteOut_txt := text;
-                              admit_QuoteOut_ev := s.(admit_QuoteItem_ev);
-                              admit_QuoteOut_off := s.(admit_QuoteItem_off);
-                              admit_QuoteOut_len := s.(admit_QuoteItem_len);
-                              admit_QuoteOut_rev := e.(manifest_Entry_rev);
-                              admit_QuoteOut_obj := e.(manifest_Entry_obj);
-                              admit_QuoteOut_orig := e.(manifest_Entry_orig);
-                              admit_QuoteOut_aoff := start;
-                              admit_QuoteOut_kid := kid;
-                              admit_QuoteOut_ppid := pi.(policy_Policy_pid);
-                              admit_QuoteOut_page :=
-                                (Admit_PageState_Verified
-                                  p.(admit_PageRequest_fac)
-                                  pages
-                                  found.(page_Cover_used));
-                              admit_QuoteOut_vu := vu
-                            |})
-                        end
                       end
                     end
                   end

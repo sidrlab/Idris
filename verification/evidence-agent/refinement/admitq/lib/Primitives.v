@@ -92,6 +92,7 @@ Definition usize := scalar Usize.
 Definition u8 := scalar U8.
 Definition u64 := scalar U64.
 
+Notation "x %u8" := (eval_result_refl (mk_scalar U8 x) eq_refl) (at level 9).
 Notation "x %usize" := (eval_result_refl (mk_scalar Usize x) eq_refl) (at level 9).
 Notation "x %u64" := (eval_result_refl (mk_scalar U64 x) eq_refl) (at level 9).
 Notation "x s= y" := (scalar_eqb x y) (at level 80) : Primitives_scope.
