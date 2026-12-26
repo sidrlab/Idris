@@ -22,8 +22,17 @@
     clippy::must_use_candidate
 )]
 
+mod admit;
+mod boundary;
 mod manifest;
+mod page;
+mod policy;
 mod span;
 
+pub use admit::{
+    PageRequest, PageState, QuoteItem, QuoteOut, QuoteRefusal, RequestContext, admit_q,
+};
+pub use boundary::Graphemes;
 pub use manifest::{Anchor, AnchorBasis, AnchorStatus, Entry, Manifest, lookup};
+pub use policy::{AuthEntry, Effect, Pat, Policy, Rule};
 pub use span::{quote_end, slice};

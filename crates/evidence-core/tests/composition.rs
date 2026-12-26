@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
-//! QS1, QS2 and the text of QS7 together, as admitQ calls them (contract
-//! docs/specs/evidence-core.md): lookup, quote_end for the text found, slice
-//! of the same text.
+//! QS1, QS2 and the text of QS7 in admitQ: lookup, quote_end for the text
+//! found, slice of the same text. The other steps accept everything here, as
+//! in tests/model/admit_q.v. The whole of admitQ is in tests/admit_q.
 
-use idris_core::{Digest, EvId, ObjId, OriginId, RevId};
-use idris_evidence_core::{Entry, Manifest, lookup, quote_end, slice};
+use idris_core::*;
+use idris_evidence_core::*;
 
 #[derive(PartialEq, Eq, Debug)]
 enum Outcome {
@@ -13,15 +13,62 @@ enum Outcome {
     BadSpan,
 }
 
-fn quote(ev: EvId, off: u64, len: u64, m: &Manifest) -> Outcome {
-    let Some(e) = lookup(ev, m) else {
-        return Outcome::MissingEntry;
-    };
-    if quote_end(off, len, e.txt.len()).is_none() {
-        return Outcome::BadSpan;
+/// Every position is a boundary.
+struct Everywhere;
+
+impl Graphemes for Everywhere {
+    fn boundary(&self, _: &[char], _: bool, _: bool, _: usize) -> Option<bool> {
+        Some(true)
     }
-    let text = slice(&e.txt, off, len).expect("QS2 accepted the span");
-    Outcome::Quote(text.to_vec())
+}
+
+/// admitQ with the policy and the context of tests/model/admit_q.v at 10.
+fn quote(ev: EvId, off: u64, len: u64, m: &Manifest) -> Outcome {
+    let one = address(1).0;
+    let citation = Rule {
+        rid: RuleId(1),
+        eff: Effect::Allow,
+        subj: Pat::Any,
+        obj: Pat::Any,
+        ter: Pat::Any,
+        pur: Pat::Any,
+        op: Op::Citation,
+        prv: Pat::Any,
+        basis: BasisId(1),
+        from: Time(0),
+        until: Time(100),
+    };
+    let pi = Policy {
+        pid: PolicyId(one),
+        iss: Time(0),
+        delta: 100,
+        rules: vec![citation],
+        rvb: vec![],
+        rvo: vec![],
+        rve: vec![],
+        rva: vec![],
+        auth: vec![],
+    };
+    let c = RequestContext {
+        subj: SubjId(1),
+        ter: TerrId(1),
+        pur: PurpId(1),
+        loc: Lang(1),
+        sel: None,
+    };
+    let s = QuoteItem {
+        pid: PropId(1),
+        ev,
+        off,
+        len,
+        preq: None,
+    };
+    match admit_q(&Everywhere, one, m, &pi, &c, Time(10), &s) {
+        Ok(q) => Outcome::Quote(q.txt),
+        Err(QuoteRefusal::MissingEntry) => Outcome::MissingEntry,
+        Err(QuoteRefusal::BadSpan) => Outcome::BadSpan,
+        Err(other) => panic!("only QS1 and QS2 can refuse here, not {other:?}"),
+    }
 }
 
 /// The address with this number, big-endian.

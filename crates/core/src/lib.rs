@@ -33,6 +33,10 @@ digest_id!(
     FacId,
     /// Address of the observed import or acquisition record (A1-r5 §3).
     OriginId,
+    /// Key of a reviewer in the registry of a policy (A1-r5 §2).
+    KeyId,
+    /// Review protocol (A1-r5 §2).
+    ProtoId,
 );
 
 macro_rules! scalar_id {
@@ -54,6 +58,16 @@ scalar_id!(
     PageIdx,
     /// Reviewer named by the basis of an Anchor (A1-r5 §3).
     ReviewerId,
+    /// Rule of a policy (A1-r5 Def. 5.1).
+    RuleId,
+    /// Ground of a rule, the unit of revocation of an Allow (Def. 5.1).
+    BasisId,
+    /// Provider that receives or produced a text (Def. 5.1).
+    ProvId,
+    /// Language (A1-r5 §2).
+    Lang,
+    /// Item of a unit (A1-r5 §§7, 9).
+    PropId,
 );
 
 /// A moment: ticks of the device clock (A1-r5 §2, Time).
