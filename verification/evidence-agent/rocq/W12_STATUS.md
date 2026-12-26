@@ -25,7 +25,7 @@
 
 ### Объект
 
-Срез — коммит `ae5e72f8fbaacdf70aab7b5b1c667277d629ccdb`, функции `lookup`, `quote_end`, `slice`. Их контракт — [evidence-core.md](../../../docs/specs/evidence-core.md#три-функции).
+Срез — коммит `ae5e72f8fbaacdf70aab7b5b1c667277d629ccdb`, функции `lookup`, `quote_end`, `slice`. Их контракт — [evidence-core.md на этом срезе](https://github.com/sidrlab/Idris/blob/ae5e72f8fbaacdf70aab7b5b1c667277d629ccdb/docs/specs/evidence-core.md#три-функции).
 
 | Файл | blob |
 |---|---|
