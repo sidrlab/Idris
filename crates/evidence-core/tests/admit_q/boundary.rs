@@ -37,7 +37,9 @@ fn the_window_starts_the_revision_when_its_context_reaches_position_zero() {
     // Two scalars precede the text and the context has one of them.
     w.entry().base = 2;
     assert_eq!(flags(&w), (false, false));
+    // More context than the revision has there; G2 (K3) excludes it.
     w.entry().base = 0;
+    assert_eq!(flags(&w), (false, false));
     w.entry().cl = vec![];
     assert_eq!(flags(&w), (true, false));
 }

@@ -86,16 +86,18 @@ fn an_unknown_boundary_beyond_u64_is_not_confirmed() {
 
 #[test]
 fn a_window_that_ends_beyond_u64_is_not_at_the_end_of_the_revision() {
-    // hi = 2⁶⁴ with the text up to 2⁶⁴ − 1, and hi = 2⁶⁴ + 4: neither the
-    // wrapped number nor 2⁶⁴ − 1 is the length.
-    for (base, wrapped) in [(MAX - 4, 0), (MAX, 4)] {
+    // hi = 2⁶⁴ with the text up to 2⁶⁴ − 1, then hi = 2⁶⁴ + 4 and, without a
+    // right context, 2⁶⁴ + 3: neither the wrapped number nor 2⁶⁴ − 1 is the
+    // length.
+    for (base, cr, wrapped) in [(MAX - 4, ">", 0), (MAX, ">", 4), (MAX, "", 3)] {
         for rlen in [wrapped, MAX] {
             let mut w = world();
             w.entry().base = base;
+            w.entry().cr = cr.chars().collect();
             w.entry().rlen = Some(rlen);
             let _ = w.admit();
             let eot: Vec<bool> = w.asked().iter().map(|q| q.2).collect();
-            assert_eq!(eot, [false, false], "base {base}, length {rlen}");
+            assert_eq!(eot, [false, false], "base {base}, {cr:?}, length {rlen}");
         }
     }
     // The last length that fits.
