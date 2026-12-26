@@ -17,6 +17,7 @@
 | A2: W0–W8 (E0a) | приняты; принятое состояние — `main`; механизация E0a в границе A1-r5 §18 завершена | теги `e0a-w0-accepted` … `e0a-w8-accepted`, DECISION §8–11, §15, §17, §19–20, §22, §24 |
 | E0b (W9) | проект, не заморожен | DECISION §9 |
 | W12, пилот Charon и Aeneas | принят 2026-12-25; PR вливается после P1 | тег `e0a-w12-accepted`, [DECISION §67 в ветке этапа](https://github.com/sidrlab/Idris/blob/07e0b93/docs/architecture-v0.2/DECISION.md#67-2026-12-25--w12-принят) |
+| W13, доказательство `admit_q` | разрешён 2026-12-26 | [DECISION §70](docs/architecture-v0.2/DECISION.md#70-2026-12-26--w13-разрешён), ветка `formal/a2-e0a-w13` |
 | A3–A5 | не начаты | — |
 
 | Этап | Результат | Вход / критерии выхода |
