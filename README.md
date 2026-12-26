@@ -23,15 +23,12 @@ npx tauri android build --debug --apk      # Android; Gradle собирает и
 
 ## Проверки
 
-Выполняются из корня перед сдачей подзадачи с кодом. Те же проверки выполняет CI [product](.github/workflows/product.yml) — по тегу, когда подзадаче он нужен (DECISION §44).
+Перед сдачей подзадачи с кодом — все одной командой; сами проверки перечислены в [скрипте](tools/check.sh):
 
 ```sh
-cargo fmt --all --check
-cargo clippy --workspace --all-targets --locked -- -D warnings
-tools/fetch-pdfium.sh && cargo test --workspace --locked   # тестам процесса pdf нужен PDFium
-python3 -I tools/check-workspace.py        # направление зависимостей, лицензии крейтов, SPDX
-cargo deny --locked check licenses advisories bans sources
-(cd apps/client && npm ci && npm run build:ui && npm run test:ui)
+tools/check.sh
 ```
+
+Только документы — `python3 -I tools/check-docs.py` (локальные ссылки и якоря). CI [product](.github/workflows/product.yml) выполняет те же проверки, кроме документов, — по тегу, когда подзадаче он нужен (DECISION §44).
 
 Если менялся процесс pdf на Android — ещё `tools/android-pdf-check.sh` на телефоне arm64 по adb (ADR-0016); в CI её нет.
