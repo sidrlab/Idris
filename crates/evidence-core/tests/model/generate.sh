@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MPL-2.0
-# Recompute admit_q.txt, the expected values of tests/composition.rs, from the
-# accepted Rocq model: GateA.admitQ of the commit MODEL below, on the cases of
-# admit_q.v. Needs rocq; works in a temporary directory.
-# Usage: generate.sh          rewrite admit_q.txt
-#        generate.sh --check  compare with admit_q.txt, exit code 1 on a difference
+# Recompute from the accepted Rocq model, GateA.admitQ of the commit MODEL below:
+# admit_q.txt, the expected values of tests/composition.rs, on the cases of
+# admit_q.v; admit_q_examples.txt, the examples of docs/specs/evidence-core-examples.md,
+# on those of admit_q_examples.v. Needs rocq; works in a temporary directory.
+# Usage: generate.sh          rewrite the two .txt files
+#        generate.sh --check  compare with them, exit code 1 on a difference
 set -euo pipefail
 MODEL=34f4b7dce0afd70b010084e6d8554bf779b226ad # W0-W8, CORE_PLAN source W
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -18,8 +19,11 @@ cd "$work/verification/evidence-agent/rocq"
 for f in $(rocq dep -Q . Idris -sort GateA.v); do
   rocq c -q -Q . Idris "$f" >"$work/log" 2>&1 || { cat "$work/log" >&2; exit 1; }
 done
-cp "$here/admit_q.v" "$work/admit_q.v"
+cp "$here/admit_q.v" "$here/admit_q_examples.v" "$work/"
 rocq c -q -Q . Idris "$work/admit_q.v" >"$work/out"
+# One string, a case per line: drop the quotes and the type Rocq prints.
+rocq c -q -Q . Idris "$work/admit_q_examples.v" |
+  sed -e '1s/^ *= "//' -e 's/"$//' -e '/^ *: string$/d' >"$work/admit_q_examples.txt"
 
 # The two printed lists of lists: entries (address, scalars), then cases
 # (address, off, len, outcome).
@@ -49,9 +53,16 @@ if grep -q unexpected "$work/admit_q.txt"; then
   echo "a step other than QS1 and QS2 refused" >&2
   exit 1
 fi
-
-if [ "${1:-}" = --check ]; then
-  diff "$here/admit_q.txt" "$work/admit_q.txt" && echo "admit_q.txt agrees with the model" >&2
-else
-  cp "$work/admit_q.txt" "$here/admit_q.txt"
+if grep -q unexpected "$work/admit_q_examples.txt"; then
+  echo "an example is outside the domain or its answer is not of admitQ" >&2
+  exit 1
 fi
+
+for f in admit_q.txt admit_q_examples.txt; do
+  if [ "${1:-}" = --check ]; then
+    diff "$here/$f" "$work/$f"
+    echo "$f agrees with the model" >&2
+  else
+    cp "$work/$f" "$here/$f"
+  fi
+done

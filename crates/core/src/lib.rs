@@ -33,6 +33,10 @@ digest_id!(
     FacId,
     /// Address of the observed import or acquisition record (A1-r5 §3).
     OriginId,
+    /// Key of a reviewer in the registry of a policy (A1-r5 §2).
+    KeyId,
+    /// Review protocol (A1-r5 §2).
+    ProtoId,
 );
 
 macro_rules! scalar_id {
@@ -54,6 +58,16 @@ scalar_id!(
     PageIdx,
     /// Reviewer named by the basis of an Anchor (A1-r5 §3).
     ReviewerId,
+    /// Rule of a policy (A1-r5 Def. 5.1).
+    RuleId,
+    /// Ground of a rule, the unit of revocation of an Allow (Def. 5.1).
+    BasisId,
+    /// Provider that receives or produced a text (Def. 5.1).
+    ProvId,
+    /// Language (A1-r5 §2).
+    Lang,
+    /// Item of a unit (A1-r5 §§7, 9).
+    PropId,
 );
 
 /// A moment: ticks of the device clock (A1-r5 §2, Time).
@@ -111,8 +125,27 @@ impl Op {
         Op::Redistribution,
     ];
 
+    /// A `match` and not `self as u8`: Aeneas translates neither `as` nor `==`
+    /// of an enum without fields, so kinds are compared by this code.
     pub fn code(self) -> u8 {
-        self as u8
+        match self {
+            Op::Citation => 0,
+            Op::Translation => 1,
+            Op::DerivedDisplay => 2,
+            Op::ExternalModel => 3,
+            Op::Ocr => 4,
+            Op::Acquisition => 5,
+            Op::Storage => 6,
+            Op::Index => 7,
+            Op::Discovery => 8,
+            Op::RemoteView => 9,
+            Op::Export => 10,
+            Op::Log => 11,
+            Op::Debug => 12,
+            Op::Cache => 13,
+            Op::Offline => 14,
+            Op::Redistribution => 15,
+        }
     }
 
     pub fn from_code(code: u8) -> Option<Op> {

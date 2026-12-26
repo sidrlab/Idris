@@ -7,6 +7,7 @@
 ///
 /// Grapheme boundaries are not checked here: that is QS3, at `off` and at the
 /// end returned, both of which are at most `n`.
+#[must_use]
 pub fn quote_end(off: u64, len: u64, n: usize) -> Option<u64> {
     if len == 0 {
         return None;
@@ -20,8 +21,10 @@ pub fn quote_end(off: u64, len: u64, n: usize) -> Option<u64> {
 /// The scalars [off, off + len) of `x`: exactly `len` of them when
 /// off + len ≤ |x| (Lemma 2.2), otherwise `None`, never a shortened slice.
 /// A span accepted by [`quote_end`] for `x.len()` always has one.
+#[must_use]
 pub fn slice(x: &[char], off: u64, len: u64) -> Option<&[char]> {
-    // A number that does not fit into usize exceeds |x|.
+    // A number that does not fit into usize exceeds |x|. `let else` and not
+    // `.ok()?`: Aeneas does not translate `Result::ok` (DECISION §66).
     let Ok(end) = usize::try_from(off.checked_add(len)?) else {
         return None;
     };
@@ -29,4 +32,11 @@ pub fn slice(x: &[char], off: u64, len: u64) -> Option<&[char]> {
         return None;
     };
     x.get(start..end)
+}
+
+/// `out.extend_from_slice(x)`; in this form for the translation, see `policy`.
+pub(crate) fn append(out: &mut Vec<char>, x: &[char]) {
+    for c in x.iter() {
+        out.push(*c);
+    }
 }
