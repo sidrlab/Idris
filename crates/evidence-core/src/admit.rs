@@ -103,6 +103,40 @@ fn selected(sel: Option<RevId>, rev: RevId) -> bool {
     }
 }
 
+/// The page state of the span [start, stop) of the revision `rq.obj` and the
+/// deadline of the quote; `None` when the pages requested are not verified and
+/// the request has no fallback.
+///
+/// The deadline depends on the Anchors even when they do not suffice for a
+/// page, so it is taken here, before they move into the answer.
+fn page_claim(
+    m: &Manifest,
+    pi: &Policy,
+    rq: &Req,
+    ev: EvId,
+    preq: Option<PageRequest>,
+    start: u64,
+    stop: u64,
+) -> Option<(PageState, Time)> {
+    let Some(p) = preq else {
+        return Some((PageState::NoClaim, lease_q(pi, rq, ev, &[])));
+    };
+    let found = cover(m, pi, rq.at, rq.obj, p.fac, start, stop);
+    let vu = lease_q(pi, rq, ev, &found.used);
+    match found.pages {
+        Some(pages) => {
+            let page = PageState::Verified {
+                fac: p.fac,
+                pages,
+                anchors: found.used,
+            };
+            Some((page, vu))
+        }
+        None if p.fallback => Some((PageState::TextOnly { fac: p.fac }, vu)),
+        None => None,
+    }
+}
+
 /// admitQ(M, Π, c, t, s) of Def. 10.2: the quote, or the reason of the first of
 /// the steps QS1-QS7 that fails. `kid` is the digest of `m`, `g` the parameter
 /// gbw.
@@ -174,28 +208,8 @@ pub fn admit_q<G: Graphemes>(
     let (Some(start), Some(stop)) = (e.base.checked_add(s.off), e.base.checked_add(end)) else {
         return Err(QuoteRefusal::BadSpan);
     };
-    // The deadline of QS7 depends on the Anchors even when they do not suffice
-    // for a page, so it is taken before they move into the answer.
-    let (page, vu) = match s.preq {
-        None => (PageState::NoClaim, lease_q(pi, &rq, e.id, &[])),
-        Some(p) => {
-            let found = cover(m, pi, t, e.rev, p.fac, start, stop);
-            let vu = lease_q(pi, &rq, e.id, &found.used);
-            let page = match found.pages {
-                Some(pages) => PageState::Verified {
-                    fac: p.fac,
-                    pages,
-                    anchors: found.used,
-                },
-                None => {
-                    if !p.fallback {
-                        return Err(QuoteRefusal::UnverifiedPage);
-                    }
-                    PageState::TextOnly { fac: p.fac }
-                }
-            };
-            (page, vu)
-        }
+    let Some((page, vu)) = page_claim(m, pi, &rq, e.id, s.preq, start, stop) else {
+        return Err(QuoteRefusal::UnverifiedPage);
     };
 
     // QS7

@@ -120,34 +120,12 @@ impl<T: PartialEq> Pat<T> {
     }
 }
 
-fn same_op(a: Op, b: Op) -> bool {
-    matches!(
-        (a, b),
-        (Op::Citation, Op::Citation)
-            | (Op::Translation, Op::Translation)
-            | (Op::DerivedDisplay, Op::DerivedDisplay)
-            | (Op::ExternalModel, Op::ExternalModel)
-            | (Op::Ocr, Op::Ocr)
-            | (Op::Acquisition, Op::Acquisition)
-            | (Op::Storage, Op::Storage)
-            | (Op::Index, Op::Index)
-            | (Op::Discovery, Op::Discovery)
-            | (Op::RemoteView, Op::RemoteView)
-            | (Op::Export, Op::Export)
-            | (Op::Log, Op::Log)
-            | (Op::Debug, Op::Debug)
-            | (Op::Cache, Op::Cache)
-            | (Op::Offline, Op::Offline)
-            | (Op::Redistribution, Op::Redistribution)
-    )
-}
-
 impl Rule {
     /// matches(ρ, rq) of Def. 5.2.
     fn matches(&self, rq: &Req) -> bool {
         self.subj.matches(&rq.subj)
             && self.obj.matches(&rq.obj)
-            && same_op(self.op, rq.op)
+            && self.op.code() == rq.op.code()
             && self.ter.matches(&rq.ter)
             && self.pur.matches(&rq.pur)
             && self.prv.matches_option(&rq.prv)

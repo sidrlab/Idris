@@ -125,8 +125,27 @@ impl Op {
         Op::Redistribution,
     ];
 
+    /// A `match` and not `self as u8`, which Aeneas does not translate
+    /// (contract docs/specs/evidence-core.md).
     pub fn code(self) -> u8 {
-        self as u8
+        match self {
+            Op::Citation => 0,
+            Op::Translation => 1,
+            Op::DerivedDisplay => 2,
+            Op::ExternalModel => 3,
+            Op::Ocr => 4,
+            Op::Acquisition => 5,
+            Op::Storage => 6,
+            Op::Index => 7,
+            Op::Discovery => 8,
+            Op::RemoteView => 9,
+            Op::Export => 10,
+            Op::Log => 11,
+            Op::Debug => 12,
+            Op::Cache => 13,
+            Op::Offline => 14,
+            Op::Redistribution => 15,
+        }
     }
 
     pub fn from_code(code: u8) -> Option<Op> {
