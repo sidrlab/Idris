@@ -2,6 +2,33 @@
 
 Продолжение [LIBRARY.md](../LIBRARY.md) W12 для [задания W13](../../rocq/W13_STATUS.md). `lookup`, `quote_end`, `slice` и тела std описаны там, их перевод прежний.
 
+## Определения
+
+Добавления к `lib/` W12; прежние строки не менялись, это проверяет [`build.sh`](build.sh). Номера строк — как в [таблице W12](../LIBRARY.md#определения): `library/` исходников Rust, сначала nightly 2026-09-17, затем 1.100.1, одно число — строка та же; «Lean» — `backends/lean/Aeneas/Std` закреплённой Aeneas. Тела всех перечисленных функций в двух версиях совпадают.
+
+| Вызов | Определение | Rust | Lean |
+|---|---|---|---|
+| `u64::checked_sub` | `U64_checked_sub`: разность в ℤ, `None`, если она отрицательна | `core/src/num/uint_macros.rs:1116` | `Scalar/CheckedOps/Sub.lean:15` — то же |
+| `u64::MAX` | `core_num_U64_MAX`: 2⁶⁴ − 1 | `core/src/num/uint_macros.rs:51`, `!0` | `Scalar/Core.lean:869` — то же |
+| `<`, `>` у `u64` | `scalar_ltb`: сравнение в ℤ; `x > y` — это `y < x` | язык | `Scalar/Core.lean:923` — то же |
+| литерал `u8` | `%u8`: число из 0…255, иначе не проходит проверку типов | язык | — |
+| `&[]` | `Array_empty` и `array_to_slice`: пустой список и те же элементы | язык | `Array/Array.lean:82`, `Array/ArraySlice.lean:23` — то же |
+| `Vec::new` | `alloc_vec_Vec_new`: пустой список | `alloc/src/vec/mod.rs:464` / `470` | `Alloc/Vec.lean:82` — то же |
+| `Vec::len` | `alloc_vec_Vec_len`: длина списка | `alloc/src/vec/mod.rs:3135` / `3054` | `Alloc/Vec.lean:89` — то же |
+| `Vec::push` | `alloc_vec_Vec_push`: элемент в конец; отказ, если длина превысила бы `usize_max` | `alloc/src/vec/mod.rs:999` / `962`, `push_mut` — `1031` / `994`, рост — `alloc/src/raw_vec/mod.rs:516` / `524` | `Alloc/Vec.lean:167` — то же условие |
+| `==` у ссылок | `Shared1A_Insts_CoreCmpPartialEqShared0B_eq`: `==` самих значений | `core/src/cmp.rs:2461` / `2452` | `Core/Cmp.lean:246` — то же |
+| `Ord::cmp`, `PartialOrd::partial_cmp` у `u8` | `u8_cmp`: порядок в ℤ, у `partial_cmp` — всегда `Some` | `core/src/cmp.rs:2347` / `2338`, `2336` / `2327`; тело — `intrinsics::three_way_compare` | `Scalar/EqOrd.lean:38`, `34` — то же |
+| `Ord::cmp` у `[T; N]` | `Array_Insts_CoreCmpOrd_cmp`: решает первое различие с начала, затем длина | `core/src/array/mod.rs:455` → `core/src/slice/cmp.rs:39`; для `u8` — `compare_bytes`, `slice/cmp.rs:319` / `325` | нет |
+
+Решения, которые видны только здесь:
+
+- **`push` мягче Rust.** Rust паникует, когда ёмкость превысила бы `isize::MAX` байтов, и прерывает программу, когда не хватило памяти; определение в обоих случаях отвечает `Ok`. Поэтому «результат — `Ok`» в целях не обещает, что памяти хватит: расход памяти вне этапа.
+- **`compare_bytes`.** `[u8; 32]` в Rust сравнивает `memcmp`: байты без знака, решает первое различие. Определение идёт по байтам в том же порядке общим телом `compare` (`slice/cmp.rs:280` / `286`). Длины у массивов равны, поэтому ветвь о длине недостижима.
+- **Экземпляры `Ord`, `PartialOrd`, `Eq` у `u8`** Aeneas считает встроенными и в шаблон не пишет. В них только поля, которые объявляет `gen/IdrisEvidenceCore_Types.v`. Поле `assert_fields_are_eq` — проверка для компилятора с пустым телом (`core/src/cmp.rs:371`, `Core/Cmp.lean:24`); в списке задания его не было.
+- **Лишнее в шаблоне.** `Eq::assert_fields_are_eq` по умолчанию и `panic_in_cleanup` шаблон требует, но `gen/IdrisEvidenceCore_Funs.v` их не вызывает, поэтому определений для них нет.
+
+Векторов для добавлений пока нет.
+
 ## Ветви перевода
 
 Сверено чтением `gen/IdrisEvidenceCore_Funs.v` с исходником среза. «Недостижима» — утверждение о переводе, его доказывают цели.

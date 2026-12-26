@@ -1,6 +1,6 @@
 (* SPDX-License-Identifier: Apache-2.0 *)
-(* Draft for admit_q: ../../lib of W12 and what admit_q needs besides. The additions are not
-   in ../../LIBRARY.md: they are not checked against the sources of std and have no vectors. *)
+(* W13: ../../lib of W12 and what admit_q needs besides: `<` and `>`, the literal of u8,
+   checked_sub, u64::MAX, the empty array, Vec::new, Vec::len and Vec::push. *)
 (* The library of std for the code that Aeneas generates from the slice of W12
    (rocq/W12_STATUS.md, "Библиотека std"). Trusted: that these definitions describe Rust is
    checked in ../LIBRARY.md, not proved. It has only what gen/ and the goals use, and no

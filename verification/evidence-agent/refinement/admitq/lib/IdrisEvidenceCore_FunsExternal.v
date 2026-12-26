@@ -1,6 +1,6 @@
 (* SPDX-License-Identifier: MPL-2.0 *)
-(* Draft for admit_q: ../../lib of W12 and what admit_q needs besides. The additions are not
-   in ../../LIBRARY.md: they are not checked against the sources of std and have no vectors. *)
+(* W13: ../../lib of W12 and what admit_q needs besides: `==` of references and the order of
+   u8 and of arrays. *)
 (* The functions that gen/IdrisEvidenceCore_FunsExternal_Template.v leaves open, with the
    types stated there, and the instance core_cmp_PartialEqU8, which Aeneas takes for built in
    and does not list. Trusted, see ../LIBRARY.md. *)
@@ -39,10 +39,6 @@ Definition Shared1A_Insts_CoreCmpPartialEqShared0B_eq {A B : Type}
   (partialEqInst : core_cmp_PartialEq_t A B) (x : A) (y : B) : result bool :=
   partialEqInst.(core_cmp_PartialEq_t_eq) x y.
 
-(* Eq::assert_fields_are_eq: an empty body, a check for the compiler. *)
-Definition core_cmp_Eq_assert_fields_are_eq_default {Self : Type}
-  (eqInst : core_cmp_Eq_t Self) (x : Self) : result unit := Ok tt.
-
 (* <u8 as Ord>::cmp, <u8 as PartialOrd>::partial_cmp *)
 Definition u8_cmp (x y : u8) : core_cmp_Ordering_t :=
   if x s< y then Core_cmp_Ordering_Less
@@ -52,7 +48,8 @@ Definition U8_Insts_CoreCmpOrd_cmp (x y : u8) : result core_cmp_Ordering_t := Ok
 Definition U8_Insts_CoreCmpPartialOrdU8_partial_cmp (x y : u8) :
   result (option core_cmp_Ordering_t) := Ok (Some (u8_cmp x y)).
 
-(* The instance Ord for u8; Aeneas takes it for built in and does not list it. *)
+(* The instance Ord for u8; Aeneas takes it for built in and does not list it.
+   Eq::assert_fields_are_eq, a check for the compiler, has an empty body. *)
 Definition core_cmp_PartialOrdU8 : core_cmp_PartialOrd_t u8 u8 := {|
   core_cmp_PartialOrd_tcore_cmp_PartialOrd_t_PartialEqInst := core_cmp_PartialEqU8;
   core_cmp_PartialOrd_t_partial_cmp := U8_Insts_CoreCmpPartialOrdU8_partial_cmp;
