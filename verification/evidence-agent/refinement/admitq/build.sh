@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Local incremental build of W13: the modules of W0-W8 that the goals use, the proofs of W12
 # from ../proofs on the library and the translation of this directory, then proofs/. Products
-# live outside the repository.
+# live outside the repository. Then the vectors: those of W12 give the same on this library,
+# Rocq computes vectors/vectors.txt, Rust recomputes every line.
 # Usage: refinement/admitq/build.sh
 # Not a substitute for reviews/w13/reproduce.sh: no audit and no mutants. That gen/ is the
-# translation of the slice is checked by translate.sh.
+# translation of the slice is checked by regenerate.sh.
 set -euo pipefail
 shopt -s nullglob
 export LC_ALL=C
@@ -21,8 +22,8 @@ version=$(rocq c --print-version | cut -d' ' -f1)
 # Both fail also when the commit is absent, as in a shallow clone.
 git -C "$root" diff --quiet "$accepted" -- "$base/rocq/*.v" ||
   { echo "the sources of W0-W8 differ from $accepted or it is absent" >&2; exit 1; }
-git -C "$root" diff --quiet e0a-w12-accepted -- "$base/refinement/proofs" "$base/refinement/lib" ||
-  { echo "proofs/ or lib/ of W12 differ from e0a-w12-accepted or it is absent" >&2; exit 1; }
+git -C "$root" diff --quiet e0a-w12-accepted -- "$base"/refinement/{proofs,lib,vectors} ||
+  { echo "proofs/, lib/ or vectors/ of W12 differ from e0a-w12-accepted or it is absent" >&2; exit 1; }
 # The library of W12 only grew: diff finds nothing to delete.
 for f in "$here"/../lib/*.v; do
   ! diff "$f" "$here/lib/${f##*/}" | grep '^<' >&2 || { echo "lib/${f##*/} lost lines of W12" >&2; exit 1; }
@@ -30,16 +31,17 @@ done
 
 # put FROM TO: copy only a changed file, so that make rebuilds only what depends on it.
 put() { cmp -s "$1" "$2" || cp "$1" "$2"; }
-mkdir -p "$cache"/{model,lib,gen,w12,proofs}
+mkdir -p "$cache"/{model,lib,gen,w12,proofs,w12-vectors,vectors}
 # The examples and the audit of W12 are about its own translation and its set of cases.
 w12=(Repr Goals ReprProofs LookupProofs QuoteEndProofs SliceProofs CompositionProofs Values)
 for m in "${w12[@]}"; do put "$here/../proofs/$m.v" "$cache/w12/$m.v"; done
-for d in lib gen proofs; do
+for d in lib gen proofs vectors; do
   for f in "$here/$d"/*.v; do put "$f" "$cache/$d/${f##*/}"; done
   for f in "$cache/$d"/*.v; do
     [ -e "$here/$d/${f##*/}" ] || rm -f "$f" "${f%.v}".{vo,vos,vok,glob} "$cache/$d/.${f##*/}.aux"
   done
 done
+put "$here/../vectors/Vectors.v" "$cache/w12-vectors/Vectors.v"
 for f in "$root/$base/rocq"/*.v; do put "$f" "$cache/model/${f##*/}"; done
 
 cd "$cache"
@@ -57,3 +59,23 @@ put _CoqProject.new _CoqProject
 rocq makefile -f _CoqProject -o Makefile.rocq >makefile.log 2>&1 || { cat makefile.log >&2; exit 1; }
 make -f Makefile.rocq -j"$(nproc)" >build.log 2>&1 || { grep -n -A12 'Error' build.log >&2 || cat build.log >&2; exit 1; }
 echo "Build OK in $cache"
+
+# Eight requests computed by the translation, until the examples of step 13.5 replace them.
+put "$here/Run.v" Run.v
+rocq c -q -w -all "${paths[@]}" Run.v >Run.log 2>&1 || { cat Run.log >&2; exit 1; }
+grep -qx 'Closed under the global context' Run.log || { cat Run.log >&2; exit 1; }
+echo "Run.v OK, no axioms"
+
+# vectors SOURCE EXPECTED: the string that Rocq prints, without the frame around it.
+vectors() {
+  local out=${1%.v}.txt
+  rocq c -q "${paths[@]}" -R w12-vectors IdrisRefinement "$1" >"$out.raw"
+  sed -e '1s/^ *= "//' -e '/^" *$/,$d' "$out.raw" >"$out"
+  diff "$2" "$out" || { echo "$2 is not what Rocq computes, see $cache/$out" >&2; exit 1; }
+}
+vectors w12-vectors/Vectors.v "$here/../vectors/vectors.txt"
+vectors vectors/VectorsAdmitQ.v "$here/vectors/vectors.txt"
+(cd "$root" && rustc --edition=2024 -o "$cache/vectors/vectors" "$here/vectors/vectors.rs")
+vectors/vectors <"$here/vectors/vectors.txt" >vectors/rust.txt
+diff "$here/vectors/vectors.txt" vectors/rust.txt || { echo "Rust and the library differ" >&2; exit 1; }
+echo "Vectors OK: those of W12 and $(wc -l <"$here/vectors/vectors.txt") lines, $(cd "$root" && rustc -V)"
