@@ -1,6 +1,6 @@
 # W13 — доказательство `admit_q`
 
-**Статус: разрешён 2026-12-26** ([DECISION §70](../../../docs/architecture-v0.2/DECISION.md#70-2026-12-26--w13-разрешён)). Шаги 13.1–13.3 закончены, см. [итог](#итог). Это шаг 4 [порядка для кода ядра](../STAGE_CYCLE.md#доказательства-для-кода-ядра); метод и место в очереди — [DECISION §68](../../../docs/architecture-v0.2/DECISION.md#68-2026-12-26--k5-метод-проверки-следующих-функций-ядра) и [§69](../../../docs/architecture-v0.2/DECISION.md#69-2026-12-26--ядро-доказывается-сразу-после-кода). Образец — [W12](W12_STATUS.md).
+**Статус: разрешён 2026-12-26** ([DECISION §70](../../../docs/architecture-v0.2/DECISION.md#70-2026-12-26--w13-разрешён)). Шаги 13.1–13.4 закончены, см. [итог](#итог). Это шаг 4 [порядка для кода ядра](../STAGE_CYCLE.md#доказательства-для-кода-ядра); метод и место в очереди — [DECISION §68](../../../docs/architecture-v0.2/DECISION.md#68-2026-12-26--k5-метод-проверки-следующих-функций-ядра) и [§69](../../../docs/architecture-v0.2/DECISION.md#69-2026-12-26--ядро-доказывается-сразу-после-кода). Образец — [W12](W12_STATUS.md).
 
 ## Решения владельца
 
@@ -215,6 +215,14 @@ verification/evidence-agent/
 
 `build.sh` — код 0; `Print Assumptions` всех 13 теорем — `Closed under the global context`. Вне репозитория правкой перевода, а не Rust, проверено, что мутанты Pol1–Pol3, Bnd1 и Bnd2 из [таблицы](#примеры-и-мутанты) отвергаются внутри своих теорем. Сами мутанты с опровержениями — в 13.6.
 
-**Следующее — 13.4:** Pag1 и Pag2, файл `proofs/PageProofs.v`. Начать с `page_*` в [`gen/`](../refinement/admitq/gen/IdrisEvidenceCore_Funs.v), `PageAlg` и `PageRefl`. `push` и `checked_add` уже есть в `Loops.v`, `revoked` — в Pol1. Для A2 из 13.4 понадобится и ответ `cover` при любом запасе, как `eval_any_bound`.
+**13.4 закончен (6 сессий из 11: на 13.4 ушла одна из двух).** Pag1 и Pag2 доказаны, [`proofs/PageProofs.v`](../refinement/admitq/proofs/PageProofs.v), формулировки не менялись:
+
+- обе цели — одна теорема `Pag_holds : Pag1 /\ Pag2`, как `L2_holds` в W12: они говорят об одном вызове `cover`, и каждой нужно завершение всего вызова;
+- `cover_any_bound` — для «любого k» в A2: ответ `cover` при любом запасе есть ответ модели, и страницы, и `used`;
+- Pag, как S в W12, опирается на 64 бита `usize`: список страниц не длиннее диапазона, а он меньше 2⁶⁴.
+
+`build.sh` — код 0; `Print Assumptions` для `Pag_holds` и `cover_any_bound` — `Closed under the global context`. Вне репозитория правкой перевода, а не Rust, проверено, что мутанты Pag1 и Pag2 из [таблицы](#примеры-и-мутанты) отвергаются внутри `Pag_holds`: первый — в рассуждении о `page_at`, второй — о `live`.
+
+**Следующее — 13.5:** A1–A4 и примеры. Начать с `admit_*` в [`gen/`](../refinement/admitq/gen/IdrisEvidenceCore_Funs.v), `GateA.admitQ` и `GateASound`. Ответы при любом запасе для A2 готовы: `eval_any_bound`, `window_any_bound`, `cover_any_bound`; для `bstat` и `lease_q` их ещё нет, `extends_body` в `Loops.v` даёт их по тому же образцу. У Pag1 и Pag2 значения `c` названы порознь, но при большом k это один ответ `cover`.
 
 Отложено: мутанты в `regenerate.sh` — в 13.6; `Run.v` убрать, когда его примеры войдут в 13.5.
