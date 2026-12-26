@@ -15,7 +15,7 @@
 
 После приёмки W9 то же проверяется и для неё самой.
 
-Сценарий, кроме того, печатает посылки всех 853 объявлений W9, сверяет с [STATEMENTS.txt](STATEMENTS.txt) определения спецификации и типы всех утверждений W9, названных здесь, и сверяет [таблицу мутантов](#45-мутанты) с их файлами.
+Сценарий, кроме того, печатает посылки всех 855 объявлений W9, сверяет с [STATEMENTS.txt](STATEMENTS.txt) определения спецификации и типы всех утверждений W9, названных здесь, и сверяет [таблицу мутантов](#45-мутанты) с их файлами.
 
 Смысл формулировок и посылок машина не сверяет, это предмет рецензии.
 
@@ -75,9 +75,9 @@
 | T4c | `GateAComplete.T4c`, `GateAComplete.T4c_unit`, `GateAComplete.T4c_empty`, `GateAComplete.T4c_Q`, `GateAComplete.T4c_basis`, `GateAComplete.T4c_T`, `GateAComplete.T4c_unit_iff`, `GateAComplete.T4c_Q_iff`, `GateAComplete.T4c_T_iff`, `GateAComplete.T4_issued_unique` | Skeleton разобран, `AdmUnit`. Для элементов (`T4c_Q`, `T4c_basis`, `T4c_T` и их `_iff`) ещё «единица выпущена», у `T4_issued_unique` она стоит вместо `AdmUnit`. Для `T4c_empty` ещё `items = ⟨⟩`. `T4c_unit_iff` — нет | W10 |
 | T4r | `FirstFailure.T4r`, `FirstFailure.T4r_item`, `FirstFailure.observed_success`, `FirstFailure.T4r_unit_success`, `FirstFailure.T4r_item_success` | Нет. Для одного элемента — skeleton разобран, `AdmUnit`, единица выпущена. `observed_success` верна для любой цепочки, у которой исход каждой строки один, а наблюдаемые причины — ровно её первые отказы | W13 |
 | C1, C1r, C2 | `TheoremsCodec.C1r_holds`, `TheoremsCodec.C1_holds`, `TheoremsCodec.C2_holds`, `TheoremsCodec.C2r_holds`, `TheoremsCodec.dec_iff`, `TheoremsCodec.dec_unique`, `TheoremsCodec.codec_unique`, `TheoremsCodec.Lawful_over_holds`, `TheoremsCodec.primitives_lawful`, `TheoremsCodec.registry_sums` | C1 — `Enc`, для `SItem` и `Sk` ещё `2·ℓ + 18 < 2^64`. C2 — нет. Единственность — два разбора с C1 и C2, `Option`, `Pat` и списки — законы для их элементов | W11 |
-| C3 и следствия | `TheoremsCodec.C3_holds`, `TheoremsCodec.c3_sitem`, `TheoremsCodec.c3_sk`, `TheoremsCodec.no_prefix`, `TheoremsCodec.sequences_c3`, `TheoremsCodec.concat_injective` | `Enc` обоих значений | W11 |
+| C3 и следствия | `TheoremsCodec.C3_holds`, `TheoremsCodec.c3_sitem`, `TheoremsCodec.c3_sk`, `TheoremsCodec.no_prefix`, `TheoremsCodec.sequences_c3`, `TheoremsCodec.concat_injective` | `Enc` обоих значений. Для `no_prefix` ещё C3 для формата, для `sequences_c3` — C3 для каждой части | W11 |
 | C4, `obj`, `digest` | `TheoremsObj.C4_holds`, `TheoremsObj.C4_any_holds`, `TheoremsObj.label_ds_inj`, `TheoremsObj.label_short`, `TheoremsObj.Obj_holds`, `TheoremsObj.other_objects`, `TheoremsObj.Digest_holds`, `TheoremsObj.address_first` | C4 — `Enc`. Для любых меток — они различны и короче `2^64`. Отказ на чужом номере — оба номера меньше `2^64`. `digest` — `\|Hash(b)\| = ℓ` | W11 |
-| C5 | `TheoremsOrder.C5_holds`, `TheoremsOrder.be_order`, `TheoremsOrder.zero_width`, `TheoremsOrder.C5_sets`, `TheoremsOrder.anchors_by_enc` | `Enc` | W11 |
+| C5 | `TheoremsOrder.C5_holds`, `TheoremsOrder.be_order`, `TheoremsOrder.zero_width`, `TheoremsOrder.C5_sets`, `TheoremsOrder.anchors_by_enc` | `Enc` обоих значений. Для `zero_width` ещё `ℓ = 0`. У `be_order` вместо `Enc` — `x, y < 256^k`, у `C5_sets` — C5 для формата элементов, у `anchors_by_enc` — нет | W11 |
 | ENC | `TheoremsEncT.ENC3_holds`, `TheoremsEncT.ENC_holds`, `TheoremsEnc.premises_enc`, `TheoremsEncT.output_read`, `TheoremsEncT.codec_encparams`, `TheoremsEncT.codec_enc` | Посылки A1-r5 §15 о параметрах и входах | W11 |
 
 <!-- /rocq-names -->
@@ -198,6 +198,8 @@
 
 Там, где текст оставляет выбор, в задании записано прочтение и причина — [ROT](../../rocq/W9_STATUS.md#шаг-9e), [ROT для статуса и LOC](../../rocq/W9_STATUS.md#шаг-95), [EXIT](../../rocq/W9_STATUS.md#шаг-910), [NV_b (2), SIGN и NV_sat_b](../../rocq/W9_STATUS.md#шаг-911). По W9-D-03 в NV_b (1)–(3) и NV_sat_b ширина хеша та же, что у шлюза, `s := gp_scheme p`. SIGN верен для любой `s`, а `reviewed_by_the_owner_of_a_key` применяет его при этой.
 
+**Длина подписи в SIGN.** Посылка «длины `pk` и `sig` меньше `2^64`» прочитана как условие на подпись каждого сообщения. Если относить её только к полям `sig` кодируемых ядер, она слабее, и заключение SIGN верно и с ней ([SIGN_by_the_fields](../w9-review/IndependentW9Final3.v#L403) рецензента). Для подписи постоянной длины, в том числе для утверждённой Ed25519, прочтения совпадают. Для `verify₀` посылка кандидата невыполнима, NV-SIG_b там доказана в NV_sat_b без SIGN. Причина выбора — в [разборе W9-R-07](../../rocq/W9_STATUS.md#шаг-9f-третий-разбор).
+
 ## 3. Предпосылки и границы
 
 ### 3.1. Параметры
@@ -305,7 +307,7 @@
 | EXIT | `PremisesB.EXIT_premise` | Ключ единственного редактора отозван, возражение в силе |
 | C1–C5, чтение `obj`, `dRv` | `PremisesB.Enc_premise` | Значения `vectors` при `ℓ = 32` |
 | Коллизия `claim` | `PremisesB.collision_premise` | Два `CC` с переставленными ревизией и поставщиком |
-| SIGN | `PremisesB.SIGN_premise` | Подпись в один байт. У схемы свидетеля подпись равна сообщению, поэтому её длина не ограничена |
+| SIGN | `PremisesB.SIGN_premise` | Подпись в один байт. У схемы свидетеля подпись равна сообщению, её длина не ограничена, и посылка о длине [в принятом прочтении](#24-прочтения) невыполнима |
 | TIME, STAB_b | `PremisesB.STAB_premise` | Решения в такты 10 и 12 равны, в такт 13 срок истёк |
 | T1′_b, T5_b, T7_b, UNIQ, CONS (3) | `ExamplesB.releases`, `ExamplesB.only_the_translation_depends_on_reviews` | Выпущенные единицы с цитатой на месте 0 и переводом на месте 1 |
 | ENC_b, NV_b (1)–(3), NV_a (i)–(iv) | `NonVacuityB.witness_is_encodable`, `NonVacuityB.NV_sat_b` | Свидетель |
