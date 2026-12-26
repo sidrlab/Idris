@@ -7,6 +7,7 @@
 ///
 /// Grapheme boundaries are not checked here: that is QS3, at `off` and at the
 /// end returned, both of which are at most `n`.
+#[must_use]
 pub fn quote_end(off: u64, len: u64, n: usize) -> Option<u64> {
     if len == 0 {
         return None;
@@ -20,6 +21,7 @@ pub fn quote_end(off: u64, len: u64, n: usize) -> Option<u64> {
 /// The scalars [off, off + len) of `x`: exactly `len` of them when
 /// off + len ≤ |x| (Lemma 2.2), otherwise `None`, never a shortened slice.
 /// A span accepted by [`quote_end`] for `x.len()` always has one.
+#[must_use]
 pub fn slice(x: &[char], off: u64, len: u64) -> Option<&[char]> {
     // A number that does not fit into usize exceeds |x|.
     let Ok(end) = usize::try_from(off.checked_add(len)?) else {

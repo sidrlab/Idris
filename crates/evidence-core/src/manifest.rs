@@ -75,6 +75,7 @@ pub struct Manifest {
     clippy::manual_find,
     reason = "Aeneas does not translate Iterator::find (DECISION §66)"
 )]
+#[must_use]
 pub fn lookup(ev: EvId, m: &Manifest) -> Option<&Entry> {
     for e in m.entries.iter() {
         if e.id == ev {

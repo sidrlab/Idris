@@ -15,7 +15,11 @@
     clippy::expect_used,
     clippy::panic,
     clippy::unreachable,
-    clippy::arithmetic_side_effects
+    clippy::arithmetic_side_effects,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    clippy::must_use_candidate
 )]
 
 mod manifest;
