@@ -1,0 +1,122 @@
+x86_64, coq: aeneas exit 1
+    [Error] Unimplemented: found an occurrence of a lifetime constraint relating
+             a higher-ranked lifetime to a free lifetime.
+    Source: '/rustc/library/core/src/slice/iter/macros.rs', lines 338:12-341:46; this code is generated from a macro invocation at: '/rustc/library/core/src/slice/iter.rs', lines 140:0-148:2
+    Compiler source: llbc/TypesAnalysis.ml, line 990
+    [Error] Unimplemented: found an occurrence of a lifetime constraint relating
+             a higher-ranked lifetime to a free lifetime.
+    Source: '/rustc/library/core/src/slice/iter/macros.rs', lines 338:12-341:46; this code is generated from a macro invocation at: '/rustc/library/core/src/slice/iter.rs', lines 140:0-148:2
+    Compiler source: llbc/TypesAnalysis.ml, line 990
+    [Error] Internal error: please file an issue
+    Source: 'crates/evidence-core/src/manifest.rs', lines 74:0-76:1
+    Compiler source: symbolic/SymbolicToPureTypes.ml, line 1247
+x86_64, lean: aeneas exit 1
+    [Error] Unimplemented: found an occurrence of a lifetime constraint relating
+             a higher-ranked lifetime to a free lifetime.
+    Source: '/rustc/library/core/src/slice/iter/macros.rs', lines 338:12-341:46; this code is generated from a macro invocation at: '/rustc/library/core/src/slice/iter.rs', lines 140:0-148:2
+    Compiler source: llbc/TypesAnalysis.ml, line 990
+    [Error] Unimplemented: found an occurrence of a lifetime constraint relating
+             a higher-ranked lifetime to a free lifetime.
+    Source: '/rustc/library/core/src/slice/iter/macros.rs', lines 338:12-341:46; this code is generated from a macro invocation at: '/rustc/library/core/src/slice/iter.rs', lines 140:0-148:2
+    Compiler source: llbc/TypesAnalysis.ml, line 990
+    [Error] Internal error: please file an issue
+    Source: 'crates/evidence-core/src/manifest.rs', lines 74:0-76:1
+    Compiler source: symbolic/SymbolicToPureTypes.ml, line 1247
+i686, coq: aeneas exit 1
+    [Error] Unimplemented: found an occurrence of a lifetime constraint relating
+             a higher-ranked lifetime to a free lifetime.
+    Source: '/rustc/library/core/src/slice/iter/macros.rs', lines 338:12-341:46; this code is generated from a macro invocation at: '/rustc/library/core/src/slice/iter.rs', lines 140:0-148:2
+    Compiler source: llbc/TypesAnalysis.ml, line 990
+    [Error] Unimplemented: found an occurrence of a lifetime constraint relating
+             a higher-ranked lifetime to a free lifetime.
+    Source: '/rustc/library/core/src/slice/iter/macros.rs', lines 338:12-341:46; this code is generated from a macro invocation at: '/rustc/library/core/src/slice/iter.rs', lines 140:0-148:2
+    Compiler source: llbc/TypesAnalysis.ml, line 990
+    [Error] Internal error: please file an issue
+    Source: 'crates/evidence-core/src/manifest.rs', lines 74:0-76:1
+    Compiler source: symbolic/SymbolicToPureTypes.ml, line 1247
+i686, lean: aeneas exit 1
+    [Error] Unimplemented: found an occurrence of a lifetime constraint relating
+             a higher-ranked lifetime to a free lifetime.
+    Source: '/rustc/library/core/src/slice/iter/macros.rs', lines 338:12-341:46; this code is generated from a macro invocation at: '/rustc/library/core/src/slice/iter.rs', lines 140:0-148:2
+    Compiler source: llbc/TypesAnalysis.ml, line 990
+    [Error] Unimplemented: found an occurrence of a lifetime constraint relating
+             a higher-ranked lifetime to a free lifetime.
+    Source: '/rustc/library/core/src/slice/iter/macros.rs', lines 338:12-341:46; this code is generated from a macro invocation at: '/rustc/library/core/src/slice/iter.rs', lines 140:0-148:2
+    Compiler source: llbc/TypesAnalysis.ml, line 990
+    [Error] Internal error: please file an issue
+    Source: 'crates/evidence-core/src/manifest.rs', lines 74:0-76:1
+    Compiler source: symbolic/SymbolicToPureTypes.ml, line 1247
+release, coq: aeneas exit 1
+    [Error] Unimplemented: found an occurrence of a lifetime constraint relating
+             a higher-ranked lifetime to a free lifetime.
+    Source: '/rustc/library/core/src/slice/iter/macros.rs', lines 338:12-341:46; this code is generated from a macro invocation at: '/rustc/library/core/src/slice/iter.rs', lines 140:0-148:2
+    Compiler source: llbc/TypesAnalysis.ml, line 990
+    [Error] Unimplemented: found an occurrence of a lifetime constraint relating
+             a higher-ranked lifetime to a free lifetime.
+    Source: '/rustc/library/core/src/slice/iter/macros.rs', lines 338:12-341:46; this code is generated from a macro invocation at: '/rustc/library/core/src/slice/iter.rs', lines 140:0-148:2
+    Compiler source: llbc/TypesAnalysis.ml, line 990
+    [Error] Internal error: please file an issue
+    Source: 'crates/evidence-core/src/manifest.rs', lines 74:0-76:1
+    Compiler source: symbolic/SymbolicToPureTypes.ml, line 1247
+release, lean: aeneas exit 1
+    [Error] Unimplemented: found an occurrence of a lifetime constraint relating
+             a higher-ranked lifetime to a free lifetime.
+    Source: '/rustc/library/core/src/slice/iter/macros.rs', lines 338:12-341:46; this code is generated from a macro invocation at: '/rustc/library/core/src/slice/iter.rs', lines 140:0-148:2
+    Compiler source: llbc/TypesAnalysis.ml, line 990
+    [Error] Unimplemented: found an occurrence of a lifetime constraint relating
+             a higher-ranked lifetime to a free lifetime.
+    Source: '/rustc/library/core/src/slice/iter/macros.rs', lines 338:12-341:46; this code is generated from a macro invocation at: '/rustc/library/core/src/slice/iter.rs', lines 140:0-148:2
+    Compiler source: llbc/TypesAnalysis.ml, line 990
+    [Error] Internal error: please file an issue
+    Source: 'crates/evidence-core/src/manifest.rs', lines 74:0-76:1
+    Compiler source: symbolic/SymbolicToPureTypes.ml, line 1247
+variant, coq: aeneas exit 0
+variant, lean: aeneas exit 0
+examples/gaps.rs gap_find, coq: aeneas exit 1
+    [Error] Unimplemented: found an occurrence of a lifetime constraint relating
+             a higher-ranked lifetime to a free lifetime.
+    Source: '/rustc/library/core/src/slice/iter/macros.rs', lines 338:12-341:46; this code is generated from a macro invocation at: '/rustc/library/core/src/slice/iter.rs', lines 140:0-148:2
+    Compiler source: llbc/TypesAnalysis.ml, line 990
+    [Error] Unimplemented: found an occurrence of a lifetime constraint relating
+             a higher-ranked lifetime to a free lifetime.
+    Source: '/rustc/library/core/src/slice/iter/macros.rs', lines 338:12-341:46; this code is generated from a macro invocation at: '/rustc/library/core/src/slice/iter.rs', lines 140:0-148:2
+    Compiler source: llbc/TypesAnalysis.ml, line 990
+    [Error] Internal error: please file an issue
+    Source: 'gaps.rs', lines 4:0-6:1
+    Compiler source: symbolic/SymbolicToPureTypes.ml, line 1247
+examples/gaps.rs gap_find, lean: aeneas exit 1
+    [Error] Unimplemented: found an occurrence of a lifetime constraint relating
+             a higher-ranked lifetime to a free lifetime.
+    Source: '/rustc/library/core/src/slice/iter/macros.rs', lines 338:12-341:46; this code is generated from a macro invocation at: '/rustc/library/core/src/slice/iter.rs', lines 140:0-148:2
+    Compiler source: llbc/TypesAnalysis.ml, line 990
+    [Error] Unimplemented: found an occurrence of a lifetime constraint relating
+             a higher-ranked lifetime to a free lifetime.
+    Source: '/rustc/library/core/src/slice/iter/macros.rs', lines 338:12-341:46; this code is generated from a macro invocation at: '/rustc/library/core/src/slice/iter.rs', lines 140:0-148:2
+    Compiler source: llbc/TypesAnalysis.ml, line 990
+    [Error] Internal error: please file an issue
+    Source: 'gaps.rs', lines 4:0-6:1
+    Compiler source: symbolic/SymbolicToPureTypes.ml, line 1247
+examples/gaps.rs gap_ok, coq: aeneas exit 1
+    [Error] There should be no bottoms in the value
+    Source: '/rustc/library/core/src/result.rs', lines 718:4-718:5
+    Compiler source: interp/InterpExpressions.ml, line 55
+examples/gaps.rs gap_ok, lean: aeneas exit 1
+    [Error] There should be no bottoms in the value
+    Source: '/rustc/library/core/src/result.rs', lines 718:4-718:5
+    Compiler source: interp/InterpExpressions.ml, line 55
+examples/forms.rs f_for, coq: aeneas exit 0
+examples/forms.rs f_for, lean: aeneas exit 0
+examples/forms.rs f_while_next, coq: aeneas exit 0
+examples/forms.rs f_while_next, lean: aeneas exit 0
+examples/forms.rs f_get, coq: aeneas exit 1
+    [Error] Unimplemented
+    Source: 'forms.rs', lines 1:0-41:1
+    Compiler source: interp/InterpMatchCtxs.ml, line 1338
+examples/forms.rs f_get, lean: aeneas exit 1
+    [Error] Unimplemented
+    Source: 'forms.rs', lines 1:0-41:1
+    Compiler source: interp/InterpMatchCtxs.ml, line 1338
+examples/forms.rs f_position, coq: aeneas exit 0
+examples/forms.rs f_position, lean: aeneas exit 0
+examples/forms.rs f_split, coq: aeneas exit 0
+examples/forms.rs f_split, lean: aeneas exit 0

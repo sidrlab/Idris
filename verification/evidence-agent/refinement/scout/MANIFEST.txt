@@ -1,0 +1,43 @@
+slice cb266c864b383a95d73e20feeecb16d7065bda42
+b5ea7409a561421cd7ebb0998223afdcd5776cdd crates/evidence-core/src/lib.rs
+657762d7cb33b97a5636ab44744184ce9d3b3d81 crates/evidence-core/src/manifest.rs
+2c21c8ec02365314e6242c85c85e17848e6675ff crates/evidence-core/src/span.rs
+7e0623fa04604b798f73a2f4972222ce14eda4e3 crates/core/src/lib.rs
+dc8416293f244e06adb323467ddb56916ea7330b Cargo.lock
+41b4af64735ef9efe201e6985127a92e0297735a rust-toolchain.toml
+charon 0.1.322 (9e193f0317dacc822cc864c1798b117c70dcf7df) sha256:06b0piwz8v786miqlx6njda1bs244drmccdp9rwb4816qcmdlx7k
+aeneas 2e3d448
+aeneas sha256:1wrij9pmjwq31dzqb1c0s8aiv6zpdv1fz1iaqckxsr1w36jhvc1w
+charon options: --preset=aeneas --start-from=crate::manifest::lookup --start-from=crate::span::quote_end --start-from=crate::span::slice --include=idris_core --include=core::bool::_ --include=core::option::_ --include=core::convert::num::_ --include=core::num::error::_
+aeneas options: -backend coq -split-files -loops-to-rec -use-fuel; -backend lean -split-files
+sha256:
+8283c76a42f070a1e499b0f9b3b287f79bc5cb5e87a042cfeec8cd7027072067  llbc/f_for.llbc
+b90f5885565291962b6f52194be2f1f016ebbcca30426ad98cfeead4585346a5  llbc/f_get.llbc
+bd38662a9b00eda01111a2b28dbb3f6572a43f70567bcf10daae515022fc900a  llbc/f_position.llbc
+24849a212f6f095734ae005223f5e6d45bf4eb7459cc0b3c110fff8304946ebc  llbc/f_split.llbc
+29a81568e9e1f4374f25cc3139bc54c95a666a8dee085fe025925a0aae47fe8d  llbc/f_while_next.llbc
+cf8bde2c4d080c7315c2cfe304c85f00ec21fea7e372cb8bdbab3059e475bdbc  llbc/gap_find.llbc
+c3bdf9743430afcd5ca7f427c751f9dd576fe13dff66d5d1aa7e241bbc650770  llbc/gap_ok.llbc
+a58ffea08b0454764c5a5b9adcccd5b3ce57764d20131deb43dcbaf6a09859ae  llbc/i686/idris_evidence_core.llbc
+8eee1c737f420d04aa1a2520acab7153e77a17881fc7acc4e668611a82647c4c  llbc/release/idris_evidence_core.llbc
+9bdc125f29734e65229f3c8ec50e9aec441dd4ea2ee0c1bd40be60b25db4cb00  llbc/variant/idris_evidence_core.llbc
+d7873c040ca34791946de05512b270b47dcdf197423a156ffcdbee4e6a0b5553  llbc/x86_64/idris_evidence_core.llbc
+9be44dbf12afbb5c316f28f16a08f00de9ca695310388335e609ce014655618b  ./RESULTS.txt
+5bf0e1a21edcf97d5564dbfb59bc0ef774f6b703442795212718c12f9579bb07  ./coq/IdrisEvidenceCore_Funs.v
+4a0196fdb5473790495fc2a57b8339e31064c38e681f6d914d0b8b021116324b  ./coq/IdrisEvidenceCore_FunsExternal_Template.v
+2824a14df9f8c58ac1ec0216f38bbb08341503365dbae4fc8796d3473e8bf82f  ./coq/IdrisEvidenceCore_Types.v
+78179dfc233e9178660367917a9c1b5c43b3954df9d1e023a5b6fcfcc3ad0c19  ./coq/IdrisEvidenceCore_TypesExternal_Template.v
+36fc741a5ddfb1e6473141972c678cb364d65ffbfbfee1047b68b9359f224828  ./examples/forms.rs
+c582d381e4af32ce25efa827ac78990176066c1c629810addec7cda653271676  ./examples/gaps.rs
+9b7be31a82ca479b9902ce5a23b7f959c6d89251073c7388a9bb2a575a6cbd70  ./examples/variant.patch
+3def8bd41510331ff07428ff15c107fb4da01720186afac5487fc788caa9e880  ./examples/variant/coq/IdrisEvidenceCore_Funs.v
+072059055f4dd630d9efd3f22fd335f03af12afe7e32e0263222d8ad6d673298  ./examples/variant/coq/IdrisEvidenceCore_FunsExternal_Template.v
+30cd7f0870d80702ed4131d40d4700406d31e174d1cb168e8cb4e237a50b354f  ./examples/variant/coq/IdrisEvidenceCore_Types.v
+78179dfc233e9178660367917a9c1b5c43b3954df9d1e023a5b6fcfcc3ad0c19  ./examples/variant/coq/IdrisEvidenceCore_TypesExternal_Template.v
+2f5efa09d8405f005e9251bee997be2752ee16bc94155077a497882d88d828b5  ./examples/variant/lean/Funs.lean
+64311c55caab53fdb3e5adf01c0dfa03eae07fc666143b3b2d68750bdb9a98bd  ./examples/variant/lean/Types.lean
+2801d2d5f945dd1d98a6fc67ecc61d87d12b173c27002f965f83e93d40185d62  ./i686.diff
+917d6cc87f03830bef9100674443259a14513bbd16045c3b699f5a72cd7ae72c  ./lean/Funs.lean
+dfe44819375fff104102cd8a56ff9f3c95d50a85d43b7896208b58fdc815ffb3  ./lean/FunsExternal_Template.lean
+3df434fd53ee4ed16bffc44844ec030730734510c59d8376cf9e4e431c39aace  ./lean/Types.lean
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  ./release.diff

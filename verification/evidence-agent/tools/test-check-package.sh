@@ -150,12 +150,47 @@ stage 9
 reject 'does not approve e0b-frozen' "$check" 9
 # Any other stage that starts from the frozen E0b keeps it too.
 cd "$tmp/other"
-stage 14
-"$check" 14 >"$tmp/package"
+stage 15
+"$check" 15 >"$tmp/package"
 grep -q 'frozen E0b unchanged' "$tmp/package"
 echo tampered >> "$e0b"
 save 'Edit frozen E0b'
-reject "$e0b differs from e0b-frozen" "$check" 14
+reject "$e0b differs from e0b-frozen" "$check" 15
+
+# A stage about the code of the core, accepted by CI: W14, which was W13 at its base. Its files of
+# refinement/ and the missing local run are allowed to it and to no stage without a row.
+fixture core
+echo 'the former number of W14' > "$src/W13_STATUS.md"
+save 'Assignment'
+cp -R "$tmp/core" "$tmp/ordinary"
+core() {
+  stage "$1"
+  mkdir -p "$ea/refinement/admitq"
+  echo 'Lemma refines : True.' > "$ea/refinement/admitq/Proofs.v"
+  save 'Refinement'
+  git tag "e0a-w$1-candidate-2"
+  git rev-parse HEAD >> "$src/W$1_STATUS.md"
+  save 'Second candidate'
+}
+core 14
+git rm -q "$src/W13_STATUS.md"
+git commit -qm 'The former status removed'
+reject "changed after the candidate: $src/W13_STATUS.md" "$check" 14
+git tag e0a-w14-candidate-3
+git rev-parse HEAD >> "$src/W14_STATUS.md"
+save 'Third candidate'
+"$check" 14 >"$tmp/package" || { cat "$tmp/package"; exit 1; }
+grep -q 'W14 was accepted by CI' "$tmp/package"
+echo x > "$ea/refinement/Other.v"
+save 'Outside of the directory of W14'
+reject "unexpected change since base $(git rev-parse --short=7 e0a-w14-base): A $ea/refinement/Other.v" "$check" 14
+cd "$tmp/ordinary"
+core 15
+reject 'no local run' "$check" 15
+"$tools/reproduce-at.sh" --record 15 e0a-w15-candidate-2 >"$tmp/run"
+save 'Record the second candidate'
+reject "A $ea/refinement/admitq/Proofs.v" "$check" 15
+reject 'W13 has no acceptance' "$check" 15
 
 cd "$tmp/broken"
 freeze

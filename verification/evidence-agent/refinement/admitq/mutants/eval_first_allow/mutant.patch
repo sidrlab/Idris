@@ -1,0 +1,28 @@
+--- a/crates/evidence-core/src/policy.rs
++++ b/crates/evidence-core/src/policy.rs
+@@ -155,7 +155,6 @@
+     if revoked(&pi.rvo, &rq.obj, rq.at) {
+         return PolicyDecision::DenyRevoked;
+     }
+-    let mut live = false;
+     let mut withdrawn = false;
+     for r in pi.rules.iter() {
+         if r.matches(rq) && r.active(rq.at) {
+@@ -165,15 +164,13 @@
+                     if revoked(&pi.rvb, &r.basis, rq.at) {
+                         withdrawn = true;
+                     } else {
+-                        live = true;
++                        return PolicyDecision::Allow;
+                     }
+                 }
+             }
+         }
+     }
+-    if live {
+-        PolicyDecision::Allow
+-    } else if withdrawn {
++    if withdrawn {
+         PolicyDecision::DenyRevoked
+     } else {
+         PolicyDecision::Unknown

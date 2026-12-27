@@ -1,0 +1,11 @@
+--- a/crates/evidence-core/src/policy.rs
++++ b/crates/evidence-core/src/policy.rs
+@@ -141,7 +141,7 @@
+ /// RevB, RevO, RevE and RevA of Def. 5.2: some (x, θ) of the list has θ ≤ t.
+ pub(crate) fn revoked<T: PartialEq>(l: &[(T, Time)], x: &T, t: Time) -> bool {
+     for (y, since) in l.iter() {
+-        if y == x && since.0 <= t.0 {
++        if y == x && since.0 < t.0 {
+             return true;
+         }
+     }

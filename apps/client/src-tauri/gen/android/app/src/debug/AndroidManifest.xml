@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Debug only (ADR-0016, PdfDebug): PdfService with the app's UID,
+             where the probes of the isolated process must pass. -->
+        <service
+            android:name=".pdf.PdfProbeService"
+            android:process=":probe"
+            android:exported="false" />
+    </application>
+</manifest>

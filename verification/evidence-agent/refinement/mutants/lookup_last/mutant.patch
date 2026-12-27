@@ -1,0 +1,18 @@
+--- a/crates/evidence-core/src/manifest.rs
++++ b/crates/evidence-core/src/manifest.rs
+@@ -76,10 +76,13 @@
+     reason = "Aeneas does not translate Iterator::find (DECISION §66)"
+ )]
+ pub fn lookup(ev: EvId, m: &Manifest) -> Option<&Entry> {
++    let mut found = None;
++    let mut i = 0;
+     for e in m.entries.iter() {
+         if e.id == ev {
+-            return Some(e);
++            found = Some(i);
+         }
++        i += 1;
+     }
+-    None
++    m.entries.get(found?)
+ }

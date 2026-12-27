@@ -1,0 +1,62 @@
+# W12 final review — machine verification (reviewer B, 2026-12-25)
+# Object: be880f0e623976e923f65d037a3442a27273738e (tag e0a-w12-candidate, same commit on origin), branch formal/a2-e0a-w12.
+# Local: Rocq 9.3.1 (OCaml 5.4.1), switch default; rustc 1.100.1; pinned Charon and Aeneas (hashes checked by regenerate.sh).
+# Work directory outside the repository; IDRIS_ROCQ_CACHE and TMPDIR there.
+
+## 1. CI run of the candidate
+gh run list --workflow rocq.yml; gh run view 51843139983 --json headSha,conclusion,headBranch,event,jobs
+  run 51843139983: push of e0a-w12-candidate, headSha be880f0e623976e923f65d037a3442a27273738e, conclusion success,
+  job verify 20:24:37-20:26:22 UTC, image rocq/rocq-prover@sha256:c384dc49...56dfc
+gh run view 51843139983 --log — key lines:
+  W12 candidate be880f0e623976e923f65d037a3442a27273738e; Rocq 9.3.1, OCaml 5.4.1, Stdlib 9.2.0
+  Frozen A1-r4 and A1-r5; The 78 modules of W0-W8 at 34f4b7dce0afd70b010084e6d8554bf779b226ad
+  gen/ and mutants/ have the bytes of their MANIFEST.txt; 46 modules, 27 of them of the model
+  rocq check -o: 19 own modules with all they depend on, no axioms
+  Print Assumptions: 82 of 82 results of proofs/ closed under the global context
+  Vectors: Rocq computes the 833 lines of vectors.txt
+  Goals: the 21 statements of Goals.v are the types of 20 theorems, as AUDIT.md says
+  7 of 7 mutants rejected inside L2_holds, Q1_holds, S1_holds and refuted, closed under the global context
+  W12 MACHINE PASS in 44s
+Verdict: passed on the exact SHA, the log agrees with W12_STATUS "Итог".
+
+## 2. Translation: refinement/regenerate.sh --check (working tree = candidate except W12_STATUS.md)
+  2026-12-25T23:33:16+03:00, 7.8 s, exit 0
+  Two translations from clean copies are equal, --release changes nothing
+  gen/ equals the translation
+  The 7 mutants equal their translations
+Negative, on clones: one space added in gen/IdrisEvidenceCore_Funs.v -> exit 1 "gen/ differs from the translation";
+  one space added in mutants/slice_byte_offset/gen -> exit 1 "mutants/slice_byte_offset/gen differs from the translation".
+
+## 3. Local build and scenario
+refinement/build.sh, empty cache: exit 0, "Build OK", "Vectors OK: 833 lines, rustc 1.100.1".
+reviews/w12/reproduce.sh on a clone of be880f0, with only the removal of the work directory switched off: exit 0, W12 MACHINE PASS in 41s,
+  same lines as CI. The unmodified tools/reproduce-at.sh was not run: CI passed and its log raises no doubt.
+In the kept work directory: Check (Refutation.refuted : ~ Goals.X) for all 7 mutants (X = L2_some, L2_some, Q1, Q1, Q1, S1, S1):
+  accepted, closed under the global context. Goals.v of the mutants is that of the candidate; slice_byte_offset adds Goals.insert only.
+Scenario on corrupted clones:
+  gen/ changed by one space                               exit 1, sha256 of MANIFEST.txt
+  rocq/TextAlg.v changed by one space                     exit 1, "differs from 34f4b7d..."
+  unused "Axiom hidden : 0 = 1" in lib/Primitives.v       exit 1, kernel: Axioms not empty (and mutants)
+  mutant.patch of lookup_last changed                     exit 1, sha256 of MANIFEST.txt
+  Refutation.v of lookup_last with a local
+    "Definition L2_some : Prop := False"                  exit 0 — not noticed, see W12-RB-02
+
+## 4. Rust against the translation, own cases
+Rust dump of quote_end, slice, lookup of the slice ae5e72f (fixed seed), recomputed by gen/ with vm_compute:
+  5644 cases = 3344 quote_end (14^3 edges, 600 random), 1500 slice, 800 lookup; 5644 of 5644 equal.
+  A first run disagreed on 569 slice cases: my cargo target directory held the library of the mutant slice_shortened.
+  With a clean target directory all agree. An error of my harness, not of the candidate.
+cargo test -p idris-evidence-core --locked --offline: exit 0 on the slice, exit 101 with failed tests (no compile errors) on each of the 7 mutants.
+crates/evidence-core/tests/model/generate.sh --check on Rocq 9.3.1: exit 0, admit_q.txt agrees with the model.
+
+## 5. Independent module
+IndependentW12B.v: exit 0, 12 of 12 closed under the global context; rocq check -o: exit 0, Axioms <none>.
+IndependentW12.v of the review of definitions compiles on the candidate with 9.3.1 (not part of the scenario, see W12-RB-01).
+
+## 6. Other statements of the candidate
+usize_max = 2^32 - 1 in a copy of lib/, R3 admitted: ReprProofs, LookupProofs, QuoteEndProofs compile, L3_holds and Q2_gate_holds closed.
+UPSTREAM.md: both loop examples refused by the pinned Aeneas at InterpReduceCollapse.ml:781 and :1151, for coq and lean; "at" does not parse in Rocq.
+
+## Not run
+tools/reproduce-at.sh; tools/check-package.sh (it fetches tags, and FINDINGS.md does not exist yet); tools/build.sh (all of W0-W8);
+the comparison of lib/ with the sources of std (only reading, done by the review of definitions); a 32-bit translation; the claims of UPSTREAM.md about hax and Aeneas issues.

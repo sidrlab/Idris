@@ -1,0 +1,15 @@
+--- a/crates/evidence-core/src/page.rs
++++ b/crates/evidence-core/src/page.rs
+@@ -90,11 +90,7 @@
+             match page {
+                 None => page = Some(a.page),
+                 Some(g) => {
+-                    // In place of `!=`, see `policy`.
+-                    if g == a.page {
+-                        continue;
+-                    }
+-                    return None;
++                    page = Some(g);
+                 }
+             }
+         }

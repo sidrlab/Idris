@@ -1,0 +1,11 @@
+--- a/crates/evidence-core/src/manifest.rs
++++ b/crates/evidence-core/src/manifest.rs
+@@ -77,7 +77,7 @@
+ )]
+ pub fn lookup(ev: EvId, m: &Manifest) -> Option<&Entry> {
+     for e in m.entries.iter() {
+-        if e.id == ev {
++        if e.id.0.0[24..32] == ev.0.0[24..32] {
+             return Some(e);
+         }
+     }

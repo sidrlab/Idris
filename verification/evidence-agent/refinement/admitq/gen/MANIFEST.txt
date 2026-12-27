@@ -1,0 +1,24 @@
+slice d015723cf9fbbf006536469847f5191b4e285b3a
+60c31e0e5230024e2e908661c2430c7e56455cd6 crates/evidence-core/src/admit.rs
+a2f37ee756365120ba22476c386a8d9c682f2fd1 crates/evidence-core/src/boundary.rs
+5c9d3ef2e8f1ef4220ee4fe4388a23b2bc8c345a crates/evidence-core/src/page.rs
+b9e56ac2f88265c2c308f773a76e2500fe64e563 crates/evidence-core/src/policy.rs
+89db609fd4bc7ed313b83179f7fe9a2158b88909 crates/evidence-core/src/span.rs
+d39db247698ddbe9648dd053f978178302a500c6 crates/evidence-core/src/manifest.rs
+3eedf3c0fc68aeab9be05e8fc47ec7326641b1b0 crates/evidence-core/src/lib.rs
+46d22cb398a770d7215edb853e9fae5dbdb171eb crates/core/src/lib.rs
+dc8416293f244e06adb323467ddb56916ea7330b Cargo.lock
+41b4af64735ef9efe201e6985127a92e0297735a rust-toolchain.toml
+charon 0.1.322 (9e193f0317dacc822cc864c1798b117c70dcf7df) sha256:06b0piwz8v786miqlx6njda1bs244drmccdp9rwb4816qcmdlx7k
+aeneas 2e3d448
+aeneas sha256:1wrij9pmjwq31dzqb1c0s8aiv6zpdv1fz1iaqckxsr1w36jhvc1w
+charon options: --preset=aeneas --start-from=crate::admit::admit_q --include=idris_core --include=core::bool::_ --include=core::option::_ --include=core::convert::num::_ --include=core::num::error::_
+cargo options: -p idris-evidence-core --locked --offline --target x86_64-unknown-linux-gnu; the same with --release
+aeneas options: -backend coq -split-files -loops-to-rec -use-fuel
+sha256:
+2061a7fad273ee5a2db7f2d0ee191972285ebc11ec15f825cea330b8527176a2  llbc/dev/idris_evidence_core.llbc
+674a81990441d2c706178e296a69cb00e9cb59e941ebc3d390443dddca5c1c42  llbc/release/idris_evidence_core.llbc
+908cb1e1a55cd2f8ec86f280febbc08d52449cef4c77bb949752ba4a7314b29f  ./IdrisEvidenceCore_Funs.v
+df72041132cd941ed2e19bf90cb05adcd29e182c96c48d3c967e06e2848fbbff  ./IdrisEvidenceCore_FunsExternal_Template.v
+d7e046294d5bdf3df225083084c4d1bc179f24e0d7e08b531b67433a4995413b  ./IdrisEvidenceCore_Types.v
+78179dfc233e9178660367917a9c1b5c43b3954df9d1e023a5b6fcfcc3ad0c19  ./IdrisEvidenceCore_TypesExternal_Template.v

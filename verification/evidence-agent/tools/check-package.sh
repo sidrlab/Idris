@@ -60,6 +60,24 @@ if git show-ref --verify --quiet "$base_tag"; then
 fi
 status=$ea/rocq/W${n}_STATUS.md
 rdir=$ea/reviews/w$n-review
+# Stages about the code of the core: their directory of refinement/ and the shared files that the
+# owner's decisions and the task name. A new stage of this kind adds its row.
+dir='' also='' former=''
+case $n in
+  12)
+    dir=$ea/refinement/
+    # Rocq 9.3.1 (rocq.yml, README.md, build.sh, REVIEW_PROMPT.md), the licence of refinement/lib,
+    # UPSTREAM.md and its link, this script.
+    also=".github/workflows/rocq.yml LICENSE-DATA.md docs/README.md $ea/README.md $ea/UPSTREAM.md
+      $ea/REVIEW_PROMPT.md $ea/tools/build.sh $ea/tools/check-package.sh" ;;
+  14)
+    dir=$ea/refinement/admitq/
+    # The licence of refinement/admitq/lib, this script and where it is described.
+    also="LICENSE-DATA.md $ea/README.md $ea/STAGE_CYCLE.md $ea/tools/check-package.sh"
+    # The number of the stage before DECISION §70 changed it: its base has the status under it.
+    former=13 ;;
+esac
+[[ -z $former ]] || also+=" $ea/rocq/W${former}_STATUS.md"
 fail=0 sec=0
 ok() { echo "OK    $*"; }
 bad() { echo "FAIL  $*"; fail=1; sec=1; }
@@ -78,8 +96,11 @@ ok "$base → $tag ($cand) → $head"
 summary=$(git show "$head:$status" 2>/dev/null || true)
 if [[ $summary == *"$cand"* ]]; then ok "$status names the candidate"; else bad "$status does not name $cand"; fi
 
-# W0–W8 used the former CI procedure. Do not require new artifacts in their history.
-if (( n >= 9 )); then
+# W0–W8, W12 and W14 used the former CI procedure and were accepted by the CI run of their
+# candidate. Do not require new artifacts in their history.
+if (( n < 9 || n == 12 || n == 14 )); then
+  echo "INFO  W$n was accepted by CI: no local run required, the CI run is not checked here"
+else
   script=$ea/reviews/w$n/reproduce.sh
   git cat-file -e "$cand:$script" || die "missing $script at candidate"
   log=$rdir/LOCAL-$cand.log
@@ -141,7 +162,7 @@ statuses=$(git ls-tree --name-only "$base:$ea/rocq")
 while read -r filename; do
   [[ $filename =~ ^W([0-9]+)_STATUS\.md$ ]] || continue
   k=${BASH_REMATCH[1]}
-  [[ $k != "$n" ]] || continue
+  [[ $k != "$n" && $k != "$former" ]] || continue
   git merge-base --is-ancestor "refs/tags/e0a-w$k-accepted" "$base" ||
     bad "W$k has no acceptance in the W$n base"
 done <<<"$statuses"
@@ -159,6 +180,7 @@ done
 # Changes since the stage base.
 sec=0
 while IFS=$'\t' read -r st path; do
+  if [[ -n $dir ]] && [[ $path == "$dir"* || " ${also//$'\n'/ } " == *" $path "* ]]; then continue; fi
   case "$st:$path" in
     "A:$ea/rocq/"*|"A:$ea/reviews/w$n/"*|"A:$rdir/"*) ;;
     "M:$ea/rocq/_CoqProject"|"M:$status"|"M:docs/architecture-v0.2/DECISION.md"|"M:ROADMAP.md") ;;
@@ -169,7 +191,7 @@ b=$(git show "$base:$ea/rocq/_CoqProject" && printf .)
 h=$(git show "$head:$ea/rocq/_CoqProject" && printf .)
 b=${b%.}
 [[ $h == "$b"* ]] || bad "_CoqProject: the base part changed"
-[ $sec = 1 ] || ok "since base ${base:0:7}: only new stage files, appended _CoqProject, $status, DECISION, ROADMAP"
+[ $sec = 1 ] || ok "since base ${base:0:7}: only new stage files, appended _CoqProject, $status, DECISION, ROADMAP${dir:+, ${dir#"$ea/"}, the shared files of W$n}"
 
 # Changes after the candidate. The report reviews/wN/AUDIT.md may change in its
 # text only: the Rocq names of its marked tables, which the stage scenario checks,

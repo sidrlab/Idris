@@ -1,0 +1,11 @@
+--- a/crates/evidence-core/src/span.rs
++++ b/crates/evidence-core/src/span.rs
+@@ -14,7 +14,7 @@
+     // A sum beyond u64 exceeds every n: usize is at most 64 bits wide, so the
+     // cast below keeps the value.
+     let end = off.checked_add(len)?;
+-    (end <= n as u64).then_some(end)
++    (end < n as u64).then_some(end)
+ }
+ 
+ /// The scalars [off, off + len) of `x`: exactly `len` of them when

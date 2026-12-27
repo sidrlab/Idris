@@ -1,0 +1,48 @@
+diff -r -U2 --label x86_64 --label i686 x86_64 i686
+--- x86_64
++++ i686
+@@ -25,12 +25,15 @@
+ 
+ (** [core::convert::num::ptr_try_from_impls::{impl core::convert::TryFrom<u64, core::num::error::TryFromIntError> for usize}::try_from]:
+-    Source: '/rustc/library/core/src/convert/num.rs', lines 341:12-341:68; this code is generated from a macro invocation at: '/rustc/library/core/src/convert/num.rs', lines 571:4-571:52
++    Source: '/rustc/library/core/src/convert/num.rs', lines 383:12-383:64; this code is generated from a macro invocation at: '/rustc/library/core/src/convert/num.rs', lines 547:4-547:57
+     Name pattern: [core::convert::num::ptr_try_from_impls::{core::convert::TryFrom<usize, u64, core::num::error::TryFromIntError>}::try_from]
+     Visibility: public *)
+ Definition Usize_Insts_CoreConvertTryFromU64TryFromIntError_try_from
+-  (value : u64) :
++  (u : u64) :
+   result (core_result_Result_t usize core_num_error_TryFromIntError_t)
+   :=
+-  i <- scalar_cast U64 Usize value; Ok (Core_result_Result_Ok i)
++  i <- scalar_cast Usize U64 core_num_Usize_MAX;
++  if u s> i
++  then Ok (Core_result_Result_Err Core_num_error_IntErrorKind_PosOverflow)
++  else (i1 <- scalar_cast U64 Usize u; Ok (Core_result_Result_Ok i1))
+ .
+ 
+diff -r -U2 --label x86_64 --label i686 x86_64 i686
+--- x86_64
++++ i686
+@@ -41,5 +41,5 @@
+ 
+ /-- [core::convert::num::ptr_try_from_impls::{impl core::convert::TryFrom<u64, core::num::error::TryFromIntError> for usize}::try_from]:
+-    Source: '/rustc/library/core/src/convert/num.rs', lines 341:12-341:68; this code is generated from a macro invocation at: '/rustc/library/core/src/convert/num.rs', lines 571:4-571:52
++    Source: '/rustc/library/core/src/convert/num.rs', lines 383:12-383:64; this code is generated from a macro invocation at: '/rustc/library/core/src/convert/num.rs', lines 547:4-547:57
+     Name pattern: [core::convert::num::ptr_try_from_impls::{core::convert::TryFrom<usize, u64, core::num::error::TryFromIntError>}::try_from]
+     Visibility: public -/
+@@ -47,9 +47,12 @@
+   "core::convert::num::ptr_try_from_impls::{core::convert::TryFrom<usize, u64, core::num::error::TryFromIntError>}::try_from"]
+ def Usize.Insts.CoreConvertTryFromU64TryFromIntError.try_from
+-  (value : Std.U64) :
++  (u : Std.U64) :
+   Result (core.result.Result Std.Usize core.num.error.TryFromIntError)
+   := do
+-  let i ← lift (UScalar.cast .Usize value)
+-  ok (core.result.Result.Ok i)
++  let i ← lift (UScalar.cast .U64 core.num.Usize.MAX)
++  if u > i
++  then ok (core.result.Result.Err core.num.error.IntErrorKind.PosOverflow)
++  else let i1 ← lift (UScalar.cast .Usize u)
++       ok (core.result.Result.Ok i1)
+ 
+ /-- [core::option::{impl core::ops::try_trait::Try for core::option::Option<T>}::branch]:
