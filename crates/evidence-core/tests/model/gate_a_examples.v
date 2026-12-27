@@ -92,6 +92,8 @@ Definition units : list (string * string) :=
       [more 10 (Some 200) 20 100 [] pen []; mkEntry (mkId 8) (mkId 10) (Some 201) (mkId 20) 100 pen [] [] [] (mkId 30)]) pi 50 one);
     ("K4 window beyond a known length", gate oracle
       (mkManifest 1 (entries m ++ [more 10 (Some 110) 20 100 [] pen []]) []) pi 50 one);
+    ("K4 the same, known length first", gate oracle
+      (mkManifest 1 (more 10 (Some 110) 20 100 [] pen [] :: entries m) []) pi 50 one);
     ("K5 empty anchor", gate oracle (with_anchors [on 10 57 100 0]) pi 50 one);
     ("K5 no entry of the revision", gate oracle (with_anchors [on 21 57 100 6]) pi 50 one);
     ("K5 beyond the revision", gate oracle

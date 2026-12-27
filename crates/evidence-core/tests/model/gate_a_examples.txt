@@ -16,6 +16,7 @@ K4 other scalar : withheld invalid_snapshot
 K4 other object : withheld invalid_snapshot
 K4 other length : withheld invalid_snapshot
 K4 window beyond a known length : withheld invalid_snapshot
+K4 the same, known length first : withheld invalid_snapshot
 K5 empty anchor : withheld invalid_snapshot
 K5 no entry of the revision : withheld invalid_snapshot
 K5 beyond the revision : withheld invalid_snapshot
