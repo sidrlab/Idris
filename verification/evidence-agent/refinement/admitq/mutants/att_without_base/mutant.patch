@@ -1,0 +1,15 @@
+--- a/crates/evidence-core/src/boundary.rs
++++ b/crates/evidence-core/src/boundary.rs
+@@ -88,11 +88,8 @@
+ 
+ /// base + i ∈ att. A sum beyond u64 is in no `att`.
+ fn confirmed(e: &Entry, i: u64) -> bool {
+-    let Some(position) = e.base.checked_add(i) else {
+-        return false;
+-    };
+     for q in e.att.iter() {
+-        if *q == position {
++        if *q == i {
+             return true;
+         }
+     }

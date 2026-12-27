@@ -1,0 +1,11 @@
+--- a/crates/evidence-core/src/boundary.rs
++++ b/crates/evidence-core/src/boundary.rs
+@@ -42,7 +42,7 @@
+     append(&mut win, &e.cr);
+     Window {
+         win,
+-        sot: e.cl.len() as u64 == e.base,
++        sot: true,
+         eot: ends_revision(e),
+     }
+ }
