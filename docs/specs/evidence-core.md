@@ -79,7 +79,7 @@
 
 ### gate_a
 
-**Предложено, ждёт согласования владельца; кода нет.** Весь выпуск из цитат: `GateA.gate_a`, Опр. 10.4. Примеры с ответами модели — в [evidence-core-examples](evidence-core-examples.md#gate_a).
+Согласовано владельцем 2026-12-28 вместе с примерами, местом типов ReleaseUnit и отказом до gate для skeleton с ST. **Кода ещё нет.** Весь выпуск из цитат: `GateA.gate_a`, Опр. 10.4. Примеры с ответами модели — в [evidence-core-examples](evidence-core-examples.md#gate_a).
 
 **Вход:** реализация `Graphemes`, N_max, `kid`, M, Π, c, t и `sk` — `Option<&Skeleton>`, где `None` значит, что байты skeleton не разобраны. **Выход** — `ReleaseUnit`. Отказ называет первый невыполненный шаг.
 
