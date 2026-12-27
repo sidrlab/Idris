@@ -454,3 +454,53 @@ Proof.
     cbn [bind]. fold rvb. rewrite R1 by (unfold rules_size, vlen, rvb; lia). cbn [bind].
     symmetry. apply R2. unfold vlen. lia.
 Qed.
+
+(* Hence a deadline returned with any bound k is that of the model. *)
+
+Lemma extends_next_revocation {T} (inst : core_cmp_PartialEq_t T T) l x t cap k k' : k <= k' ->
+  extends (policy_next_revocation inst k l x t cap) (policy_next_revocation inst k' l x t cap).
+Proof.
+  change (k <= k' -> extends (policy_next_revocation_loop inst k (slice_to_list l) x t cap)
+    (policy_next_revocation_loop inst k' (slice_to_list l) x t cap)).
+  generalize (slice_to_list l) as m. intro m. revert k' m cap.
+  induction k as [|k IH]; intros [|k'] m cap K; try lia; cbn [policy_next_revocation_loop];
+    extends_body.
+Qed.
+
+Global Hint Resolve extends_next_revocation : extends.
+
+Lemma extends_lease pi rq k k' : k <= k' ->
+  extends (policy_lease k pi rq) (policy_lease k' pi rq).
+Proof.
+  assert (Loop : forall k k' l rvb rq cap, k <= k' ->
+    extends (policy_lease_loop k l rvb rq cap) (policy_lease_loop k' l rvb rq cap)).
+  { clear. induction k as [|k IH]; intros [|k'] l rvb rq cap K; try lia; cbn [policy_lease_loop];
+      extends_body. }
+  intro K. unfold policy_lease. extends_body.
+Qed.
+
+Global Hint Resolve extends_lease : extends.
+
+Lemma extends_lease_q pi rq ev used k k' : k <= k' ->
+  extends (policy_lease_q k pi rq ev used) (policy_lease_q k' pi rq ev used).
+Proof.
+  assert (Loop : forall k k' l rva t cap, k <= k' ->
+    extends (policy_lease_q_loop k l rva t cap) (policy_lease_q_loop k' l rva t cap)).
+  { clear. induction k as [|k IH]; intros [|k'] l rva t cap K; try lia; cbn [policy_lease_q_loop];
+      extends_body. }
+  intro K. unfold policy_lease_q. extends_body.
+Qed.
+
+Global Hint Resolve extends_lease_q : extends.
+
+(* Stated for the use in admit_q, after Allow; the other premise of Pol3 is not needed there. *)
+Lemma lease_any_bound pi rq ev used k k' vu :
+  policy_eval k' pi rq = Ok Policy_PolicyDecision_Allow -> policy_lease_q k pi rq ev used = Ok vu ->
+  num vu = PolicyAlg.leaseQ (absP pi) (absReq rq) (absId ev) (map absDigest (slice_to_list used)).
+Proof.
+  intros Allowed H.
+  destruct (Pol3_holds pi rq ev used (or_introl (ex_intro _ k' Allowed))) as (vu' & V & R).
+  apply (extends_lease_q pi rq ev used k (k + S (policy_size pi + length (slice_to_list used)))
+    ltac:(lia)) in H.
+  rewrite R in H by lia. injection H as <-. exact V.
+Qed.

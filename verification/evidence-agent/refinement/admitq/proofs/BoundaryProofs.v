@@ -204,3 +204,29 @@ Proof.
   destruct (gbw _ _ _ _) as [[]|]; [reflexivity|reflexivity|].
   cbn [absE Types.base Types.att]. destruct (existsb _ _); reflexivity.
 Qed.
+
+(* Hence a status returned with any bound k is that of the model. *)
+
+Lemma extends_confirmed e i k k' : k <= k' ->
+  extends (boundary_confirmed k e i) (boundary_confirmed k' e i).
+Proof.
+  assert (Loop : forall k k' l position, k <= k' ->
+    extends (boundary_confirmed_loop k l position) (boundary_confirmed_loop k' l position)).
+  { clear. induction k as [|k IH]; intros [|k'] l position K; try lia;
+      cbn [boundary_confirmed_loop]; extends_body. }
+  intro K. unfold boundary_confirmed. extends_body.
+Qed.
+
+Global Hint Resolve extends_confirmed : extends.
+
+Lemma bstat_any_bound {G} (inst : boundary_Graphemes_t G) g gbw e w i k k' b :
+  graphemes_agree inst g gbw -> boundary_window k' e = Ok w ->
+  num i <= vlen e.(manifest_Entry_txt) -> boundary_bstat inst k g e w i = Ok b ->
+  absBoundary b = BoundaryAlg.bstat gbw (absE e) (num i).
+Proof.
+  intros Agree W I H.
+  destruct (Bnd2_holds G inst g gbw e w i Agree (ex_intro _ k' W) I) as (b' & B & R).
+  assert (E : extends (boundary_bstat inst k g e w i)
+    (boundary_bstat inst (k + S (entry_size e)) g e w i)) by (unfold boundary_bstat; extends_body).
+  apply E in H. rewrite R in H by lia. injection H as <-. exact B.
+Qed.
