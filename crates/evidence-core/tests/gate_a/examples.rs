@@ -220,7 +220,7 @@ fn unit(answer: ReleaseUnit) -> String {
         h.uid.0,
         number(h.kid),
         number(h.ppid.0),
-        h.t.0,
+        h.at.0,
         h.c.sel.map_or("-".to_string(), |rev| number(rev.0))
     );
     for item in items {

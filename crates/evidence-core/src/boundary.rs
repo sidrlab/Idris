@@ -10,7 +10,7 @@ use crate::span::append;
 /// about the revision, whatever lies beyond the window; `None` means that the
 /// window does not decide.
 ///
-/// `admit_q` asks for 0 ≤ j ≤ |win|. At j = 0 with `sot` and at j = |win| with
+/// The gate asks for 0 ≤ j ≤ |win| only. At j = 0 with `sot` and at j = |win| with
 /// `eot` there is a boundary. Without the flag the neighbour is not in the
 /// window, and the answer is `Some` only when the other scalar decides alone.
 ///

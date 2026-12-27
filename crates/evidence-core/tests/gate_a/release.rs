@@ -49,7 +49,7 @@ fn a_released_quote_and_its_header_name_what_they_rest_on() {
             loc: Lang(7),
             sel: Some(rev(10)),
         },
-        t: Time(50),
+        at: Time(50),
     };
     let q = QuoteOut {
         pid: PropId(8),

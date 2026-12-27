@@ -49,7 +49,9 @@ pub struct UnitHeader {
     pub kid: Digest,
     pub ppid: PolicyId,
     pub c: RequestContext,
-    pub t: Time,
+    /// The moment t of the decision; the name is `at` for the translation to
+    /// Rocq, as in `policy::Req`.
+    pub at: Time,
 }
 
 /// Item of Def. 9.1: the kind, KQ or KX, together with the decision. A refusal
@@ -104,6 +106,10 @@ fn valid_policy(pi: &Policy) -> bool {
 /// wf_unit(sk) of Def. 7.1; the widths hold by type, and the condition on the
 /// references of ST has nothing to check.
 fn valid_skeleton(n_max: u64, sk: &Skeleton) -> bool {
+    // First, so that the work below is at most the square of n_max.
+    if sk.items.len() as u64 > n_max {
+        return false;
+    }
     let mut seen = Vec::new();
     for s in sk.items.iter() {
         let pid = match s {
@@ -115,7 +121,7 @@ fn valid_skeleton(n_max: u64, sk: &Skeleton) -> bool {
         }
         seen.push(pid);
     }
-    sk.items.len() as u64 <= n_max
+    true
 }
 
 /// gate_a of Def. 10.4: the unit that answers the skeleton `sk`, or the reason
@@ -190,7 +196,7 @@ pub fn gate_a<G: Graphemes>(
             kid,
             ppid: pi.pid,
             c: *c,
-            t,
+            at: t,
         },
         items,
     }
