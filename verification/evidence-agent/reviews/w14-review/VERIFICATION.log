@@ -1,0 +1,87 @@
+Final review of W14. Object: 8d53143d230daa788f1074c3a80efc2ffa9394b1 (tag e0a-w14-candidate).
+Working tree: branch formal/a2-e0a-w13 at 0d58b85; from the object it differs only in rocq/W14_STATUS.md.
+Machine: Rocq 9.3.1, OCaml 5.4.1, Stdlib 9.2.0, rustc 1.100.1. Date: 2026-12-27.
+
+1. CI (read, not repeated): gh run view 52160445131 --log
+   workflow "Rocq stage verification", tag e0a-w14-candidate, headSha 8d53143d230daa788f1074c3a80efc2ffa9394b1,
+   conclusion success, job verify: success. From the log:
+   | == Revision and environment (0s)
+   | W14 candidate 8d53143d230daa788f1074c3a80efc2ffa9394b1 fix(w14): reproduce.sh: the mutants' gen/ in the whitespace check, the goals and the vectors
+   | The Rocq Prover, version 9.3.1
+   | compiled with OCaml 5.4.1
+   | OCaml compiler: 5.4.1
+   | Stdlib: 9.2.0
+   |
+   | == Accepted files and inputs (0s)
+   | Frozen A1-r4 and A1-r5
+   | The 78 modules of W0-W8 at 34f4b7dce0afd70b010084e6d8554bf779b226ad
+   | The 19 files of lib/, proofs/ and vectors/ of W12 at 99d7b8e586d0cf7b4578504aa285b1ff22acc974
+   | The library of W14 has every line of the library of W12
+   | The 10 files of the slice d015723cf9fbbf006536469847f5191b4e285b3a; gen/ and mutants/ have the bytes of their MANIFEST.txt
+   |
+   | == Build (1s)
+   | 65 modules, 36 of them of the model
+   | Reviews: 4 modules; 33 of 33 results printed by the build closed
+   |
+   | == Kernel check, audit, goals, vectors, mutants: at most 4 at a time (45s)
+   | rocq check -o, review: 1 modules with all they depend on, no axioms
+   | rocq check -o, examples: 3 modules with all they depend on, no axioms
+   | rocq check -o, proofs: 22 modules with all they depend on, no axioms
+   | rocq check -o, review-w12: 3 modules with all they depend on, no axioms
+   | Print Assumptions: admit_q and 192 results of proofs/, W12 included, closed under the global context
+   | Mutant admit_late_revocation: rejected at AdmitQProofs.v:146 inside A2_holds; ~ A2 proved, closed under the global context
+   | Mutant anchor_any_rev: rejected at PageProofs.v:409 inside Pag_holds; ~ Pag2 proved, closed under the global context
+   | Mutant att_without_base: rejected at BoundaryProofs.v:172 inside Bnd2_holds; ~ Bnd2 proved, closed under the global context
+   | Mutant eval_first_allow: rejected at PolicyProofs.v:140 inside Pol2_holds; ~ Pol2 proved, closed under the global context
+   | Mutant lease_without_basis: rejected at PolicyProofs.v:357 inside Pol3_holds; ~ Pol3 proved, closed under the global context
+   | Mutant page_first: rejected at PageProofs.v:445 inside Pag_holds; ~ Pag1 proved, closed under the global context
+   | Mutant revoked_strict: rejected at PolicyProofs.v:24 inside Pol1_holds; ~ Pol1 proved, closed under the global context
+   | Mutant window_sot_true: rejected at BoundaryProofs.v:110 inside Bnd1_holds; ~ Bnd1 proved, closed under the global context
+   | Vectors: Rocq computes the 833 lines of Vectors
+   | Vectors: Rocq computes the 719 lines of VectorsAdmitQ
+   | Goals: the 19 statements of GoalsAdmitQ.v are the types of 18 theorems, as AUDIT.md of w14 says
+   | Goals: the 21 statements of Goals.v are the types of 20 theorems, as AUDIT.md of w12 says
+   | W14 MACHINE PASS in 151s (machine criteria only; semantic acceptance separate)
+
+2. Translation from Rust (CI has no Charon and Aeneas):
+   bash verification/evidence-agent/refinement/admitq/regenerate.sh --check
+   | Вс 27 дек 2026 23:05:58 +03
+   | Two translations from clean copies are equal, --release changes nothing
+   | gen/ equals the translation
+   | The 8 mutants equal their translations
+   |
+   | real	0m49,717s
+   | user	11m19,112s
+   | sys	0m18,076s
+   | exit=0
+   | Вс 27 дек 2026 23:06:47 +03
+
+3. Vectors in Rust: rustc --edition=2024 vectors/vectors.rs; ./vectors < vectors.txt; diff with vectors.txt
+   719 lines, no difference, exit 0. (refinement/admitq/build.sh itself was not run.)
+
+4. Library: diff refinement/lib/F refinement/admitq/lib/F | grep '^<' for the three files, by hand:
+   no line of W12 is lost.
+
+5. Own build of the object (git archive, outside the repository), modules of lib, gen, cases, w12, proofs
+   and what they need of W0-W8: exit 0, 48 s. On it reviews/w14-review/IndependentW14.v: exit 0, 3 s,
+   five Print Assumptions, all "Closed under the global context".
+
+6. The scenario reviews/w14/reproduce.sh on two altered clones of the object:
+   a) a line of W12 changed in refinement/admitq/lib/Primitives.v (a comment). Expected FAIL, got PASS (W14-R-01):
+      | < (* u64::checked_add: the sum in Z, None when it does not fit. *)
+      | The library of W14 has every line of the library of W12
+      | W14 MACHINE PASS in 101s (machine criteria only; semantic acceptance separate)
+      | exit=0
+   b) reviews/w14-review/IndependentW14.v added, nothing else changed (W14-R-02):
+      | Reviews: 5 modules; 38 of 38 results printed by the build closed
+      | < reviews/IndependentW14.v
+      | FAIL: a module is not in the kernel check
+      | exit=1
+   The same guard in refinement/admitq/build.sh, lines 30-32 run on the clone of a): exit 0, too.
+
+7. tools/check-package.sh 14 HEAD 310430438d9a2b77caa78699cf774313d348f198 in a clone at 0d58b85:
+   the only FAIL is that reviews/w14-review/FINDINGS.md is missing, that is, this review.
+   tools/check-docs.py: 142 files, ok.
+
+Not run: tools/reproduce-at.sh on the object (CI passed on it), refinement/admitq/build.sh,
+the scenarios of W0-W8 and W12, the tests of the crate.
