@@ -1,0 +1,37 @@
+one quote : unit uid=500 kid=77 ppid=1 t=50 sel=- | pid=1 quote aoff=100 vu=90 no_claim txt=1602,1614,1604,1614,1605,1612
+four items : unit uid=500 kid=77 ppid=1 t=50 sel=- | pid=1 quote aoff=100 vu=90 no_claim txt=1602,1614,1604,1614,1605,1612 | pid=2 missing_entry | pid=3 tag=9 unsupported_type | pid=4 quote aoff=100 vu=70 verified fac=40 pages=7,8 anchors=51,52 txt=1602,1614,1604,1614,1605,1612,32,1608,1614,1603,1616,1578,1614,1575,1576,1612
+same items, other order : unit uid=500 kid=77 ppid=1 t=50 sel=- | pid=4 quote aoff=100 vu=70 verified fac=40 pages=7,8 anchors=51,52 txt=1602,1614,1604,1614,1605,1612,32,1608,1614,1603,1616,1578,1614,1575,1576,1612 | pid=3 tag=9 unsupported_type | pid=2 missing_entry | pid=1 quote aoff=100 vu=90 no_claim txt=1602,1614,1604,1614,1605,1612
+same quote, two pids : unit uid=500 kid=77 ppid=1 t=50 sel=- | pid=1 quote aoff=100 vu=90 no_claim txt=1602,1614,1604,1614,1605,1612 | pid=2 quote aoff=100 vu=90 no_claim txt=1602,1614,1604,1614,1605,1612
+page disputed : unit uid=500 kid=77 ppid=1 t=50 sel=- | pid=1 unverified_page | pid=2 quote aoff=100 vu=90 no_claim txt=1602,1614,1604,1614,1605,1612
+only a refusal : unit uid=500 kid=77 ppid=1 t=50 sel=- | pid=1 missing_entry
+no items : unit uid=500 kid=77 ppid=1 t=50 sel=-
+last moment : unit uid=500 kid=77 ppid=1 t=99 sel=- | pid=1 permission_unknown
+not decoded : withheld malformed_unit
+K1 entry twice : withheld invalid_snapshot
+K1 anchor twice : withheld invalid_snapshot
+K3 left context before the start : withheld invalid_snapshot
+K3 beyond the revision : withheld invalid_snapshot
+K3 up to the end of the revision : unit uid=500 kid=77 ppid=1 t=50 sel=- | pid=1 quote aoff=100 vu=90 no_claim txt=1602,1614,1604,1614,1605,1612
+K4 other scalar : withheld invalid_snapshot
+K4 other object : withheld invalid_snapshot
+K4 other length : withheld invalid_snapshot
+K4 window beyond a known length : withheld invalid_snapshot
+K5 empty anchor : withheld invalid_snapshot
+K5 no entry of the revision : withheld invalid_snapshot
+K5 beyond the revision : withheld invalid_snapshot
+K7 confirmed outside the text : withheld invalid_snapshot
+K7 confirmed inside a cluster : withheld invalid_snapshot
+K7 confirmed against another window : withheld invalid_snapshot
+K7 windows disagree : withheld invalid_snapshot
+rule number twice : withheld invalid_policy
+rule never in force : withheld invalid_policy
+policy of no duration : withheld invalid_policy
+policy ended : withheld stale_policy
+policy not begun : withheld stale_policy
+policy just begun : unit uid=500 kid=77 ppid=1 t=50 sel=- | pid=1 quote aoff=100 vu=90 no_claim txt=1602,1614,1604,1614,1605,1612
+pid twice : withheld invalid_unit
+five items : withheld invalid_unit
+G1 before G2 : withheld malformed_unit
+G2 before G3 : withheld invalid_snapshot
+G3 before G4 : withheld invalid_policy
+G4 before G6 : withheld stale_policy
