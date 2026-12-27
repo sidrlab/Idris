@@ -21,8 +21,8 @@ cache=${IDRIS_ROCQ_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/idris-rocq}/admitq-$(p
 command -v rocq >/dev/null || eval "$(opam env)"
 version=$(rocq c --print-version | cut -d' ' -f1)
 [ "$version" = "$required" ] || { echo "Rocq $required required, found $version" >&2; exit 1; }
-# Both fail also when the commit is absent, as in a shallow clone.
-git -C "$root" diff --quiet "$accepted" -- "$base/rocq/*.v" ||
+# Later stages may add modules to the model. Both fail also when the commit is absent, as in a shallow clone.
+git -C "$root" diff --quiet --diff-filter=a "$accepted" -- "$base/rocq/*.v" ||
   { echo "the sources of W0-W8 differ from $accepted or it is absent" >&2; exit 1; }
 git -C "$root" diff --quiet e0a-w12-accepted -- "$base"/refinement/{proofs,lib,vectors} ||
   { echo "proofs/, lib/ or vectors/ of W12 differ from e0a-w12-accepted or it is absent" >&2; exit 1; }

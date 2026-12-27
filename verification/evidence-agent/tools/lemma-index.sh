@@ -9,18 +9,21 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 root=$(git -C "$here" rev-parse --show-toplevel)
 cd "$root"
 src=verification/evidence-agent/rocq
-mapfile -t tags < <(git tag -l 'e0a-w*-accepted' --sort=version:refname)
+mapfile -t tags < <(git tag --merged HEAD -l 'e0a-w*-accepted')
 
 stage_of() {
-  local added
+  local added t first=
   added=$(git log --diff-filter=A --format=%H -- "$1" | tail -n 1)
   [ -n "$added" ] || { echo open; return; }
   for t in "${tags[@]}"; do
-    if git merge-base --is-ancestor "$added" "$t"; then
-      t=${t#e0a-}; echo "${t%-accepted}"; return
+    if git merge-base --is-ancestor "$added" "$t" &&
+       { [[ -z $first ]] || git merge-base --is-ancestor "$t" "$first"; }; then
+      first=$t
     fi
   done
-  echo open
+  first=${first:-open}
+  first=${first#e0a-}
+  echo "${first%-accepted}"
 }
 
 printf 'stage\tlocation\tkind\tname\tstatement\n'

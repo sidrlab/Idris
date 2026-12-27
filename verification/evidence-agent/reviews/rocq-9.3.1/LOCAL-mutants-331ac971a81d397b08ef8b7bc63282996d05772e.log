@@ -1,0 +1,85 @@
+Excerpt of mutants.sh (blob aa99fe09fa37ea33d22781c009e4108b458c1846, port.sh 92093d729efc17629b11ffb45570ea64563f6f85): stages, rejections, results.
+== W1 at 728d45831f35dae51e6232565ab7f8a16fd1baa3: verification/evidence-agent/reviews/w1-remediation/reproduce.sh
+REMEDIATION baseline PASS
+REMEDIATION reason mutant: full reflection rejects
+REMEDIATION Chg mutant: reflection rejects
+W1 on Rocq 9.3.1: PASS
+== W3 at 7872a909ecc2bc48386e81fa8ad9e794e0c9c472: verification/evidence-agent/reviews/w3/reproduce.sh
+W3 candidate 7872a909ecc2bc48386e81fa8ad9e794e0c9c472 docs(w3): record final MACHINE PASS and handoff for independent semantic review
+Rejected mutant AdmissibleA at forged_text_rejected
+Rejected mutant AdmissibleA at shifted_absolute_coordinate_rejected
+Rejected mutant AdmissibleA at duplicate_payload_semantic
+Rejected mutant AdmissibleA at duplicate_record_semantic
+Rejected mutant AdmissibleA at AT7_requires_derived_display
+Rejected mutant AdmissibleA at AT8_inherits_quote_lease
+Rejected mutant AdmissibleA at non_earlier_basis_semantic
+Rejected mutant AdmissibleA at duplicate_canonical_ids_rejected
+Rejected mutant AdmissibleA at fallback_anchor_set_keeps_conflicting_anchor
+Rejected mutant GateA at provider_denial_and_missing_derived_display
+Rejected mutant GateA at quote_lease_can_bind_translation
+Rejected mutant GateA at finishT_sound
+Rejected mutant GateA at finishT_sound
+Rejected shared compress mutation at compress_pages_run_starts
+Rejected shared compress mutation at four_page_runs
+W3 MACHINE PASS (machine criteria only; semantic acceptance separate)
+W3 on Rocq 9.3.1: PASS
+== W4 at 0652fdb6a5b1f6a56be6b77f13688a81a0237d61: verification/evidence-agent/reviews/w4/reproduce.sh
+rocq check: PASS
+Rejected mutant AdmissibleA at T1_a_of_AQ1
+Rejected mutant AdmissibleA at T1_b_of_AQ
+Rejected mutant AdmissibleA at T1_b_of_AQ
+Rejected mutant AdmissibleA at T1_c_of_AQ
+Rejected mutant AdmissibleA at T1_d_of_AQ
+Rejected mutant AdmissibleA at T1_e_of_AQ
+Rejected mutant AdmissibleA at T1_f_of_AQ
+Rejected mutant AdmissibleA at T1_f_of_AQ
+Rejected mutant AdmissibleA at T1_g_of_AQ8
+Rejected mutant AdmissibleA at T1_g_of_AQ8
+Rejected mutant T1Admissible at T1_h_admissible
+Rejected mutant T1Admissible at T1_h'_admissible
+W4 MACHINE PASS (machine criteria only; semantic acceptance separate)
+W4 on Rocq 9.3.1: PASS
+== W5 at 798199e37966dcab75013a296ed066f0f2599f58: verification/evidence-agent/reviews/w5/reproduce.sh
+IndependentW5.v: local name "is" renamed in two intro patterns
+rocq check: PASS, no axioms in the checked libraries
+Rejected mutant ViewSpec at T5_f0_list
+Rejected mutant ViewSpec at T5_f0_list
+Rejected mutant ViewSpec at T5_f0_list
+Rejected mutant ViewSpec at T5_f0_list
+Rejected mutant T5View at T5_f0_list
+Rejected mutant T5View at T5_f0_list
+Rejected mutant ViewSpec at T5_f3_list
+Rejected mutant ViewSpec at T5_f4_list
+Rejected mutant ViewSpec at T5_f6_list
+Rejected mutant ViewSpec at T5_f6_list
+Rejected mutant AdmissibleA at T5_c_of_AT
+Rejected mutant AdmissibleA at T5_c_of_AT
+Rejected mutant AdmissibleA at T5_d_of_AT
+Rejected mutant AdmissibleA at T5_e_of_AT
+W5 MACHINE PASS (machine criteria only; semantic acceptance separate)
+W5 on Rocq 9.3.1: PASS
+== W6 at cd3cf1f6b5bf9052c0952a4128ab459e6ebf6655: verification/evidence-agent/reviews/w6/reproduce.sh
+IndependentW5.v: local name "is" renamed in two intro patterns
+rocq check: PASS, no axioms in the checked libraries
+Rejected mutant HiQSpec at T7, refuted by mutant_projection_keeps_T_refuted
+Rejected mutant GateA at T7, refuted by mutant_withhold_by_response_refuted
+Rejected mutant GateA at T7, refuted by mutant_quote_reads_payload_refuted
+Rejected mutant GateA at L13_4_1, refuted by mutant_quote_reads_neighbor_refuted
+Rejected mutant ViewSpec at T7_view, refuted by mutant_tail_by_decision_refuted
+Rejected mutant GateA at STAB_a_Q, refuted by mutant_lease_without_anchor_revocation_refuted
+Rejected mutant GateA at STAB_a_Q, refuted by mutant_lease_without_entry_revocation_refuted
+Rejected mutant GateA at STAB_a_T, refuted by mutant_trans_lease_without_display_refuted
+Rejected mutant StabA at STAB_a, refuted by mutant_stab_closed_interval_refuted
+W6 MACHINE PASS (machine criteria only; semantic acceptance separate)
+W6 on Rocq 9.3.1: PASS
+== W7 at 2b549c32d711cdad83f9b09984fb609d51863401: verification/evidence-agent/reviews/w7/reproduce.sh
+IndependentW5.v: local name "is" renamed in two intro patterns
+rocq check: PASS, no axioms in the checked libraries
+Rejected mutant GateA at NV_a_i_holds, refutation: mutant_nmax_off_by_one_refuted
+Rejected mutant GateA at NV_a_iii_holds, refutation: -
+Rejected mutant GateA at NV_a_iii_holds, refutation: -
+Rejected mutant GateA at NV_a_iv_holds, refutation: -
+Rejected mutant GateA at NV_a_ii_holds, refutation: -
+W7 MACHINE PASS (machine criteria only; semantic acceptance separate)
+W7 on Rocq 9.3.1: PASS
+ROCQ 9.3.1 MUTANTS PASS: stages 1 3 4 5 6 7

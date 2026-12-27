@@ -1,0 +1,76 @@
+W10 independent final review — verification of the local run and own checks
+Reviewer: independent agent, clean context. Date: 2026-12-20.
+Object: 75e9b268ef3c64e85f0b79964bd5cd0bfd21785b (branch formal/e0-complete), mode "итог".
+Environment: Rocq 9.1.1 (rocq c --print-version: 9.1.1 5.4.1), opam switch default, Stdlib 9.1.0.
+
+== 1. Tags and branch
+e0a-w10-candidate (lightweight) -> 75e9b268ef3c64e85f0b79964bd5cd0bfd21785b; no other e0a-w10-candidate* tag.
+e0a-w10-base -> d291f6b7de947f944f0c5fca71c7e229689594c1; e0a-w8-accepted -> 34f4b7dce0afd70b010084e6d8554bf779b226ad.
+HEAD 2576e25 = 75e9b26 + one file reviews/w10-review/LOCAL-75e9b268….log (3795 lines), message "E0-Step: 10.C".
+git diff e0a-w10-base 75e9b26: only AUDIT.md, STATEMENTS.txt, reproduce.sh of reviews/w10, AuditW10.v,
+  ExamplesW10.v, GateAComplete.v, OmissionsW10.v (new) and +4 lines at the end of _CoqProject.
+git diff e0a-w8-accepted 75e9b26 -- rocq reviews: the same plus W8_STATUS.md (acceptance text) and W10_STATUS.md.
+  No accepted .v changed. Frozen spec: no diff against e0a-a1-r5-frozen.
+Task text of W10_STATUS.md: unchanged since the authorized commit dde9a81 except the link to DECISION §52.
+
+== 2. Local log LOCAL-75e9b268ef3c64e85f0b79964bd5cd0bfd21785b.log (read, not changed)
+line 1:    "Revision 75e9b268ef3c64e85f0b79964bd5cd0bfd21785b = 75e9b268ef3c64e85f0b79964bd5cd0bfd21785b"
+line 2:    "W10 checkout 75e9b268… formal(w10): сверить формулы T4c …"; diff stat since base W10: 8 files, 1879 insertions
+line 52-56: Rocq 9.1.1, OCaml 5.4.1, Stdlib 9.1.0
+line 59-65: frozen A1 f549e42…, A1-r5 ac7cbdb…; Verified 86 @e0a-w7-accepted, 95 @e0a-w8-accepted,
+            88 @e0a-w10-base (reviews/), 75 @W8 base; accepted prefix of _CoqProject unchanged
+line 83:   no assumptions/admits/forbidden imports/non-structural recursion in 111 files
+line 164-167: graph contains GateAComplete, ExamplesW10, OmissionsW10, AuditW10; line 195 IndependentW8
+line 197-204: graph acyclic; declarative modules reach no *Alg/GateA*/*Refl; 63 Refl imports; W3–W7 guards passed
+line 1507-1510: GateAComplete, ExamplesW10, OmissionsW10, AuditW10 compiled; line 2685 regression IndependentW8
+line 2697-2725: all audits closed, among them AuditE0a 465/465, AuditW10 44/44, IndependentW8 9/9
+line 2730-2733: AUDIT.md(W8)/AuditE0a 465 names; goal table 175; W8 STATEMENTS.txt 1895 lines identical; §1.11 194 defs
+line 2735-2751: rocq check -o PASS for 111 libraries; Axioms, type-in-type, unsafe fixpoints, assumed positivity: <none>
+line 2753-3555: W2/W5/W6/compress mutants rejected inside their targets (same lines as in W8)
+line 3558-3559: 114 libraries byte for byte restored; "W8 MACHINE PASS in 1187s"
+line 3562:  "W10: 44 matching declarations, signatures, assumptions and table names"
+line 3565-3792: F-001 probes. For each part the control copy compiled and Check (refute_X why : ~ (mutated type))
+            passed; the probe copy failed inside the target proof:
+            T4c_unit  omit_unit invalid_unit  -> Probe_unit.v:42 = GateAComplete.v:32
+            T4c_Q     omit_Q missing_entry    -> Probe_Q.v:118  = GateAComplete.v:109
+            T4c_T     omit_T missing_record   -> Probe_T.v:239  = GateAComplete.v:231
+line 3793-3795: "W10 MACHINE PASS in 1191s", "Finished in 1191s",
+            "LOCAL PASS 75e9b268ef3c64e85f0b79964bd5cd0bfd21785b verification/evidence-agent/reviews/w10/reproduce.sh"
+Conclusion on the log: complete, consistent with the SHA, the tag and the stage scenario. A repeat of
+tools/reproduce-at.sh was therefore not required and was not run.
+
+== 3. Own checks (temporary directory /tmp/w10rev, git archive of 75e9b26; nothing in the repository rebuilt)
+make -f Makefile.rocq (from _CoqProject): exit 0, 82 modules.
+rocq compile AuditW10.v: 44 "Closed under the global context"; output without these lines
+  (trailing spaces stripped) identical to reviews/w10/STATEMENTS.txt (cmp).
+rocq compile IndependentW10.v: exit 0, 9/9 "Closed under the global context".
+rocq check -o -silent Idris.IndependentW10 Idris.AuditW10 Idris.OmissionsW10 Idris.ExamplesW10
+  Idris.GateAComplete: exit 0; Axioms, type-in-type, unsafe fixpoints, assumed positivity: <none>.
+Replay of the three F-001 probes with the functions of reviews/w8/reproduce.sh (declaration_range,
+  first_error_line, expect_reject) and reviews/w10/reproduce.sh (probe_output): exit 0; controls compiled,
+  refutation types checked; rejections at GateAComplete.v:32, :109, :231 — identical to the log.
+IndependentW10.v results:
+  T4c_literal          literal ∀-form of §13.2/task derived from T4c (no case guard, every x at index i)
+  slot_outcome_Q/_T    with T4: allowed value iff admissible, otherwise some DW (reason not fixed)
+  omit_last_admissible, refute_omit_last
+                       4th output substitution (drop only the last of two DT sharing one DQ):
+                       passes Admissible_a, keeps hiQ, G holds; the TS part of T4c refutes it
+  blind_T4, blind_T4c  a gate replacing every KQ/KT DW reason and the unit reason by malformed_unit
+                       satisfies T4 and the full T4c formula for all p, e, u (scope of DECISION §49)
+  blind_differs        that gate differs from §10 on a computed DW (unverified_page -> malformed_unit)
+  audit_facts          q_off q_iii = 0, q_aoff q_iii = 1, N_max shared_p = 3, tid = 2, xid = 3,
+                       q_vu textonly_quote = 28 (claims of AUDIT.md)
+
+The same checks packaged as reviews/w10-review/reproduce-independent.sh (git archive of the fixed SHA,
+  tag check, build, AuditW10 + STATEMENTS.txt, IndependentW10, rocq check, probe replay, pristine .vo):
+  bash verification/evidence-agent/reviews/w10-review/reproduce-independent.sh -> exit 0,
+  "W10 INDEPENDENT PASS in 560s".
+
+== 4. Conclusion
+No BLOCKING or NON-BLOCKING findings; NOTE-level remarks only (see the reviewer's answer).
+The machine part of the candidate is confirmed independently; the formulation correspondence was
+checked by reading against A1-r5 §§9–11, §13.2 (frozen), DECISION §10.1–10.2, §49, §52 and the task.
+
+== 5. Not run
+Full tools/reproduce-at.sh repeat (log judged complete); tools/check-package.sh 10 (step N.P);
+nothing on GitHub; no CI.

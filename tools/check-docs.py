@@ -12,6 +12,9 @@ An anchor of a Markdown file must be one of its headings or an HTML id; anchors 
 other files (#L10) are not checked. Code blocks, code spans and HTML comments hold
 no links. Anchors follow GitHub: the heading text in lower case, letters, marks,
 digits, "_" and "-" kept, a space becomes "-", a repeated anchor gets -1, -2, ...
+
+Accepted review materials must not be edited (AGENTS, rule 3), so their broken links
+are listed in ACCEPTED one by one. Any other broken link there is still an error.
 """
 import pathlib
 import posixpath
@@ -32,6 +35,19 @@ HTML_LINK = re.compile(r'<(?:a|img)\b[^>]*?\b(?:href|src)="([^"]*)"')
 HTML_ID = re.compile(r'<[a-z][^>]*?\b(?:id|name)="([^"]*)"')
 HEADING = re.compile(r'^[ >]*#{1,6}[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$', re.M)
 SCHEME = re.compile(r'[a-zA-Z][a-zA-Z0-9+.-]*:|//')
+
+# (file, URL) of the broken links in the accepted reviews of E0, merged with PR #99.
+F_018 = 'research/evidence-agent/a1-r5-review/counterexamples/F-018/CHECK.md'
+F_026 = 'research/evidence-agent/a1-r5-review/counterexamples/F-026/CHECK.md'
+ACCEPTED = {
+    (F_018, '../../reviews/R4-architecture/REPORT.md#L44'),
+    (F_026, '../../reviews/R1-mathematics/REPORT.md#L48-L50'),
+    (F_026, '../../reviews/R2-rocq/REPORT.md#L79-L85'),
+    (F_026, '../../reviews/R3-refinement/REPORT.md#L92'),
+    (F_026, '../../reviews/R4-architecture/REPORT.md#L40'),
+    ('verification/evidence-agent/reviews/w11-review/FINDINGS-definitions-2.md',
+     '/home/ali/projects/Idris/Idris-spec-review/research/evidence-agent/codec-review/README.md'),
+}
 
 
 def blank(match):
@@ -83,8 +99,9 @@ def links(text):
     return [(text.count('\n', 0, at) + 1, url.strip('<>')) for at, url in sorted(found)]
 
 
-def check(texts, files):
-    """Broken links of the Markdown files texts {path: text}; files are all tracked paths."""
+def check(texts, files, accepted=ACCEPTED):
+    """Broken links of the Markdown files texts {path: text}, except the accepted ones;
+    files are all tracked paths."""
     paths = set(files) | {'.'}
     for f in files:
         paths.update(str(p) for p in pathlib.PurePosixPath(f).parents)
@@ -92,7 +109,7 @@ def check(texts, files):
     errors = []
     for path, text in sorted(texts.items()):
         for line, url in links(text):
-            if SCHEME.match(url):
+            if SCHEME.match(url) or (path, url) in accepted:
                 continue
             target, _, anchor = urllib.parse.unquote(url).partition('#')
             target = target.partition('?')[0]
@@ -140,7 +157,11 @@ BAD = [
     ('anchor in capitals', '[a](docs/other.md#Повтор)', 'README.md:3: no anchor'),
     ('one repeat too many', '[a](docs/other.md#повтор-2)', 'README.md:3: no anchor'),
     ('heading inside a code block', '[a](docs/other.md#not-a-heading)', 'README.md:3: no anchor'),
+    ('accepted link', '[a](accepted.md)', None),
+    ('another link in the same file', '[a](accepted.md)\n[a](none.md)', 'README.md:4: no file'),
+    ('link accepted in another file', '[a](elsewhere.md)', 'README.md:3: no file'),
 ]
+ACCEPTED_IN_TEST = {('README.md', 'accepted.md'), ('docs/other.md', 'elsewhere.md')}
 
 
 def self_test():
@@ -148,7 +169,7 @@ def self_test():
     failed = 0
     for name, body, expect in cases:
         texts = {'README.md': f'# Здесь\n\n{body}\n', 'docs/other.md': OTHER}
-        errors = check(texts, [*texts, 'docs/p.png'])
+        errors = check(texts, [*texts, 'docs/p.png'], ACCEPTED_IN_TEST)
         ok = len(errors) == 1 and errors[0].startswith(expect) if expect else not errors
         failed += not ok
         print(f'{"ok    " if ok else "FAILED"}  {name}' + ('' if ok else f'  (errors: {errors})'))
