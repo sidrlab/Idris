@@ -9,9 +9,9 @@ Rules (ARCHITECTURE §3, ADR-0012, DECISION §31, §39, §42):
   1. The workspace has exactly the crates of the P1 end-to-end path, so a new
      or renamed crate cannot escape the rules below unnoticed.
   2. evidence-core imports no search, UI or network: its whole dependency
-     closure (normal and build edges, every platform) is idris-core,
-     idris-verifier and the external crates in EVIDENCE_CORE_EXTERNAL. That
-     list is empty: each external crate is added by hand, with its reason.
+     closure (normal and build edges, every platform) is idris-core and the
+     external crates in EVIDENCE_CORE_EXTERNAL. That list is empty: each
+     external crate is added by hand, with its reason.
   3. idris-core and idris-verifier depend on no other Idris crate; the
      verifier is Apache-2.0, so taking it must not bring MPL-2.0 code along.
   4. Crate licences: idris-verifier Apache-2.0, every other crate MPL-2.0.
@@ -40,9 +40,14 @@ Rules (ARCHITECTURE §3, ADR-0012, DECISION §31, §39, §42):
      (allow, expect or warn naming unsafe_code, alone or in a list) exactly
      once in each of UNSAFE_FILES (close_range on Linux, the JNI entry point
      on Android) and nowhere else.
+  8. The product calls gate_a and never a step of it (docs/specs/evidence-core.md):
+     the only function at the root of evidence-core is gate_a, the only public
+     module is gate_parts, which holds the steps for the tests, and no Rust
+     file of another crate names that module.
 Non-vacuity: rule 2 applied to idris-client must fail on tauri, and rule 6
 must find pdfium-render under idris-pdf-worker, or the closure walk sees
-nothing; the Kotlin and manifest checks of rule 6 must find their files.
+nothing; the Kotlin and manifest checks of rule 6 must find their files;
+rule 8 must find gate_parts in the tests of evidence-core.
 Exit code 0 only if all hold.
 """
 
@@ -65,8 +70,9 @@ MEMBERS = {
     "idris-pdf-worker": "crates/pdf-worker",
     "idris-client": "apps/client/src-tauri",
 }
-EVIDENCE_CORE_WORKSPACE = {"idris-core", "idris-verifier"}
+EVIDENCE_CORE_WORKSPACE = {"idris-core"}
 EVIDENCE_CORE_EXTERNAL: set[str] = set()
+GATE_PARTS = "gate_parts"
 STANDALONE = {"idris-core", "idris-verifier"}
 PDF_PROCESS = "idris-pdf-worker"
 PDFIUM = "pdfium-render"
@@ -200,6 +206,9 @@ def main() -> int:
     # Rule 7.
     errors += unsafe_violations(root)
 
+    # Rule 8.
+    errors += gate_violations()
+
     # Rule 5.
     files = spdx_files()
     if not files:
@@ -237,6 +246,31 @@ def unsafe_violations(root: Path) -> list[str]:
             allows += [f] * n
     if sorted(allows) != UNSAFE_FILES:
         bad.append(f"rule 7: unsafe_code lowered in {allows}, expected once in each of {UNSAFE_FILES}")
+    return bad
+
+
+def gate_violations() -> list[str]:
+    """Rule 8. In lib.rs an item of the root starts its line, those of the
+    module gate_parts are indented (rustfmt)."""
+    bad = []
+    own = MEMBERS["idris-evidence-core"] + "/"
+    root = (ROOT / own / "src/lib.rs").read_text(encoding="utf-8")
+    # The names after the module of each `pub use`; types start with a capital.
+    names = [n for use in re.findall(r"^pub use ([^;]+);", root, re.M)
+             for n in re.findall(r"[\w*]+", use.partition("::")[2] or use)]
+    functions = [n for n in names if not n[0].isupper()]
+    if functions != ["gate_a"]:
+        bad.append(f"rule 8: the root of evidence-core exports {functions}, expected only gate_a")
+    items = [i.strip() for i in re.findall(r"^pub (?!use\b)([^{;(]+)", root, re.M)]
+    if items != [f"mod {GATE_PARTS}"]:
+        bad.append(f"rule 8: public items in lib.rs {items}, expected only the module {GATE_PARTS}")
+    named = [f for f in spdx_files() if f.endswith(".rs")
+             and re.search(rf"\b{GATE_PARTS}\b", (ROOT / f).read_text(encoding="utf-8"))]
+    outside = [f for f in named if not f.startswith(own)]
+    if outside:
+        bad.append(f"rule 8: {GATE_PARTS} named outside evidence-core: {outside}")
+    if not any(f.startswith(own + "tests/") for f in named):
+        bad.append(f"non-vacuity: rule 8 finds no {GATE_PARTS} in the tests of evidence-core")
     return bad
 
 
