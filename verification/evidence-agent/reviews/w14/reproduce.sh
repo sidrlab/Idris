@@ -34,7 +34,7 @@ git -C "$root" log -1 --format='W14 candidate %H %s'
 git -C "$root" merge-base --is-ancestor "$base" HEAD || die "$base is not an ancestor"
 # Output of tools is stored unedited.
 git -C "$root" diff --check "$base" HEAD -- . ":!$ea/refinement/admitq/gen" \
-  ":!$ea/refinement/admitq/mutants/*/gen" ":!*.patch"
+  ":!$ea/refinement/admitq/mutants/*/gen/*" ":!*.patch"
 rocq --version
 test "$(rocq c --print-version | cut -d' ' -f1)" = 9.3.1 || die 'Rocq 9.3.1 required'
 echo "OCaml compiler: $(ocamlc -version 2>/dev/null || echo unknown)"
@@ -136,10 +136,10 @@ audit() {
 goals() { # STAGE STATEMENTS MODULE...
   # The table of goals of AUDIT.md of the stage: column 2 the statements of the module STATEMENTS,
   # column 3 the theorem. Rocq checks that the theorem has their conjunction for its type.
-  local report=$root/$ea/reviews/$1/AUDIT.md statements=$2 d=parts/goals-$1 file n
+  local report=$root/$ea/reviews/$1/AUDIT.md statements=$2 d=parts/goals-$1 of=$1 file n
   shift 2
   mkdir "$d"
-  file=$(ls {w12,proofs}/"$statements.v")
+  for file in {w12,proofs}/"$statements.v"; do [ ! -e "$file" ] || break; done
   awk -F'|' '
     /^<!-- rocq-names: goals -->$/ { on = 1; next }
     /^<!-- \/rocq-names -->$/ { on = 0 }
@@ -152,15 +152,19 @@ goals() { # STAGE STATEMENTS MODULE...
   rocq c -q "${paths[@]}" "$d/Rows.v" >"$d/rows.out"
   n=$(wc -l <"$d/rows")
   test "$n" -gt 0; test "$(grep -c '^Check' "$d/Rows.v")" = "$n"
-  echo "Goals: the $(wc -l <"$d/stated") statements of $statements.v are the types of $n theorems, as AUDIT.md of $1 says"
+  echo "Goals: the $(wc -l <"$d/stated") statements of $statements.v are the types of $n theorems, as AUDIT.md of $of says"
 }
 
-vectors() { # MODULE EXPECTED
-  # The string that Rocq prints, without the frame around it.
-  rocq c -q "${paths[@]}" "vectors/$1.v" >"parts/$1.raw"
-  sed -e '1s/^ *= "//' -e '/^" *$/,$d' "parts/$1.raw" >"parts/$1.txt"
-  diff "$2" "parts/$1.txt"
-  echo "Vectors: Rocq computes the $(wc -l <"parts/$1.txt") lines of $1"
+vectors() {
+  # The string that Rocq prints, without the frame around it. VectorsAdmitQ uses Vectors of W12.
+  local m expected
+  for m in Vectors VectorsAdmitQ; do
+    [ "$m" = Vectors ] && expected=$ref/../vectors/vectors.txt || expected=$ref/vectors/vectors.txt
+    rocq c -q "${paths[@]}" -R vectors IdrisRefinement "vectors/$m.v" >"parts/$m.raw"
+    sed -e '1s/^ *= "//' -e '/^" *$/,$d' "parts/$m.raw" >"parts/$m.txt"
+    diff "$expected" "parts/$m.txt"
+    echo "Vectors: Rocq computes the $(wc -l <"parts/$m.txt") lines of $m"
+  done
 }
 
 kernel() { # NAME FILE...
@@ -195,8 +199,7 @@ part kernel-review-w12 kernel review-w12 reviews/IndependentW12*.v
 part audit audit
 # Mutants have processes of their own; half of the jobs leaves the rest to the parts above.
 part mutants env REJECT_JOBS=$(((jobs + 1) / 2)) "$ref/mutants/reject.sh" "$work"
-part vectors vectors VectorsAdmitQ "$ref/vectors/vectors.txt"
-part vectors-w12 vectors Vectors "$ref/../vectors/vectors.txt"
+part vectors vectors
 part goals goals w14 GoalsAdmitQ ReprAdmitQProofs PolicyProofs BoundaryProofs PageProofs AdmitQProofs
 part goals-w12 goals w12 Goals ReprProofs LookupProofs QuoteEndProofs SliceProofs CompositionProofs
 wait
