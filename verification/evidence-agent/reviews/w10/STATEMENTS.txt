@@ -1,0 +1,821 @@
+GateAComplete.preflight_complete
+     : forall (p : W2Types.GateParams) (m : Types.Manifest) (pi : PolicyTypes.Policy)
+         (c : W2Types.RequestContext) (t : Types.Time) (sk : W2Types.Sk),
+       AdmissibleA.AdmUnit p m pi c t sk -> GateA.preflight p m pi c t sk = None
+GateAComplete.T4c_unit
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit) (sk : W2Types.Sk),
+       W2Types.gp_dec_sk p (W2Types.sb u) = Some sk ->
+       AdmissibleA.AdmUnit p (W2Types.env_m e) (W2Types.env_policy e) (W2Types.env_c e)
+         (W2Types.env_t e) sk ->
+       exists (h : W2Types.Header) (items : list W2Types.Item),
+         GateA.gate_a p e u = W2Types.UnitOk h items /\
+         h =
+         {|
+           W2Types.h_uid := W2Types.sk_uid sk;
+           W2Types.h_kid := W2Types.gp_kid p (W2Types.env_m e);
+           W2Types.h_ppid := PolicyTypes.policy_id (W2Types.env_policy e);
+           W2Types.h_c := W2Types.env_c e;
+           W2Types.h_t := W2Types.env_t e
+         |} /\
+         ListDef.map (fun x : W2Types.Item => (W2Types.item_pid x, W2Types.item_kind x)) items =
+         ListDef.map (fun s : W2Types.SItem => (InputSpec.pid s, InputSpec.kind s))
+           (W2Types.sk_items sk)
+GateAComplete.T4c_empty
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit) (sk : W2Types.Sk),
+       W2Types.gp_dec_sk p (W2Types.sb u) = Some sk ->
+       AdmissibleA.AdmUnit p (W2Types.env_m e) (W2Types.env_policy e) (W2Types.env_c e)
+         (W2Types.env_t e) sk ->
+       W2Types.sk_items sk = nil ->
+       GateA.gate_a p e u =
+       W2Types.UnitOk
+         {|
+           W2Types.h_uid := W2Types.sk_uid sk;
+           W2Types.h_kid := W2Types.gp_kid p (W2Types.env_m e);
+           W2Types.h_ppid := PolicyTypes.policy_id (W2Types.env_policy e);
+           W2Types.h_c := W2Types.env_c e;
+           W2Types.h_t := W2Types.env_t e
+         |} nil
+GateAComplete.page_claim_complete
+     : forall (m : Types.Manifest) (pi : PolicyTypes.Policy) (t : Types.Time)
+         (rv : Types.RevId) (start len : nat) (pr : option W2Types.PageRequest)
+         (pg : W2Types.PageSt),
+       AdmissibleA.PageOK m pi t pr rv start len pg ->
+       GateA.page_claim m pi t rv start len pr = Some pg
+GateAComplete.admitQ_complete
+     : forall (p : W2Types.GateParams) (m : Types.Manifest) (pi : PolicyTypes.Policy)
+         (c : W2Types.RequestContext) (t : Types.Time) (id : W2Types.PropId)
+         (ev : Types.EvId) (off len : nat) (pr : option W2Types.PageRequest)
+         (q : W2Types.QuoteOut),
+       ManifestSpec.K1 m ->
+       AdmissibleA.AdmQ p m pi c t (W2Types.SQ id ev off len pr) q ->
+       GateA.admitQ p m pi c t id ev off len pr = W2Types.DQ q
+GateAComplete.T4c_Q
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit)
+         (sk : W2Types.Sk) (h : W2Types.Header) (items : list W2Types.Item)
+         (i : nat) (id : W2Types.PropId) (ev : Types.EvId) (off len : nat)
+         (pr : option W2Types.PageRequest),
+       W2Types.gp_dec_sk p (W2Types.sb u) = Some sk ->
+       AdmissibleA.AdmUnit p (W2Types.env_m e) (W2Types.env_policy e) (W2Types.env_c e)
+         (W2Types.env_t e) sk ->
+       GateA.gate_a p e u = W2Types.UnitOk h items ->
+       List.nth_error (W2Types.sk_items sk) i = Some (W2Types.SQ id ev off len pr) ->
+       exists x : W2Types.Item,
+         List.nth_error items i = Some x /\
+         (forall q : W2Types.QuoteOut,
+          AdmissibleA.AdmQ p (W2Types.env_m e) (W2Types.env_policy e) (W2Types.env_c e)
+            (W2Types.env_t e) (W2Types.SQ id ev off len pr) q ->
+          W2Types.item_dec x = W2Types.DQ q)
+GateAComplete.find_qr_row
+     : forall (p : W2Types.GateParams) (m : Types.Manifest) (pi : PolicyTypes.Policy)
+         (c : W2Types.RequestContext) (t : Types.Time) (ss : list W2Types.SItem)
+         (qr : W2Types.PropId) (ev : Types.EvId) (off len : nat) (pr : option W2Types.PageRequest),
+       List.NoDup (ListDef.map InputSpec.pid ss) ->
+       List.In (W2Types.SQ qr ev off len pr) ss ->
+       List.find
+         (fun x : Types.Id Types.PropTag * W2Types.Decision => ManifestAlg.id_eqb (fst x) qr)
+         (List.flat_map GateA.qr_row (ListDef.map (GateA.plan_item p m pi c t) ss)) =
+       Some (qr, GateA.admitQ p m pi c t qr ev off len pr)
+GateAComplete.gate_items
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit)
+         (sk : W2Types.Sk) (h : W2Types.Header) (items : list W2Types.Item),
+       W2Types.gp_dec_sk p (W2Types.sb u) = Some sk ->
+       AdmissibleA.AdmUnit p (W2Types.env_m e) (W2Types.env_policy e) (W2Types.env_c e)
+         (W2Types.env_t e) sk ->
+       GateA.gate_a p e u = W2Types.UnitOk h items ->
+       let planned :=
+         ListDef.map
+           (GateA.plan_item p (W2Types.env_m e) (W2Types.env_policy e)
+              (W2Types.env_c e) (W2Types.env_t e))
+           (W2Types.sk_items sk)
+         in
+       items =
+       ListDef.map (GateA.release_item p e (W2Types.pay u) (List.flat_map GateA.qr_row planned))
+         planned
+GateAComplete.T4c_basis
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit)
+         (sk : W2Types.Sk) (h : W2Types.Header) (items : list W2Types.Item)
+         (i : nat) (id qr : W2Types.PropId) (q : W2Types.QuoteOut),
+       W2Types.gp_dec_sk p (W2Types.sb u) = Some sk ->
+       AdmissibleA.AdmUnit p (W2Types.env_m e) (W2Types.env_policy e) (W2Types.env_c e)
+         (W2Types.env_t e) sk ->
+       GateA.gate_a p e u = W2Types.UnitOk h items ->
+       List.nth_error (W2Types.sk_items sk) i = Some (W2Types.ST id qr) ->
+       let planned :=
+         ListDef.map
+           (GateA.plan_item p (W2Types.env_m e) (W2Types.env_policy e)
+              (W2Types.env_c e) (W2Types.env_t e))
+           (W2Types.sk_items sk)
+         in
+       GateA.find_basis qr (List.flat_map GateA.qr_row planned) = Some q <->
+       (exists j : nat, AdmissibleA.AT1 items i j qr q)
+GateAComplete.finishT_complete
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (id qr : W2Types.PropId)
+         (q : W2Types.QuoteOut) (tp : W2Types.TP) (r : W2Types.PepRecord)
+         (src : Types.Entry) (vT vD : Types.Time) (tr : W2Types.TransOut),
+       ManifestSpec.K1 (W2Types.env_m e) ->
+       AdmissibleA.AT4 p e q tp r ->
+       AdmissibleA.AT5 p r tr ->
+       AdmissibleA.AT6 p e q src tr ->
+       AdmissibleA.AT7 e q r vT vD ->
+       AdmissibleA.AT8 id qr q r vT vD tr -> GateA.finishT p e id qr q tp r = W2Types.DT tr
+GateAComplete.admitT_complete
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (payload : W2Types.Payload)
+         (qs : GateA.QR) (items : list W2Types.Item) (i : nat) (id qr : W2Types.PropId)
+         (tr : W2Types.TransOut),
+       ManifestSpec.K1 (W2Types.env_m e) ->
+       (forall q : W2Types.QuoteOut,
+        (exists j : nat, AdmissibleA.AT1 items i j qr q) -> GateA.find_basis qr qs = Some q) ->
+       AdmissibleA.AdmT_a p e payload items i (W2Types.ST id qr) tr ->
+       GateA.admitT p e payload qs id qr = W2Types.DT tr
+GateAComplete.T4c_T
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit)
+         (sk : W2Types.Sk) (h : W2Types.Header) (items : list W2Types.Item)
+         (i : nat) (id qr : W2Types.PropId),
+       W2Types.gp_dec_sk p (W2Types.sb u) = Some sk ->
+       AdmissibleA.AdmUnit p (W2Types.env_m e) (W2Types.env_policy e) (W2Types.env_c e)
+         (W2Types.env_t e) sk ->
+       GateA.gate_a p e u = W2Types.UnitOk h items ->
+       List.nth_error (W2Types.sk_items sk) i = Some (W2Types.ST id qr) ->
+       exists x : W2Types.Item,
+         List.nth_error items i = Some x /\
+         (forall tr : W2Types.TransOut,
+          AdmissibleA.AdmT_a p e (W2Types.pay u) items i (W2Types.ST id qr) tr ->
+          W2Types.item_dec x = W2Types.DT tr)
+GateAComplete.T4c
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit) (sk : W2Types.Sk),
+       W2Types.gp_dec_sk p (W2Types.sb u) = Some sk ->
+       AdmissibleA.AdmUnit p (W2Types.env_m e) (W2Types.env_policy e) (W2Types.env_c e)
+         (W2Types.env_t e) sk ->
+       exists (h : W2Types.Header) (items : list W2Types.Item),
+         GateA.gate_a p e u = W2Types.UnitOk h items /\
+         h =
+         {|
+           W2Types.h_uid := W2Types.sk_uid sk;
+           W2Types.h_kid := W2Types.gp_kid p (W2Types.env_m e);
+           W2Types.h_ppid := PolicyTypes.policy_id (W2Types.env_policy e);
+           W2Types.h_c := W2Types.env_c e;
+           W2Types.h_t := W2Types.env_t e
+         |} /\
+         ListDef.map (fun x : W2Types.Item => (W2Types.item_pid x, W2Types.item_kind x)) items =
+         ListDef.map (fun s : W2Types.SItem => (InputSpec.pid s, InputSpec.kind s))
+           (W2Types.sk_items sk) /\
+         (forall (i : nat) (id : W2Types.PropId) (ev : Types.EvId) (off len : nat)
+            (pr : option W2Types.PageRequest),
+          List.nth_error (W2Types.sk_items sk) i = Some (W2Types.SQ id ev off len pr) ->
+          exists x : W2Types.Item,
+            List.nth_error items i = Some x /\
+            (forall q : W2Types.QuoteOut,
+             AdmissibleA.AdmQ p (W2Types.env_m e) (W2Types.env_policy e)
+               (W2Types.env_c e) (W2Types.env_t e) (W2Types.SQ id ev off len pr) q ->
+             W2Types.item_dec x = W2Types.DQ q)) /\
+         (forall (i : nat) (id qr : W2Types.PropId),
+          List.nth_error (W2Types.sk_items sk) i = Some (W2Types.ST id qr) ->
+          exists x : W2Types.Item,
+            List.nth_error items i = Some x /\
+            (forall tr : W2Types.TransOut,
+             AdmissibleA.AdmT_a p e (W2Types.pay u) items i (W2Types.ST id qr) tr ->
+             W2Types.item_dec x = W2Types.DT tr))
+GateAComplete.T4c_unit_iff
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit),
+       (exists (h : W2Types.Header) (items : list W2Types.Item),
+          GateA.gate_a p e u = W2Types.UnitOk h items) <->
+       (exists sk : W2Types.Sk,
+          W2Types.gp_dec_sk p (W2Types.sb u) = Some sk /\
+          AdmissibleA.AdmUnit p (W2Types.env_m e) (W2Types.env_policy e)
+            (W2Types.env_c e) (W2Types.env_t e) sk)
+GateAComplete.T4_issued_unique
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit)
+         (sk : W2Types.Sk) (h : W2Types.Header) (items : list W2Types.Item)
+         (i : nat) (s : W2Types.SItem) (x : W2Types.Item),
+       W2Types.gp_dec_sk p (W2Types.sb u) = Some sk ->
+       GateA.gate_a p e u = W2Types.UnitOk h items ->
+       List.nth_error (W2Types.sk_items sk) i = Some s ->
+       List.nth_error items i = Some x ->
+       (forall q : W2Types.QuoteOut,
+        W2Types.item_dec x = W2Types.DQ q ->
+        unique
+          (AdmissibleA.AdmQ p (W2Types.env_m e) (W2Types.env_policy e)
+             (W2Types.env_c e) (W2Types.env_t e) s)
+          q) /\
+       (forall tr : W2Types.TransOut,
+        W2Types.item_dec x = W2Types.DT tr ->
+        unique (AdmissibleA.AdmT_a p e (W2Types.pay u) items i s) tr)
+GateAComplete.T4c_Q_iff
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit)
+         (sk : W2Types.Sk) (h : W2Types.Header) (items : list W2Types.Item)
+         (i : nat) (id : W2Types.PropId) (ev : Types.EvId) (off len : nat)
+         (pr : option W2Types.PageRequest),
+       W2Types.gp_dec_sk p (W2Types.sb u) = Some sk ->
+       AdmissibleA.AdmUnit p (W2Types.env_m e) (W2Types.env_policy e) (W2Types.env_c e)
+         (W2Types.env_t e) sk ->
+       GateA.gate_a p e u = W2Types.UnitOk h items ->
+       List.nth_error (W2Types.sk_items sk) i = Some (W2Types.SQ id ev off len pr) ->
+       exists x : W2Types.Item,
+         List.nth_error items i = Some x /\
+         (forall q : W2Types.QuoteOut,
+          W2Types.item_dec x = W2Types.DQ q <->
+          AdmissibleA.AdmQ p (W2Types.env_m e) (W2Types.env_policy e) (W2Types.env_c e)
+            (W2Types.env_t e) (W2Types.SQ id ev off len pr) q)
+GateAComplete.T4c_T_iff
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit)
+         (sk : W2Types.Sk) (h : W2Types.Header) (items : list W2Types.Item)
+         (i : nat) (id qr : W2Types.PropId),
+       W2Types.gp_dec_sk p (W2Types.sb u) = Some sk ->
+       AdmissibleA.AdmUnit p (W2Types.env_m e) (W2Types.env_policy e) (W2Types.env_c e)
+         (W2Types.env_t e) sk ->
+       GateA.gate_a p e u = W2Types.UnitOk h items ->
+       List.nth_error (W2Types.sk_items sk) i = Some (W2Types.ST id qr) ->
+       exists x : W2Types.Item,
+         List.nth_error items i = Some x /\
+         (forall tr : W2Types.TransOut,
+          W2Types.item_dec x = W2Types.DT tr <->
+          AdmissibleA.AdmT_a p e (W2Types.pay u) items i (W2Types.ST id qr) tr)
+ExamplesW10.check_header
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit)
+         (sk : W2Types.Sk) (h : W2Types.Header) (xs : list W2Types.Item),
+       W2Types.gp_dec_sk p (W2Types.sb u) = Some sk ->
+       GateA.preflight p (W2Types.env_m e) (W2Types.env_policy e) (W2Types.env_c e)
+         (W2Types.env_t e) sk =
+       None ->
+       GateA.gate_a p e u = W2Types.UnitOk h xs ->
+       W2Types.gp_dec_sk p (W2Types.sb u) = Some sk /\
+       AdmissibleA.AdmUnit p (W2Types.env_m e) (W2Types.env_policy e) (W2Types.env_c e)
+         (W2Types.env_t e) sk /\
+       GateA.gate_a p e u = W2Types.UnitOk h xs /\
+       h =
+       {|
+         W2Types.h_uid := W2Types.sk_uid sk;
+         W2Types.h_kid := W2Types.gp_kid p (W2Types.env_m e);
+         W2Types.h_ppid := PolicyTypes.policy_id (W2Types.env_policy e);
+         W2Types.h_c := W2Types.env_c e;
+         W2Types.h_t := W2Types.env_t e
+       |}
+ExamplesW10.check_quote
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit)
+         (sk : W2Types.Sk) (h : W2Types.Header) (xs : list W2Types.Item)
+         (i : nat) (id : W2Types.PropId) (ev : Types.EvId) (off len : nat)
+         (pr : option W2Types.PageRequest) (q : W2Types.QuoteOut),
+       W2Types.gp_dec_sk p (W2Types.sb u) = Some sk /\
+       AdmissibleA.AdmUnit p (W2Types.env_m e) (W2Types.env_policy e) (W2Types.env_c e)
+         (W2Types.env_t e) sk /\
+       GateA.gate_a p e u = W2Types.UnitOk h xs /\
+       h =
+       {|
+         W2Types.h_uid := W2Types.sk_uid sk;
+         W2Types.h_kid := W2Types.gp_kid p (W2Types.env_m e);
+         W2Types.h_ppid := PolicyTypes.policy_id (W2Types.env_policy e);
+         W2Types.h_c := W2Types.env_c e;
+         W2Types.h_t := W2Types.env_t e
+       |} ->
+       List.nth_error (W2Types.sk_items sk) i = Some (W2Types.SQ id ev off len pr) ->
+       GateA.admitQ p (W2Types.env_m e) (W2Types.env_policy e) (W2Types.env_c e)
+         (W2Types.env_t e) id ev off len pr =
+       W2Types.DQ q ->
+       AdmissibleA.AdmQ p (W2Types.env_m e) (W2Types.env_policy e) (W2Types.env_c e)
+         (W2Types.env_t e) (W2Types.SQ id ev off len pr) q /\
+       option_map W2Types.item_dec (List.nth_error xs i) = Some (W2Types.DQ q)
+ExamplesW10.check_translation
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit)
+         (sk : W2Types.Sk) (h : W2Types.Header) (xs : list W2Types.Item)
+         (i : nat) (id qr : W2Types.PropId) (q : W2Types.QuoteOut) (tr : W2Types.TransOut),
+       W2Types.gp_dec_sk p (W2Types.sb u) = Some sk /\
+       AdmissibleA.AdmUnit p (W2Types.env_m e) (W2Types.env_policy e) (W2Types.env_c e)
+         (W2Types.env_t e) sk /\
+       GateA.gate_a p e u = W2Types.UnitOk h xs /\
+       h =
+       {|
+         W2Types.h_uid := W2Types.sk_uid sk;
+         W2Types.h_kid := W2Types.gp_kid p (W2Types.env_m e);
+         W2Types.h_ppid := PolicyTypes.policy_id (W2Types.env_policy e);
+         W2Types.h_c := W2Types.env_c e;
+         W2Types.h_t := W2Types.env_t e
+       |} ->
+       List.nth_error (W2Types.sk_items sk) i = Some (W2Types.ST id qr) ->
+       AdmissibleA.AT1 xs i 0 qr q ->
+       GateA.admitT p e (W2Types.pay u) ((qr, W2Types.DQ q) :: nil)%list id qr = W2Types.DT tr ->
+       AdmissibleA.AdmT_a p e (W2Types.pay u) xs i (W2Types.ST id qr) tr /\
+       option_map W2Types.item_dec (List.nth_error xs i) = Some (W2Types.DT tr)
+ExamplesW10.empty_at_zero
+     : W2Types.gp_nmax ExamplesW10.empty_p = 0 /\
+       W2Types.gp_dec_sk ExamplesW10.empty_p (W2Types.sb ExamplesW4.no_payload) =
+       Some ExamplesW10.empty_sk /\
+       AdmissibleA.AdmUnit ExamplesW10.empty_p (W2Types.env_m ExamplesW5.env0)
+         (W2Types.env_policy ExamplesW5.env0) (W2Types.env_c ExamplesW5.env0)
+         (W2Types.env_t ExamplesW5.env0) ExamplesW10.empty_sk /\
+       GateA.gate_a ExamplesW10.empty_p ExamplesW5.env0 ExamplesW4.no_payload =
+       W2Types.UnitOk ExamplesW4.header0 nil /\
+       ExamplesW4.header0 =
+       {|
+         W2Types.h_uid := W2Types.sk_uid ExamplesW10.empty_sk;
+         W2Types.h_kid := W2Types.gp_kid ExamplesW10.empty_p (W2Types.env_m ExamplesW5.env0);
+         W2Types.h_ppid := PolicyTypes.policy_id (W2Types.env_policy ExamplesW5.env0);
+         W2Types.h_c := W2Types.env_c ExamplesW5.env0;
+         W2Types.h_t := W2Types.env_t ExamplesW5.env0
+       |}
+ExamplesW10.rejected_at_G6
+     : ManifestAlg.wf_K ExamplesA.one_schema ExamplesA.all_boundaries ExamplesA.manifest = true /\
+       PolicyAlg.wf_policy ExamplesA.one_schema ExamplesA.current = true /\
+       PolicyAlg.fresh ExamplesA.current 10 = true /\
+       InputAlg.wf_c ExamplesA.one_schema ExamplesA.ctx = true /\
+       (forall sk : W2Types.Sk,
+        List.In sk (ExamplesW10.forward_sk :: ExamplesW10.duplicate_sk :: nil) ->
+        let p := ExamplesA.params ExamplesA.all_boundaries sk ExamplesA.provider_parse in
+        W2Types.gp_dec_sk p (W2Types.sb ExamplesW5.u0) = Some sk /\
+        ~ AdmissibleA.AdmUnit p ExamplesA.manifest ExamplesA.current ExamplesA.ctx 10 sk /\
+        GateA.preflight p ExamplesA.manifest ExamplesA.current ExamplesA.ctx 10 sk =
+        Some W2Types.invalid_unit /\
+        GateA.gate_a p ExamplesW5.env0 ExamplesW5.u0 = W2Types.UnitW W2Types.invalid_unit)
+ExamplesW10.mixed_locale
+     : forall c : W2Types.RequestContext,
+       List.In c (ExamplesA.ctx :: ExamplesW8.ctx_loc :: nil) ->
+       (W2Types.gp_dec_sk ExamplesA.p0 (W2Types.sb ExamplesW5.u0) = Some ExamplesA.skeleton /\
+        AdmissibleA.AdmUnit ExamplesA.p0 (W2Types.env_m (ExamplesW10.mixed_env c))
+          (W2Types.env_policy (ExamplesW10.mixed_env c)) (W2Types.env_c (ExamplesW10.mixed_env c))
+          (W2Types.env_t (ExamplesW10.mixed_env c)) ExamplesA.skeleton /\
+        GateA.gate_a ExamplesA.p0 (ExamplesW10.mixed_env c) ExamplesW5.u0 =
+        W2Types.UnitOk (ExamplesW8.hdr c 10) ExamplesW10.mixed_items /\
+        ExamplesW8.hdr c 10 =
+        {|
+          W2Types.h_uid := W2Types.sk_uid ExamplesA.skeleton;
+          W2Types.h_kid := W2Types.gp_kid ExamplesA.p0 (W2Types.env_m (ExamplesW10.mixed_env c));
+          W2Types.h_ppid := PolicyTypes.policy_id (W2Types.env_policy (ExamplesW10.mixed_env c));
+          W2Types.h_c := W2Types.env_c (ExamplesW10.mixed_env c);
+          W2Types.h_t := W2Types.env_t (ExamplesW10.mixed_env c)
+        |}) /\
+       (AdmissibleA.AdmQ ExamplesA.p0 (W2Types.env_m (ExamplesW10.mixed_env c))
+          (W2Types.env_policy (ExamplesW10.mixed_env c)) (W2Types.env_c (ExamplesW10.mixed_env c))
+          (W2Types.env_t (ExamplesW10.mixed_env c)) (ExamplesA.quote_item ExamplesA.page_request)
+          ExamplesW5.q0 /\
+        option_map W2Types.item_dec (List.nth_error ExamplesW10.mixed_items 0) =
+        Some (W2Types.DQ ExamplesW5.q0)) /\
+       (AdmissibleA.AdmT_a ExamplesA.p0 (ExamplesW10.mixed_env c) (W2Types.pay ExamplesW5.u0)
+          ExamplesW10.mixed_items 1 ExamplesA.translation_item ExamplesW5.t0 /\
+        option_map W2Types.item_dec (List.nth_error ExamplesW10.mixed_items 1) =
+        Some (W2Types.DT ExamplesW5.t0)) /\
+       List.nth_error ExamplesW10.mixed_items 2 =
+       Some
+         {|
+           W2Types.item_pid := ExamplesA.xid;
+           W2Types.item_kind := W2Types.KX 99;
+           W2Types.item_dec := W2Types.DW W2Types.unsupported_type
+         |}
+ExamplesW10.P0_i
+     : (W2Types.gp_dec_sk NonVacuityA.P0
+          (W2Types.sb (NonVacuityA.unit_T ExamplesW7.b1 ExamplesW7.b0)) =
+        Some NonVacuitySpec.sk1 /\
+        AdmissibleA.AdmUnit NonVacuityA.P0 (W2Types.env_m (NonVacuityA.env_i ExamplesW7.b0))
+          (W2Types.env_policy (NonVacuityA.env_i ExamplesW7.b0))
+          (W2Types.env_c (NonVacuityA.env_i ExamplesW7.b0))
+          (W2Types.env_t (NonVacuityA.env_i ExamplesW7.b0)) NonVacuitySpec.sk1 /\
+        GateA.gate_a NonVacuityA.P0 (NonVacuityA.env_i ExamplesW7.b0)
+          (NonVacuityA.unit_T ExamplesW7.b1 ExamplesW7.b0) =
+        W2Types.UnitOk ExamplesW7.hdr_w
+          (ExamplesW10.pair_items ExamplesW7.q_i (W2Types.DT ExamplesW7.trans_w)) /\
+        ExamplesW7.hdr_w =
+        {|
+          W2Types.h_uid := W2Types.sk_uid NonVacuitySpec.sk1;
+          W2Types.h_kid :=
+            W2Types.gp_kid NonVacuityA.P0 (W2Types.env_m (NonVacuityA.env_i ExamplesW7.b0));
+          W2Types.h_ppid :=
+            PolicyTypes.policy_id (W2Types.env_policy (NonVacuityA.env_i ExamplesW7.b0));
+          W2Types.h_c := W2Types.env_c (NonVacuityA.env_i ExamplesW7.b0);
+          W2Types.h_t := W2Types.env_t (NonVacuityA.env_i ExamplesW7.b0)
+        |}) /\
+       (AdmissibleA.AdmQ NonVacuityA.P0 (W2Types.env_m (NonVacuityA.env_i ExamplesW7.b0))
+          (W2Types.env_policy (NonVacuityA.env_i ExamplesW7.b0))
+          (W2Types.env_c (NonVacuityA.env_i ExamplesW7.b0))
+          (W2Types.env_t (NonVacuityA.env_i ExamplesW7.b0)) ExamplesW10.sq_i ExamplesW7.q_i /\
+        option_map W2Types.item_dec
+          (List.nth_error (ExamplesW10.pair_items ExamplesW7.q_i (W2Types.DT ExamplesW7.trans_w)) 0) =
+        Some (W2Types.DQ ExamplesW7.q_i)) /\
+       AdmissibleA.AdmT_a NonVacuityA.P0 (NonVacuityA.env_i ExamplesW7.b0)
+         (W2Types.pay (NonVacuityA.unit_T ExamplesW7.b1 ExamplesW7.b0))
+         (ExamplesW10.pair_items ExamplesW7.q_i (W2Types.DT ExamplesW7.trans_w)) 1
+         ExamplesA.translation_item ExamplesW7.trans_w /\
+       option_map W2Types.item_dec
+         (List.nth_error (ExamplesW10.pair_items ExamplesW7.q_i (W2Types.DT ExamplesW7.trans_w)) 1) =
+       Some (W2Types.DT ExamplesW7.trans_w)
+ExamplesW10.P0_ii
+     : (W2Types.gp_dec_sk NonVacuityA.P0
+          (W2Types.sb (NonVacuityA.unit_T ExamplesW7.b2 ExamplesW7.b0)) =
+        Some NonVacuitySpec.sk2 /\
+        AdmissibleA.AdmUnit NonVacuityA.P0 (W2Types.env_m (NonVacuityA.env_ii ExamplesW7.b0))
+          (W2Types.env_policy (NonVacuityA.env_ii ExamplesW7.b0))
+          (W2Types.env_c (NonVacuityA.env_ii ExamplesW7.b0))
+          (W2Types.env_t (NonVacuityA.env_ii ExamplesW7.b0)) NonVacuitySpec.sk2 /\
+        GateA.gate_a NonVacuityA.P0 (NonVacuityA.env_ii ExamplesW7.b0)
+          (NonVacuityA.unit_T ExamplesW7.b2 ExamplesW7.b0) =
+        W2Types.UnitOk ExamplesW7.hdr_w
+          (ExamplesW10.pair_items ExamplesW7.q_ii (W2Types.DT ExamplesW7.trans_w)) /\
+        ExamplesW7.hdr_w =
+        {|
+          W2Types.h_uid := W2Types.sk_uid NonVacuitySpec.sk2;
+          W2Types.h_kid :=
+            W2Types.gp_kid NonVacuityA.P0 (W2Types.env_m (NonVacuityA.env_ii ExamplesW7.b0));
+          W2Types.h_ppid :=
+            PolicyTypes.policy_id (W2Types.env_policy (NonVacuityA.env_ii ExamplesW7.b0));
+          W2Types.h_c := W2Types.env_c (NonVacuityA.env_ii ExamplesW7.b0);
+          W2Types.h_t := W2Types.env_t (NonVacuityA.env_ii ExamplesW7.b0)
+        |}) /\
+       (AdmissibleA.AdmQ NonVacuityA.P0 (W2Types.env_m (NonVacuityA.env_ii ExamplesW7.b0))
+          (W2Types.env_policy (NonVacuityA.env_ii ExamplesW7.b0))
+          (W2Types.env_c (NonVacuityA.env_ii ExamplesW7.b0))
+          (W2Types.env_t (NonVacuityA.env_ii ExamplesW7.b0)) ExamplesW10.sq_ii ExamplesW7.q_ii /\
+        option_map W2Types.item_dec
+          (List.nth_error (ExamplesW10.pair_items ExamplesW7.q_ii (W2Types.DT ExamplesW7.trans_w))
+             0) =
+        Some (W2Types.DQ ExamplesW7.q_ii)) /\
+       AdmissibleA.AdmT_a NonVacuityA.P0 (NonVacuityA.env_ii ExamplesW7.b0)
+         (W2Types.pay (NonVacuityA.unit_T ExamplesW7.b2 ExamplesW7.b0))
+         (ExamplesW10.pair_items ExamplesW7.q_ii (W2Types.DT ExamplesW7.trans_w)) 1
+         ExamplesA.translation_item ExamplesW7.trans_w /\
+       option_map W2Types.item_dec
+         (List.nth_error (ExamplesW10.pair_items ExamplesW7.q_ii (W2Types.DT ExamplesW7.trans_w)) 1) =
+       Some (W2Types.DT ExamplesW7.trans_w)
+ExamplesW10.P0_iii
+     : (W2Types.gp_dec_sk NonVacuityA.P0 (W2Types.sb (NonVacuityA.unit_Q ExamplesW7.b3)) =
+        Some NonVacuitySpec.sk3 /\
+        AdmissibleA.AdmUnit NonVacuityA.P0 (W2Types.env_m NonVacuityA.env_iii)
+          (W2Types.env_policy NonVacuityA.env_iii) (W2Types.env_c NonVacuityA.env_iii)
+          (W2Types.env_t NonVacuityA.env_iii) NonVacuitySpec.sk3 /\
+        GateA.gate_a NonVacuityA.P0 NonVacuityA.env_iii (NonVacuityA.unit_Q ExamplesW7.b3) =
+        W2Types.UnitOk ExamplesW7.hdr_w (ExamplesW10.single_items ExamplesW7.q_iii) /\
+        ExamplesW7.hdr_w =
+        {|
+          W2Types.h_uid := W2Types.sk_uid NonVacuitySpec.sk3;
+          W2Types.h_kid := W2Types.gp_kid NonVacuityA.P0 (W2Types.env_m NonVacuityA.env_iii);
+          W2Types.h_ppid := PolicyTypes.policy_id (W2Types.env_policy NonVacuityA.env_iii);
+          W2Types.h_c := W2Types.env_c NonVacuityA.env_iii;
+          W2Types.h_t := W2Types.env_t NonVacuityA.env_iii
+        |}) /\
+       AdmissibleA.AdmQ NonVacuityA.P0 (W2Types.env_m NonVacuityA.env_iii)
+         (W2Types.env_policy NonVacuityA.env_iii) (W2Types.env_c NonVacuityA.env_iii)
+         (W2Types.env_t NonVacuityA.env_iii) ExamplesW10.sq_iii ExamplesW7.q_iii /\
+       option_map W2Types.item_dec (List.nth_error (ExamplesW10.single_items ExamplesW7.q_iii) 0) =
+       Some (W2Types.DQ ExamplesW7.q_iii)
+ExamplesW10.P0_iv
+     : (W2Types.gp_dec_sk NonVacuityA.P0 (W2Types.sb (NonVacuityA.unit_Q ExamplesW7.b4)) =
+        Some NonVacuitySpec.sk4 /\
+        AdmissibleA.AdmUnit NonVacuityA.P0 (W2Types.env_m NonVacuityA.env_iv)
+          (W2Types.env_policy NonVacuityA.env_iv) (W2Types.env_c NonVacuityA.env_iv)
+          (W2Types.env_t NonVacuityA.env_iv) NonVacuitySpec.sk4 /\
+        GateA.gate_a NonVacuityA.P0 NonVacuityA.env_iv (NonVacuityA.unit_Q ExamplesW7.b4) =
+        W2Types.UnitOk ExamplesW7.hdr_w (ExamplesW10.single_items ExamplesW7.q_iv) /\
+        ExamplesW7.hdr_w =
+        {|
+          W2Types.h_uid := W2Types.sk_uid NonVacuitySpec.sk4;
+          W2Types.h_kid := W2Types.gp_kid NonVacuityA.P0 (W2Types.env_m NonVacuityA.env_iv);
+          W2Types.h_ppid := PolicyTypes.policy_id (W2Types.env_policy NonVacuityA.env_iv);
+          W2Types.h_c := W2Types.env_c NonVacuityA.env_iv;
+          W2Types.h_t := W2Types.env_t NonVacuityA.env_iv
+        |}) /\
+       AdmissibleA.AdmQ NonVacuityA.P0 (W2Types.env_m NonVacuityA.env_iv)
+         (W2Types.env_policy NonVacuityA.env_iv) (W2Types.env_c NonVacuityA.env_iv)
+         (W2Types.env_t NonVacuityA.env_iv) ExamplesW10.sq_iv ExamplesW7.q_iv /\
+       option_map W2Types.item_dec (List.nth_error (ExamplesW10.single_items ExamplesW7.q_iv) 0) =
+       Some (W2Types.DQ ExamplesW7.q_iv)
+ExamplesW10.withheld_Q
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit)
+         (sk : W2Types.Sk) (h : W2Types.Header) (xs : list W2Types.Item)
+         (i : nat) (id : W2Types.PropId) (ev : Types.EvId) (off len : nat)
+         (pr : option W2Types.PageRequest) (why : W2Types.Reason),
+       W2Types.gp_dec_sk p (W2Types.sb u) = Some sk /\
+       AdmissibleA.AdmUnit p (W2Types.env_m e) (W2Types.env_policy e) (W2Types.env_c e)
+         (W2Types.env_t e) sk /\
+       GateA.gate_a p e u = W2Types.UnitOk h xs /\
+       h =
+       {|
+         W2Types.h_uid := W2Types.sk_uid sk;
+         W2Types.h_kid := W2Types.gp_kid p (W2Types.env_m e);
+         W2Types.h_ppid := PolicyTypes.policy_id (W2Types.env_policy e);
+         W2Types.h_c := W2Types.env_c e;
+         W2Types.h_t := W2Types.env_t e
+       |} ->
+       List.nth_error (W2Types.sk_items sk) i = Some (W2Types.SQ id ev off len pr) ->
+       option_map W2Types.item_dec (List.nth_error xs i) = Some (W2Types.DW why) ->
+       ~
+       (exists q : W2Types.QuoteOut,
+          AdmissibleA.AdmQ p (W2Types.env_m e) (W2Types.env_policy e) (W2Types.env_c e)
+            (W2Types.env_t e) (W2Types.SQ id ev off len pr) q)
+ExamplesW10.withheld_T
+     : forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit)
+         (sk : W2Types.Sk) (h : W2Types.Header) (xs : list W2Types.Item)
+         (i : nat) (id qr : W2Types.PropId) (why : W2Types.Reason),
+       W2Types.gp_dec_sk p (W2Types.sb u) = Some sk /\
+       AdmissibleA.AdmUnit p (W2Types.env_m e) (W2Types.env_policy e) (W2Types.env_c e)
+         (W2Types.env_t e) sk /\
+       GateA.gate_a p e u = W2Types.UnitOk h xs /\
+       h =
+       {|
+         W2Types.h_uid := W2Types.sk_uid sk;
+         W2Types.h_kid := W2Types.gp_kid p (W2Types.env_m e);
+         W2Types.h_ppid := PolicyTypes.policy_id (W2Types.env_policy e);
+         W2Types.h_c := W2Types.env_c e;
+         W2Types.h_t := W2Types.env_t e
+       |} ->
+       List.nth_error (W2Types.sk_items sk) i = Some (W2Types.ST id qr) ->
+       option_map W2Types.item_dec (List.nth_error xs i) = Some (W2Types.DW why) ->
+       ~
+       (exists tr : W2Types.TransOut,
+          AdmissibleA.AdmT_a p e (W2Types.pay u) xs i (W2Types.ST id qr) tr)
+ExamplesW10.conflict_fallback
+     : (W2Types.gp_dec_sk (ExamplesW10.page_p true) (W2Types.sb ExamplesW4.no_payload) =
+        Some (ExamplesW10.page_sk true) /\
+        AdmissibleA.AdmUnit (ExamplesW10.page_p true) (W2Types.env_m ExamplesW10.page_env)
+          (W2Types.env_policy ExamplesW10.page_env) (W2Types.env_c ExamplesW10.page_env)
+          (W2Types.env_t ExamplesW10.page_env) (ExamplesW10.page_sk true) /\
+        GateA.gate_a (ExamplesW10.page_p true) ExamplesW10.page_env ExamplesW4.no_payload =
+        W2Types.UnitOk ExamplesW4.header0 (ExamplesW10.single_items ExamplesW4.textonly_quote) /\
+        ExamplesW4.header0 =
+        {|
+          W2Types.h_uid := W2Types.sk_uid (ExamplesW10.page_sk true);
+          W2Types.h_kid :=
+            W2Types.gp_kid (ExamplesW10.page_p true) (W2Types.env_m ExamplesW10.page_env);
+          W2Types.h_ppid := PolicyTypes.policy_id (W2Types.env_policy ExamplesW10.page_env);
+          W2Types.h_c := W2Types.env_c ExamplesW10.page_env;
+          W2Types.h_t := W2Types.env_t ExamplesW10.page_env
+        |}) /\
+       AdmissibleA.AdmQ (ExamplesW10.page_p true) (W2Types.env_m ExamplesW10.page_env)
+         (W2Types.env_policy ExamplesW10.page_env) (W2Types.env_c ExamplesW10.page_env)
+         (W2Types.env_t ExamplesW10.page_env)
+         (ExamplesA.quote_item
+            (Some {| W2Types.requested_fac := ExamplesA.test_fac; W2Types.fallback := true |}))
+         ExamplesW4.textonly_quote /\
+       option_map W2Types.item_dec
+         (List.nth_error (ExamplesW10.single_items ExamplesW4.textonly_quote) 0) =
+       Some (W2Types.DQ ExamplesW4.textonly_quote)
+ExamplesW10.conflict_no_fallback
+     : (W2Types.gp_dec_sk (ExamplesW10.page_p false) (W2Types.sb ExamplesW4.no_payload) =
+        Some (ExamplesW10.page_sk false) /\
+        AdmissibleA.AdmUnit (ExamplesW10.page_p false) (W2Types.env_m ExamplesW10.page_env)
+          (W2Types.env_policy ExamplesW10.page_env) (W2Types.env_c ExamplesW10.page_env)
+          (W2Types.env_t ExamplesW10.page_env) (ExamplesW10.page_sk false) /\
+        GateA.gate_a (ExamplesW10.page_p false) ExamplesW10.page_env ExamplesW4.no_payload =
+        W2Types.UnitOk ExamplesW4.header0
+          ({|
+             W2Types.item_pid := ExamplesA.qid;
+             W2Types.item_kind := W2Types.KQ;
+             W2Types.item_dec := W2Types.DW W2Types.unverified_page
+           |} :: nil) /\
+        ExamplesW4.header0 =
+        {|
+          W2Types.h_uid := W2Types.sk_uid (ExamplesW10.page_sk false);
+          W2Types.h_kid :=
+            W2Types.gp_kid (ExamplesW10.page_p false) (W2Types.env_m ExamplesW10.page_env);
+          W2Types.h_ppid := PolicyTypes.policy_id (W2Types.env_policy ExamplesW10.page_env);
+          W2Types.h_c := W2Types.env_c ExamplesW10.page_env;
+          W2Types.h_t := W2Types.env_t ExamplesW10.page_env
+        |}) /\
+       ~
+       (exists q : W2Types.QuoteOut,
+          AdmissibleA.AdmQ (ExamplesW10.page_p false) ExamplesW3.conflict_manifest
+            ExamplesA.current ExamplesA.ctx 10 (ExamplesA.quote_item ExamplesA.page_request) q)
+ExamplesW10.conflict_lease
+     : (W2Types.gp_dec_sk ExamplesW6.p_fb (W2Types.sb ExamplesW5.u0) = Some ExamplesW6.sk_fb /\
+        AdmissibleA.AdmUnit ExamplesW6.p_fb (W2Types.env_m ExamplesW10.cap_env)
+          (W2Types.env_policy ExamplesW10.cap_env) (W2Types.env_c ExamplesW10.cap_env)
+          (W2Types.env_t ExamplesW10.cap_env) ExamplesW6.sk_fb /\
+        GateA.gate_a ExamplesW6.p_fb ExamplesW10.cap_env ExamplesW5.u0 =
+        W2Types.UnitOk ExamplesW4.header0 ExamplesW10.cap_items /\
+        ExamplesW4.header0 =
+        {|
+          W2Types.h_uid := W2Types.sk_uid ExamplesW6.sk_fb;
+          W2Types.h_kid := W2Types.gp_kid ExamplesW6.p_fb (W2Types.env_m ExamplesW10.cap_env);
+          W2Types.h_ppid := PolicyTypes.policy_id (W2Types.env_policy ExamplesW10.cap_env);
+          W2Types.h_c := W2Types.env_c ExamplesW10.cap_env;
+          W2Types.h_t := W2Types.env_t ExamplesW10.cap_env
+        |}) /\
+       (AdmissibleA.AdmQ ExamplesW6.p_fb (W2Types.env_m ExamplesW10.cap_env)
+          (W2Types.env_policy ExamplesW10.cap_env) (W2Types.env_c ExamplesW10.cap_env)
+          (W2Types.env_t ExamplesW10.cap_env)
+          (ExamplesA.quote_item
+             (Some {| W2Types.requested_fac := ExamplesA.test_fac; W2Types.fallback := true |}))
+          ExamplesW10.capped /\
+        option_map W2Types.item_dec (List.nth_error ExamplesW10.cap_items 0) =
+        Some (W2Types.DQ ExamplesW10.capped)) /\
+       (AdmissibleA.AdmT_a ExamplesW6.p_fb ExamplesW10.cap_env (W2Types.pay ExamplesW5.u0)
+          ExamplesW10.cap_items 1 ExamplesA.translation_item ExamplesW5.t0 /\
+        option_map W2Types.item_dec (List.nth_error ExamplesW10.cap_items 1) =
+        Some (W2Types.DT ExamplesW5.t0)) /\
+       W2Types.q_vu ExamplesW10.capped = 20 /\
+       W2Types.q_vu ExamplesW10.capped < W2Types.q_vu ExamplesW4.textonly_quote
+ExamplesW10.shared_both
+     : let xs := ExamplesW10.shared_items (W2Types.DT ExamplesW5.t0) in
+       (W2Types.gp_dec_sk ExamplesW10.shared_p (W2Types.sb ExamplesW10.both_u) =
+        Some ExamplesW10.shared_sk /\
+        AdmissibleA.AdmUnit ExamplesW10.shared_p (W2Types.env_m ExamplesW5.env0)
+          (W2Types.env_policy ExamplesW5.env0) (W2Types.env_c ExamplesW5.env0)
+          (W2Types.env_t ExamplesW5.env0) ExamplesW10.shared_sk /\
+        GateA.gate_a ExamplesW10.shared_p ExamplesW5.env0 ExamplesW10.both_u =
+        W2Types.UnitOk ExamplesW4.header0 xs /\
+        ExamplesW4.header0 =
+        {|
+          W2Types.h_uid := W2Types.sk_uid ExamplesW10.shared_sk;
+          W2Types.h_kid := W2Types.gp_kid ExamplesW10.shared_p (W2Types.env_m ExamplesW5.env0);
+          W2Types.h_ppid := PolicyTypes.policy_id (W2Types.env_policy ExamplesW5.env0);
+          W2Types.h_c := W2Types.env_c ExamplesW5.env0;
+          W2Types.h_t := W2Types.env_t ExamplesW5.env0
+        |}) /\
+       (AdmissibleA.AdmQ ExamplesW10.shared_p (W2Types.env_m ExamplesW5.env0)
+          (W2Types.env_policy ExamplesW5.env0) (W2Types.env_c ExamplesW5.env0)
+          (W2Types.env_t ExamplesW5.env0) (ExamplesA.quote_item ExamplesA.page_request)
+          ExamplesW5.q0 /\
+        option_map W2Types.item_dec (List.nth_error xs 0) = Some (W2Types.DQ ExamplesW5.q0)) /\
+       (AdmissibleA.AdmT_a ExamplesW10.shared_p ExamplesW5.env0 (W2Types.pay ExamplesW10.both_u) xs
+          1 ExamplesA.translation_item ExamplesW5.t0 /\
+        option_map W2Types.item_dec (List.nth_error xs 1) = Some (W2Types.DT ExamplesW5.t0)) /\
+       AdmissibleA.AdmT_a ExamplesW10.shared_p ExamplesW5.env0 (W2Types.pay ExamplesW10.both_u) xs
+         2 (W2Types.ST ExamplesA.xid ExamplesA.qid) ExamplesW10.second_t /\
+       option_map W2Types.item_dec (List.nth_error xs 2) = Some (W2Types.DT ExamplesW10.second_t)
+ExamplesW10.shared_duplicate
+     : let xs := ExamplesW10.shared_items (W2Types.DW W2Types.ambiguous_payload) in
+       (W2Types.gp_dec_sk ExamplesW10.shared_p (W2Types.sb ExamplesW10.duplicate_u) =
+        Some ExamplesW10.shared_sk /\
+        AdmissibleA.AdmUnit ExamplesW10.shared_p (W2Types.env_m ExamplesW5.env0)
+          (W2Types.env_policy ExamplesW5.env0) (W2Types.env_c ExamplesW5.env0)
+          (W2Types.env_t ExamplesW5.env0) ExamplesW10.shared_sk /\
+        GateA.gate_a ExamplesW10.shared_p ExamplesW5.env0 ExamplesW10.duplicate_u =
+        W2Types.UnitOk ExamplesW4.header0 xs /\
+        ExamplesW4.header0 =
+        {|
+          W2Types.h_uid := W2Types.sk_uid ExamplesW10.shared_sk;
+          W2Types.h_kid := W2Types.gp_kid ExamplesW10.shared_p (W2Types.env_m ExamplesW5.env0);
+          W2Types.h_ppid := PolicyTypes.policy_id (W2Types.env_policy ExamplesW5.env0);
+          W2Types.h_c := W2Types.env_c ExamplesW5.env0;
+          W2Types.h_t := W2Types.env_t ExamplesW5.env0
+        |}) /\
+       (AdmissibleA.AdmQ ExamplesW10.shared_p (W2Types.env_m ExamplesW5.env0)
+          (W2Types.env_policy ExamplesW5.env0) (W2Types.env_c ExamplesW5.env0)
+          (W2Types.env_t ExamplesW5.env0) (ExamplesA.quote_item ExamplesA.page_request)
+          ExamplesW5.q0 /\
+        option_map W2Types.item_dec (List.nth_error xs 0) = Some (W2Types.DQ ExamplesW5.q0)) /\
+       ~
+       (exists tr : W2Types.TransOut,
+          AdmissibleA.AdmT_a ExamplesW10.shared_p ExamplesW5.env0
+            (W2Types.pay ExamplesW10.duplicate_u) xs 1 ExamplesA.translation_item tr) /\
+       AdmissibleA.AdmT_a ExamplesW10.shared_p ExamplesW5.env0
+         (W2Types.pay ExamplesW10.duplicate_u) xs 2 (W2Types.ST ExamplesA.xid ExamplesA.qid)
+         ExamplesW10.second_t /\
+       option_map W2Types.item_dec (List.nth_error xs 2) = Some (W2Types.DT ExamplesW10.second_t)
+ExamplesW10.basis_withheld
+     : let xs :=
+         ExamplesW8.items_at (W2Types.DW W2Types.evidence_revoked)
+           (W2Types.DW W2Types.missing_basis)
+         in
+       (W2Types.gp_dec_sk ExamplesA.p0 (W2Types.sb ExamplesW5.u0) = Some ExamplesA.skeleton /\
+        AdmissibleA.AdmUnit ExamplesA.p0 (W2Types.env_m ExamplesW10.revoked_env)
+          (W2Types.env_policy ExamplesW10.revoked_env) (W2Types.env_c ExamplesW10.revoked_env)
+          (W2Types.env_t ExamplesW10.revoked_env) ExamplesA.skeleton /\
+        GateA.gate_a ExamplesA.p0 ExamplesW10.revoked_env ExamplesW5.u0 =
+        W2Types.UnitOk ExamplesW4.header0 xs /\
+        ExamplesW4.header0 =
+        {|
+          W2Types.h_uid := W2Types.sk_uid ExamplesA.skeleton;
+          W2Types.h_kid := W2Types.gp_kid ExamplesA.p0 (W2Types.env_m ExamplesW10.revoked_env);
+          W2Types.h_ppid := PolicyTypes.policy_id (W2Types.env_policy ExamplesW10.revoked_env);
+          W2Types.h_c := W2Types.env_c ExamplesW10.revoked_env;
+          W2Types.h_t := W2Types.env_t ExamplesW10.revoked_env
+        |}) /\
+       ~
+       (exists q : W2Types.QuoteOut,
+          AdmissibleA.AdmQ ExamplesA.p0 ExamplesA.manifest ExamplesW4.revoking ExamplesA.ctx 10
+            (ExamplesA.quote_item ExamplesA.page_request) q) /\
+       ~
+       (exists tr : W2Types.TransOut,
+          AdmissibleA.AdmT_a ExamplesA.p0 ExamplesW10.revoked_env ExamplesA.body xs 1
+            ExamplesA.translation_item tr)
+ExamplesW10.display_denied
+     : let xs := ExamplesW8.items_at ExamplesA.ok_quote (W2Types.DW W2Types.permission_denied) in
+       (W2Types.gp_dec_sk ExamplesA.p0 (W2Types.sb ExamplesW5.u0) = Some ExamplesA.skeleton /\
+        AdmissibleA.AdmUnit ExamplesA.p0 (W2Types.env_m ExamplesW10.denied_env)
+          (W2Types.env_policy ExamplesW10.denied_env) (W2Types.env_c ExamplesW10.denied_env)
+          (W2Types.env_t ExamplesW10.denied_env) ExamplesA.skeleton /\
+        GateA.gate_a ExamplesA.p0 ExamplesW10.denied_env ExamplesW5.u0 =
+        W2Types.UnitOk ExamplesW4.header0 xs /\
+        ExamplesW4.header0 =
+        {|
+          W2Types.h_uid := W2Types.sk_uid ExamplesA.skeleton;
+          W2Types.h_kid := W2Types.gp_kid ExamplesA.p0 (W2Types.env_m ExamplesW10.denied_env);
+          W2Types.h_ppid := PolicyTypes.policy_id (W2Types.env_policy ExamplesW10.denied_env);
+          W2Types.h_c := W2Types.env_c ExamplesW10.denied_env;
+          W2Types.h_t := W2Types.env_t ExamplesW10.denied_env
+        |}) /\
+       (AdmissibleA.AdmQ ExamplesA.p0 (W2Types.env_m ExamplesW10.denied_env)
+          (W2Types.env_policy ExamplesW10.denied_env) (W2Types.env_c ExamplesW10.denied_env)
+          (W2Types.env_t ExamplesW10.denied_env) (ExamplesA.quote_item ExamplesA.page_request)
+          ExamplesW5.q0 /\
+        option_map W2Types.item_dec (List.nth_error xs 0) = Some (W2Types.DQ ExamplesW5.q0)) /\
+       ~
+       (exists tr : W2Types.TransOut,
+          AdmissibleA.AdmT_a ExamplesA.p0 ExamplesW10.denied_env ExamplesA.body xs 1
+            ExamplesA.translation_item tr)
+OmissionsW10.admissible_unit
+     : forall why : W2Types.Reason,
+       let u := NonVacuityA.unit_T ExamplesW7.b1 ExamplesW7.b0 in
+       let out :=
+         OmissionsW10.omit_unit why
+           (GateA.gate_a NonVacuityA.P0 (NonVacuityA.env_i ExamplesW7.b0) u)
+         in
+       out = W2Types.UnitW why /\
+       AdmissibleA.Admissible_a NonVacuityA.P0 (NonVacuityA.env_i ExamplesW7.b0) u out
+OmissionsW10.admissible_Q
+     : forall why : W2Types.Reason,
+       let u := NonVacuityA.unit_Q ExamplesW7.b3 in
+       let out := OmissionsW10.omit_Q why (GateA.gate_a NonVacuityA.P0 NonVacuityA.env_iii u) in
+       out =
+       W2Types.UnitOk ExamplesW7.hdr_w
+         ({|
+            W2Types.item_pid := ExamplesA.qid;
+            W2Types.item_kind := W2Types.KQ;
+            W2Types.item_dec := W2Types.DW why
+          |} :: nil) /\
+       AdmissibleA.Admissible_a NonVacuityA.P0 NonVacuityA.env_iii u out /\
+       AdmissibleA.AdmQ NonVacuityA.P0 NonVacuityA.M3 NonVacuityA.Pi_w NonVacuityA.c_w
+         NonVacuityA.t_w ExamplesW10.sq_iii ExamplesW7.q_iii
+OmissionsW10.same_basis
+     : forall d : W2Types.Decision,
+       AdmissibleA.AdmT_a NonVacuityA.P0 (NonVacuityA.env_i ExamplesW7.b0)
+         (W2Types.pay (NonVacuityA.unit_T ExamplesW7.b1 ExamplesW7.b0))
+         (ExamplesW10.pair_items ExamplesW7.q_i d) 1 ExamplesA.translation_item ExamplesW7.trans_w
+OmissionsW10.admissible_T
+     : forall why : W2Types.Reason,
+       let u := NonVacuityA.unit_T ExamplesW7.b1 ExamplesW7.b0 in
+       let original := GateA.gate_a NonVacuityA.P0 (NonVacuityA.env_i ExamplesW7.b0) u in
+       let out := OmissionsW10.omit_T why original in
+       out =
+       W2Types.UnitOk ExamplesW7.hdr_w (ExamplesW10.pair_items ExamplesW7.q_i (W2Types.DW why)) /\
+       AdmissibleA.Admissible_a NonVacuityA.P0 (NonVacuityA.env_i ExamplesW7.b0) u out /\
+       AdmissibleA.AdmT_a NonVacuityA.P0 (NonVacuityA.env_i ExamplesW7.b0)
+         (W2Types.pay u) (ExamplesW10.pair_items ExamplesW7.q_i (W2Types.DW why)) 1
+         ExamplesA.translation_item ExamplesW7.trans_w /\
+       HiQSpec.hiQ out = HiQSpec.hiQ original /\ ViewSpec.view out <> ViewSpec.view original
+OmissionsW10.lost_basis
+     : forall why : W2Types.Reason,
+       ~
+       AdmissibleA.Admissible_a NonVacuityA.P0 (NonVacuityA.env_i ExamplesW7.b0)
+         (NonVacuityA.unit_T ExamplesW7.b1 ExamplesW7.b0)
+         (W2Types.UnitOk ExamplesW7.hdr_w
+            ({|
+               W2Types.item_pid := ExamplesA.qid;
+               W2Types.item_kind := W2Types.KQ;
+               W2Types.item_dec := W2Types.DW why
+             |}
+             :: {|
+                  W2Types.item_pid := ExamplesA.tid;
+                  W2Types.item_kind := W2Types.KT ExamplesA.qid;
+                  W2Types.item_dec := W2Types.DT ExamplesW7.trans_w
+                |} :: nil))
+OmissionsW10.refute_unit
+     : forall why : W2Types.Reason,
+       ~
+       (forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit) (sk : W2Types.Sk),
+        W2Types.gp_dec_sk p (W2Types.sb u) = Some sk ->
+        AdmissibleA.AdmUnit p (W2Types.env_m e) (W2Types.env_policy e)
+          (W2Types.env_c e) (W2Types.env_t e) sk ->
+        exists (h : W2Types.Header) (items : list W2Types.Item),
+          OmissionsW10.omit_unit why (GateA.gate_a p e u) = W2Types.UnitOk h items /\
+          h =
+          {|
+            W2Types.h_uid := W2Types.sk_uid sk;
+            W2Types.h_kid := W2Types.gp_kid p (W2Types.env_m e);
+            W2Types.h_ppid := PolicyTypes.policy_id (W2Types.env_policy e);
+            W2Types.h_c := W2Types.env_c e;
+            W2Types.h_t := W2Types.env_t e
+          |} /\
+          ListDef.map (fun x : W2Types.Item => (W2Types.item_pid x, W2Types.item_kind x)) items =
+          ListDef.map (fun s : W2Types.SItem => (InputSpec.pid s, InputSpec.kind s))
+            (W2Types.sk_items sk))
+OmissionsW10.refute_Q
+     : forall why : W2Types.Reason,
+       ~
+       (forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit)
+          (sk : W2Types.Sk) (h : W2Types.Header) (items : list W2Types.Item)
+          (i : nat) (id : W2Types.PropId) (ev : Types.EvId) (off len : nat)
+          (pr : option W2Types.PageRequest),
+        W2Types.gp_dec_sk p (W2Types.sb u) = Some sk ->
+        AdmissibleA.AdmUnit p (W2Types.env_m e) (W2Types.env_policy e)
+          (W2Types.env_c e) (W2Types.env_t e) sk ->
+        OmissionsW10.omit_Q why (GateA.gate_a p e u) = W2Types.UnitOk h items ->
+        List.nth_error (W2Types.sk_items sk) i = Some (W2Types.SQ id ev off len pr) ->
+        exists x : W2Types.Item,
+          List.nth_error items i = Some x /\
+          (forall q : W2Types.QuoteOut,
+           AdmissibleA.AdmQ p (W2Types.env_m e) (W2Types.env_policy e)
+             (W2Types.env_c e) (W2Types.env_t e) (W2Types.SQ id ev off len pr) q ->
+           W2Types.item_dec x = W2Types.DQ q))
+OmissionsW10.refute_T
+     : forall why : W2Types.Reason,
+       ~
+       (forall (p : W2Types.GateParams) (e : W2Types.Env) (u : W2Types.RawUnit)
+          (sk : W2Types.Sk) (h : W2Types.Header) (items : list W2Types.Item)
+          (i : nat) (id qr : W2Types.PropId),
+        W2Types.gp_dec_sk p (W2Types.sb u) = Some sk ->
+        AdmissibleA.AdmUnit p (W2Types.env_m e) (W2Types.env_policy e)
+          (W2Types.env_c e) (W2Types.env_t e) sk ->
+        OmissionsW10.omit_T why (GateA.gate_a p e u) = W2Types.UnitOk h items ->
+        List.nth_error (W2Types.sk_items sk) i = Some (W2Types.ST id qr) ->
+        exists x : W2Types.Item,
+          List.nth_error items i = Some x /\
+          (forall tr : W2Types.TransOut,
+           AdmissibleA.AdmT_a p e (W2Types.pay u) items i (W2Types.ST id qr) tr ->
+           W2Types.item_dec x = W2Types.DT tr))

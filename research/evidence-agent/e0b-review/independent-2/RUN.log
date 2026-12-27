@@ -1,0 +1,95 @@
+Second independent review of E0B.md and ADR-0017, step B.7. Revision cf401a7180a741a498a10ba0ea9e24ee37c3182c.
+Rocq 9.3.1, Python 3.14.10, 2026-12-24, not more than three processes.
+
+== research/evidence-agent/e0b-review/independent-2/run.sh   (141 s, on a clean copy with the accepted modules built anew 204 s)
+2500 cases of each kind: decisions {'negative': 937, 'Unreviewed': 1230, 'Reviewed': 149, 'unavailable': 184}; rows taken 929, pairs that fit 1710, that continue 1575
+Rocq 9.3.1: 11/11 statements of the review closed under the global context
+bytes: 13 vectors of Rocq, 5057 bytes, differ: none
+differential: 10000 of 10000 cases computed by Rocq, differ: 0
+ok    S-01 the late Accept is refused -> (['accepted', 'own objection', 'accepted'], 'Unreviewed')
+ok    S-01 the gate does not count it either -> Unreviewed
+ok    S-01 the author withdraws the objection himself -> Unreviewed
+ok    S-02 a Reject of another translation -> (['accepted', 'accepted'], 'Reviewed by 1 dated 2')
+ok    S-03 an objection outside the language is refused at once -> ['accepted', 'authority']
+ok    S-03 the same by another protocol -> ['accepted', 'authority']
+ok    S-03 an editor of another language -> ['accepted', 'authority']
+ok    S-04 the same body twice -> ('same body', False, True)
+ok    S-04 a row from the future -> False
+ok    S-04 an old Reject admitted again -> ('Reviewed by 1 dated 5', 'Unreviewed', 'same body')
+ok    S-14 the answers of the issuer -> ['date after the admission', 'accepted', 'accepted', 'accepted']
+ok    S-14 before the withdrawal -> review_negative
+ok    S-14 the Accept that its author has left opens the translation -> Reviewed by 1 dated 5
+ok    S-14 a device takes the revision -> True
+ok    S-14 without min the Accept is refused -> ('own objection', 'Unreviewed')
+ok    S-14 without min the gate does not count it -> Unreviewed
+ok    S-14 the clock of the issuer is behind, the author withdraws the Reject himself -> (['accepted', 'accepted', 'accepted'], 'Reviewed by 1 dated 5')
+ok    S-15 the true state -> (['accepted'], True, 'review_negative')
+ok    S-15 a device with the first pair takes the revision without the entry -> (True, True, 'Reviewed by 2 dated 2')
+ok    S-15 a device with the second pair does not -> False
+ok    S-15 the issuer refuses it -> ('expired', 'review_negative')
+ok    S-15 a wrong revision with it is taken and the objection is gone -> (True, True, 'Unreviewed')
+ok    S-16 a withdrawal that comes before the Accept is lost -> (['unknown target', 'accepted'], 'Reviewed by 1 dated 5')
+ok    S-16 the author whose authority is over -> (['accepted', 'authority', 'authority'], 'Reviewed by 1 dated 5')
+ok    S-17 a new registry to the old policy passes Fits and Continues after another policy has come -> (True, True)
+ok    S-17 true time 10, the issuer is ahead by 2 and the device behind by 2, the allowed error is 2; one tick, two ticks later -> (False, False, True)
+ok    S-18 only the editor of the wrong language is let in, and nothing changes -> (['accepted', 'authority', 'accepted'], 'review_negative')
+ok    S-18 the gate passes over the author's own objection -> (['accepted', 'accepted'], 'Reviewed by 1 dated 2')
+ok    S-19 it is accepted and answers nothing -> ('accepted', 'review_negative')
+PASS
+dates later or the same, rule 'text': histories 36550, left 2186, sure 1291, lost 895, shut 1830
+dates later or the same, rule 'dates': histories 36550, left 0, sure 0, lost 838, shut 2580
+dates later, rule 'text': histories 11050, left 625, sure 625, lost 115, shut 305
+  left: Accept(dated 2, admitted 2) Reject(dated 3, admitted 1)
+  shut: Reject(dated 1, admitted 2) Accept(dated 2, admitted 2)
+  lost: Reject(dated 1, admitted 3) Accept(dated 2, admitted 2)
+dates later, rule 'dates': histories 11050, left 0, sure 0, lost 115, shut 305
+PASS, min keeps Accepts that their authors have left and saves no other Accept when the dates grow
+20000 histories, rule 'text'
+  found: held: language 101, language 13, left 33, refused: authority 604, refused: expired 26, refused: new report 844, refused: unknown target 922
+  PASS, only the findings of the review
+20000 histories, rule 'dates'
+  found: held: language 88, language 6, refused: authority 586, refused: expired 41, refused: new report 815, refused: unknown target 898
+  PASS, only the findings of the review
+new installation: offered 2676, takes it 2676, opens 208, caught 95
+device behind: offered 17312, takes it 5957, opens 459, caught 29
+opened by the mistake: entry lost 42 (caught 42), language narrower 62 (caught 62), revocation forgotten 31 (caught 0), row lost 532 (caught 20)
+PASS, a lost entry opens translations on devices that are behind, ACT would have shown it
+PASS cf401a7180a741a498a10ba0ea9e24ee37c3182c
+
+== research/evidence-agent/e0b-review/independent-2/run.sh mutants   (two threads)
+noticed     the same moment does not end an Accept           68 s  File "./CheckStatus.v", line 113, characters 17-27:
+noticed     the same date does not end an Accept              7 s  File "./CheckStatus.v", line 113, characters 17-27:
+noticed     an objection has to name the language             4 s  File "./CheckForce.v", line 276, characters 21-45:
+noticed     an Accept may name any language                   4 s  File "./CheckForce.v", line 141, characters 33-84:
+noticed     S8 does not ask for the authority of a report     7 s  File "./CheckRows.v", line 39, characters 41-72:
+noticed     a device takes rows of the future                 7 s  File "./CheckRows.v", line 76, characters 19-20:
+noticed     a device does not compare the editors             7 s  File "./CheckRows.v", line 85, characters 51-60:
+noticed     published by any change of the lists              7 s  File "./CheckRows.v", line 79, characters 38-40:
+NOT noticed RECV without Continues                           46 s  
+NOT noticed DET in one direction                             46 s  
+noticed     a refused row is called accepted                 89 s  rows: 30 computed, 30 in the table, differ: [14]
+noticed     a refused revision is called accepted            90 s  revisions: 27 computed, 27 in the table, differ: [9]
+noticed     tlang after reviewer in the table of bytes       46 s  es: 6 record types, 7 labels, 13 values, differ: ['report', 'review-registry', 'input-Rv']
+NOT noticed five formulas and a statement in the text        46 s  
+noticed     rules: the date counts without min               44 s  er 115333, signer 115333, text 115333, recovery 115333, term 461332 | failed: ['recovery']
+noticed     without min, the old tables                      48 s  cases: 37 computed, 37 in the table, differ: [34]
+NOT noticed without min                                      46 s  
+mutants: as recorded
+
+== verification/evidence-agent/tools/reproduce-at.sh cf401a7180a741a498a10ba0ea9e24ee37c3182c research/evidence-agent/e0b-review/reproduce.sh
+Rocq 9.3.1: 88/88 closed under the global context
+statements: 33 named in E0B.md, 88 names in the table, differ: none
+cases: 37 computed, 37 in the table, differ: none
+ticks: 20 computed, 20 in the table, differ: none
+releases: 9 computed, 9 in the table, differ: none
+witness: 8 computed, 8 in the table, differ: none
+rows: 30 computed, 30 in the table, differ: none
+revisions: 27 computed, 27 in the table, differ: none
+bytes: 6 record types, 7 labels, 13 values, differ: none
+PASS: 22 histories, 3004772 cases, 15 mutants
+PASS cf401a7180a741a498a10ba0ea9e24ee37c3182c
+Finished in 170s
+
+== verification/evidence-agent/tools/reproduce-at.sh 6090bc4 research/evidence-agent/e0b-review/independent/run.sh
+PASS 6090bc4274e86d4de021b24302e3cb343b9923bc
+Finished in 313s

@@ -15,11 +15,11 @@
 | P2–P8 | не начаты | — |
 | A1, спецификация E0a | frozen A1-r5 | тег `e0a-a1-r5-frozen`, DECISION §9–10 |
 | A2: W0–W8 (E0a) | приняты; принятое состояние — `main`; механизация E0a в границе A1-r5 §18 завершена | теги `e0a-w0-accepted` … `e0a-w8-accepted`, DECISION §8–11, §15, §17, §19–20, §22, §24 |
-| A2: W10 (T4c) | принят 2026-12-20; в `main` — со слиянием [PR №99](https://github.com/sidrlab/Idris/pull/99) | тег `e0a-w10-accepted`, [DECISION §53 в ветке E0](https://github.com/sidrlab/Idris/blob/9dabc2b/docs/architecture-v0.2/DECISION.md#53-2026-12-20--w10-принят) |
-| A2: W13 (T4r) | принят 2026-12-23; PR №99 | тег `e0a-w13-accepted`, [DECISION §57 в ветке E0](https://github.com/sidrlab/Idris/blob/9dabc2b/docs/architecture-v0.2/DECISION.md#57-2026-12-23--w13-принят) |
-| A2: W11 (C1–C5, ENC) | принят 2026-12-24; PR №99 | тег `e0a-w11-accepted`, [DECISION §61 в ветке E0](https://github.com/sidrlab/Idris/blob/9dabc2b/docs/architecture-v0.2/DECISION.md#61-2026-12-24--w11-принят) |
-| E0b, спецификация | frozen 2026-12-24; PR №99 | тег `e0b-frozen`, [DECISION §63 в ветке E0](https://github.com/sidrlab/Idris/blob/9dabc2b/docs/architecture-v0.2/DECISION.md#63-2026-12-24--e0b-заморожена-adr-0017-принят) |
-| A2: W9 (E0b) | принят 2026-12-26; PR №99 | тег `e0a-w9-accepted`, [DECISION §67 в ветке E0](https://github.com/sidrlab/Idris/blob/9dabc2b/docs/architecture-v0.2/DECISION.md#67-2026-12-26--w9-принят) |
+| A2: W10 (T4c) | принят 2026-12-20 | тег `e0a-w10-accepted`, [DECISION §53](docs/architecture-v0.2/DECISION.md#53-2026-12-20--w10-принят) |
+| A2: W13 (T4r) | принят 2026-12-23 | тег `e0a-w13-accepted`, [DECISION §57](docs/architecture-v0.2/DECISION.md#57-2026-12-23--w13-принят) |
+| A2: W11 (C1–C5, ENC) | принят 2026-12-24 | тег `e0a-w11-accepted`, [DECISION §61](docs/architecture-v0.2/DECISION.md#61-2026-12-24--w11-принят) |
+| E0b, спецификация | frozen 2026-12-24 | тег `e0b-frozen`, [DECISION §63](docs/architecture-v0.2/DECISION.md#63-2026-12-24--e0b-заморожена-adr-0017-принят) |
+| A2: W9 (E0b) | принят 2026-12-26 | тег `e0a-w9-accepted`, [DECISION §67](docs/architecture-v0.2/DECISION.md#67-2026-12-26--w9-принят) |
 | W12, пилот Charon и Aeneas | принят 2026-12-25; PR вливается после P1 | тег `e0a-w12-accepted`, [DECISION §67 в ветке этапа](https://github.com/sidrlab/Idris/blob/07e0b93/docs/architecture-v0.2/DECISION.md#67-2026-12-25--w12-принят) |
 | W14, доказательство `admit_q` | принят 2026-12-27; PR вливается после P1 и PR №95 | тег `e0a-w14-accepted`, [DECISION §71 в ветке этапа](https://github.com/sidrlab/Idris/blob/7f8c96e/docs/architecture-v0.2/DECISION.md#71-2026-12-27--w14-принят) |
 | A3–A5 | не начаты | — |
@@ -44,7 +44,7 @@
 | Этап | Результат | Зависимости |
 |---|---|---|
 | A0 | Обзор Foundations I–III завершен как документация, уточнение конкурентов и библиографии, таксономия ошибок, проект протокола | Предрегистрация и правовой benchmark остаются открытыми |
-| A1 | Математическая спецификация E0a/E0b (D10), threat model, явные предпосылки | E0a — статус [выше](#статус). История A1-r0…r4 сохранена в A1_ANALYSIS и рецензиях. E0b — [спецификация](https://github.com/sidrlab/Idris/blob/9dabc2b/research/evidence-agent/E0B.md) и [ADR-0017](https://github.com/sidrlab/Idris/blob/9dabc2b/docs/adr/0017-review-registry.md) в ветке `formal/e0-complete`, статус там же; threat model принят (DECISION §40). |
+| A1 | Математическая спецификация E0a/E0b (D10), threat model, явные предпосылки | E0a — статус [выше](#статус). История A1-r0…r4 сохранена в A1_ANALYSIS и рецензиях. E0b — [спецификация](research/evidence-agent/E0B.md) и [ADR-0017](docs/adr/0017-review-registry.md), статус там же; threat model принят (DECISION §40). |
 | A2 | Rocq: T1′, T4, T5, T7 сначала для E0a (вход P3), затем E0b; T4 через независимый предикат допустимости, доказанная non-vacuity; проверка предпосылок, лог компиляции; пилот refinement Rust | Статус — [таблица выше](#статус). [PROOF_PLAN §6](verification/evidence-agent/PROOF_PLAN.md). Каждый следующий этап W — только после приемки предыдущего и разрешения владельца; P0-source для механизации не требуется |
 | A3 | Сравнение B23/B4 при сопоставимом покрытии, абляции, оценка целого ответа | После E0, законного benchmark, предрегистрации и экспертной разметки; при необходимости E1/E2 |
 | A4 | Экспертная оценка голосов, условий, переводов, конфликтов, многоязычности | Измерения H5–H11; ограниченная формальная область I только факультативно |
@@ -58,6 +58,6 @@
 
 1. P1 ([DECISION §42](docs/architecture-v0.2/DECISION.md#42-2026-12-13--p1-разрешён)): в его задание входят открытые риски [отчёта spike](research/spikes/p0/REPORT.md#открытые-риски) и вопросы [модели угроз](docs/specs/security.md#открытые-вопросы) со сроком P1.
 2. Привлечь специалистов предметной области.
-3. Механизация: слияние модели E0 ([PR №99](https://github.com/sidrlab/Idris/pull/99)) решает владелец; функции ядра доказываются сразу после кода ([DECISION §69](docs/architecture-v0.2/DECISION.md#69-2026-12-26--ядро-доказывается-сразу-после-кода)), каждый этап разрешает владелец. Приёмка реализации E0a (A1-r5 §18) — с продуктовым кодом.
+3. Механизация: функции ядра доказываются сразу после кода ([DECISION §69](docs/architecture-v0.2/DECISION.md#69-2026-12-26--ядро-доказывается-сразу-после-кода)), каждый этап разрешает владелец. Приёмка реализации E0a (A1-r5 §18) — с продуктовым кодом.
 
 Метрики: recall/MRR/nDCG, edition/page accuracy, CER/WER, риск–покрытие, ложная атрибуция, полезность, latency, доступность, конфликты синхронизации. Пороги/выборки фиксируются до эксперимента. Ноль наблюдаемых нарушений не равен нулевому риску. [Приемка и открытые решения](docs/architecture-v0.2/ACCEPTANCE.md).

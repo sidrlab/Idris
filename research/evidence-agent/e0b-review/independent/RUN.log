@@ -1,0 +1,64 @@
+Independent review of E0b, step B.6. Revision 4b626780a36a3d617964889ef9f2d587cc7c166c, 2026-12-24.
+Rocq 9.3.1, Python 3.14.10, two cores.
+
+$ verification/evidence-agent/tools/reproduce-at.sh 4b626780a36a3d617964889ef9f2d587cc7c166c research/evidence-agent/e0b-review/reproduce.sh
+Rocq 9.3.1: 76/76 closed under the global context
+statements: 27 named in E0B.md, 76 names in the table, differ: none
+cases: 31 computed, 31 in the table, differ: none
+ticks: 20 computed, 20 in the table, differ: none
+releases: 9 computed, 9 in the table, differ: none
+witness: 8 computed, 8 in the table, differ: none
+bytes: 6 record types, 7 labels, 13 values, differ: none
+PASS: 21 histories, 4740008 cases, 10 mutants
+PASS 4b626780a36a3d617964889ef9f2d587cc7c166c
+Finished in 195s
+
+$ research/evidence-agent/e0b-review/independent/run.sh
+Rocq 9.3.1: 22/22 statements of the review closed under the global context
+tables of E0B.md: 96 checks, differ: none
+histories of README.md: 21 played, differ: none
+bytes: 13 vectors of Rocq, 5001 bytes, differ: none
+one branch in 6000 cases, STAB_b at 11408 moments; spread: {'negative': 1579, 'Unreviewed': 3359, 'Reviewed': 671, 'unavailable': 391} V of two and more: 115
+differential: 6000 of 6000 cases computed by Rocq, differ: 0
+one branch in 6000 cases, STAB_b at 10969 moments; spread: {'Unreviewed': 3270, 'negative': 1637, 'unavailable': 414, 'Reviewed': 679} V of two and more: 108
+differential: 6000 of 6000 cases computed by Rocq, differ: 0
+histories: 20000 with the written rule, steps: {'Reviewed': 31234, 'Unreviewed': 43728, 'accepted': 123008, 'devices': 19989, 'refused': 46519, 'review_negative': 48046}
+found: {'closing: language': 593, 'date': 107, 'objection: language': 10486, 'regret: language': 205}
+histories: PASS, only the findings of the review
+histories: 20000 with the proposed rule, steps: {'Reviewed': 30988, 'Unreviewed': 43955, 'accepted': 123008, 'devices': 19989, 'refused': 46519, 'review_negative': 48065}
+found: {'closing: language': 577, 'objection: language': 10486}
+histories: PASS, only the findings of the review
+PASS 4b626780a36a3d617964889ef9f2d587cc7c166c
+exit 0 after 254 s
+
+$ research/evidence-agent/e0b-review/independent/run.sh mutants
+noticed     own objection only strictly later            86 s
+noticed     own objection only by the same protocol       5 s  File "./CheckForce.v", line 157, characters 4-24:
+noticed     revoked keys only in the policy               3 s  File "./CheckForce.v", line 37, characters 19-20:
+noticed     any actor by the list of reviewers            3 s  File "./CheckForce.v", line 111, characters 17-19:
+noticed     exp inclusive                                 6 s  File "./CheckStatus.v", line 33, characters 4-13:
+noticed     until inclusive                               3 s  File "./CheckForce.v", line 51, characters 6-13:
+noticed     a registry of any policy                      6 s  File "./CheckStatus.v", line 51, characters 69-79:
+noticed     S7 a revocation is taken back                 4 s  File "./CheckAuthority.v", line 77, characters 72-82:
+noticed     S7 from at the last row                       4 s  File "./CheckAuthority.v", line 165, characters 61-64:
+noticed     S8 new on another translation                45 s  File "./CheckWitness.v", line 155, characters 53-54:
+NOT noticed S8 new Accept already over                   51 s
+NOT noticed S8 moments go back                           51 s
+NOT noticed S8 one body many times                       51 s
+NOT noticed S8 an event by any list                      51 s
+NOT noticed S8 a device takes unsigned events            51 s
+NOT noticed CONS (4) without the end                     51 s
+noticed     the two reasons swapped                      29 s  File "./CheckCodec.v", line 113, characters 9-148:
+noticed     a row of the cases                          115 s  cases: 31 computed, 31 in the table, differ: [24]
+noticed     a row of the histories                      115 s  DIFF 10 t=13  review_negative | Unreviewed < 40 | review_negative
+noticed     fields of ReportCore in the text             51 s  bytes: 6 record types, 7 labels, 13 values, differ: ['report', 'review
+NOT noticed nine formulas and rows in the texts          51 s
+NOT noticed rules: own objection only strictly later     62 s
+NOT noticed rules: until inclusive                       62 s
+NOT noticed rules: an objection of an unknown author     60 s
+noticed     rules: a revoked key only in its list        62 s  DIFF  5 t=13  review_negative | review_key_uncertain | Reviewed B < 40
+passes      PROPOSED own objection by its date           51 s
+mutants: as recorded
+
+The same run.sh on a clean copy, through tools/reproduce-at.sh in a private clone where this folder was
+committed on top of 4b626780: PASS, finished in 334s with the accepted modules built from scratch.
