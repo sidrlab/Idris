@@ -96,7 +96,7 @@ _Avoid_: снимок (без уточнения)
 _Avoid_: AnnotationSnapshot, annotation snapshot, снимок (без уточнения)
 
 **ReleaseUnit**:
-Целая подписанная единица выпуска, выданная gate: упорядоченные **ReleaseItem** либо единый отказ; в A1/Rocq — Unit.
+Целая единица выпуска, выданная gate: упорядоченные **ReleaseItem** либо единый отказ; показывается только подписанной; в A1/Rocq — Unit.
 _Avoid_: envelope, конверт, typed answer, типизированный ответ, группа выпуска
 
 **ReleaseItem**:
