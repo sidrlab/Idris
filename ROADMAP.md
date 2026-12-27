@@ -20,8 +20,8 @@
 | A2: W11 (C1–C5, ENC) | принят 2026-12-24 | тег `e0a-w11-accepted`, [DECISION §61](docs/architecture-v0.2/DECISION.md#61-2026-12-24--w11-принят) |
 | E0b, спецификация | frozen 2026-12-24 | тег `e0b-frozen`, [DECISION §63](docs/architecture-v0.2/DECISION.md#63-2026-12-24--e0b-заморожена-adr-0017-принят) |
 | A2: W9 (E0b) | принят 2026-12-26 | тег `e0a-w9-accepted`, [DECISION §67](docs/architecture-v0.2/DECISION.md#67-2026-12-26--w9-принят) |
-| W12, пилот Charon и Aeneas | принят 2026-12-25; PR вливается после P1 | тег `e0a-w12-accepted`, [DECISION §67 в ветке этапа](https://github.com/sidrlab/Idris/blob/07e0b93/docs/architecture-v0.2/DECISION.md#67-2026-12-25--w12-принят) |
-| W14, доказательство `admit_q` | принят 2026-12-27; PR вливается после P1 и PR №95 | тег `e0a-w14-accepted`, [DECISION §71 в ветке этапа](https://github.com/sidrlab/Idris/blob/7f8c96e/docs/architecture-v0.2/DECISION.md#71-2026-12-27--w14-принят) |
+| W12, пилот Charon и Aeneas | принят 2026-12-25; вливается после P1 вместе с W14, PR №100 ([DECISION §72](docs/architecture-v0.2/DECISION.md#72-2026-12-28--w12-и-w14-вливаются-одним-pr-100)) | тег `e0a-w12-accepted`, [DECISION §67 в ветке этапа](https://github.com/sidrlab/Idris/blob/07e0b93/docs/architecture-v0.2/DECISION.md#67-2026-12-25--w12-принят) |
+| W14, доказательство `admit_q` | принят 2026-12-27; PR №100 вливается после P1 | тег `e0a-w14-accepted`, [DECISION §71 в ветке этапа](https://github.com/sidrlab/Idris/blob/7f8c96e/docs/architecture-v0.2/DECISION.md#71-2026-12-27--w14-принят) |
 | A3–A5 | не начаты | — |
 
 | Этап | Результат | Вход / критерии выхода |
