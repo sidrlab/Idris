@@ -1,5 +1,5 @@
 (* SPDX-License-Identifier: MPL-2.0 *)
-(* W13: what the proofs about gen/ have in common: the numbers of machine integers, Vec, `==`
+(* W14: what the proofs about gen/ have in common: the numbers of machine integers, Vec, `==`
    of identifiers, and the bound k on the iterations of a loop. Of gen/ only the instances of
    PartialEq are named here, so a mutant of a function of the crate does not reach this file. *)
 From Stdlib Require Import ZArith List Bool PeanoNat Lia.

@@ -1,5 +1,5 @@
 (* SPDX-License-Identifier: MPL-2.0 *)
-(* W13: span_append of gen/ and the proofs of the goals Bnd of GoalsAdmitQ.v about boundary_*.
+(* W14: span_append of gen/ and the proofs of the goals Bnd of GoalsAdmitQ.v about boundary_*.
    As in PolicyProofs.v, the argument about what a mutant changes stands inside the theorem that
    must reject it: the flag sot in Bnd1, the position compared with att in Bnd2. *)
 From Stdlib Require Import ZArith List Bool PeanoNat Lia.

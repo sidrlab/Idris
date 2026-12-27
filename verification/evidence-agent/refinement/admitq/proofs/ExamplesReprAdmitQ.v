@@ -1,5 +1,5 @@
 (* SPDX-License-Identifier: MPL-2.0 *)
-(* W13: ExamplesRepr.v of W12 continued for ReprAdmitQ.v: the relation computed on values whose
+(* W14: ExamplesRepr.v of W12 continued for ReprAdmitQ.v: the relation computed on values whose
    fields differ from one another, and on every constructor. The goals do not see all exchanges
    (W13-D-01): the gate of the model reads only the sum of iss and ttl and does not read auth. *)
 From Stdlib Require Import ZArith List.

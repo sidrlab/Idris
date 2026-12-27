@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# W13: the proofs reject every mutant, and the goal that they fail at is false for it.
+# W14: the proofs reject every mutant, and the goal that they fail at is false for it.
 # For a mutant, everything that its theorem depends on compiles with the translation of the
 # mutant in the place of gen/, the proof fails inside the theorem, and Refutation.v proves the
 # negation of the goal, the statement being the one of GoalsAdmitQ.v.
 # Usage: refinement/admitq/mutants/reject.sh BUILD [NAME]...
 #   BUILD has model/, lib/, gen/, w12/ and proofs/ compiled: the directory that ../build.sh
-#   prints or the one of reviews/w13/reproduce.sh. Nothing is written there.
+#   prints or the one of reviews/w14/reproduce.sh. Nothing is written there.
 #   Without a NAME all mutants, at most $jobs at a time. A module takes seconds; one that does
 #   not end in a minute is a failure, not a rejection.
 # That mutants/*/gen is the translation of the mutant is checked by ../regenerate.sh.

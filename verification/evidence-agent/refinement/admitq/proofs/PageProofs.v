@@ -1,5 +1,5 @@
 (* SPDX-License-Identifier: MPL-2.0 *)
-(* W13: proofs of the goals Pag of GoalsAdmitQ.v about page_* of gen/.
+(* W14: proofs of the goals Pag of GoalsAdmitQ.v about page_* of gen/.
    Both goals speak of one call of cover, and each needs that the whole call returns, so they
    are proved together. As in PolicyProofs.v, the arguments about what the mutants change stand
    inside that theorem: page_at for Pag1, live for Pag2. The lemmas before it take what they

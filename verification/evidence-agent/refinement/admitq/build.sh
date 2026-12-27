@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Local incremental build of W13: the modules of W0-W8 that the goals use, the proofs of W12
+# Local incremental build of W14: the modules of W0-W8 that the goals use, the proofs of W12
 # from ../proofs on the library and the translation of this directory, then proofs/ with the
 # examples of the slice, tests/model/*.v. Products live outside the repository. Then the
 # vectors: those of W12 give the same on this library, Rocq computes vectors/vectors.txt, Rust
 # recomputes every line.
 # Usage: refinement/admitq/build.sh
-# Not a substitute for reviews/w13/reproduce.sh: no audit and no mutants. That gen/ is the
+# Not a substitute for reviews/w14/reproduce.sh: no audit and no mutants. That gen/ is the
 # translation of the slice is checked by regenerate.sh.
 set -euo pipefail
 shopt -s nullglob

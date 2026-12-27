@@ -1,5 +1,5 @@
 (* SPDX-License-Identifier: MPL-2.0 *)
-(* W13: Repr.v of W12 continued for the types that admit_q needs besides: the policy, the
+(* W14: Repr.v of W12 continued for the types that admit_q needs besides: the policy, the
    context, the request, the quote and the reasons of a refusal, as functions from Rust to the
    accepted model; the table docs/specs/evidence-core.md, "Представление данных".
    Definitions only. *)

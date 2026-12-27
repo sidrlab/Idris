@@ -1,5 +1,5 @@
 (* SPDX-License-Identifier: MPL-2.0 *)
-(* W13: proofs of the goals A of GoalsAdmitQ.v about admit_* of gen/.
+(* W14: proofs of the goals A of GoalsAdmitQ.v about admit_* of gen/.
    A2 goes through the body with any bound k: what a call returned is what the model computes
    at that step. A1 goes through it again and asks of every call only that it ends. A3 and A4
    follow from these two and do not open the body.

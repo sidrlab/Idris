@@ -1,5 +1,5 @@
 (* SPDX-License-Identifier: MPL-2.0 *)
-(* W13, mutant: every window starts the revision. The entry starts at 10 and has one scalar of
+(* W14, mutant: every window starts the revision. The entry starts at 10 and has one scalar of
    context before it. *)
 From Stdlib Require Import ZArith List.
 Import ListNotations.

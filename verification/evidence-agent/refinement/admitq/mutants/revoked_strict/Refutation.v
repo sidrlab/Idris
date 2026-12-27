@@ -1,5 +1,5 @@
 (* SPDX-License-Identifier: MPL-2.0 *)
-(* W13, mutant: a revocation holds after its moment, not from it on. What is revoked at 50 is
+(* W14, mutant: a revocation holds after its moment, not from it on. What is revoked at 50 is
    not revoked at 50. *)
 From Stdlib Require Import ZArith List.
 Import ListNotations.

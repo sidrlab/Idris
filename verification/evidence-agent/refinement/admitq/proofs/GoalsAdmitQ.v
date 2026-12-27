@@ -1,6 +1,6 @@
 (* SPDX-License-Identifier: MPL-2.0 *)
-(* W13: the statements of the goals R4, R5, Pol, Bnd, Pag and A of rocq/W13_STATUS.md, "Цели".
-   Statements only: each is a Prop to be proved in 13.2-13.5, and nothing here says that it
+(* W14: the statements of the goals R4, R5, Pol, Bnd, Pag and A of rocq/W14_STATUS.md, "Цели".
+   Statements only: each is a Prop to be proved in 14.2-14.5, and nothing here says that it
    holds. The functions policy_*, boundary_*, page_* and admit_* are those of gen/.
 
    A loop of gen/ has a bound k on its iterations. A goal about a function with loops names one

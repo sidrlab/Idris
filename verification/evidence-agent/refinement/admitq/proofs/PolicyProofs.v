@@ -1,5 +1,5 @@
 (* SPDX-License-Identifier: MPL-2.0 *)
-(* W13: proofs of the goals Pol of GoalsAdmitQ.v about policy_* of gen/.
+(* W14: proofs of the goals Pol of GoalsAdmitQ.v about policy_* of gen/.
    As in LookupProofs.v of W12, the argument about the loop that a mutant changes stands inside
    the theorem that must reject the mutant: revoked in Pol1, eval in Pol2, lease in Pol3. *)
 From Stdlib Require Import ZArith List Bool PeanoNat Lia.

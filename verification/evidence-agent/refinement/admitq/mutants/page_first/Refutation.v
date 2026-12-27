@@ -1,5 +1,5 @@
 (* SPDX-License-Identifier: MPL-2.0 *)
-(* W13, mutant: the first Anchor of a position gives its page, and one that names another page
+(* W14, mutant: the first Anchor of a position gives its page, and one that names another page
    is ignored. Two Anchors put the position 0 on the pages 1 and 2. *)
 From Stdlib Require Import ZArith List.
 Import ListNotations.

@@ -1,5 +1,5 @@
 (* SPDX-License-Identifier: MPL-2.0 *)
-(* W13: proofs of the goals R4 and R5 of GoalsAdmitQ.v, by the lemmas of ReprProofs.v of W12. *)
+(* W14: proofs of the goals R4 and R5 of GoalsAdmitQ.v, by the lemmas of ReprProofs.v of W12. *)
 From Stdlib Require Import ZArith List Lia.
 From Idris Require Types PolicyTypes W2Types.
 Require Import Primitives.

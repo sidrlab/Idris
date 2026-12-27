@@ -1,5 +1,5 @@
 (* SPDX-License-Identifier: MPL-2.0 *)
-(* W13, mutant: the revocation of the entry is checked after QS2. An empty span of a revoked
+(* W14, mutant: the revocation of the entry is checked after QS2. An empty span of a revoked
    entry is bad_span, where the model names the revocation. *)
 From Stdlib Require Import ZArith List.
 Import ListNotations.

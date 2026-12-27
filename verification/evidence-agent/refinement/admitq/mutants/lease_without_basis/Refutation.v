@@ -1,5 +1,5 @@
 (* SPDX-License-Identifier: MPL-2.0 *)
-(* W13, mutant: the deadline leaves out the revocation of the basis of a rule. The basis is
+(* W14, mutant: the deadline leaves out the revocation of the basis of a rule. The basis is
    revoked at 60, and the deadline is the end of the rule, 90. *)
 From Stdlib Require Import ZArith List.
 Import ListNotations.

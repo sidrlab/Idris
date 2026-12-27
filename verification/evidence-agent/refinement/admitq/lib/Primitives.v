@@ -1,5 +1,5 @@
 (* SPDX-License-Identifier: Apache-2.0 *)
-(* W13: ../../lib of W12 and what admit_q needs besides: `<` and `>`, the literal of u8,
+(* W14: ../../lib of W12 and what admit_q needs besides: `<` and `>`, the literal of u8,
    checked_sub, u64::MAX, the empty array, Vec::new, Vec::len and Vec::push. *)
 (* The library of std for the code that Aeneas generates from the slice of W12
    (rocq/W12_STATUS.md, "Библиотека std"). Trusted: that these definitions describe Rust is

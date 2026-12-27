@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# W13: translate admit_q of evidence-core to Rocq with Charon and Aeneas, twice, each time
+# W14: translate admit_q of evidence-core to Rocq with Charon and Aeneas, twice, each time
 # from a clean copy, and store the output unedited in gen/. Then translate each mutant,
 # mutants/*/mutant.patch applied to a clean copy, into mutants/*/gen. ../regenerate.sh of W12
 # for another slice and another starting point.
@@ -8,7 +8,7 @@
 # Fails when a tool, an input or the result differs: another version, another blob, a nonzero
 # exit code or a new warning of Aeneas, a translation with --release that is not the same bytes.
 # Needs charon and aeneas in PATH in the pinned versions, git, nix-store. That gen/ compiles is
-# checked by build.sh, that the mutants are rejected by reviews/w13/reproduce.sh.
+# checked by build.sh, that the mutants are rejected by reviews/w14/reproduce.sh.
 set -euo pipefail
 export LC_ALL=C
 

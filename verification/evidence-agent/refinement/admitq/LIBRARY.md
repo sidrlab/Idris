@@ -1,6 +1,6 @@
 # Добавления к библиотеке и сверка перевода `admit_q`
 
-Продолжение [LIBRARY.md](../LIBRARY.md) W12 для [задания W13](../../rocq/W13_STATUS.md). `lookup`, `quote_end`, `slice` и тела std описаны там, их перевод прежний.
+Продолжение [LIBRARY.md](../LIBRARY.md) W12 для [задания W14](../../rocq/W14_STATUS.md). `lookup`, `quote_end`, `slice` и тела std описаны там, их перевод прежний.
 
 ## Определения
 

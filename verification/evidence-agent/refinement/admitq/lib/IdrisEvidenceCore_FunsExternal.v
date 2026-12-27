@@ -1,5 +1,5 @@
 (* SPDX-License-Identifier: MPL-2.0 *)
-(* W13: ../../lib of W12 and what admit_q needs besides: `==` of references and the order of
+(* W14: ../../lib of W12 and what admit_q needs besides: `==` of references and the order of
    u8 and of arrays. *)
 (* The functions that gen/IdrisEvidenceCore_FunsExternal_Template.v leaves open, with the
    types stated there, and the instance core_cmp_PartialEqU8, which Aeneas takes for built in

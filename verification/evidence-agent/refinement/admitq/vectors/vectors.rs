@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 //! Recomputes with std every line of vectors.txt, which Rocq computed (VectorsAdmitQ.v): reads
 //! the lines, takes operation and arguments, prints them with its own result. ../build.sh
-//! compares the two files. The same as ../../vectors/vectors.rs for the additions of W13.
+//! compares the two files. The same as ../../vectors/vectors.rs for the additions of W14.
 
 use std::cmp::Ordering;
 

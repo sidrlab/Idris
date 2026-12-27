@@ -1,5 +1,5 @@
 (* SPDX-License-Identifier: MPL-2.0 *)
-(* W13: admit_q of gen/ computed and compared with GateA.admitQ.
+(* W14: admit_q of gen/ computed and compared with GateA.admitQ.
    admit_q_examples and admit_q are the files of crates/evidence-core/tests/model of the slice,
    which ../build.sh takes from its commit: the examples of the contract and 216 spans of a
    small manifest. Their data are values of the model; the values of Rust are built from them
