@@ -62,8 +62,10 @@ unchanged "$accepted" 78 "$ea/rocq/"
 echo "The 78 modules of W0-W8 at $accepted"
 unchanged "$pilot" 19 "$ea"/refinement/{lib,proofs,vectors}/
 echo "The 19 files of lib/, proofs/ and vectors/ of W12 at $pilot"
+# Not "! diff | grep": with pipefail the code of diff, 1 for any difference, hides that of grep.
 for f in "$ref"/../lib/*.v; do
-  ! diff "$f" "$ref/lib/${f##*/}" | grep '^<' || die "lib/${f##*/} lost lines of W12"
+  lost=$(diff "$f" "$ref/lib/${f##*/}" | grep '^<' || true)
+  test -z "$lost" || die "lib/${f##*/} lost lines of W12: $lost"
 done
 echo 'The library of W14 has every line of the library of W12'
 n=0
@@ -192,7 +194,7 @@ part() { # NAME COMMAND...
 }
 # The kernel check is split where a module takes long; what they share is checked in each part.
 mapfile -t rest < <(printf '%s\n' "${files[@]}" | grep -v '^model/\|^reviews/\|^cases/\|^proofs/ExamplesAdmitQ\.v$')
-part kernel-review kernel review reviews/IndependentW13.v
+part kernel-review kernel review reviews/IndependentW1[34]*.v
 part kernel-examples kernel examples cases/*.v proofs/ExamplesAdmitQ.v
 part kernel-proofs kernel proofs "${rest[@]}"
 part kernel-review-w12 kernel review-w12 reviews/IndependentW12*.v

@@ -26,9 +26,11 @@ git -C "$root" diff --quiet "$accepted" -- "$base/rocq/*.v" ||
   { echo "the sources of W0-W8 differ from $accepted or it is absent" >&2; exit 1; }
 git -C "$root" diff --quiet e0a-w12-accepted -- "$base"/refinement/{proofs,lib,vectors} ||
   { echo "proofs/, lib/ or vectors/ of W12 differ from e0a-w12-accepted or it is absent" >&2; exit 1; }
-# The library of W12 only grew: diff finds nothing to delete.
+# The library of W12 only grew: diff finds nothing to delete. Not "! diff | grep": with pipefail
+# the code of diff, 1 for any difference, hides that of grep.
 for f in "$here"/../lib/*.v; do
-  ! diff "$f" "$here/lib/${f##*/}" | grep '^<' >&2 || { echo "lib/${f##*/} lost lines of W12" >&2; exit 1; }
+  lost=$(diff "$f" "$here/lib/${f##*/}" | grep '^<' || true)
+  [ -z "$lost" ] || { echo "lib/${f##*/} lost lines of W12: $lost" >&2; exit 1; }
 done
 
 # put FROM TO: copy only a changed file, so that make rebuilds only what depends on it.
