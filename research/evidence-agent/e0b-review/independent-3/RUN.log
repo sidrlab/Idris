@@ -1,0 +1,64 @@
+Third independent review of E0B.md and ADR-0017, step B.7. Revision a4508c84410a56cd0e20df818de4c99f60581a49.
+Rocq 9.3.1, Python 3.14.10, 2026-12-24, not more than three processes.
+
+== research/evidence-agent/e0b-review/independent-3/run.sh   (145 s, on a clean copy with the accepted modules built anew 209 s)
+2500 cases of each kind: decisions {'negative': 1022, 'Unreviewed': 1188, 'Reviewed': 135, 'unavailable': 155}; rows taken 932, pairs that fit 1655, that continue 1555
+Rocq 9.3.1: 9/9 statements of the review closed under the global context
+differential: 10000 of 10000 cases computed by Rocq, differ: 0
+ok    S-01 the late Accept -> (['accepted', 'disowned', 'accepted'], 'Unreviewed')
+ok    S-14 the clock of the author is ahead -> (['dates', 'accepted', 'disowned', 'accepted'], 'Unreviewed')
+ok    S-14 the gate does not count it in a registry that has it -> (True, 'Unreviewed')
+ok    S-14 a new Accept with a later date -> (['accepted', 'accepted', 'accepted'], 'Reviewed by 1 dated 7')
+ok    risk 7: an objection from the future, then another reviewer -> (['accepted', 'accepted', 'disowned', 'accepted'], 'Reviewed by 2 dated 7')
+ok    S-15 the revision without the entry -> (True, False, True)
+ok    S-15 a replacement by an Accept that is over -> False
+ok    S-15 a row before the entry of its author may only close -> (True, 'Unreviewed')
+ok    S-16 a withdrawal before the Accept waits -> (['waits', 'accepted', 'accepted'], 'Unreviewed')
+ok    risk 8: the author whose authority is over -> (['accepted', 'authority', 'authority'], 'Reviewed by 1 dated 5')
+ok    S-16 a replacement of an own Accept by a report that has not come -> (['accepted', 'new report', 'accepted'], 'Reviewed by 1 dated 5, 1 dated 7')
+ok    S-18 an own objection by another protocol, language and key -> (['accepted', 'accepted'], 'Unreviewed')
+ok    S-18 the next Accept needs a later date -> ('disowned', None)
+ok    S-18 it does not touch the Accept of another person -> Reviewed by 2 dated 2
+ok    Authentic: another key -> Reviewed by 1 dated 2
+ok    Authentic: no signature -> Reviewed by 1 dated 2
+ok    Authentic: the key of an editor -> Reviewed by 1 dated 2
+ok    S-21 the entry of the editor is lost -> (['accepted', 'accepted'], 'Unreviewed', True, 'review_negative')
+ok    S-22 the event is known and answers nothing -> (True, True, 'review_negative')
+PASS
+histories 84100, left 0, misplaced 0, shut 0
+PASS, no Accept that its author has left, no lawful last Accept is refused
+40000 histories: Reviewed 53625, Unreviewed 131717, accepted 164085, authority 87682, dates 40020, devices 39152, disowned 5001, moment or body 57412, new report 28158, review_negative 214049, unknown target 68798
+  found: held: language 143, refused: authority 1283, refused: new report 2327
+  PASS, only what E0B.md and ADR-0017 name
+lawful pairs 333924, lawful pairs refused 0, wrong revisions 24765, taken 8931
+opened by the mistake: revocation lost 35, row lost 507
+PASS, no lawful pair is refused, only a lost row or a lost revocation opens
+PASS a4508c84410a56cd0e20df818de4c99f60581a49
+
+== research/evidence-agent/e0b-review/independent-3/run.sh mutants   (two threads; the first one was run again by its name)
+NOT noticed an unsigned report disowns                      104 s  
+noticed     a report on another translation disowns           4 s  File "./CheckForce.v", line 152, characters 32-172:
+noticed     a replacement by an Accept that is over          46 s  rows: 31 computed, 31 in the table, differ: [30]
+noticed     a device does not ask who the author is           7 s  File "./CheckRows.v", line 53, characters 62-71:
+NOT noticed LAST with the same date                          46 s  
+noticed     the text has no LAST                             46 s  statements: 33 named in E0B.md, 89 names in the table, differ: not in E0B.md ['LAST']
+NOT noticed the text compares only the moments               46 s  
+mutants: as recorded
+
+== verification/evidence-agent/tools/reproduce-at.sh a4508c84410a56cd0e20df818de4c99f60581a49 research/evidence-agent/e0b-review/reproduce.sh
+Rocq 9.3.1: 89/89 closed under the global context
+statements: 34 named in E0B.md, 89 names in the table, differ: none
+cases: 39 computed, 39 in the table, differ: none
+ticks: 20 computed, 20 in the table, differ: none
+releases: 9 computed, 9 in the table, differ: none
+witness: 8 computed, 8 in the table, differ: none
+rows: 31 computed, 31 in the table, differ: none
+revisions: 37 computed, 37 in the table, differ: none
+bytes: 6 record types, 7 labels, 13 values, differ: none
+PASS: 23 histories, 2981364 cases, 16 mutants
+PASS a4508c84410a56cd0e20df818de4c99f60581a49
+Finished in 170s
+
+== verification/evidence-agent/tools/reproduce-at.sh fe09c7f research/evidence-agent/e0b-review/independent-2/run.sh
+PASS fe09c7f39ee49bb6a797f5352d088e58314f3341
+Finished in 207s

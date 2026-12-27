@@ -1,0 +1,40 @@
+W9 final review, repeated, mode "итог", 2026-12-25
+Object: 2c57a9399f7efe31c5942fab6e10fe96d2df7224, tag e0a-w9-candidate-2 (the last candidate tag), base e0a-w9-base
+  5c950378fe40bb0106ffb9ad447ec64b01d91d2a. Tip of formal/e0-complete: 2b60116, it only adds the recorded log.
+Rocq 9.3.1, OCaml 5.4.1. E0B.md: tag e0b-frozen = e0d51d7b97c3b2da0000ebda0f1ddc638dbae1b8, blob 78ee32ee91daf0e69ffce3657e29854ee37c7d4d
+  at the tag and at the candidate. A1-r5: blob ac7cbdbecb2ff2bf871a76edd3e95ea0c8abbec5 at the tag and at the candidate.
+
+1. Recorded run LOCAL-2c57a9399f7efe31c5942fab6e10fe96d2df7224.log, read, not repeated
+   sha256 663b4a106a03b7c059cb2e138d163571d50b7677700d2d4f487b79bb467b507b, 12829 lines
+   first line: Revision 2c57a9399f7efe31c5942fab6e10fe96d2df7224 = 2c57a9399f7efe31c5942fab6e10fe96d2df7224
+   Print Assumptions: every audit of W0-W13, W11 and E0 as expected, AuditE0 432/432, IndependentW9 34/34, IndependentW9Unit
+     27/27, IndependentW9Final 57/57, IndependentW9Enc 14/14, IndependentW9EncB 5/5, RowsW9 117/117, IndependentW11Final 11/11;
+     853 declarations of W9, 391 statements as saved
+   rocq check -o: PASS for 195 libraries, Axioms <none>, no type-in-type, unsafe fixpoints or assumed positivity
+   mutants: 71 of 71 of W9 rejected and refuted; those of W2, W8 and W11 as recorded; Aoff with the shift 0 fails inside refuted
+   last line: LOCAL PASS 2c57a9399f7efe31c5942fab6e10fe96d2df7224 verification/evidence-agent/reviews/w9/reproduce.sh
+   Conclusion: the log is complete and belongs to the candidate, no ground for a repeated run.
+2. Clean build from git archive of the candidate outside of the repository: _CoqProject, code 0, 143 .vo, 6m16s
+3. On this build
+   AuditE0.v: 432 answers, all closed
+   the stage "W9 assumptions and statements" cut from reproduce.sh: 853 declarations closed, 391 statements as saved;
+     STATEMENTS.txt of c7c827d is refused, 28 lines differ, those of objection_is_local and LOC_premise
+   audit.py (two processes instead of four): CUMULATIVE AUDIT PASS. tables.py: 41, 20, 9, 8, 31, 37 rows, no difference.
+     check_bytes.py: 13 values, no difference. check_rules.py: PASS, 23 histories, 16 mutants
+   mutants/run.py (two at a time instead of three): 71 of 71 rejected and refuted, 307s
+   the regressions IndependentW9 34/34, IndependentW9Unit 27/27, IndependentW9Final 57/57; IndependentW9Loc is refused, as expected
+   all nine releases of ExamplesB.release_inputs at every moment of the table: header, quote and third item are those of gate_a
+4. The text of the seven modules of definitions differs from the reviewed 19cf40a only in comments
+   From c7c827d differ TheoremsForce.objection_is_local, PremisesB.LOC_premise, their statements, two rows of AUDIT.md, W9_STATUS.md
+     and two places of reproduce.sh (the regression IndependentW9Final, FINDINGS*.md out of git diff --check)
+5. IndependentW9Final2.v on this build: code 0, 22/22 closed. sha256 c11cc0c826d65831112f310df3e3f35f982b7afcd4334b816671c099fb6ee550
+   IndependentW9Loc2.v: code 0, 2/2 closed. sha256 c9422524ace3ea5b6ee5f23089ce5429aacefd44679c0a7e5d0de9423c311e0f
+   rocq check -silent -o of both with the closure: code 0, Axioms <none>, 4m32s
+   W9-R-04: candidate_premise_fails_here, text_premise_holds, text_decides_it on the pair of the_pair_is_published; LOC_literal
+     proves the statement of the text. W9-R-05: ROT_literal, ROT_unsigned
+   Written from the text and derived from the theorems of the candidate: UNIQ, AT8b with the least of the set, the second
+     sentence of the second consequence of T4_b, T5_b (c), T1'_b (f), ENC_b, the order of pairs, SIGN
+6. The premise proposed in W9-R-04 on a scratch copy: TheoremsForce with SET, the 11 modules after it, PremisesB with one changed
+   argument, IndependentW9, IndependentW9Unit, IndependentW9Final, IndependentW9Final2: all code 0
+Not run: reproduce.sh as a whole, tools/reproduce-at.sh, tools/check-package.sh 9, the mutants of W0-W13 but as recorded, CI.
+  GitHub was not accessed. No file of the candidate was changed.
