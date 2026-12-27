@@ -8,10 +8,11 @@ use idris_core::{
 };
 
 use crate::boundary::{Boundary, Graphemes, bstat, window};
+use crate::manifest::lookup;
 use crate::page::cover;
 use crate::policy::{PolicyDecision, Req, eval, lease_q, revoked};
-use crate::span::append;
-use crate::{Manifest, Policy, lookup, quote_end, slice};
+use crate::span::{append, quote_end, slice};
+use crate::{Manifest, Policy};
 
 /// The context c of the gate (Def. 6.1). `idris_core::Context` is only the
 /// triple (subj, ter, pur) of the PEP.

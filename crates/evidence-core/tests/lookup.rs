@@ -3,7 +3,8 @@
 //! if there is one. Expected positions are written out from the definition.
 
 use idris_core::{Digest, EvId, ObjId, OriginId, RevId};
-use idris_evidence_core::{Entry, Manifest, lookup};
+use idris_evidence_core::gate_parts::lookup;
+use idris_evidence_core::{Entry, Manifest};
 
 fn id(byte: u8) -> EvId {
     EvId(Digest([byte; 32]))

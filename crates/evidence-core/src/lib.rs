@@ -3,11 +3,11 @@
 //! slice and admission; no network, LLM or search (ARCHITECTURE §3, contract
 //! docs/specs/evidence-core.md). The check V4 of a signed package is in
 //! `idris-verifier`, not here. Of the Idris crates it may depend only on
-//! `idris-core` and `idris-verifier`, and on no external crate yet;
-//! tools/check-workspace.py enforces this.
+//! `idris-core`, and on no external crate yet. The product calls [`gate_a`]
+//! and never the module [`gate_parts`]. tools/check-workspace.py enforces both.
 //!
-//! Every function is pure and total: no input makes it panic. For `admit_q`
-//! this holds when it holds for the [`Graphemes`] it is given.
+//! Every function is pure and total: no input makes it panic. For `gate_a` and
+//! `admit_q` this holds when it holds for the [`Graphemes`] they are given.
 
 #![forbid(
     clippy::indexing_slicing,
@@ -25,15 +25,23 @@
 
 mod admit;
 mod boundary;
+mod gate;
 mod manifest;
 mod page;
 mod policy;
+mod snapshot;
 mod span;
 
-pub use admit::{
-    PageRequest, PageState, QuoteItem, QuoteOut, QuoteRefusal, RequestContext, admit_q,
-};
+pub use admit::{PageRequest, PageState, QuoteItem, QuoteOut, QuoteRefusal, RequestContext};
 pub use boundary::Graphemes;
-pub use manifest::{Anchor, AnchorBasis, AnchorStatus, Entry, Manifest, lookup};
+pub use gate::{ReleaseItem, ReleaseUnit, Skeleton, SkeletonItem, UnitHeader, UnitRefusal, gate_a};
+pub use manifest::{Anchor, AnchorBasis, AnchorStatus, Entry, Manifest};
 pub use policy::{AuthEntry, Effect, Pat, Policy, Rule};
-pub use span::{quote_end, slice};
+
+/// The steps of [`gate_a`], public only for the tests of this crate. Each trusts
+/// the checks before it: `admit_q` alone gives a quote under an expired policy.
+pub mod gate_parts {
+    pub use crate::admit::admit_q;
+    pub use crate::manifest::lookup;
+    pub use crate::span::{quote_end, slice};
+}

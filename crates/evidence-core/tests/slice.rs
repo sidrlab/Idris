@@ -2,7 +2,7 @@
 //! slice(x, off, len) = take len (drop off x) of A1-r5 §1 for off + len ≤ |x|
 //! (Lemma 2.2), `None` for every other span. Expected scalars are written out.
 
-use idris_evidence_core::slice;
+use idris_evidence_core::gate_parts::slice;
 
 /// Scalars of 2, 1, 1, 3 and 4 bytes in UTF-8: a byte offset is not an index.
 const MIXED: [char; 5] = ['é', 'A', 'B', '€', '😀'];

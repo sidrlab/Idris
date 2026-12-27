@@ -68,6 +68,8 @@ scalar_id!(
     Lang,
     /// Item of a unit (A1-r5 §§7, 9).
     PropId,
+    /// Unit, the answer of the gate to one skeleton (A1-r5 §§7, 9).
+    UnitId,
 );
 
 /// A moment: ticks of the device clock (A1-r5 §2, Time).

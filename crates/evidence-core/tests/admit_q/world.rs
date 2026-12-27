@@ -5,6 +5,7 @@
 use std::cell::RefCell;
 
 use idris_core::*;
+use idris_evidence_core::gate_parts::admit_q;
 use idris_evidence_core::*;
 
 /// One question to the parameter gbw: window, sot, eot, position.

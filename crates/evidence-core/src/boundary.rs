@@ -30,9 +30,9 @@ pub(crate) enum Boundary {
 
 /// win(e) = cl ++ txt ++ cr with sot(e) and eot(e) (Def. 3.2).
 pub(crate) struct Window {
-    win: Vec<char>,
-    sot: bool,
-    eot: bool,
+    pub(crate) win: Vec<char>,
+    pub(crate) sot: bool,
+    pub(crate) eot: bool,
 }
 
 pub(crate) fn window(e: &Entry) -> Window {

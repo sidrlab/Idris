@@ -3,7 +3,7 @@
 //! the sum taken in the natural numbers. Expected values are written out from
 //! that condition.
 
-use idris_evidence_core::quote_end;
+use idris_evidence_core::gate_parts::quote_end;
 
 #[test]
 fn empty_text_has_no_quotable_span() {
