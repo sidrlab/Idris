@@ -124,6 +124,33 @@ fn valid_skeleton(n_max: u64, sk: &Skeleton) -> bool {
     true
 }
 
+/// G7 and G8: the answer to each item, in order.
+fn decide<G: Graphemes>(
+    g: &G,
+    kid: Digest,
+    m: &Manifest,
+    pi: &Policy,
+    c: &RequestContext,
+    t: Time,
+    l: &[SkeletonItem],
+) -> Vec<ReleaseItem> {
+    let mut out = Vec::new();
+    for s in l.iter() {
+        let item = match s {
+            SkeletonItem::Quote(q) => ReleaseItem::Quote {
+                pid: q.pid,
+                decision: admit_q(g, kid, m, pi, c, t, q),
+            },
+            SkeletonItem::Unknown { pid, tag, .. } => ReleaseItem::Unknown {
+                pid: *pid,
+                tag: *tag,
+            },
+        };
+        out.push(item);
+    }
+    out
+}
+
 /// gate_a of Def. 10.4: the unit that answers the skeleton `sk`, or the reason
 /// of the first of the steps G1-G6 that fails. `sk` is `None` when its bytes
 /// were not decoded, `kid` is the digest of `m`, `g` the parameter gbw and
@@ -173,23 +200,7 @@ pub fn gate_a<G: Graphemes>(
         return ReleaseUnit::Withheld(UnitRefusal::InvalidUnit);
     }
 
-    // G7, G8
-    let mut items = Vec::new();
-    for s in sk.items.iter() {
-        let item = match s {
-            SkeletonItem::Quote(q) => ReleaseItem::Quote {
-                pid: q.pid,
-                decision: admit_q(g, kid, m, pi, c, t, q),
-            },
-            SkeletonItem::Unknown { pid, tag, .. } => ReleaseItem::Unknown {
-                pid: *pid,
-                tag: *tag,
-            },
-        };
-        items.push(item);
-    }
-
-    // G9
+    // G7-G9
     ReleaseUnit::Released {
         header: UnitHeader {
             uid: sk.uid,
@@ -198,6 +209,6 @@ pub fn gate_a<G: Graphemes>(
             c: *c,
             at: t,
         },
-        items,
+        items: decide(g, kid, m, pi, c, t, &sk.items),
     }
 }
