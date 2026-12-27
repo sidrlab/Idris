@@ -4,14 +4,18 @@
 #   - the latest e0a-wN-candidate* tag: same commit on origin, named in WN_STATUS.md, ancestor of head;
 #   - the CI run of that tag passed on that commit;
 #   - FINDINGS*.md of the stage were committed once and never edited;
-#   - frozen A1 files and every .v of the accepted tags are unchanged at the candidate and at head;
+#   - frozen A1 files and every .v of the accepted tags in the history of head are unchanged at the
+#     candidate and at head; the accepted tags of a branch that is not merged are only named;
 #   - since the stage base only new stage files, _CoqProject (prefix kept), WN_STATUS.md and,
-#     in the acceptance commit, DECISION.md and ROADMAP.md changed; for W12 also refinement/ and the
-#     shared files that its owner's decisions and its task name (list below);
+#     in the acceptance commit, DECISION.md and ROADMAP.md changed; for a stage about the code of the
+#     core also its directory of refinement/ and the shared files that the owner's decisions and
+#     the task name (table below);
 #   - after the candidate only WN_STATUS.md, reviews/wN-review/, DECISION.md and ROADMAP.md changed,
 #     and the text of reviews/wN/AUDIT.md with the same Rocq names in its tables.
-# Usage: tools/check-package.sh N [head] [base]; the base of W12 is the last commit of p1 in it:
+# Usage: tools/check-package.sh N [head] [base]; the base of a stage about the code of the core is
+# explicit, because its branch comes from p1:
 #   tools/check-package.sh 12 HEAD "$(git merge-base HEAD origin/p1)"
+#   tools/check-package.sh 14 HEAD 310430438d9a2b77caa78699cf774313d348f198   the last merge of p1
 #   head — stage branch head (default HEAD); base — stage base (default: merge-base of head and origin/main).
 set -euo pipefail
 n=${1:?usage: check-package.sh N [head] [base]}
@@ -81,25 +85,34 @@ checked=0 sec=0
 for t in $(git tag -l 'e0a-w*-accepted' --sort=v:refname); do
   k=${t#e0a-w}; k=${k%-accepted}
   [ "$k" -lt "$n" ] || continue
+  if ! git merge-base --is-ancestor "$t" "$head"; then echo "INFO  $t is not in the history of head, not compared"; continue; fi
   while read -r _ _ blob path; do
     checked=$((checked + 1))
     [ "${at_cand[$path]:-}" = "$blob" ] || bad "$path from $t differs at the candidate"
     [ "${at_head[$path]:-}" = "$blob" ] || bad "$path from $t differs at head"
   done < <(git ls-tree -r "$t" -- "$ea" | awk '$4 ~ /\.v$/')
 done
+[ "$checked" -gt 0 ] || bad "no accepted tag in the history of head"
 [ $sec = 1 ] || ok "$checked .v of the accepted tags unchanged"
 
 # Changes since the stage base.
 sec=0
-also=
-if [ "$n" = 12 ]; then
-  # Rocq 9.3.1 (rocq.yml, README.md, build.sh, REVIEW_PROMPT.md), the licence of refinement/lib, UPSTREAM.md and its
-  # link, this script.
-  also=".github/workflows/rocq.yml LICENSE-DATA.md docs/README.md $ea/README.md $ea/UPSTREAM.md
-    $ea/REVIEW_PROMPT.md $ea/tools/build.sh $ea/tools/check-package.sh"
-fi
+dir='' also=''
+case $n in
+  12)
+    dir=$ea/refinement/
+    # Rocq 9.3.1 (rocq.yml, README.md, build.sh, REVIEW_PROMPT.md), the licence of refinement/lib, UPSTREAM.md and its
+    # link, this script.
+    also=".github/workflows/rocq.yml LICENSE-DATA.md docs/README.md $ea/README.md $ea/UPSTREAM.md
+      $ea/REVIEW_PROMPT.md $ea/tools/build.sh $ea/tools/check-package.sh" ;;
+  14)
+    dir=$ea/refinement/admitq/
+    # The licence of refinement/admitq/lib, this script and where it is described; the status under
+    # the number that the stage had before DECISION §70 changed it.
+    also="LICENSE-DATA.md $ea/README.md $ea/STAGE_CYCLE.md $ea/tools/check-package.sh $ea/rocq/W13_STATUS.md" ;;
+esac
 while IFS=$'\t' read -r st path; do
-  if [ "$n" = 12 ] && [[ $path == "$ea/refinement/"* || " ${also//$'\n'/ } " == *" $path "* ]]; then continue; fi
+  if [ -n "$dir" ] && [[ $path == "$dir"* || " ${also//$'\n'/ } " == *" $path "* ]]; then continue; fi
   case "$st:$path" in
     "A:$ea/rocq/"*|"A:$ea/reviews/w$n/"*|"A:$rdir/"*) ;;
     "M:$ea/rocq/_CoqProject"|"M:$status"|"M:docs/architecture-v0.2/DECISION.md"|"M:ROADMAP.md") ;;
@@ -108,7 +121,7 @@ while IFS=$'\t' read -r st path; do
 done < <(git diff --name-status --no-renames "$base" "$head")
 b=$(git show "$base:$ea/rocq/_CoqProject"); h=$(git show "$head:$ea/rocq/_CoqProject")
 [[ $h == "$b"* ]] || bad "_CoqProject: the base part changed"
-[ $sec = 1 ] || ok "since base ${base:0:7}: only new stage files, appended _CoqProject, $status, DECISION, ROADMAP${also:+, refinement/, the shared files of W12}"
+[ $sec = 1 ] || ok "since base ${base:0:7}: only new stage files, appended _CoqProject, $status, DECISION, ROADMAP${dir:+, ${dir#"$ea/"}, the shared files of W$n}"
 
 # Changes after the candidate. The report reviews/wN/AUDIT.md may change in its
 # text only: the Rocq names of its marked tables, which the stage scenario checks,

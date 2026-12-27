@@ -6,8 +6,8 @@
 # Usage: refinement/admitq/mutants/reject.sh BUILD [NAME]...
 #   BUILD has model/, lib/, gen/, w12/ and proofs/ compiled: the directory that ../build.sh
 #   prints or the one of reviews/w14/reproduce.sh. Nothing is written there.
-#   Without a NAME all mutants, at most $jobs at a time. A module takes seconds; one that does
-#   not end in a minute is a failure, not a rejection.
+#   Without a NAME all mutants, at most $jobs at a time: REJECT_JOBS, or the processors up to 8.
+#   A module takes seconds; one that does not end in a minute is a failure, not a rejection.
 # That mutants/*/gen is the translation of the mutant is checked by ../regenerate.sh.
 set -euo pipefail
 export LC_ALL=C
@@ -23,7 +23,7 @@ lease_without_basis PolicyProofs Pol3_holds Pol3
 page_first PageProofs Pag_holds Pag1
 revoked_strict PolicyProofs Pol1_holds Pol1
 window_sot_true BoundaryProofs Bnd1_holds Bnd1'
-jobs=$(nproc); [ "$jobs" -le 8 ] || jobs=8
+jobs=${REJECT_JOBS:-$(nproc)}; [ "$jobs" -le 8 ] || jobs=8
 
 diff <(cut -d' ' -f1 <<<"$table") <(cd "$here" && ls -d -- */ | tr -d /) ||
   { echo "the table and the directories of mutants differ" >&2; exit 1; }
