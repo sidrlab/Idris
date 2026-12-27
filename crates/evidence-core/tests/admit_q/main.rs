@@ -10,5 +10,6 @@ mod examples;
 mod lease;
 mod order;
 mod pages;
+mod phrase;
 mod policy;
 mod world;

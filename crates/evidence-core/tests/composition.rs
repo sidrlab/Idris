@@ -4,6 +4,7 @@
 //! in tests/model/admit_q.v. The whole of admitQ is in tests/admit_q.
 
 use idris_core::*;
+use idris_evidence_core::gate_parts::*;
 use idris_evidence_core::*;
 
 #[derive(PartialEq, Eq, Debug)]

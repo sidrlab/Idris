@@ -64,7 +64,7 @@ fn live(a: &Anchor, pi: &Policy, t: Time, rev: RevId, fac: FacId) -> bool {
 }
 
 /// p ∈ [off, off + len), without the sum, which may exceed u64.
-fn contains(off: u64, len: u64, p: u64) -> bool {
+pub(crate) fn contains(off: u64, len: u64, p: u64) -> bool {
     match p.checked_sub(off) {
         Some(d) => d < len,
         None => false,

@@ -5,7 +5,7 @@
 //! scalars is then exactly the bytes [b(off), b(off + len)) of the source,
 //! b(k) being the length in bytes of the first k scalars.
 
-use idris_evidence_core::slice;
+use idris_evidence_core::gate_parts::slice;
 
 /// Strict UTF-8 (RFC 3629): no replacement, normalization or omission.
 fn decode(bytes: &[u8]) -> Option<Vec<char>> {
