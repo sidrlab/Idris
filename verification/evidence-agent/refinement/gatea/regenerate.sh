@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # W15: translate gate_a of evidence-core to Rocq with Charon and Aeneas, twice, each time
 # from a clean copy, and store the output unedited in gen/. Then translate each mutant,
-# mutants/*/mutant.patch applied to a clean copy, into mutants/*/gen, if there is mutants/.
+# mutants/*/mutant.patch applied to a clean copy, into mutants/*/gen.
 # ../admitq/regenerate.sh of W14 for another slice and another starting point.
 # Usage: refinement/gatea/regenerate.sh [--check]
 #   --check compares a new translation with gen/ and mutants/ and writes nothing there.
@@ -10,7 +10,6 @@
 # Needs charon and aeneas in PATH in the pinned versions, git, nix-store. That gen/ compiles is
 # checked by build.sh, that the mutants are rejected by reviews/w15/reproduce.sh.
 set -euo pipefail
-shopt -s nullglob
 export LC_ALL=C
 
 slice=4c6f22fe73045df8210a9206c663e2e4e851d9f8
@@ -147,14 +146,6 @@ done
 if [ "$check" = 1 ]; then
   diff -r "$tmp/one/out" "$gen" || { echo "gen/ differs from the translation" >&2; exit 1; }
   echo "gen/ equals the translation"
-else
-  rm -rf "$gen"
-  cp -r "$tmp/one/out" "$gen"
-  echo "gen/ written"
-fi
-# Until step 15.6 the stage has no mutants.
-[ -d "$mutants" ] || { echo "No mutants/"; exit 0; }
-if [ "$check" = 1 ]; then
   for n in "${names[@]}"; do
     diff "$tmp/mutant-$n/dev/IdrisEvidenceCore_Funs.v" "$mutants/$n/gen/IdrisEvidenceCore_Funs.v" ||
       { echo "mutants/$n/gen differs from the translation" >&2; exit 1; }
@@ -162,10 +153,12 @@ if [ "$check" = 1 ]; then
   diff "$tmp/MANIFEST.txt" "$mutants/MANIFEST.txt" || { echo "mutants/MANIFEST.txt differs" >&2; exit 1; }
   echo "The ${#names[@]} mutants equal their translations"
 else
+  rm -rf "$gen"
+  cp -r "$tmp/one/out" "$gen"
   for n in "${names[@]}"; do
     mkdir -p "$mutants/$n/gen"
     cp "$tmp/mutant-$n/dev/IdrisEvidenceCore_Funs.v" "$mutants/$n/gen/"
   done
   cp "$tmp/MANIFEST.txt" "$mutants/MANIFEST.txt"
-  echo "The ${#names[@]} mutants written"
+  echo "gen/ and the ${#names[@]} mutants written"
 fi

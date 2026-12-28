@@ -1,0 +1,21 @@
+--- a/crates/evidence-core/src/snapshot.rs
++++ b/crates/evidence-core/src/snapshot.rs
+@@ -87,15 +87,11 @@
+ 
+ /// K1, K4 and K7(c) between `f` and each of `l`.
+ fn joins<G: Graphemes>(g: &G, l: &[Frame], f: &Frame) -> bool {
++    let mut ok = true;
+     for x in l.iter() {
+-        if x.id == f.id {
+-            return false;
+-        }
+-        if x.rev == f.rev && !coherent(g, x, f) {
+-            return false;
+-        }
++        ok = !(x.id == f.id || x.rev == f.rev && !coherent(g, x, f));
+     }
+-    true
++    ok
+ }
+ 
+ /// K4 and K7(c) for two entries of one revision. A length known from one of

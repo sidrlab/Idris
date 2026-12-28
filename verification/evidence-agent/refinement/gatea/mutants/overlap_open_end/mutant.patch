@@ -1,0 +1,11 @@
+--- a/crates/evidence-core/src/snapshot.rs
++++ b/crates/evidence-core/src/snapshot.rs
+@@ -124,7 +124,7 @@
+     let start = if x.lo < y.lo { y.lo } else { x.lo };
+     let end = if x.hi < y.hi { x.hi } else { y.hi };
+     let mut p = start;
+-    while p <= end {
++    while p < end {
+         if !agree(at(x, p), at(y, p)) || !agree(ask(g, x, p), ask(g, y, p)) {
+             return false;
+         }

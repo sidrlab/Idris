@@ -1,0 +1,11 @@
+--- a/crates/evidence-core/src/snapshot.rs
++++ b/crates/evidence-core/src/snapshot.rs
+@@ -209,7 +209,7 @@
+     let Some(end) = a.off.checked_add(a.len) else {
+         return false;
+     };
+-    let mut found = false;
++    let mut found = true;
+     for f in frames.iter() {
+         if f.rev == a.rev {
+             if !within(end, f.rlen) {
