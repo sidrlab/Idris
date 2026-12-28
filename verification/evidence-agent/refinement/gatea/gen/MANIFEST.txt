@@ -1,0 +1,26 @@
+slice 4c6f22fe73045df8210a9206c663e2e4e851d9f8
+6dce44218993fe4b9aa1fae7ae84a30a8eb513c1 crates/evidence-core/src/gate.rs
+bcb454d9cb9e7c6918261138548e2223026a83f7 crates/evidence-core/src/snapshot.rs
+1c5ed7064f7fba3765c6027372a7ca100e5eae7d crates/evidence-core/src/admit.rs
+025741e3e488b1692e4d82211aeec2f17d009a81 crates/evidence-core/src/boundary.rs
+13e3b5c37f2c40d3ead27e3c1ac932e1f4d255ea crates/evidence-core/src/page.rs
+b9e56ac2f88265c2c308f773a76e2500fe64e563 crates/evidence-core/src/policy.rs
+89db609fd4bc7ed313b83179f7fe9a2158b88909 crates/evidence-core/src/span.rs
+d39db247698ddbe9648dd053f978178302a500c6 crates/evidence-core/src/manifest.rs
+1363fb105d17f574ed684a42ad119afcc8c2abf1 crates/evidence-core/src/lib.rs
+e6bb32faff40dff784f841fa5240352d97928602 crates/core/src/lib.rs
+dc8416293f244e06adb323467ddb56916ea7330b Cargo.lock
+41b4af64735ef9efe201e6985127a92e0297735a rust-toolchain.toml
+charon 0.1.322 (9e193f0317dacc822cc864c1798b117c70dcf7df) sha256:06b0piwz8v786miqlx6njda1bs244drmccdp9rwb4816qcmdlx7k
+aeneas 2e3d448
+aeneas sha256:1wrij9pmjwq31dzqb1c0s8aiv6zpdv1fz1iaqckxsr1w36jhvc1w
+charon options: --preset=aeneas --start-from=crate::gate::gate_a --include=idris_core --include=core::bool::_ --include=core::option::_ --include=core::convert::num::_ --include=core::num::error::_
+cargo options: -p idris-evidence-core --locked --offline --target x86_64-unknown-linux-gnu; the same with --release
+aeneas options: -backend coq -split-files -loops-to-rec -use-fuel
+sha256:
+a6c22f6fd12a4e9e1e39f350535477da5ec96ba9009841fb7d35d1b38217fc33  llbc/dev/idris_evidence_core.llbc
+326c6d34fa96fdebd42352c164be04ec790c02d227400d393bee01eea221f03e  llbc/release/idris_evidence_core.llbc
+dfc76318bb5fe9d61af61b5b516c6620c1976cdde0b87315e8fddc2886ce286c  ./IdrisEvidenceCore_Funs.v
+891c7f232a1c14f1120c415af48fa89d87aa5f54eeb04afc709ac0168dd88ce0  ./IdrisEvidenceCore_FunsExternal_Template.v
+b7a57107f304ec922d46d22537db2de795972d2df6b8e7d3a95903b5d6e5215c  ./IdrisEvidenceCore_Types.v
+78179dfc233e9178660367917a9c1b5c43b3954df9d1e023a5b6fcfcc3ad0c19  ./IdrisEvidenceCore_TypesExternal_Template.v
