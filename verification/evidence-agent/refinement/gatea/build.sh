@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Local incremental build of W15: the modules of W0-W8 that the goals use, the proofs of W12 and
 # of W14 from ../proofs and ../admitq/proofs on the library and the translation of this
-# directory, then proofs/ and Run.v. Products live outside the repository. Then the vectors:
-# those of W12 and W14 give the same on this library, Rocq computes vectors/vectors.txt, Rust
-# recomputes every line.
+# directory, then proofs/ with the examples of the slice, tests/model/*.v. Products live outside
+# the repository. Then the vectors: those of W12 and W14 give the same on this library, Rocq
+# computes vectors/vectors.txt, Rust recomputes every line.
 # Usage: refinement/gatea/build.sh
 # Not a substitute for reviews/w15/reproduce.sh: no audit and no mutants. That gen/ is the
 # translation of the slice is checked by regenerate.sh.
@@ -11,6 +11,7 @@ set -euo pipefail
 shopt -s nullglob
 export LC_ALL=C
 accepted=34f4b7dce0afd70b010084e6d8554bf779b226ad # W0-W8, as in ../build.sh
+slice=4c6f22fe73045df8210a9206c663e2e4e851d9f8 # as in regenerate.sh
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 root=$(git -C "$here" rev-parse --show-toplevel)
 base=verification/evidence-agent
@@ -35,10 +36,12 @@ done
 
 # put FROM TO: copy only a changed file, so that make rebuilds only what depends on it.
 put() { cmp -s "$1" "$2" || cp "$1" "$2"; }
-mkdir -p "$cache"/{model,lib,gen,w12,w14,proofs,w12-vectors,w14-vectors,vectors}
-# The examples and the audits of W12 and W14 are about their own translations and cases.
+mkdir -p "$cache"/{model,lib,gen,cases,w12,w14,proofs,w12-vectors,w14-vectors,vectors}
+# The examples and the audits of W12 and W14 are about their own translations and cases, except
+# ExamplesAdmitQ: it builds the values of Rust that the examples of W15 use too.
 w12=(Repr Goals ReprProofs LookupProofs QuoteEndProofs SliceProofs CompositionProofs Values)
-w14=(ReprAdmitQ GoalsAdmitQ Loops ReprAdmitQProofs PolicyProofs BoundaryProofs PageProofs AdmitQProofs)
+w14=(ReprAdmitQ GoalsAdmitQ Loops ReprAdmitQProofs PolicyProofs BoundaryProofs PageProofs AdmitQProofs
+  ExamplesAdmitQ)
 own=()
 for m in "${w12[@]}"; do put "$here/../proofs/$m.v" "$cache/w12/$m.v"; own+=("w12/$m.v"); done
 for m in "${w14[@]}"; do put "$here/../admitq/proofs/$m.v" "$cache/w14/$m.v"; own+=("w14/$m.v"); done
@@ -57,12 +60,15 @@ for d in lib gen proofs vectors; do
 done
 put "$here/../vectors/Vectors.v" "$cache/w12-vectors/Vectors.v"
 put "$here/../admitq/vectors/VectorsAdmitQ.v" "$cache/w14-vectors/VectorsAdmitQ.v"
-put "$here/Run.v" "$cache/Run.v"
 for f in "$root/$base/rocq"/*.v; do put "$f" "$cache/model/${f##*/}"; done
+for m in admit_q admit_q_examples gate_a_examples; do
+  git -C "$root" show "$slice:crates/evidence-core/tests/model/$m.v" >"$cache/cases/new"
+  put "$cache/cases/new" "$cache/cases/$m.v"
+done
 
 cd "$cache"
-paths=(-Q model Idris -R lib IdrisRefinement -R gen IdrisRefinement -R w12 IdrisRefinement
-  -R w14 IdrisRefinement -R proofs IdrisRefinement)
+paths=(-Q model Idris -R lib IdrisRefinement -R gen IdrisRefinement -R cases Examples
+  -R w12 IdrisRefinement -R w14 IdrisRefinement -R proofs IdrisRefinement)
 # Of the model only what the own files need.
 need=$(rocq dep "${paths[@]}" -sort "${own[@]}" | tr ' ' '\n' | grep .)
 {
@@ -72,12 +78,7 @@ need=$(rocq dep "${paths[@]}" -sort "${own[@]}" | tr ' ' '\n' | grep .)
 put _CoqProject.new _CoqProject
 rocq makefile -f _CoqProject -o Makefile.rocq >makefile.log 2>&1 || { cat makefile.log >&2; exit 1; }
 make -f Makefile.rocq -j"$(nproc)" >build.log 2>&1 || { grep -n -A12 'Error' build.log >&2 || cat build.log >&2; exit 1; }
-# The checks below do not depend on one another, except that all vectors use those of W12.
-examples() {
-  rocq c -q "${paths[@]}" Run.v >run.log 2>&1 || { cat run.log >&2; exit 1; }
-  [ "$(cat run.log)" = "Closed under the global context" ] || { cat run.log >&2; exit 1; }
-}
-examples & run=$!
+echo "Build OK in $cache"
 
 # vectors SOURCE EXPECTED: the string that Rocq prints, without the frame around it.
 vectors() {
@@ -86,14 +87,13 @@ vectors() {
   sed -e '1s/^ *= "//' -e '/^" *$/,$d' "$out.raw" >"$out"
   diff "$2" "$out" || { echo "$2 is not what Rocq computes, see $cache/$out" >&2; exit 1; }
 }
+# The vectors of W14 and W15 use those of W12 and do not depend on one another.
 vectors w12-vectors/Vectors.v "$here/../vectors/vectors.txt"
 vectors w14-vectors/VectorsAdmitQ.v "$here/../admitq/vectors/vectors.txt" & w14_vectors=$!
 vectors vectors/VectorsGateA.v "$here/vectors/vectors.txt" & own_vectors=$!
 (cd "$root" && rustc --edition=2024 -o "$cache/vectors/vectors" "$here/vectors/vectors.rs")
 vectors/vectors <"$here/vectors/vectors.txt" >vectors/rust.txt
 diff "$here/vectors/vectors.txt" vectors/rust.txt || { echo "Rust and the library differ" >&2; exit 1; }
-wait "$run"
-echo "Build OK in $cache"
 wait "$w14_vectors"
 wait "$own_vectors"
 echo "Vectors OK: those of W12 and W14 and $(wc -l <"$here/vectors/vectors.txt") lines, $(cd "$root" && rustc -V)"
