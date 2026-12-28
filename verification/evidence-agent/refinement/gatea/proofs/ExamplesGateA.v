@@ -130,10 +130,7 @@ Qed.
 Example the_values_built_are_those_of_the_contract :
   map image inputs = map (fun i => Ok (asked i)) inputs.
 Proof. vm_compute. reflexivity. Qed.
-(* The model computes in unary numbers, about a second for a manifest: vm_cast_no_check leaves
-   the computation to Qed, where it is done once. *)
-Example the_answers_are_those_of_the_gate : answers = map (fun i => Ok (gate i)) inputs.
-Proof. vm_cast_no_check (@eq_refl (list (result Unit)) answers). Qed.
+(* That the answers are those of the gate is in ExamplesContractGateA.v. *)
 Example the_contract_has_every_refusal :
   forall w : gate_UnitRefusal_t, In (Ok (UnitW (absRefusal w))) answers.
 Proof. intro w. vm_compute. destruct w; tauto. Qed.

@@ -76,6 +76,10 @@ case $n in
     also="LICENSE-DATA.md $ea/README.md $ea/STAGE_CYCLE.md $ea/tools/check-package.sh"
     # The number of the stage before DECISION §70 changed it: its base has the status under it.
     former=13 ;;
+  15)
+    dir=$ea/refinement/gatea/
+    # The licence of refinement/gatea/lib, this script and where it is described.
+    also="LICENSE-DATA.md $ea/README.md $ea/STAGE_CYCLE.md $ea/tools/check-package.sh" ;;
 esac
 [[ -z $former ]] || also+=" $ea/rocq/W${former}_STATUS.md"
 fail=0 sec=0
