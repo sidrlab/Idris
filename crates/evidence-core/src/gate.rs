@@ -17,8 +17,10 @@ pub struct Skeleton {
     pub items: Vec<SkeletonItem>,
 }
 
-/// SItem of Def. 7.1 without ST, the request for a translation: P1 has none,
-/// and a skeleton that contains one must not reach the gate.
+/// SItem of Def. 7.1 without ST, the request for a translation: this version of
+/// the product has none. A skeleton that contains one must not reach the gate:
+/// the caller refuses it itself, without a signed unit. Neither `Unknown` nor
+/// `None` in its place is right, for A1-r5 knows this kind.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum SkeletonItem {
     Quote(QuoteItem),
@@ -79,8 +81,8 @@ pub enum UnitRefusal {
     /// G2: the manifest violates one of K1-K7, even if in an entry or an Anchor
     /// that no item needs.
     InvalidSnapshot,
-    /// G3: a rule number is repeated, a rule or the policy is never in force, or
-    /// the end of the policy exceeds u64.
+    /// G3: a rule number is repeated, the term of a rule or of the policy is
+    /// empty, or the end of the policy exceeds u64.
     InvalidPolicy,
     /// G4: the policy has ended at t or has not begun.
     StalePolicy,
@@ -88,7 +90,8 @@ pub enum UnitRefusal {
     InvalidUnit,
 }
 
-/// wf_Π(Π) of Def. 5.4; the widths hold by type.
+/// wf_Π(Π) of Def. 5.4; the widths, that is the bounds of numbers and lengths,
+/// hold by type.
 fn valid_policy(pi: &Policy) -> bool {
     if pi.delta == 0 || pi.iss.0.checked_add(pi.delta).is_none() {
         return false;
@@ -156,11 +159,16 @@ fn decide<G: Graphemes>(
 /// were not decoded, `kid` is the digest of `m`, `g` the parameter gbw and
 /// `n_max` the parameter N_max of the schema.
 ///
-/// The answer is that of the model on every input; a skeleton with ST has no
-/// representation here. It means what A1-r5 says only if the caller has decoded
-/// and addressed all inputs canonically, assembled `m` from this `sk`, taken
-/// `m`, `pi`, `c` and `t` from one snapshot, and `kid`, `n_max` and `g` belong
-/// to `m` and its schema: nothing here checks that.
+/// The answer is that of the model on every input, `g` being pure: where
+/// `admit_q` alone differs from the model, G2 has refused. A skeleton with ST
+/// has no representation here.
+///
+/// The answer means what A1-r5 says only if the caller has decoded and
+/// addressed all inputs canonically, assembled `m` from this `sk` (the entries
+/// that its quotes name and the verified Anchors of the pages they ask for, no
+/// others: a fault in any entry or Anchor withholds the whole unit), taken `m`,
+/// `pi`, `c` and `t` from one snapshot, and `kid`, `n_max` and `g` belong to `m`
+/// and its schema. Nothing here checks that; `m.schema` is not even read.
 ///
 /// The product calls this function alone. Its steps, such as `admit_q`, trust
 /// the checks made before them.
