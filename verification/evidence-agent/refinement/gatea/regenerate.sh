@@ -53,7 +53,8 @@ while read -r blob path; do
 done <<<"$blobs"
 
 tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
+# After a failure too: nothing started below outlives the script.
+trap 'wait; rm -rf "$tmp"' EXIT
 
 # run LOG COMMAND...: quiet unless the command fails.
 run() {
@@ -111,13 +112,20 @@ mutant() {
   tools "$d" dev
 }
 
-translate "$tmp/one" & a=$!
-translate "$tmp/second-copy" & b=$!
+# At most $jobs translations at a time: Aeneas takes about 400 MB for each.
+jobs=4
+start() {
+  while [ "$(jobs -rp | wc -l)" -ge "$jobs" ]; do sleep 0.2; done
+  "$@" &
+}
+
+start translate "$tmp/one"; a=$!
+start translate "$tmp/second-copy"; b=$!
 names=() pids=()
 for f in "$mutants"/*/mutant.patch; do
   f=${f%/mutant.patch}
   names+=("${f##*/}")
-  mutant "${f##*/}" & pids+=($!)
+  start mutant "${f##*/}"; pids+=($!)
 done
 wait "$a"
 wait "$b"
