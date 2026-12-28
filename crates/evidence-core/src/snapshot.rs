@@ -116,6 +116,7 @@ fn agree<T: PartialEq>(x: Option<T>, y: Option<T>) -> bool {
 /// At every position of both windows, their ends included, the scalars (K4)
 /// and the answers about a boundary (K7(c)) agree. At its end hi a window has
 /// no scalar, but still an answer, so windows that only touch are compared too.
+/// The start only saves work: before its lo a window has neither.
 fn overlap_agrees<G: Graphemes>(g: &G, x: &Frame, y: &Frame) -> bool {
     let start = if x.lo < y.lo { y.lo } else { x.lo };
     let end = if x.hi < y.hi { x.hi } else { y.hi };
