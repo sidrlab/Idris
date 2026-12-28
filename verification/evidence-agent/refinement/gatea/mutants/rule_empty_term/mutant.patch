@@ -1,0 +1,11 @@
+--- a/crates/evidence-core/src/gate.rs
++++ b/crates/evidence-core/src/gate.rs
+@@ -98,7 +98,7 @@
+     }
+     let mut seen = Vec::new();
+     for r in pi.rules.iter() {
+-        if listed(&seen, &r.rid) || r.until.0 <= r.from.0 {
++        if listed(&seen, &r.rid) || r.until.0 < r.from.0 {
+             return false;
+         }
+         seen.push(r.rid);

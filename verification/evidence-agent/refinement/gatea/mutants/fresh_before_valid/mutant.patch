@@ -1,0 +1,21 @@
+--- a/crates/evidence-core/src/gate.rs
++++ b/crates/evidence-core/src/gate.rs
+@@ -195,14 +195,14 @@
+     if !well_formed(g, m) {
+         return ReleaseUnit::Withheld(UnitRefusal::InvalidSnapshot);
+     }
+-    // G3
+-    if !valid_policy(pi) {
+-        return ReleaseUnit::Withheld(UnitRefusal::InvalidPolicy);
+-    }
+     // G4: t ∈ [iss, iss + Δ). G5 holds by type.
+     if !contains(pi.iss.0, pi.delta, t.0) {
+         return ReleaseUnit::Withheld(UnitRefusal::StalePolicy);
+     }
++    // G3
++    if !valid_policy(pi) {
++        return ReleaseUnit::Withheld(UnitRefusal::InvalidPolicy);
++    }
+     // G6
+     if !valid_skeleton(n_max, sk) {
+         return ReleaseUnit::Withheld(UnitRefusal::InvalidUnit);

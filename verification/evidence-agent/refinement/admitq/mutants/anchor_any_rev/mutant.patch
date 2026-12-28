@@ -1,0 +1,10 @@
+--- a/crates/evidence-core/src/page.rs
++++ b/crates/evidence-core/src/page.rs
+@@ -59,7 +59,6 @@
+ fn live(a: &Anchor, pi: &Policy, t: Time, rev: RevId, fac: FacId) -> bool {
+     matches!(a.st, AnchorStatus::Verified)
+         && !revoked(&pi.rva, &a.aid, t)
+-        && a.rev == rev
+         && a.fac == fac
+ }
+ 

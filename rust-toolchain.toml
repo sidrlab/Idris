@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
+# The toolchain of spike P0 (research/spikes/p0/DEPENDENCIES.md). Android
+# targets are added by the build that needs them (rustup target add).
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
+components = ["rustfmt", "clippy"]

@@ -1,0 +1,22 @@
+--- a/crates/evidence-core/src/admit.rs
++++ b/crates/evidence-core/src/admit.rs
+@@ -179,9 +179,6 @@
+     let Some(e) = lookup(s.ev, m) else {
+         return Err(QuoteRefusal::MissingEntry);
+     };
+-    if revoked(&pi.rve, &e.id, t) {
+-        return Err(QuoteRefusal::EvidenceRevoked);
+-    }
+ 
+     // QS2. After quote_end the slice always exists; its None would mean the
+     // same: the span leaves the text.
+@@ -191,6 +188,9 @@
+     let Some(txt) = slice(&e.txt, s.off, s.len) else {
+         return Err(QuoteRefusal::BadSpan);
+     };
++    if revoked(&pi.rve, &e.id, t) {
++        return Err(QuoteRefusal::EvidenceRevoked);
++    }
+ 
+     // QS3: a cut cluster at either end is named before an undecided one.
+     let w = window(e);

@@ -1,0 +1,11 @@
+--- a/crates/evidence-core/src/gate.rs
++++ b/crates/evidence-core/src/gate.rs
+@@ -110,7 +110,7 @@
+ /// references of ST has nothing to check.
+ fn valid_skeleton(n_max: u64, sk: &Skeleton) -> bool {
+     // First, so that the work below is at most the square of n_max.
+-    if sk.items.len() as u64 > n_max {
++    if n_max <= sk.items.len() as u64 {
+         return false;
+     }
+     let mut seen = Vec::new();

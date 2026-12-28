@@ -57,4 +57,4 @@ Skills that read or write issues must respect these; `AGENTS.md` wins on any con
 - An issue is not a source of truth for stage status or decisions. Status lives in the ROADMAP status table, decisions in `docs/architecture-v0.2/DECISION.md`. Link to them; don't duplicate.
 - A new architectural decision is an ADR with status `proposed`, not an issue.
 - Mechanization stages (`WN_STATUS.md`, Rocq) are not tracked as issues. Product work starts only after the owner permits stage P1.
-- One task, one branch from `main`; don't mix mechanization, product code, and legal decisions in one branch. No force push, no history rewrite.
+- One product stage, one branch `pN` from `main`; an issue is a series of commits in it, without its own PR. Don't mix mechanization, product code, and legal decisions in one branch. No force push, no history rewrite.

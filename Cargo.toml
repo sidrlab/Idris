@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: MPL-2.0
+# Product workspace (P1, DECISION §42): only the crates of the end-to-end path.
+# Dependency direction (ARCHITECTURE §3) is checked by tools/check-workspace.py.
+# research/ keeps its own workspaces (spike P0) and is not part of this one.
+
+[workspace]
+resolver = "3"
+members = [
+    "crates/core",
+    "crates/evidence-core",
+    "crates/verifier",
+    "crates/storage",
+    "crates/search",
+    "crates/pdf",
+    "crates/pdf-worker",
+    "apps/client/src-tauri",
+]
+exclude = ["research"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+license = "MPL-2.0"
+publish = false
+rust-version = "1.100"
+repository = "https://github.com/sidrlab/Idris"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"

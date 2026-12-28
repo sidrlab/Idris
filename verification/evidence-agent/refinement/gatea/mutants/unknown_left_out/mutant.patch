@@ -1,0 +1,14 @@
+--- a/crates/evidence-core/src/gate.rs
++++ b/crates/evidence-core/src/gate.rs
+@@ -144,10 +144,7 @@
+                 pid: q.pid,
+                 decision: admit_q(g, kid, m, pi, c, t, q),
+             },
+-            SkeletonItem::Unknown { pid, tag, .. } => ReleaseItem::Unknown {
+-                pid: *pid,
+-                tag: *tag,
+-            },
++            SkeletonItem::Unknown { .. } => continue,
+         };
+         out.push(item);
+     }

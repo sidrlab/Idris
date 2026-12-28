@@ -1,7 +1,7 @@
-name: Rocq E0 verification
+name: Rocq stage verification
 on:
   push:
-    branches: ['formal/e0-complete']
+    tags: ['e0a-w*-candidate*']
   workflow_dispatch:
     inputs:
       script:
@@ -17,27 +17,39 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120   # W0–W13 take 34 to 45 minutes locally, W9 comes on top
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           fetch-depth: 0
-      - name: Check accepted E0 packages at the published revision
-        if: github.event_name == 'push'
+      - name: Select stage script
+        id: stage
         shell: bash
+        env:
+          INPUT_SCRIPT: ${{ inputs.script }}
+          INPUT_ROCQ: ${{ inputs.rocq }}
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          verification/evidence-agent/tools/check-package.sh --final "$GITHUB_SHA"
+          if [ -n "${INPUT_SCRIPT:-}" ]; then
+            script=$INPUT_SCRIPT
+            rocq=${INPUT_ROCQ:-9.3.1}
+          else
+            stage=$(printf '%s' "$GITHUB_REF_NAME" | sed -nE 's/^e0a-(w[0-9]+)-candidate(-[0-9]+)?$/\1/p')
+            test -n "$stage"
+            script=verification/evidence-agent/reviews/$stage/reproduce.sh
+            case $stage in w[0-8]) rocq=9.1.1 ;; *) rocq=9.3.1 ;; esac
+          fi
+          test -f "$script"
+          git log -1 --format='Revision %H %s'
+          echo "script=$script" >> "$GITHUB_OUTPUT"
+          echo "rocq=$rocq" >> "$GITHUB_OUTPUT"
       - name: Verify with pinned Rocq
         shell: bash
         env:
-          SCRIPT: ${{ inputs.script || 'verification/evidence-agent/reviews/w9/reproduce.sh' }}
-          ROCQ: ${{ inputs.rocq || '9.3.1' }}
+          SCRIPT: ${{ steps.stage.outputs.script }}
+          ROCQ: ${{ steps.stage.outputs.rocq }}
         run: |
           set -euo pipefail
-          test -f "$SCRIPT"
-          git log -1 --format='Revision %H %s'
           case $ROCQ in
             9.3.1) digest=c384dc49c7bdee964c9e96bf48bb3576c84cba3d5f439ad6cac554348f856dfc ;;
             9.1.1) digest=9a1e969649a3cc3c6f310d5be5a842e2187384560337c6c0807aba9f8565efba ;;

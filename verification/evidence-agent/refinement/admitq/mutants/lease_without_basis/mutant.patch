@@ -1,0 +1,10 @@
+--- a/crates/evidence-core/src/policy.rs
++++ b/crates/evidence-core/src/policy.rs
+@@ -212,7 +212,6 @@
+         if r.matches(rq) {
+             v = sooner(rq.at, v, r.from);
+             v = sooner(rq.at, v, r.until);
+-            v = next_revocation(&pi.rvb, &r.basis, rq.at, v);
+         }
+     }
+     next_revocation(&pi.rvo, &rq.obj, rq.at, v)

@@ -1,0 +1,20 @@
+slice ae5e72f8fbaacdf70aab7b5b1c667277d629ccdb
+b5ea7409a561421cd7ebb0998223afdcd5776cdd crates/evidence-core/src/lib.rs
+946af93afaf6f6b418fe87d21123af22e5843023 crates/evidence-core/src/manifest.rs
+5378a86ce0d35697050a57a4775832fe2d2960c2 crates/evidence-core/src/span.rs
+7e0623fa04604b798f73a2f4972222ce14eda4e3 crates/core/src/lib.rs
+dc8416293f244e06adb323467ddb56916ea7330b Cargo.lock
+41b4af64735ef9efe201e6985127a92e0297735a rust-toolchain.toml
+charon 0.1.322 (9e193f0317dacc822cc864c1798b117c70dcf7df) sha256:06b0piwz8v786miqlx6njda1bs244drmccdp9rwb4816qcmdlx7k
+aeneas 2e3d448
+aeneas sha256:1wrij9pmjwq31dzqb1c0s8aiv6zpdv1fz1iaqckxsr1w36jhvc1w
+charon options: --preset=aeneas --start-from=crate::manifest::lookup --start-from=crate::span::quote_end --start-from=crate::span::slice --include=idris_core --include=core::bool::_ --include=core::option::_ --include=core::convert::num::_ --include=core::num::error::_
+cargo options: -p idris-evidence-core --locked --offline --target x86_64-unknown-linux-gnu; the same with --release
+aeneas options: -backend coq -split-files -loops-to-rec -use-fuel
+sha256:
+2eb8502be627b781a7e24ca26a448472edf77cdac501443096b805bc4786177e  llbc/dev/idris_evidence_core.llbc
+426371581d1bcb62a2c02a53c718a0ea6d46424ebf7615a66fafb08383777932  llbc/release/idris_evidence_core.llbc
+2099ded4ec5a1915ddf4b3783d936a6dc9d6bec8d942246ec98e4adb7d60e6d4  ./IdrisEvidenceCore_Funs.v
+072059055f4dd630d9efd3f22fd335f03af12afe7e32e0263222d8ad6d673298  ./IdrisEvidenceCore_FunsExternal_Template.v
+30cd7f0870d80702ed4131d40d4700406d31e174d1cb168e8cb4e237a50b354f  ./IdrisEvidenceCore_Types.v
+78179dfc233e9178660367917a9c1b5c43b3954df9d1e023a5b6fcfcc3ad0c19  ./IdrisEvidenceCore_TypesExternal_Template.v

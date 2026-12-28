@@ -1,0 +1,48 @@
+Revision e5534805eba74fda41c5412193813d5a87adf67c = e5534805eba74fda41c5412193813d5a87adf67c
+
+== Revision and environment (0s)
+W15 candidate e5534805eba74fda41c5412193813d5a87adf67c docs: W15: 15.6: the scenario and the report are done, what the candidate starts from
+The Rocq Prover, version 9.3.1
+compiled with OCaml 5.4.1
+OCaml compiler: 5.4.1
+Stdlib: 9.2.0
+
+== Accepted files and inputs (1s)
+Frozen A1-r4 and A1-r5
+The 78 modules of W0-W8 at 34f4b7dce0afd70b010084e6d8554bf779b226ad
+The 19 files of lib/, proofs/ and vectors/ of W12 at 99d7b8e586d0cf7b4578504aa285b1ff22acc974
+The 16 files of lib/, proofs/ and vectors/ of W14 at 3f15a5c5e10a35173856f435d2fcbcbd61eb627c
+The library of W15 has every line of the library of W14
+The 12 files of the slice 4c6f22fe73045df8210a9206c663e2e4e851d9f8; gen/ and mutants/ have the bytes of their MANIFEST.txt
+
+== Build (1s)
+82 modules, 36 of them of the model
+Reviews: 6 modules; 60 of 60 results printed by the build closed
+
+== Kernel check, audit, goals, vectors, mutants: at most 8 at a time (180s)
+rocq check -o, review: 1 modules with all they depend on, no axioms
+rocq check -o, examples: 2 modules with all they depend on, no axioms
+rocq check -o, examples-w14: 3 modules with all they depend on, no axioms
+rocq check -o, proofs: 34 modules with all they depend on, no axioms
+rocq check -o, review-w14: 2 modules with all they depend on, no axioms
+rocq check -o, review-w12: 3 modules with all they depend on, no axioms
+Print Assumptions: gate_a and 294 results of proofs/, W12 and W14 included, closed under the global context
+Mutant anchor_without_entry: rejected at AnchoredProofs.v:37 inside Snp6_holds; ~ Snp6 proved, closed under the global context
+Mutant att_open_end: rejected at AttestedProofs.v:72 inside Snp5_holds; ~ Snp5 proved, closed under the global context
+Mutant frame_any_rlen: rejected at FrameProofs.v:91 inside Snp2_holds; ~ Snp2 proved, closed under the global context
+Mutant fresh_before_valid: rejected at UnitProofs.v:44 inside U1_holds; ~ U1 proved, closed under the global context
+Mutant joins_last_frame: rejected at PairProofs.v:182 inside Snp4_holds; ~ Snp4 proved, closed under the global context
+Mutant n_max_strict: rejected at GateProofs.v:102 inside Gat3_holds; ~ Gat3 proved, closed under the global context
+Mutant overlap_open_end: rejected at FrameProofs.v:233 inside Snp3_holds; ~ Snp3 proved, closed under the global context
+Mutant rule_empty_term: rejected at GateProofs.v:31 inside Gat1_holds; ~ Gat1 proved, closed under the global context
+Mutant unknown_left_out: rejected at GateProofs.v:147 inside Gat4_holds; ~ Gat4 proved, closed under the global context
+Vectors: Rocq computes the 833 lines of Vectors
+Vectors: Rocq computes the 719 lines of VectorsAdmitQ
+Vectors: Rocq computes the 252 lines of VectorsGateA
+Goals: the 15 statements of GoalsGateA.v are the types of 15 theorems, as AUDIT.md of w15 says
+Goals: the 19 statements of GoalsAdmitQ.v are the types of 18 theorems, as AUDIT.md of w14 says
+Goals: the 21 statements of Goals.v are the types of 20 theorems, as AUDIT.md of w12 says
+Not in rocq check, only in the build and the audit: proofs/ExamplesContractGateA.v
+W15 MACHINE PASS in 280s (machine criteria only; semantic acceptance separate)
+Finished in 280s
+LOCAL PASS e5534805eba74fda41c5412193813d5a87adf67c verification/evidence-agent/reviews/w15/reproduce.sh

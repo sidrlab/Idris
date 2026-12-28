@@ -1,0 +1,26 @@
+G2-G5 accept
+t=50 sel=- ev=1 off=0 len=6 fac=- fb=- : quote aoff=100 vu=90 no_claim txt=1602,1614,1604,1614,1605,1612
+t=50 sel=- ev=1 off=0 len=6 fac=40 fb=no : quote aoff=100 vu=90 verified fac=40 pages=7 anchors=51 txt=1602,1614,1604,1614,1605,1612
+t=50 sel=- ev=1 off=0 len=16 fac=40 fb=no : quote aoff=100 vu=70 verified fac=40 pages=7,8 anchors=51,52 txt=1602,1614,1604,1614,1605,1612,32,1608,1614,1603,1616,1578,1614,1575,1576,1612
+t=50 sel=- ev=1 off=0 len=6 fac=41 fb=yes : quote aoff=100 vu=90 text_only fac=41 txt=1602,1614,1604,1614,1605,1612
+t=50 sel=- ev=2 off=2 len=4 fac=- fb=- : quote aoff=102 vu=90 no_claim txt=1604,1614,1605,1612
+t=50 sel=- ev=9 off=0 len=6 fac=- fb=- : missing_entry
+t=50 sel=- ev=3 off=0 len=6 fac=- fb=- : evidence_revoked
+t=50 sel=- ev=1 off=0 len=0 fac=- fb=- : bad_span
+t=50 sel=- ev=1 off=7 len=10 fac=- fb=- : bad_span
+t=50 sel=- ev=1 off=0 len=1 fac=- fb=- : bad_span
+t=50 sel=- ev=2 off=0 len=6 fac=- fb=- : unverified_boundary
+t=50 sel=10 ev=4 off=0 len=6 fac=- fb=- : context_mismatch
+t=50 sel=- ev=4 off=0 len=6 fac=- fb=- : permission_denied
+t=50 sel=- ev=6 off=0 len=6 fac=- fb=- : permission_unknown
+t=50 sel=- ev=5 off=0 len=6 fac=- fb=- : permission_revoked
+t=50 sel=- ev=1 off=0 len=6 fac=41 fb=no : unverified_page
+t=50 sel=- ev=1 off=0 len=6 fac=42 fb=no : unverified_page
+t=50 sel=- ev=1 off=0 len=6 fac=43 fb=no : unverified_page
+t=50 sel=- ev=3 off=0 len=0 fac=- fb=- : evidence_revoked
+t=50 sel=- ev=2 off=0 len=1 fac=- fb=- : bad_span
+t=50 sel=- ev=1 off=0 len=1 fac=41 fb=no : bad_span
+t=70 sel=- ev=1 off=0 len=16 fac=40 fb=no : unverified_page
+t=70 sel=- ev=1 off=0 len=6 fac=40 fb=no : quote aoff=100 vu=90 verified fac=40 pages=7 anchors=51 txt=1602,1614,1604,1614,1605,1612
+t=89 sel=- ev=1 off=0 len=6 fac=- fb=- : quote aoff=100 vu=90 no_claim txt=1602,1614,1604,1614,1605,1612
+t=90 sel=- ev=1 off=0 len=6 fac=- fb=- : permission_unknown

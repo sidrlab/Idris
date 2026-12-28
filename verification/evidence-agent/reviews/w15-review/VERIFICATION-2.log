@@ -1,0 +1,139 @@
+W15, final review, part 2 (examples, mutants, machine checks): what was run and what it gave
+Candidate e5534805eba74fda41c5412193813d5a87adf67c = tag e0a-w15-candidate, the only candidate tag of W15
+Rocq 9.3.1, OCaml 5.4.1, rustc 1.100.1; 2026-12-28; every heavy run under systemd-run with MemoryMax
+Paths are relative to verification/evidence-agent/
+
+== 1. LOCAL-e5534805eba74fda41c5412193813d5a87adf67c.log, read
+line 1   Revision e5534805... = e5534805...: the candidate
+line 20  60 of 60 results printed by the build closed
+line 23-28  rocq check -o: 1+2+3+34+2+3 = 45 modules, no axioms; 45 + ExamplesContractGateA = 82 - 36 of the model
+line 29  Print Assumptions: gate_a and 294 results; AuditW15.v has 295 lines
+line 30-38  9 mutants of 9; line 39-41  833, 719, 252 vectors; line 42-44  goals of W15, W14, W12
+line 48  LOCAL PASS with the same SHA and reviews/w15/reproduce.sh
+One commit has touched the log (822a7ee). Conclusion: complete, no doubt.
+
+== 2. tools/reproduce-at.sh e5534805... reviews/w15/reproduce.sh, in a clone outside the repository, 8G
+code 0; the report is that of the journal line by line, except the times (265 s, not 280 s)
+
+== Build (1s)
+82 modules, 36 of them of the model
+Reviews: 6 modules; 60 of 60 results printed by the build closed
+
+== Kernel check, audit, goals, vectors, mutants: at most 8 at a time (150s)
+rocq check -o, review: 1 modules with all they depend on, no axioms
+rocq check -o, examples: 2 modules with all they depend on, no axioms
+rocq check -o, examples-w14: 3 modules with all they depend on, no axioms
+rocq check -o, proofs: 34 modules with all they depend on, no axioms
+rocq check -o, review-w14: 2 modules with all they depend on, no axioms
+rocq check -o, review-w12: 3 modules with all they depend on, no axioms
+Print Assumptions: gate_a and 294 results of proofs/, W12 and W14 included, closed under the global context
+Mutant anchor_without_entry: rejected at AnchoredProofs.v:37 inside Snp6_holds; ~ Snp6 proved, closed under the global context
+Mutant att_open_end: rejected at AttestedProofs.v:72 inside Snp5_holds; ~ Snp5 proved, closed under the global context
+Mutant frame_any_rlen: rejected at FrameProofs.v:91 inside Snp2_holds; ~ Snp2 proved, closed under the global context
+Mutant fresh_before_valid: rejected at UnitProofs.v:44 inside U1_holds; ~ U1 proved, closed under the global context
+Mutant joins_last_frame: rejected at PairProofs.v:182 inside Snp4_holds; ~ Snp4 proved, closed under the global context
+Mutant n_max_strict: rejected at GateProofs.v:102 inside Gat3_holds; ~ Gat3 proved, closed under the global context
+Mutant overlap_open_end: rejected at FrameProofs.v:233 inside Snp3_holds; ~ Snp3 proved, closed under the global context
+Mutant rule_empty_term: rejected at GateProofs.v:31 inside Gat1_holds; ~ Gat1 proved, closed under the global context
+Mutant unknown_left_out: rejected at GateProofs.v:147 inside Gat4_holds; ~ Gat4 proved, closed under the global context
+Vectors: Rocq computes the 833 lines of Vectors
+Vectors: Rocq computes the 719 lines of VectorsAdmitQ
+Vectors: Rocq computes the 252 lines of VectorsGateA
+Goals: the 15 statements of GoalsGateA.v are the types of 15 theorems, as AUDIT.md of w15 says
+Goals: the 19 statements of GoalsAdmitQ.v are the types of 18 theorems, as AUDIT.md of w14 says
+Goals: the 21 statements of Goals.v are the types of 20 theorems, as AUDIT.md of w12 says
+Not in rocq check, only in the build and the audit: proofs/ExamplesContractGateA.v
+W15 MACHINE PASS in 265s (machine criteria only; semantic acceptance separate)
+Finished in 265s
+
+real	4m24,895s
+user	16m55,569s
+
+== 3. refinement/gatea/build.sh, empty cache of my own, 6G
+code 0, 2 min 57 s
+Vectors OK: those of W12 and W14 and 252 lines, rustc 1.100.1 (20ddd0171 2026-11-25)
+
+== 4. ExamplesContractGateA.v and rocq check
+rocq check -silent -o -norec IdrisRefinement.ExamplesContractGateA: code 0, 11 min 17 s, peak 498 MB
+  (-norec: the list of axioms names sealed lemmas of the standard library only, nothing of Idris)
+IndependentW15Final2.v, the same statement (constr_eq of the two types) as a corollary of U1:
+  rocq c 2 s, Closed under the global context
+  rocq check -silent -o -norec: code 0, 9 s; with all it depends on: code 0, 73 s, Axioms: <none>
+The scenario on the candidate with this module added to reviews/w15-review/: W15 MACHINE PASS in 263 s,
+  83 modules, 61 of 61 results closed, "rocq check -o, review: 2 modules"
+
+== 5. The examples of the contract
+Inputs against the slice: after unfolding names both lists of 38 calls of GateA.gate_a are the same term
+Answers of the translation printed as text = tests/model/gate_a_examples.txt of the slice: 38 of 38 lines
+Conditions of the model that each input violates (vm_compute of k1b...k8b, wf_policy, fresh, wf_c, wf_unit):
+("one quote", [])
+("four items", [])
+("same items, other order", [])
+("same quote, two pids", [])
+("page disputed", [])
+("only a refusal", [])
+("no items", [])
+("last moment", [])
+("not decoded", ["G1"])
+("K1 entry twice", ["K1"])
+("K1 anchor twice", ["K1"])
+("K3 left context before the start", ["K3"])
+("K3 beyond the revision", ["K3"; "K4"])
+("K3 up to the end of the revision", [])
+("K4 other scalar", ["K4"])
+("K4 other object", ["K4"])
+("K4 other length", ["K4"])
+("K4 window beyond a known length", ["K4"])
+("K4 the same, known length first", ["K4"])
+("K5 empty anchor", ["K5"])
+("K5 no entry of the revision", ["K5"])
+("K5 beyond the revision", ["K5"])
+("K7 confirmed outside the text", ["K7a"])
+("K7 confirmed inside a cluster", ["K7b"])
+("K7 confirmed against another window", ["K7b"])
+("K7 windows disagree", ["K7c"])
+("rule number twice", ["G3"])
+("rule never in force", ["G3"])
+("policy of no duration", ["G3"; "G4"])
+("policy ended", ["G4"])
+("policy not begun", ["G4"])
+("policy just begun", [])
+("pid twice", ["G6"])
+("five items", ["G6"])
+("G1 before G2", ["G1"; "K1"])
+("G2 before G3", ["K1"; "G3"; "G4"])
+("G3 before G4", ["G3"; "G4"])
+("G4 before G6", ["G4"; "G6"])
+
+== 6. Mutants
+mutants/reject.sh on the build of 3: code 0, the nine lines are those of the journal
+Each Refutation.v on the ORIGINAL translation fails at its example about the function of the mutant:
+  anchor_without_entry Ok false, att_open_end Ok true, frame_any_rlen not Ok (Some _), fresh_before_valid not stale_policy,
+  joins_last_frame not Ok (Some _), n_max_strict Ok true, overlap_open_end Ok false, rule_empty_term Ok false,
+  unknown_left_out not the empty list
+Where the proofs fail (first line of the error):
+  anchor_without_entry  Illegal application (Non-functional construction)
+  att_open_end          Found no subterm matching "scalar_leb ?M1661 ?M1662"
+  frame_any_rlen        Unable to unify, the branch of snapshot_within is absent
+  fresh_before_valid    Found no subterm matching "gate_valid_policy ?M1638 pi"
+  joins_last_frame      result bool while it is expected to have type bool -> result bool
+  n_max_strict          Found no subterm matching "scalar_ltb ?M1770 ?M1771"
+  overlap_open_end      reflexivity of the unfolded loop fails
+  rule_empty_term       Not convertible
+  unknown_left_out      Not convertible
+
+== 7. Does the scenario fail when it should: a copy of the candidate, one change at a time
+code 1 for each: gen/ of gate_a; the slice and a blob in gen/MANIFEST.txt; an extra file in gen/; mutant.patch;
+  gen/ of a mutant; a line of W14 in lib/Primitives.v; GateA.v; a proof of W12; a proof of W14; A1-r5
+code 1 for each, the parts of the scenario on compiled copies: a foreign theorem and a missing row in the table of
+  AUDIT.md; a line removed and a line repeated in AuditW15.v; an axiom used by an example (audit); an axiom that
+  nothing uses (rocq check); a line of vectors.txt
+reject.sh, code 1 for each: the original in the place of a mutant; only a comment changed ("escaped"); an error in
+  another theorem; another statement refuted; a refutation by an axiom; a directory that the table does not name
+
+== 8. The package
+tools/check-package.sh 15 HEAD d60cebc: the only FAIL is the missing FINDINGS.md
+The same in a clone with FINDINGS.md, FINDINGS-2.md, IndependentW15Final2.v and this log committed: PACKAGE OK
+tools/test-check-package.sh: passed; tools/check-docs.py: 230 files, ok
+
+Not run: refinement/gatea/regenerate.sh (part 1), CI and its report, the tests of the crate, the scenarios of W0-W14.

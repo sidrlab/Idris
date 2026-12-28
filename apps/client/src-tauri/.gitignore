@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: MPL-2.0
+/gen/schemas/
+/gen/android/app/build/
+/gen/android/build/
+/gen/android/.gradle/

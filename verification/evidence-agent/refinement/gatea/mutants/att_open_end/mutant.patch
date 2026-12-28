@@ -1,0 +1,11 @@
+--- a/crates/evidence-core/src/snapshot.rs
++++ b/crates/evidence-core/src/snapshot.rs
+@@ -172,7 +172,7 @@
+ /// base ≤ p ≤ base + |txt|.
+ fn in_text(e: &Entry, p: u64) -> bool {
+     match p.checked_sub(e.base) {
+-        Some(d) => d <= e.txt.len() as u64,
++        Some(d) => d < e.txt.len() as u64,
+         None => false,
+     }
+ }

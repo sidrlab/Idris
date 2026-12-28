@@ -1,0 +1,12 @@
+--- a/crates/evidence-core/src/snapshot.rs
++++ b/crates/evidence-core/src/snapshot.rs
+@@ -63,9 +63,6 @@
+     let lo = e.base.checked_sub(e.cl.len() as u64)?;
+     let end = e.base.checked_add(e.txt.len() as u64)?;
+     let hi = end.checked_add(e.cr.len() as u64)?;
+-    if !within(hi, e.rlen) {
+-        return None;
+-    }
+     Some(Frame {
+         id: e.id,
+         rev: e.rev,
