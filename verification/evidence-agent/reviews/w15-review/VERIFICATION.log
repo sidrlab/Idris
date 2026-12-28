@@ -1,0 +1,68 @@
+Final review of W15, part 1 (statements, representation, premises, proofs, LIBRARY.md).
+Object: e5534805eba74fda41c5412193813d5a87adf67c (tag e0a-w15-candidate).
+Working tree: branch formal/a2-e0a-w15 at 4915605; from the object it differs only in
+rocq/W15_STATUS.md and reviews/w15-review/LOCAL-e5534805eba74fda41c5412193813d5a87adf67c.log.
+Machine: Rocq 9.3.1, OCaml 5.4.1, Stdlib 9.2.0, rustc 1.100.1. Date: 2026-12-28.
+Paths are from verification/evidence-agent/. <scratch> is a folder of the reviewer outside the
+repository. "4G" is systemd-run --user --scope -p MemoryMax=4G -p MemorySwapMax=0
+-p OOMPolicy=continue. Part 2 has its own log, VERIFICATION-2.log.
+
+1. refinement/gatea/regenerate.sh --check
+   Run 1, 4G: exit 1. The kernel killed aeneas for the limit of the scope (journalctl, OOM in the
+   cgroup): 11 processes of aeneas at once, about 400 MB each.
+   Processes of aeneas went on for about a minute after the exit of the script.
+   Run 2, 4G and OCAMLRUNPARAM=o=40 (a denser heap of OCaml): exit 0, about 1.5 min, peak 3.94 GB.
+   | Two translations from clean copies are equal, --release changes nothing
+   | gen/ equals the translation
+   | The 9 mutants equal their translations
+   After it git status --short is empty.
+   For comparison, journalctl on the run of the candidate's author: peak 4G and 254.3M of swap.
+
+2. IDRIS_ROCQ_CACHE=<scratch>/cache refinement/gatea/build.sh, an empty cache
+   Begun under 8G, the limit set to 4G during the run: exit 0.
+   | Build OK
+   | Vectors OK: those of W12 and W14 and 252 lines, rustc 1.100.1 (20ddd0171 2026-11-25)
+   The files compiled have the bytes of the object (lib/, gen/, proofs/), of e0a-w12-accepted
+   (w12/), of e0a-w14-accepted (w14/), and the modules of W0-W8 those of 34f4b7dc: cmp, no
+   difference.
+
+3. The theorems have the types of GoalsGateA.v
+   <scratch>/GoalsCheck.v: 15 definitions of the form
+     Definition u1 : GoalsGateA.U1 := UnitProofs.U1_holds.
+   one for each row of the table of goals of reviews/w15/AUDIT.md, and Print Assumptions of the
+   tuple of all 15.
+   | Closed under the global context
+   grep for Axiom, Axioms, Parameter, Parameters, Conjecture, Admitted, Hypothesis, Variable,
+   Context, Unset at the start of a line in proofs/, lib/, gen/ without the templates: none.
+
+4. reviews/w15-review/IndependentW15Final.v on the build of item 2, 4G
+   sha256 d75a5f1a867a86d8c6da7c936e9100de1a3e202c77341ef5fac1c55baa31dd60
+   rocq c: exit 0, about 3 s; 7 of 7 Print Assumptions:
+   | Closed under the global context
+   the_answer_is_the_specified_one, a_refusal_excludes_the_others, the_model_determines_the_value,
+   U1_needs_32_bytes, U1_needs_texts_fit, texts_fit_in_rust, kid_needed.
+   rocq check -o -silent IdrisRefinement.GoalsCheck IdrisRefinement.IndependentW15Final, with all
+   they depend on, 4G: exit 0, 19 s.
+   | * Axioms: <none>
+   | * Constants/Inductives relying on type-in-type: <none>
+   | * Constants/Inductives relying on unsafe (co)fixpoints: <none>
+   | * Inductives whose positivity is assumed: <none>
+   reviews/w15-review/IndependentW15.v on the same build: exit 0, 22 of 22 closed, 7 s.
+
+5. What changed after the review of the definitions
+   git diff 1e095c3 e5534805 -- refinement/gatea/{proofs/GoalsGateA.v,proofs/ReprGateA.v,lib,gen,vectors}
+   empty. In refinement/gatea/ outside proofs/ and mutants/ changed LIBRARY.md (one sentence,
+   W15-D-03), build.sh, regenerate.sh, and Run.v was removed.
+
+6. Read and compared by scripts of the reviewer
+   gen/ of W14 and W15: the 70 functions and 55 types of W14 have the same text; 42 functions and
+   8 types are new. lib/ of W14 and W15: only additions.
+   Bodies of std for the new rows of LIBRARY.md: nightly 2026-09-17 and 1.100.1 agree; the lines
+   named in LIBRARY.md are right.
+   Read: GoalsGateA.v, ReprGateA.v and gen/ of gate_a beside gate.rs and snapshot.rs of the slice
+   4c6f22fe; ManifestSpec.WF_K (K1-K8) and GateA.v beside A1-r5, 3.4, 9.1, 9.2, 10.2, 10.4.
+   Not read as a whole: the scripts of PairProofs.v, AttestedProofs.v, AnchoredProofs.v,
+   WidthProofs.v. Their results are checked by items 3 and 4.
+
+Not run: reviews/w15/reproduce.sh, tools/reproduce-at.sh, mutants/reject.sh, CI (part 2 or not
+asked for); rocq check of ExamplesContractGateA.v (part 2); GitHub was not consulted.
