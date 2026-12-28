@@ -202,4 +202,13 @@ verification/evidence-agent/
 
 К шаблону рецензии в конец добавлено дополнение: исходники и контракт для сверки, `refinement/gatea/build.sh`, требование запустить `regenerate.sh --check`, предел памяти. Текст шаблона не менялся.
 
-**Дальше — 15.2:** R6, Snp1, Gat1–Gat3 в `refinement/gatea/proofs/`, каждая цель — теоремой `<цель>_holds`, как в [W14](../refinement/admitq/proofs/PolicyProofs.v). Общие леммы о циклах — в `admitq/proofs/Loops.v`. Доказательства рецензента можно брать за основу, но разложить так, чтобы мутант из [таблицы](#примеры-и-мутанты) падал внутри теоремы своей цели.
+**15.2 закончен.** Доказаны R6, Snp1 и Gat1–Gat3, каждая цель — теорема `<цель>_holds`, `Closed under the global context`:
+
+- [`ReprGateAProofs.v`](../refinement/gatea/proofs/ReprGateAProofs.v) — R6;
+- [`SeenProofs.v`](../refinement/gatea/proofs/SeenProofs.v) — Snp1 и лемма `collects` о циклах, которые копят `seen`. По ней доказаны Gat1 и Gat3; для Anchor в Snp6 она тоже подходит, её параметр `c` — запас на `supported`;
+- [`WidthProofs.v`](../refinement/gatea/proofs/WidthProofs.v) — границы чисел, длин и дайджестов, которые модель проверяет, а Rust нет. Границ текстов (K8) здесь ещё нет, они нужны в Snp7;
+- [`GateProofs.v`](../refinement/gatea/proofs/GateProofs.v) — Gat1–Gat3.
+
+`build.sh` — код 0. Мутанты Gat1 и Gat3 опробованы правкой копии перевода, а не Rust: доказательство падает внутри `Gat1_holds` и `Gat3_holds`. Опровержения и перевод мутантов — в 15.6.
+
+**Дальше — 15.3:** Snp2 и Snp3, в новом модуле `refinement/gatea/proofs/`. За основу можно взять доказательства рецензента (`Snp2_ok`, `Snp3_ok` и леммы перед ними в [`IndependentW15.v`](../reviews/w15-review/IndependentW15.v)), но разложить так, чтобы мутанты `frame` и конца общей части окон падали внутри `Snp2_holds` и `Snp3_holds`. Готовые леммы: `num_b_Z` и `num_b_exceeds` о границе 2⁶⁴ — в `WidthProofs.v`, `checked_sub_num` — в `admitq/proofs/PageProofs.v`, окно — в `BoundaryProofs.v`.
