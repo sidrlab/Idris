@@ -1,7 +1,8 @@
 (* SPDX-License-Identifier: MPL-2.0 *)
 (* W15: the widths that the model asks of its numbers and digests hold of every value of Rust:
    a u64 is less than 2^64, the length of a Vec too, a digest has the 32 bytes of the scheme.
-   So Rust has no code for them. *)
+   So Rust has no code for them. The length of a text in bytes is the exception: that it fits is
+   the premise texts_fit. *)
 From Stdlib Require Import ZArith List Bool PeanoNat Lia.
 Import ListNotations.
 From Idris Require Types TextSpec ManifestAlg ManifestRefl PolicyAlg W2Types InputSpec InputAlg.
@@ -9,7 +10,8 @@ Require Import Primitives.
 Import Primitives.
 Require Import IdrisEvidenceCore_Types.
 Import IdrisEvidenceCore_Types.
-Require Import Repr Goals ReprProofs ReprAdmitQ GoalsAdmitQ Loops ReprGateA GoalsGateA.
+Require Import Repr Goals ReprProofs ReprAdmitQ GoalsAdmitQ Loops BoundaryProofs ReprGateA
+  GoalsGateA.
 
 (*** Numbers and digests *)
 
@@ -57,6 +59,24 @@ Proof. intro H. destruct o; [apply H|reflexivity]. Qed.
 Lemma forallb_map {A B} (g : B -> bool) (f : A -> B) l :
   forallb g (map f l) = forallb (fun x => g (f x)) l.
 Proof. induction l as [|x l IH]; [reflexivity|]. cbn [map forallb]. rewrite IH. reflexivity. Qed.
+
+Lemma forallb_ext {A} (f g : A -> bool) l : (forall x, f x = g x) -> forallb f l = forallb g l.
+Proof.
+  intro H. induction l as [|x l IH]; [reflexivity|]. cbn [forallb]. rewrite H, IH. reflexivity.
+Qed.
+
+Lemma forallb_and {A} (f g : A -> bool) l :
+  forallb (fun x => f x && g x) l = forallb f l && forallb g l.
+Proof.
+  apply eq_true_iff_eq. rewrite andb_true_iff, !forallb_forall.
+  setoid_rewrite andb_true_iff. firstorder.
+Qed.
+
+Lemma forallb_swap {A B} (r : A -> B -> bool) l m :
+  forallb (fun x => forallb (r x) m) l = forallb (fun y => forallb (fun x => r x y) l) m.
+Proof.
+  apply eq_true_iff_eq. rewrite !forallb_forall. setoid_rewrite forallb_forall. firstorder.
+Qed.
 
 Lemma forallb_all {A B} (g : B -> bool) (f : A -> B) l : (forall x, g (f x) = true) ->
   forallb g (map f l) = true.
@@ -119,4 +139,55 @@ Proof.
   intros D [q|pid tag body]; unfold InputAlg.bounded_itemb; widths.
   - apply opt_b_map. intro p. exact (dig_b_absDigest s D _ _).
   - rewrite length_map. exact (num_b_vlen body).
+Qed.
+
+(*** The manifest, K8 *)
+
+(* A scalar value is less than 0x110000. The length in bytes is what texts_fit is for. *)
+Lemma text_widths (v : alloc_vec_Vec char) : TextSpec.bounded (TextSpec.utf8len (absText v)) ->
+  ManifestAlg.text_b (absText v) = true.
+Proof.
+  intro Bytes. unfold ManifestAlg.text_b.
+  rewrite absText_length, num_b_vlen, (proj2 (ManifestRefl.num_b_ref _) Bytes).
+  apply forallb_forall. intros n N. apply num_b_Z.
+  pose proof (proj1 (Forall_forall _ _) (R2_valid_holds (alloc_vec_Vec_deref v)) n N) as S.
+  apply scalar_char_in_S in S. unfold char_in_S in S. rewrite !andb_true_iff, Z.ltb_lt in S.
+  unfold u64_max. lia.
+Qed.
+
+Lemma entry_widths s e : digests_agree s ->
+  TextSpec.bounded (TextSpec.utf8len (absText e.(manifest_Entry_txt))) ->
+  TextSpec.bounded (TextSpec.utf8len (absText e.(manifest_Entry_cl))) ->
+  TextSpec.bounded (TextSpec.utf8len (absText e.(manifest_Entry_cr))) ->
+  ManifestAlg.entry_b s (absE e) = true.
+Proof.
+  intros D Txt Cl Cr. unfold ManifestAlg.entry_b, absE, absId.
+  cbn [Types.eid Types.erev Types.rlen Types.eobj Types.base Types.txt Types.cl Types.cr Types.att
+    Types.orig].
+  rewrite !text_widths, length_map by assumption. widths.
+  - exact (num_b_vlen e.(manifest_Entry_att)).
+  - exact (forallb_all _ _ _ num_b_num).
+Qed.
+
+Lemma anchor_widths s a : digests_agree s ->
+  TextSpec.bounded (TextSpec.utf8len (absText a.(manifest_Anchor_label))) ->
+  ManifestAlg.anchor_b s (absA a) = true.
+Proof.
+  intros D Label. unfold ManifestAlg.anchor_b, absA, absBasis.
+  cbn [Types.aid Types.arev Types.aoff Types.alen Types.fac Types.page Types.label Types.basis
+    Types.method Types.reviewer Types.prov Types.id_nat].
+  rewrite text_widths by assumption. widths.
+  apply opt_b_map. exact num_b_num.
+Qed.
+
+Lemma manifest_widths s m : digests_agree s -> texts_fit m -> ManifestAlg.k8b s (absM m) = true.
+Proof.
+  intros D [Entries Anchors]. unfold ManifestAlg.k8b.
+  cbn [absM Types.schema Types.entries Types.anchors] in *.
+  rewrite num_b_num, !length_map, !forallb_map.
+  change (length (alloc_vec_Vec_to_list ?v)) with (vlen v). rewrite !num_b_vlen. cbn [andb].
+  apply andb_true_intro. split; apply forallb_forall; intros x X.
+  - destruct (Entries _ (in_map absE _ _ X)) as (Txt & Cl & Cr).
+    exact (entry_widths s x D Txt Cl Cr).
+  - exact (anchor_widths s x D (Anchors _ (in_map absA _ _ X))).
 Qed.
