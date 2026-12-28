@@ -219,4 +219,15 @@ verification/evidence-agent/
 
 `build.sh` — код 0. Мутанты `frame` и конца общей части окон опробованы так же, правкой копии перевода: доказательство падает внутри `Snp2_holds` и `Snp3_holds`.
 
-**Дальше — 15.4:** Snp4–Snp7. За основу можно взять `Snp4_ok`–`Snp7_ok` из [`IndependentW15.v`](../reviews/w15-review/IndependentW15.v), но рассуждение о том, что меняет мутант, держать внутри теоремы: обход `joins` — в Snp4, `in_text` — в Snp5, `found` в `supported` — в Snp6. Цикл `anchored` в Snp6 закрывает `collects` из `SeenProofs.v`. Для Snp7 не хватает границ текстов (K8) из посылки `texts_fit`, их место — в `WidthProofs.v`.
+**15.4 в работе.** Доказана Snp4: теорема `Snp4_holds`, `Closed under the global context` — [`PairProofs.v`](../refinement/gatea/proofs/PairProofs.v). Что в нём нужно дальше:
+
+- `entries_ok_ref` — смысл `entries_ok`: разные `id`, K3 каждой записи и `agreed` (K4 и K7(c) в обоих порядках) для любых двух;
+- `entries_ok_snoc` — переход от «каждая пара один раз» к «все пары и запись с самой собой».
+
+`build.sh` — код 0. `rocq check -o` по замыканию `PairProofs` — код 0, аксиом нет; с ключом `-norec` он ложно называет аксиомой лемму Stdlib `land_spec`, поэтому этот ключ не годится. Мутант `joins` опробован правкой копии перевода: доказательство падает внутри `Snp4_holds`. На контрпримере из [таблицы](#примеры-и-мутанты) он возвращает кадры, а настоящий перевод — `None`.
+
+**Дальше — остаток 15.4:** Snp5–Snp7. За основу можно взять `Snp5_ok`–`Snp7_ok` из [`IndependentW15.v`](../reviews/w15-review/IndependentW15.v), но рассуждение о том, что меняет мутант, держать внутри теоремы: `in_text` — в Snp5, `found` в `supported` — в Snp6.
+
+- Snp5: Rust для каждой позиции обходит кадры, модель для каждой записи — позиции. `denied` — отдельная лемма, перестановка двух обходов — в конце.
+- Snp6: цикл `anchored` закрывает `collects` из `SeenProofs.v`, где проверка одного Anchor — `k5b (listing l [a])`, а запас `c` — `S (length l)` на `supported`.
+- Snp7: не хватает границ текстов (K8) из посылки `texts_fit`, их место — в `WidthProofs.v`. K2 следует из `R2_valid_holds`.
