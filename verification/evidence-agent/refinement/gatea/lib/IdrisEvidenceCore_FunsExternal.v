@@ -1,7 +1,7 @@
 (* SPDX-License-Identifier: MPL-2.0 *)
 (* W14: ../../lib of W12 and what admit_q needs besides: `==` of references and the order of
    u8 and of arrays. *)
-(* Draft for gate_a: also `==` of u64, char and bool; in Primitives.v, `get` by an index. *)
+(* W15: ../../admitq/lib of W14 and what gate_a needs besides: `==` of u64, char and bool. *)
 (* The functions that gen/IdrisEvidenceCore_FunsExternal_Template.v leaves open, with the
    types stated there, and the instance core_cmp_PartialEqU8, which Aeneas takes for built in
    and does not list. Trusted, see ../LIBRARY.md. *)

@@ -1,6 +1,7 @@
 (* SPDX-License-Identifier: Apache-2.0 *)
 (* W14: ../../lib of W12 and what admit_q needs besides: `<` and `>`, the literal of u8,
    checked_sub, u64::MAX, the empty array, Vec::new, Vec::len and Vec::push. *)
+(* W15: ../../admitq/lib of W14 and what gate_a needs besides: `get` of an index. *)
 (* The library of std for the code that Aeneas generates from the slice of W12
    (rocq/W12_STATUS.md, "Библиотека std"). Trusted: that these definitions describe Rust is
    checked in ../LIBRARY.md, not proved. It has only what gen/ and the goals use, and no
@@ -208,9 +209,13 @@ Definition core_slice_index_SliceIndexRangeUsizeSliceInst (T : Type) :
   core_slice_index_SliceIndex_get := core_slice_index_SliceIndexRangeUsizeSlice_get;
 |}.
 
-(* Some exactly when i < len: the element i. *)
+(*** [T]::get with a usize: Some exactly when i < len, the element i. The comparison comes first,
+   as in std; so a large i is never turned into a nat. *)
 Definition core_slice_index_SliceIndexUsizeSlice_get {T} (i : usize) (s : slice T) :
-  result (option T) := Ok (nth_error (slice_to_list s) (Z.to_nat (to_Z i))).
+  result (option T) :=
+  if (to_Z i <? to_Z (slice_len s))%Z
+  then Ok (nth_error (slice_to_list s) (Z.to_nat (to_Z i)))
+  else Ok None.
 
 Definition core_slice_index_SliceIndexUsizeSliceInst (T : Type) :
   core_slice_index_SliceIndex usize (slice T) T := {|
