@@ -23,9 +23,10 @@ struct Frame {
 /// wf_K(M) of Def. 3.4: K1, K3, K4, K5 and K7. The rest holds by type: K2 by
 /// `char`, the widths of K8 by `u64`, `Digest` and `Vec`; K6 is always true.
 ///
-/// The work is the square of the number of entries, for a pair of one revision
-/// times the common part of their windows, and the square of the number of
-/// Anchors.
+/// The work: the pairs of entries, for a pair of one revision times the common
+/// part of their windows; every confirmed boundary, a repeated one too, times
+/// the number of entries; the pairs of Anchors and every Anchor times the number
+/// of entries.
 pub(crate) fn well_formed<G: Graphemes>(g: &G, m: &Manifest) -> bool {
     let Some(frames) = frames(g, &m.entries) else {
         return false;

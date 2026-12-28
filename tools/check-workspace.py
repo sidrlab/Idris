@@ -43,7 +43,11 @@ Rules (ARCHITECTURE §3, ADR-0012, DECISION §31, §39, §42):
   8. The product calls gate_a and never a step of it (docs/specs/evidence-core.md):
      the only function at the root of evidence-core is gate_a, the only public
      module is gate_parts, which holds the steps for the tests, and no Rust
-     file of another crate names that module.
+     file of another crate names that module. In all of its sources the `pub`
+     functions, methods too, are exactly PUBLIC_FUNCTIONS, and no macro is
+     exported. What this cannot see — a step called in the implementation of a
+     trait for a public type, include! of a file that is not .rs, Rust in
+     src-tauri/gen/ — is for the review.
 Non-vacuity: rule 2 applied to idris-client must fail on tauri, and rule 6
 must find pdfium-render under idris-pdf-worker, or the closure walk sees
 nothing; the Kotlin and manifest checks of rule 6 must find their files;
@@ -73,6 +77,8 @@ MEMBERS = {
 EVIDENCE_CORE_WORKSPACE = {"idris-core"}
 EVIDENCE_CORE_EXTERNAL: set[str] = set()
 GATE_PARTS = "gate_parts"
+# gate_a and its steps: those of gate_parts.
+PUBLIC_FUNCTIONS = ["admit_q", "gate_a", "lookup", "quote_end", "slice"]
 STANDALONE = {"idris-core", "idris-verifier"}
 PDF_PROCESS = "idris-pdf-worker"
 PDFIUM = "pdfium-render"
@@ -264,6 +270,15 @@ def gate_violations() -> list[str]:
     items = [i.strip() for i in re.findall(r"^pub (?!use\b)([^{;(]+)", root, re.M)]
     if items != [f"mod {GATE_PARTS}"]:
         bad.append(f"rule 8: public items in lib.rs {items}, expected only the module {GATE_PARTS}")
+    sources = {f: (ROOT / f).read_text(encoding="utf-8") for f in spdx_files()
+               if f.startswith(own + "src/") and f.endswith(".rs")}
+    public = sorted(n for x in sources.values()
+                    for n in re.findall(r"\bpub\s+(?:(?:const|async|unsafe|extern(?:\s+\"[^\"]*\")?)\s+)*fn\s+(\w+)", x))
+    if public != PUBLIC_FUNCTIONS:
+        bad.append(f"rule 8: public functions of evidence-core {public}, expected {PUBLIC_FUNCTIONS}")
+    exporting = [f for f, x in sources.items() if re.search(r"\bmacro_export\b", x)]
+    if exporting:
+        bad.append(f"rule 8: evidence-core exports a macro: {exporting}")
     named = [f for f in spdx_files() if f.endswith(".rs")
              and re.search(rf"\b{GATE_PARTS}\b", (ROOT / f).read_text(encoding="utf-8"))]
     outside = [f for f in named if not f.startswith(own)]
