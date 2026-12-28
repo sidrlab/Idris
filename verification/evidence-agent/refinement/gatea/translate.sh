@@ -6,7 +6,7 @@
 # and is not checked against std line by line yet.
 set -euo pipefail
 export LC_ALL=C
-slice=171d76ced609a30650569612ea1761339e12cdc5
+slice=4c6f22fe73045df8210a9206c663e2e4e851d9f8
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 root=$(git -C "$here" rev-parse --show-toplevel)
 tmp=$(mktemp -d)

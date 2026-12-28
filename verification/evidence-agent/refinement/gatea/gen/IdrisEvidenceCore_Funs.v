@@ -1430,7 +1430,7 @@ Definition admit_admit_q
 .
 
 (** [idris_evidence_core::snapshot::listed]: loop 0:
-    Source: 'crates/evidence-core/src/snapshot.rs', lines 220:4-226:1 *)
+    Source: 'crates/evidence-core/src/snapshot.rs', lines 226:4-232:1 *)
 Fixpoint snapshot_listed_loop
   {T : Type} (corecmpPartialEqInst : core_cmp_PartialEq_t T T) (n : nat)
   (iter : core_slice_iter_Iter_t T) (x : T) :
@@ -1455,7 +1455,7 @@ Fixpoint snapshot_listed_loop
 .
 
 (** [idris_evidence_core::snapshot::listed]:
-    Source: 'crates/evidence-core/src/snapshot.rs', lines 219:0-226:1 *)
+    Source: 'crates/evidence-core/src/snapshot.rs', lines 225:0-232:1 *)
 Definition snapshot_listed
   {T : Type} (corecmpPartialEqInst : core_cmp_PartialEq_t T T) (n : nat)
   (l : slice T) (x : T) :
@@ -1466,7 +1466,7 @@ Definition snapshot_listed
 .
 
 (** [idris_evidence_core::gate::valid_policy]: loop 0:
-    Source: 'crates/evidence-core/src/gate.rs', lines 97:4-104:1 *)
+    Source: 'crates/evidence-core/src/gate.rs', lines 100:4-107:1 *)
 Fixpoint gate_valid_policy_loop
   (n : nat) (iter : core_slice_iter_Iter_t policy_Rule_t)
   (seen : alloc_vec_Vec idris_core_RuleId_t) :
@@ -1501,7 +1501,7 @@ Fixpoint gate_valid_policy_loop
 .
 
 (** [idris_evidence_core::gate::valid_policy]:
-    Source: 'crates/evidence-core/src/gate.rs', lines 92:0-104:1 *)
+    Source: 'crates/evidence-core/src/gate.rs', lines 95:0-107:1 *)
 Definition gate_valid_policy (n : nat) (pi : policy_Policy_t) : result bool :=
   if pi.(policy_Policy_delta) s= 0%u64
   then Ok false
@@ -1518,7 +1518,7 @@ Definition gate_valid_policy (n : nat) (pi : policy_Policy_t) : result bool :=
 .
 
 (** [idris_evidence_core::gate::valid_skeleton]: loop 0:
-    Source: 'crates/evidence-core/src/gate.rs', lines 114:4-125:1 *)
+    Source: 'crates/evidence-core/src/gate.rs', lines 117:4-128:1 *)
 Fixpoint gate_valid_skeleton_loop
   (n : nat) (iter : core_slice_iter_Iter_t gate_SkeletonItem_t)
   (seen : alloc_vec_Vec idris_core_PropId_t) :
@@ -1553,7 +1553,7 @@ Fixpoint gate_valid_skeleton_loop
 .
 
 (** [idris_evidence_core::gate::valid_skeleton]:
-    Source: 'crates/evidence-core/src/gate.rs', lines 108:0-125:1 *)
+    Source: 'crates/evidence-core/src/gate.rs', lines 111:0-128:1 *)
 Definition gate_valid_skeleton
   (n : nat) (n_max : u64) (sk : gate_Skeleton_t) : result bool :=
   let i := alloc_vec_Vec_len sk.(gate_Skeleton_items) in
@@ -1567,7 +1567,7 @@ Definition gate_valid_skeleton
 .
 
 (** [idris_evidence_core::gate::decide]: loop 0:
-    Source: 'crates/evidence-core/src/gate.rs', lines 138:4-150:5 *)
+    Source: 'crates/evidence-core/src/gate.rs', lines 141:4-153:5 *)
 Fixpoint gate_decide_loop
   {G : Type} (boundaryGraphemesInst : boundary_Graphemes_t G) (n : nat)
   (iter : core_slice_iter_Iter_t gate_SkeletonItem_t) (g : G)
@@ -1601,7 +1601,7 @@ Fixpoint gate_decide_loop
 .
 
 (** [idris_evidence_core::gate::decide]:
-    Source: 'crates/evidence-core/src/gate.rs', lines 128:0-152:1 *)
+    Source: 'crates/evidence-core/src/gate.rs', lines 131:0-155:1 *)
 Definition gate_decide
   {G : Type} (boundaryGraphemesInst : boundary_Graphemes_t G) (n : nat) 
   (g : G) (kid : idris_core_Digest_t) (m : manifest_Manifest_t)
@@ -1615,13 +1615,13 @@ Definition gate_decide
 .
 
 (** [idris_evidence_core::snapshot::within]:
-    Source: 'crates/evidence-core/src/snapshot.rs', lines 78:0-83:1 *)
+    Source: 'crates/evidence-core/src/snapshot.rs', lines 81:0-86:1 *)
 Definition snapshot_within (end1 : u64) (rlen : option u64) : result bool :=
   match rlen with | None => Ok true | Some rlen1 => Ok (end1 s<= rlen1) end
 .
 
 (** [idris_evidence_core::snapshot::supported]: loop 0:
-    Source: 'crates/evidence-core/src/snapshot.rs', lines 207:4-216:1 *)
+    Source: 'crates/evidence-core/src/snapshot.rs', lines 213:4-222:1 *)
 Fixpoint snapshot_supported_loop
   (n : nat) (iter : core_slice_iter_Iter_t snapshot_Frame_t)
   (ri : idris_core_RevId_t) (end1 : u64) (found : bool) :
@@ -1650,7 +1650,7 @@ Fixpoint snapshot_supported_loop
 .
 
 (** [idris_evidence_core::snapshot::supported]:
-    Source: 'crates/evidence-core/src/snapshot.rs', lines 199:0-216:1 *)
+    Source: 'crates/evidence-core/src/snapshot.rs', lines 205:0-222:1 *)
 Definition snapshot_supported
   (n : nat) (a : manifest_Anchor_t) (frames : slice snapshot_Frame_t) :
   result bool
@@ -1668,7 +1668,7 @@ Definition snapshot_supported
 .
 
 (** [idris_evidence_core::snapshot::anchored]: loop 0:
-    Source: 'crates/evidence-core/src/snapshot.rs', lines 188:4-195:1 *)
+    Source: 'crates/evidence-core/src/snapshot.rs', lines 194:4-201:1 *)
 Fixpoint snapshot_anchored_loop
   (n : nat) (iter : core_slice_iter_Iter_t manifest_Anchor_t)
   (frames : slice snapshot_Frame_t)
@@ -1703,7 +1703,7 @@ Fixpoint snapshot_anchored_loop
 .
 
 (** [idris_evidence_core::snapshot::anchored]:
-    Source: 'crates/evidence-core/src/snapshot.rs', lines 186:0-195:1 *)
+    Source: 'crates/evidence-core/src/snapshot.rs', lines 192:0-201:1 *)
 Definition snapshot_anchored
   (n : nat) (l : slice manifest_Anchor_t) (frames : slice snapshot_Frame_t) :
   result bool
@@ -1714,7 +1714,7 @@ Definition snapshot_anchored
 .
 
 (** [idris_evidence_core::snapshot::place]:
-    Source: 'crates/evidence-core/src/snapshot.rs', lines 137:0-142:1 *)
+    Source: 'crates/evidence-core/src/snapshot.rs', lines 142:0-147:1 *)
 Definition snapshot_place
   (f : snapshot_Frame_t) (p : u64) : result (option usize) :=
   let o := U64_checked_sub p f.(snapshot_Frame_lo) in
@@ -1733,7 +1733,7 @@ Definition snapshot_place
 .
 
 (** [idris_evidence_core::snapshot::ask]:
-    Source: 'crates/evidence-core/src/snapshot.rs', lines 151:0-153:1 *)
+    Source: 'crates/evidence-core/src/snapshot.rs', lines 157:0-159:1 *)
 Definition snapshot_ask
   {G : Type} (boundaryGraphemesInst : boundary_Graphemes_t G) (g : G)
   (f : snapshot_Frame_t) (p : u64) :
@@ -1754,7 +1754,7 @@ Definition snapshot_ask
 .
 
 (** [idris_evidence_core::snapshot::denied]: loop 0:
-    Source: 'crates/evidence-core/src/snapshot.rs', lines 177:4-183:1 *)
+    Source: 'crates/evidence-core/src/snapshot.rs', lines 183:4-189:1 *)
 Fixpoint snapshot_denied_loop
   {G : Type} (boundaryGraphemesInst : boundary_Graphemes_t G) (n : nat)
   (iter : core_slice_iter_Iter_t snapshot_Frame_t) (g : G)
@@ -1799,7 +1799,7 @@ Fixpoint snapshot_denied_loop
 .
 
 (** [idris_evidence_core::snapshot::denied]:
-    Source: 'crates/evidence-core/src/snapshot.rs', lines 176:0-183:1 *)
+    Source: 'crates/evidence-core/src/snapshot.rs', lines 182:0-189:1 *)
 Definition snapshot_denied
   {G : Type} (boundaryGraphemesInst : boundary_Graphemes_t G) (n : nat) 
   (g : G) (frames : slice snapshot_Frame_t) (rev : idris_core_RevId_t)
@@ -1811,7 +1811,7 @@ Definition snapshot_denied
 .
 
 (** [idris_evidence_core::snapshot::in_text]:
-    Source: 'crates/evidence-core/src/snapshot.rs', lines 167:0-172:1 *)
+    Source: 'crates/evidence-core/src/snapshot.rs', lines 173:0-178:1 *)
 Definition snapshot_in_text (e : manifest_Entry_t) (p : u64) : result bool :=
   let o := U64_checked_sub p e.(manifest_Entry_base) in
   match o with
@@ -1824,7 +1824,7 @@ Definition snapshot_in_text (e : manifest_Entry_t) (p : u64) : result bool :=
 .
 
 (** [idris_evidence_core::snapshot::attested]: loop 0:
-    Source: 'crates/evidence-core/src/snapshot.rs', lines 158:4-164:1 *)
+    Source: 'crates/evidence-core/src/snapshot.rs', lines 164:4-170:1 *)
 Fixpoint snapshot_attested_loop
   {G : Type} (boundaryGraphemesInst : boundary_Graphemes_t G) (n : nat)
   (iter : core_slice_iter_Iter_t u64) (g : G) (ei : idris_core_EvId_t)
@@ -1872,7 +1872,7 @@ Fixpoint snapshot_attested_loop
 .
 
 (** [idris_evidence_core::snapshot::attested]:
-    Source: 'crates/evidence-core/src/snapshot.rs', lines 157:0-164:1 *)
+    Source: 'crates/evidence-core/src/snapshot.rs', lines 163:0-170:1 *)
 Definition snapshot_attested
   {G : Type} (boundaryGraphemesInst : boundary_Graphemes_t G) (n : nat) 
   (g : G) (e : manifest_Entry_t) (frames : slice snapshot_Frame_t) :
@@ -1887,7 +1887,7 @@ Definition snapshot_attested
 .
 
 (** [idris_evidence_core::snapshot::at]:
-    Source: 'crates/evidence-core/src/snapshot.rs', lines 145:0-148:1 *)
+    Source: 'crates/evidence-core/src/snapshot.rs', lines 150:0-153:1 *)
 Definition snapshot_at
   (f : snapshot_Frame_t) (p : u64) : result (option char) :=
   let s := alloc_vec_Vec_deref f.(snapshot_Frame_w).(boundary_Window_win) in
@@ -1912,7 +1912,7 @@ Definition snapshot_at
 .
 
 (** [idris_evidence_core::snapshot::agree]:
-    Source: 'crates/evidence-core/src/snapshot.rs', lines 109:0-114:1 *)
+    Source: 'crates/evidence-core/src/snapshot.rs', lines 112:0-117:1 *)
 Definition snapshot_agree
   {T : Type} (corecmpPartialEqInst : core_cmp_PartialEq_t T T) (x : option T)
   (y : option T) :
@@ -1929,7 +1929,7 @@ Definition snapshot_agree
 .
 
 (** [idris_evidence_core::snapshot::overlap_agrees]: loop 0:
-    Source: 'crates/evidence-core/src/snapshot.rs', lines 123:4-134:1 *)
+    Source: 'crates/evidence-core/src/snapshot.rs', lines 127:4-138:1 *)
 Fixpoint snapshot_overlap_agrees_loop
   {G : Type} (boundaryGraphemesInst : boundary_Graphemes_t G) (n : nat) 
   (g : G) (ei : idris_core_EvId_t) (ri : idris_core_RevId_t)
@@ -2008,7 +2008,7 @@ Fixpoint snapshot_overlap_agrees_loop
 .
 
 (** [idris_evidence_core::snapshot::overlap_agrees]:
-    Source: 'crates/evidence-core/src/snapshot.rs', lines 119:0-134:1 *)
+    Source: 'crates/evidence-core/src/snapshot.rs', lines 123:0-138:1 *)
 Definition snapshot_overlap_agrees
   {G : Type} (boundaryGraphemesInst : boundary_Graphemes_t G) (n : nat) 
   (g : G) (x : snapshot_Frame_t) (y : snapshot_Frame_t) :
@@ -2031,7 +2031,7 @@ Definition snapshot_overlap_agrees
 .
 
 (** [idris_evidence_core::snapshot::coherent]:
-    Source: 'crates/evidence-core/src/snapshot.rs', lines 100:0-106:1 *)
+    Source: 'crates/evidence-core/src/snapshot.rs', lines 103:0-109:1 *)
 Definition snapshot_coherent
   {G : Type} (boundaryGraphemesInst : boundary_Graphemes_t G) (n : nat) 
   (g : G) (x : snapshot_Frame_t) (y : snapshot_Frame_t) :
@@ -2060,7 +2060,7 @@ Definition snapshot_coherent
 .
 
 (** [idris_evidence_core::snapshot::joins]: loop 0:
-    Source: 'crates/evidence-core/src/snapshot.rs', lines 87:4-96:1 *)
+    Source: 'crates/evidence-core/src/snapshot.rs', lines 90:4-99:1 *)
 Fixpoint snapshot_joins_loop
   {G : Type} (boundaryGraphemesInst : boundary_Graphemes_t G) (n : nat)
   (iter : core_slice_iter_Iter_t snapshot_Frame_t) (g : G)
@@ -2098,7 +2098,7 @@ Fixpoint snapshot_joins_loop
 .
 
 (** [idris_evidence_core::snapshot::joins]:
-    Source: 'crates/evidence-core/src/snapshot.rs', lines 86:0-96:1 *)
+    Source: 'crates/evidence-core/src/snapshot.rs', lines 89:0-99:1 *)
 Definition snapshot_joins
   {G : Type} (boundaryGraphemesInst : boundary_Graphemes_t G) (n : nat) 
   (g : G) (l : slice snapshot_Frame_t) (f : snapshot_Frame_t) :
@@ -2109,7 +2109,7 @@ Definition snapshot_joins
 .
 
 (** [idris_evidence_core::snapshot::frame]:
-    Source: 'crates/evidence-core/src/snapshot.rs', lines 59:0-75:1 *)
+    Source: 'crates/evidence-core/src/snapshot.rs', lines 62:0-78:1 *)
 Definition snapshot_frame
   (n : nat) (e : manifest_Entry_t) : result (option snapshot_Frame_t) :=
   let i := alloc_vec_Vec_len e.(manifest_Entry_cl) in
@@ -2160,7 +2160,7 @@ Definition snapshot_frame
 .
 
 (** [idris_evidence_core::snapshot::frames]: loop 0:
-    Source: 'crates/evidence-core/src/snapshot.rs', lines 46:4-54:1 *)
+    Source: 'crates/evidence-core/src/snapshot.rs', lines 49:4-57:1 *)
 Fixpoint snapshot_frames_loop
   {G : Type} (boundaryGraphemesInst : boundary_Graphemes_t G) (n : nat)
   (iter : core_slice_iter_Iter_t manifest_Entry_t) (g : G)
@@ -2197,7 +2197,7 @@ Fixpoint snapshot_frames_loop
 .
 
 (** [idris_evidence_core::snapshot::frames]:
-    Source: 'crates/evidence-core/src/snapshot.rs', lines 44:0-54:1 *)
+    Source: 'crates/evidence-core/src/snapshot.rs', lines 47:0-57:1 *)
 Definition snapshot_frames
   {G : Type} (boundaryGraphemesInst : boundary_Graphemes_t G) (n : nat) 
   (g : G) (l : slice manifest_Entry_t) :
@@ -2209,7 +2209,7 @@ Definition snapshot_frames
 .
 
 (** [idris_evidence_core::snapshot::well_formed]: loop 0:
-    Source: 'crates/evidence-core/src/snapshot.rs', lines 33:4-39:1 *)
+    Source: 'crates/evidence-core/src/snapshot.rs', lines 36:4-42:1 *)
 Fixpoint snapshot_well_formed_loop
   {G : Type} (boundaryGraphemesInst : boundary_Graphemes_t G) (n : nat)
   (iter : core_slice_iter_Iter_t manifest_Entry_t) (g : G)
@@ -2240,7 +2240,7 @@ Fixpoint snapshot_well_formed_loop
 .
 
 (** [idris_evidence_core::snapshot::well_formed]:
-    Source: 'crates/evidence-core/src/snapshot.rs', lines 29:0-39:1 *)
+    Source: 'crates/evidence-core/src/snapshot.rs', lines 32:0-42:1 *)
 Definition snapshot_well_formed
   {G : Type} (boundaryGraphemesInst : boundary_Graphemes_t G) (n : nat) 
   (g : G) (m : manifest_Manifest_t) :
@@ -2259,7 +2259,7 @@ Definition snapshot_well_formed
 .
 
 (** [idris_evidence_core::gate::gate_a]:
-    Source: 'crates/evidence-core/src/gate.rs', lines 172:0-214:1
+    Source: 'crates/evidence-core/src/gate.rs', lines 180:0-222:1
     Visibility: public *)
 Definition gate_gate_a
   {G : Type} (boundaryGraphemesInst : boundary_Graphemes_t G) (n : nat) 

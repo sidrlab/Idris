@@ -590,7 +590,7 @@ Arguments mkboundary_Graphemes_t { _ }.
 Arguments boundary_Graphemes_t_boundary { _ } _.
 
 (** [idris_evidence_core::gate::SkeletonItem]
-    Source: 'crates/evidence-core/src/gate.rs', lines 23:0-31:1
+    Source: 'crates/evidence-core/src/gate.rs', lines 25:0-33:1
     Visibility: public *)
 Inductive gate_SkeletonItem_t :=
 | Gate_SkeletonItem_Quote : admit_QuoteItem_t -> gate_SkeletonItem_t
@@ -612,7 +612,7 @@ mkgate_Skeleton_t {
 .
 
 (** [idris_evidence_core::gate::UnitRefusal]
-    Source: 'crates/evidence-core/src/gate.rs', lines 76:0-89:1
+    Source: 'crates/evidence-core/src/gate.rs', lines 78:0-91:1
     Visibility: public *)
 Inductive gate_UnitRefusal_t :=
 | Gate_UnitRefusal_MalformedUnit : gate_UnitRefusal_t
@@ -623,7 +623,7 @@ Inductive gate_UnitRefusal_t :=
 .
 
 (** [idris_evidence_core::gate::ReleaseItem]
-    Source: 'crates/evidence-core/src/gate.rs', lines 64:0-71:1
+    Source: 'crates/evidence-core/src/gate.rs', lines 66:0-73:1
     Visibility: public *)
 Inductive gate_ReleaseItem_t :=
 | Gate_ReleaseItem_Quote :
@@ -634,7 +634,7 @@ Inductive gate_ReleaseItem_t :=
 .
 
 (** [idris_evidence_core::gate::UnitHeader]
-    Source: 'crates/evidence-core/src/gate.rs', lines 47:0-55:1
+    Source: 'crates/evidence-core/src/gate.rs', lines 49:0-57:1
     Visibility: public *)
 Record gate_UnitHeader_t :=
 mkgate_UnitHeader_t {
@@ -647,7 +647,7 @@ mkgate_UnitHeader_t {
 .
 
 (** [idris_evidence_core::gate::ReleaseUnit]
-    Source: 'crates/evidence-core/src/gate.rs', lines 35:0-43:1
+    Source: 'crates/evidence-core/src/gate.rs', lines 37:0-45:1
     Visibility: public *)
 Inductive gate_ReleaseUnit_t :=
 | Gate_ReleaseUnit_Released :
@@ -658,7 +658,7 @@ Inductive gate_ReleaseUnit_t :=
 .
 
 (** [idris_evidence_core::snapshot::Frame]
-    Source: 'crates/evidence-core/src/snapshot.rs', lines 11:0-21:1 *)
+    Source: 'crates/evidence-core/src/snapshot.rs', lines 12:0-22:1 *)
 Record snapshot_Frame_t :=
 mksnapshot_Frame_t {
   snapshot_Frame_id : idris_core_EvId_t;
