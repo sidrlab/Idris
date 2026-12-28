@@ -211,4 +211,12 @@ verification/evidence-agent/
 
 `build.sh` — код 0. Мутанты Gat1 и Gat3 опробованы правкой копии перевода, а не Rust: доказательство падает внутри `Gat1_holds` и `Gat3_holds`. Опровержения и перевод мутантов — в 15.6.
 
-**Дальше — 15.3:** Snp2 и Snp3, в новом модуле `refinement/gatea/proofs/`. За основу можно взять доказательства рецензента (`Snp2_ok`, `Snp3_ok` и леммы перед ними в [`IndependentW15.v`](../reviews/w15-review/IndependentW15.v)), но разложить так, чтобы мутанты `frame` и конца общей части окон падали внутри `Snp2_holds` и `Snp3_holds`. Готовые леммы: `num_b_Z` и `num_b_exceeds` о границе 2⁶⁴ — в `WidthProofs.v`, `checked_sub_num` — в `admitq/proofs/PageProofs.v`, окно — в `BoundaryProofs.v`.
+**15.3 закончен.** Доказаны Snp2 и Snp3, теоремы `Snp2_holds` и `Snp3_holds`, обе `Closed under the global context` — [`FrameProofs.v`](../refinement/gatea/proofs/FrameProofs.v). Перед ними — леммы, которые нужны и дальше:
+
+- `K3_num`, `lo_num`, `hi_num` — условие K3 и края окна через `base` и длины `Vec`;
+- `within_num` — сравнение с известной длиной ревизии;
+- `ask_num` — ответ окна о границе в любой позиции от lo до hi включительно.
+
+`build.sh` — код 0. Мутанты `frame` и конца общей части окон опробованы так же, правкой копии перевода: доказательство падает внутри `Snp2_holds` и `Snp3_holds`.
+
+**Дальше — 15.4:** Snp4–Snp7. За основу можно взять `Snp4_ok`–`Snp7_ok` из [`IndependentW15.v`](../reviews/w15-review/IndependentW15.v), но рассуждение о том, что меняет мутант, держать внутри теоремы: обход `joins` — в Snp4, `in_text` — в Snp5, `found` в `supported` — в Snp6. Цикл `anchored` в Snp6 закрывает `collects` из `SeenProofs.v`. Для Snp7 не хватает границ текстов (K8) из посылки `texts_fit`, их место — в `WidthProofs.v`.
