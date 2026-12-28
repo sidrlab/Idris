@@ -1,17 +1,17 @@
 (* SPDX-License-Identifier: MPL-2.0 *)
-(* W15: proofs of the goals Gat1-Gat3 of GoalsGateA.v about gate_valid_policy, page_contains and
-   gate_valid_skeleton of gen/. The arguments about what a mutant changes stand inside the
-   theorem that must reject it: one iteration of the loop over the rules in Gat1, the comparison
-   with n_max in Gat3. *)
+(* W15: proofs of the goals Gat of GoalsGateA.v about gate_valid_policy, page_contains,
+   gate_valid_skeleton and gate_decide of gen/. The arguments about what a mutant changes stand
+   inside the theorem that must reject it: one iteration of the loop over the rules in Gat1, the
+   comparison with n_max in Gat3, the answer to an unknown item in Gat4. *)
 From Stdlib Require Import ZArith List Bool PeanoNat Lia.
 Import ListNotations.
-From Idris Require Types ManifestAlg PolicyTypes PolicyAlg W2Types InputSpec InputAlg.
+From Idris Require Types ManifestAlg PolicyTypes PolicyAlg W2Types InputSpec InputAlg GateA.
 Require Import Primitives.
 Import Primitives.
 Require Import IdrisEvidenceCore_Types IdrisEvidenceCore_FunsExternal IdrisEvidenceCore_Funs.
 Import IdrisEvidenceCore_Types IdrisEvidenceCore_FunsExternal IdrisEvidenceCore_Funs.
-Require Import Repr ReprProofs ReprAdmitQ GoalsAdmitQ Loops PageProofs ReprGateA GoalsGateA
-  SeenProofs WidthProofs.
+Require Import Repr ReprProofs ReprAdmitQ GoalsAdmitQ Loops PageProofs AdmitQProofs ReprGateA
+  GoalsGateA SeenProofs WidthProofs.
 
 (*** Gat1. valid_policy *)
 
@@ -104,4 +104,58 @@ Proof.
   rewrite num_b_vlen, Nat.ltb_antisym. destruct (vlen items <=? num n_max); cbn [negb andb].
   - rewrite andb_true_r. exact Loop.
   - rewrite andb_false_r. reflexivity.
+Qed.
+
+(*** Gat4. decide *)
+
+Theorem Gat4_holds : Gat4.
+Proof.
+  intros G inst g p kid m pi c t l Agree Kid K.
+  set (released := fun e payload qs s => GateA.release_item p e payload qs
+    (GateA.plan_item p (absM m) (absP pi) (absC c) (num t) (absSItem s))).
+  (* The items of l that are left; out has the answers to those before them. *)
+  assert (Loop : forall rest out, (Z.of_nat (vlen out + length rest) <= usize_max)%Z ->
+    exists v,
+      (forall e payload qs, map absOut (alloc_vec_Vec_to_list v) =
+        map absOut (alloc_vec_Vec_to_list out) ++ map (released e payload qs) rest) /\
+      forall k, 1 + length rest + enough_admit m pi <= k ->
+        gate_decide_loop inst k rest g kid m pi c t out = Ok v).
+  { induction rest as [|s rest IH]; intros out Fit; cbn [length] in Fit.
+    - exists out. split; [intros; symmetry; apply app_nil_r|].
+      intros [|k] Kk; [inversion Kk|reflexivity].
+    - assert (Item : exists i, (forall e payload qs, absOut i = released e payload qs s) /\
+        forall k, enough_admit m pi <= k ->
+          match s with
+          | Gate_SkeletonItem_Quote q =>
+              r <- admit_admit_q inst k g kid m pi c t q;
+              Ok (Gate_ReleaseItem_Quote q.(admit_QuoteItem_pid) r)
+          | Gate_SkeletonItem_Unknown pid tag _ => Ok (Gate_ReleaseItem_Unknown pid tag)
+          end = Ok i).
+      { destruct s as [q|pid tag body].
+        - destruct (A3_holds G inst g p kid m pi c t q Agree Kid K) as (r & R & Run).
+          exists (Gate_ReleaseItem_Quote q.(admit_QuoteItem_pid) r). split.
+          + intros. cbn [absOut]. rewrite R. reflexivity.
+          + intros k Kk. rewrite Run by exact Kk. reflexivity.
+        - exists (Gate_ReleaseItem_Unknown pid tag). split; reflexivity. }
+      destruct Item as (i & I & Run).
+      destruct (push_returns out i ltac:(lia)) as (out' & Push & Out').
+      destruct (IH out') as (v & V & Rest); [rewrite (vlen_push _ _ _ Out'); lia|].
+      exists v. split.
+      + intros e payload qs. rewrite (V e payload qs), Out', map_app, <- app_assoc.
+        cbn [map app]. rewrite (I e payload qs). reflexivity.
+      + intros [|k] Kk; cbn [length] in Kk; [lia|].
+        change (gate_decide_loop inst (S k) (s :: rest) g kid m pi c t out) with
+          (item <- match s with
+             | Gate_SkeletonItem_Quote q =>
+                 r <- admit_admit_q inst k g kid m pi c t q;
+                 Ok (Gate_ReleaseItem_Quote q.(admit_QuoteItem_pid) r)
+             | Gate_SkeletonItem_Unknown pid tag _ => Ok (Gate_ReleaseItem_Unknown pid tag)
+             end;
+           out' <- alloc_vec_Vec_push out item;
+           gate_decide_loop inst k rest g kid m pi c t out').
+        rewrite Run by lia. cbn [bind]. rewrite Push. apply Rest. lia. }
+  destruct (Loop (slice_to_list l) (alloc_vec_Vec_new _)) as (v & V & Run).
+  { exact (proj1 (Z.leb_le _ _) (proj2_sig l)). }
+  exists v. split; [|exact Run]. intros e payload qs.
+  rewrite (V e payload qs), !map_map. reflexivity.
 Qed.
