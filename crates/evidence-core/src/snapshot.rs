@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 //! The check of the manifest as a whole: WF_K of A1-r5 Def. 3.4, step G2 of
-//! the gate. Positions are absolute, in the revision.
+//! the gate. Positions are absolute, in the revision. Loops and comparisons
+//! are written out in the forms that Aeneas translates, see `policy`.
 
 use idris_core::{EvId, ObjId, RevId};
 
@@ -21,11 +22,13 @@ struct Frame {
 }
 
 /// wf_K(M) of Def. 3.4: K1, K3, K4, K5 and K7. The rest holds by type: K2 by
-/// `char`, the widths of K8 by `u64`, `Digest` and `Vec`; K6 is always true.
+/// `char`, the widths of K8 by `u64`, `Digest` and `Vec`. K6 is a number without
+/// a condition: that verified Anchors name one page is checked for each quote.
 ///
-/// The work is the square of the number of entries, for a pair of one revision
-/// times the common part of their windows, and the square of the number of
-/// Anchors.
+/// The work: the pairs of entries, for a pair of one revision times the common
+/// part of their windows; every confirmed boundary, a repeated one too, times
+/// the number of entries; the pairs of Anchors and every Anchor times the number
+/// of entries.
 pub(crate) fn well_formed<G: Graphemes>(g: &G, m: &Manifest) -> bool {
     let Some(frames) = frames(g, &m.entries) else {
         return false;
@@ -40,7 +43,7 @@ pub(crate) fn well_formed<G: Graphemes>(g: &G, m: &Manifest) -> bool {
 
 /// The frames of the entries, in order; `None` when these violate K1, K3, K4 or
 /// K7(c). A pair is compared once: K1, K4 and K7(c) do not depend on its order,
-/// and an entry agrees with itself.
+/// and an entry agrees with itself, since `g` is pure.
 fn frames<G: Graphemes>(g: &G, l: &[Entry]) -> Option<Vec<Frame>> {
     let mut out = Vec::new();
     for e in l.iter() {
@@ -54,8 +57,8 @@ fn frames<G: Graphemes>(g: &G, l: &[Entry]) -> Option<Vec<Frame>> {
 }
 
 /// `None` when K3 fails: the left context starts before the revision, or hi(e)
-/// exceeds u64 or the known length. After K3 |win| = hi - lo fits into u64, so
-/// the window is not assembled before.
+/// exceeds u64 or the known length. The window is assembled last: after K3 its
+/// length hi - lo fits into u64, before K3 nothing bounds it.
 fn frame(e: &Entry) -> Option<Frame> {
     let lo = e.base.checked_sub(e.cl.len() as u64)?;
     let end = e.base.checked_add(e.txt.len() as u64)?;
@@ -116,6 +119,7 @@ fn agree<T: PartialEq>(x: Option<T>, y: Option<T>) -> bool {
 /// At every position of both windows, their ends included, the scalars (K4)
 /// and the answers about a boundary (K7(c)) agree. At its end hi a window has
 /// no scalar, but still an answer, so windows that only touch are compared too.
+/// The start only saves work: before its lo a window has neither.
 fn overlap_agrees<G: Graphemes>(g: &G, x: &Frame, y: &Frame) -> bool {
     let start = if x.lo < y.lo { y.lo } else { x.lo };
     let end = if x.hi < y.hi { x.hi } else { y.hi };
@@ -133,7 +137,8 @@ fn overlap_agrees<G: Graphemes>(g: &G, x: &Frame, y: &Frame) -> bool {
     true
 }
 
-/// p - lo, the place of the position p in the window; `None` before it.
+/// p - lo, the place of the position p in the window; `None` before it. For
+/// p ≤ hi the place always fits into usize.
 fn place(f: &Frame, p: u64) -> Option<usize> {
     let Ok(j) = usize::try_from(p.checked_sub(f.lo)?) else {
         return None;
@@ -147,7 +152,8 @@ fn at(f: &Frame, p: u64) -> Option<char> {
     Some(*x)
 }
 
-/// The answer of the window about a boundary at the position p, lo ≤ p ≤ hi.
+/// The answer of the window about a boundary at the position p. Asked only for
+/// p ≤ hi; before lo the window has no answer.
 fn ask<G: Graphemes>(g: &G, f: &Frame, p: u64) -> Option<bool> {
     g.boundary(&f.w.win, f.w.sot, f.w.eot, place(f, p)?)
 }

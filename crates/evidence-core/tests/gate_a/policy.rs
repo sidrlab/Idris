@@ -23,11 +23,28 @@ fn the_number_of_a_rule_may_not_be_repeated() {
     assert_eq!(with_rules(vec![r(1), r(1)]), invalid);
     assert_eq!(with_rules(vec![r(1), r(2), r(1)]), invalid);
     assert_eq!(with_rules(vec![r(2), r(1), r(1)]), invalid);
-    // Another rule under the same number.
-    assert_eq!(with_rules(vec![r(1), deny(1, 5, 6)]), invalid);
-    // Two rules may rest on one basis.
-    let basis = BasisId(1);
-    assert_eq!(with_rules(vec![r(1), Rule { basis, ..r(2) }]), None);
+    // Another rule under the same number, whatever its effect and operation.
+    let index = |n| Rule {
+        op: Op::Index,
+        ..r(n)
+    };
+    for other in [deny(1, 5, 6), index(1)] {
+        assert_eq!(with_rules(vec![r(1), other.clone()]), invalid);
+        assert_eq!(with_rules(vec![other.clone(), r(1)]), invalid);
+        assert_eq!(with_rules(vec![other.clone(), other]), invalid);
+    }
+    let long = |last| with_rules([1, 2, 3, 4, 5, last].map(r).to_vec());
+    assert_eq!(long(6), None);
+    assert_eq!(long(5), invalid);
+    // The number of a basis is another number: two rules may rest on one basis,
+    // or a rule on the basis with the number of the next rule.
+    let on = |basis, r| Rule {
+        basis: BasisId(basis),
+        ..r
+    };
+    assert_eq!(with_rules(vec![r(1), on(1, r(2))]), None);
+    assert_eq!(with_rules(vec![on(2, r(1)), r(2)]), None);
+    assert_eq!(with_rules(vec![on(5, r(1)), on(6, r(1))]), invalid);
 }
 
 #[test]
@@ -44,13 +61,17 @@ fn every_rule_is_in_force_at_some_moment() {
         (1, 1 << 32, None),
         (1 << 32, 1, invalid),
     ] {
-        for rule in [allow(2, from, until), deny(2, from, until)] {
-            let (first, last) = (
-                vec![rule.clone(), allow(1, 0, 900)],
-                vec![allow(1, 0, 900), rule],
-            );
-            assert_eq!(with_rules(first), refusal, "[{from}, {until}) first");
-            assert_eq!(with_rules(last), refusal, "[{from}, {until}) last");
+        let index = Rule {
+            op: Op::Index,
+            ..allow(2, from, until)
+        };
+        for rule in [allow(2, from, until), deny(2, from, until), index] {
+            // Among valid rules, at every place.
+            for place in 0..5 {
+                let mut rules: Vec<Rule> = (3..7).map(|n| allow(n, 0, 900)).collect();
+                rules.insert(place, rule.clone());
+                assert_eq!(with_rules(rules), refusal, "[{from}, {until}) at {place}");
+            }
         }
     }
 }

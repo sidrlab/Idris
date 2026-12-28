@@ -170,7 +170,20 @@ fn the_address_of_an_anchor_may_not_be_repeated() {
     for ids in [[1, 1, 2], [1, 2, 1], [2, 1, 1]] {
         let anchors = [at(ids[0], 0), at(ids[1], 1), at(ids[2], 2)];
         assert!(!accepts(&entries, &anchors), "{ids:?}");
+        // Whatever their status.
+        for st in [AnchorStatus::Candidate, AnchorStatus::Unavailable] {
+            let anchors = anchors.clone().map(|a| Anchor { st, ..a });
+            assert!(!accepts(&entries, &anchors), "{ids:?}, {st:?}");
+        }
     }
+    // Under one address on two revisions, both of the manifest.
+    let entries = [cut(1, [0, 0, 9, 9]), of(11, cut(2, [0, 0, 9, 9]))];
+    let far = |id| Anchor {
+        rev: rev(11),
+        ..at(id, 1)
+    };
+    assert!(accepts(&entries, &[at(1, 0), far(2)]));
+    assert!(!accepts(&entries, &[at(1, 0), far(1)]));
 }
 
 #[test]

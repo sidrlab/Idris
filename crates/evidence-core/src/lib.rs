@@ -7,7 +7,12 @@
 //! and never the module [`gate_parts`]. tools/check-workspace.py enforces both.
 //!
 //! Every function is pure and total: no input makes it panic. For `gate_a` and
-//! `admit_q` this holds when it holds for the [`Graphemes`] they are given.
+//! `admit_q` this holds when it holds for the [`Graphemes`] they are given and
+//! the copies of the texts fit into memory.
+//!
+//! The comments cite A1-r5, the specification in research/evidence-agent, and
+//! its model in Rocq, verification/evidence-agent/rocq. E0a is the part of A1-r5
+//! without reviewed translations.
 
 #![forbid(
     clippy::indexing_slicing,
