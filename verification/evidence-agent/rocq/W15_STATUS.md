@@ -219,15 +219,19 @@ verification/evidence-agent/
 
 `build.sh` — код 0. Мутанты `frame` и конца общей части окон опробованы так же, правкой копии перевода: доказательство падает внутри `Snp2_holds` и `Snp3_holds`.
 
-**15.4 в работе.** Доказана Snp4: теорема `Snp4_holds`, `Closed under the global context` — [`PairProofs.v`](../refinement/gatea/proofs/PairProofs.v). Что в нём нужно дальше:
+**15.4 закончен.** Доказаны Snp4–Snp7, каждая цель — теорема `<цель>_holds`, `Closed under the global context`:
 
-- `entries_ok_ref` — смысл `entries_ok`: разные `id`, K3 каждой записи и `agreed` (K4 и K7(c) в обоих порядках) для любых двух;
-- `entries_ok_snoc` — переход от «каждая пара один раз» к «все пары и запись с самой собой».
+- [`PairProofs.v`](../refinement/gatea/proofs/PairProofs.v) — Snp4. `entries_ok_ref` — смысл `entries_ok`, `entries_ok_snoc` — переход от «каждая пара один раз» к «все пары и запись с самой собой»;
+- [`AttestedProofs.v`](../refinement/gatea/proofs/AttestedProofs.v) — Snp5. Rust для каждой позиции обходит кадры, модель для каждой записи — позиции; один обход переводит в другой `forallb_swap`;
+- [`AnchoredProofs.v`](../refinement/gatea/proofs/AnchoredProofs.v) — Snp6, по лемме `collects`;
+- [`ManifestProofs.v`](../refinement/gatea/proofs/ManifestProofs.v) — Snp7 из Snp4–Snp6. `wf_K_steps` — условия модели в порядке Rust;
+- в [`WidthProofs.v`](../refinement/gatea/proofs/WidthProofs.v) добавлены границы манифеста (K8) с посылкой `texts_fit` и леммы о `forallb`.
 
-`build.sh` — код 0. `rocq check -o` по замыканию `PairProofs` — код 0, аксиом нет; с ключом `-norec` он ложно называет аксиомой лемму Stdlib `land_spec`, поэтому этот ключ не годится. Мутант `joins` опробован правкой копии перевода: доказательство падает внутри `Snp4_holds`. На контрпримере из [таблицы](#примеры-и-мутанты) он возвращает кадры, а настоящий перевод — `None`.
+`build.sh` — код 0. `rocq check -o` по замыканию `ManifestProofs` — код 0, аксиом нет; с ключом `-norec` он ложно называет аксиомой лемму Stdlib `land_spec`, поэтому этот ключ не годится. Мутанты `joins`, `in_text` и `found` опробованы правкой копии перевода: доказательство падает внутри `Snp4_holds`, `Snp5_holds` и `Snp6_holds`. На контрпримерах из [таблицы](#примеры-и-мутанты) ответ каждого мутанта отличается от настоящего перевода.
 
-**Дальше — остаток 15.4:** Snp5–Snp7. За основу можно взять `Snp5_ok`–`Snp7_ok` из [`IndependentW15.v`](../reviews/w15-review/IndependentW15.v), но рассуждение о том, что меняет мутант, держать внутри теоремы: `in_text` — в Snp5, `found` в `supported` — в Snp6.
+**Дальше — 15.5:** Gat4, U1, U2 и примеры.
 
-- Snp5: Rust для каждой позиции обходит кадры, модель для каждой записи — позиции. `denied` — отдельная лемма, перестановка двух обходов — в конце.
-- Snp6: цикл `anchored` закрывает `collects` из `SeenProofs.v`, где проверка одного Anchor — `k5b (listing l [a])`, а запас `c` — `S (length l)` на `supported`.
-- Snp7: не хватает границ текстов (K8) из посылки `texts_fit`, их место — в `WidthProofs.v`. K2 следует из `R2_valid_holds`.
+- Gat4: посылка `WF_K` та же, что у `A3_holds` из W14, она и даёт ответ о каждой цитате. Обход копит результат в `Vec`, место в нём есть по длине входа (`push_returns`).
+- U1: G2 — `Snp7_holds`, а `WF_K` для Gat4 следует из неё по `ManifestRefl.L3_5`. Рассуждение о порядке G3 и G4, который меняет мутант, держать внутри теоремы.
+- U2 следует из U1 и `GateASound.T4`.
+- Примеры — по [списку](#примеры-и-мутанты) и решениям W15-D-01 и W15-D-02. После переноса `Run.v` удаляется, а его проверка убирается из `build.sh`.
