@@ -54,10 +54,26 @@ Rules (ARCHITECTURE §3, ADR-0012, DECISION §31, §39, §42):
   10. idris-codec (docs/specs/codec.md) depends directly on CODEC_DIRECT and
      nothing else, not in its tests either; of the Idris crates its closure
      has only those named there.
+  11. The signature (docs/specs/signer.md): idris-verifier depends directly on
+     VERIFIER_DIRECT and idris-signer on SIGNER_DIRECT, by kind, and on nothing
+     else. No other package of the whole graph depends on ed25519-dalek, and its
+     features are ED25519_FEATURES: legacy_compatibility takes signatures that
+     the rule of the product refuses, hazmat signs without a SigningKey. No Rust
+     file outside idris-signer names SigningKey.
+  12. Only an answer of the gate can be signed (threat У10 of
+     docs/specs/security.md). Outside its tests idris-signer has exactly the
+     `pub` functions SIGNER_FUNCTIONS, methods too, and the implementations of
+     traits SIGNER_IMPLS; its root exports exactly SIGNER_EXPORTS and
+     SIGNER_ITEMS, and no macro. Prepared has no public field, and neither
+     Prepared nor Seed derives anything: a derive could make a Prepared, copy
+     either, or print or serialize a seed. What this cannot see — what those
+     functions do, code that a macro writes, include! of a file that is not .rs —
+     is for the review.
 Non-vacuity: rule 2 applied to idris-client must fail on tauri, and rule 6
 must find pdfium-render under idris-pdf-worker, or the closure walk sees
 nothing; the Kotlin and manifest checks of rule 6 must find their files;
-rule 8 must find gate_parts in the tests of evidence-core.
+rule 8 must find gate_parts in the tests of evidence-core, rule 11 SigningKey
+in idris-signer.
 Exit code 0 only if all hold.
 """
 
@@ -94,6 +110,20 @@ GRAPHEMES_DEV = {"sha2"}
 # sha2: the addresses of the scheme are SHA-256.
 CODEC_DIRECT = {"idris-core", "idris-evidence-core", "sha2"}
 STANDALONE = {"idris-core", "idris-verifier"}
+ED25519 = "ed25519-dalek"
+# Of the build of the whole workspace: fast for both crates, zeroize for the signer.
+ED25519_FEATURES = ["fast", "zeroize"]
+# Pairs of a package and the kind of the edge, None for a normal one.
+VERIFIER_DIRECT = {(ED25519, None), ("sha2", None)}
+SIGNER_DIRECT = {(ED25519, None), ("getrandom", None), ("zeroize", None), ("rusqlite", "dev")} | {
+    (name, None) for name in ("idris-core", "idris-evidence-core", "idris-codec",
+                              "idris-graphemes", "idris-storage", "idris-verifier")}
+# from_slice and as_bytes are those of Seed, for an implementation of KeyStore.
+SIGNER_FUNCTIONS = ["as_bytes", "from_slice", "prepare", "replace_key", "sign"]
+SIGNER_IMPLS = ["From<Error> for Refusal", "From<Unavailable> for Refusal", "fmt::Debug for Seed"]
+SIGNER_EXPORTS = ["KeyStore", "Prepared", "Request", "Seed", "Signed", "Unavailable",
+                  "prepare", "replace_key", "sign"]
+SIGNER_ITEMS = ["enum Refusal"]
 PDF_PROCESS = "idris-pdf-worker"
 PDFIUM = "pdfium-render"
 # allow, expect or warn of unsafe_code, alone or in a list of lints.
@@ -251,6 +281,10 @@ def main() -> int:
         errors.append(f"rule 10: idris-codec reaches the Idris crates {sorted(got)}, "
                       f"expected {sorted(CODEC_DIRECT - {'sha2'})}")
 
+    # Rules 11 and 12.
+    errors += signature_violations(meta, pkgs, ids)
+    errors += signer_violations()
+
     # Rule 5.
     files = spdx_files()
     if not files:
@@ -291,28 +325,45 @@ def unsafe_violations(root: Path) -> list[str]:
     return bad
 
 
+def exports(root: str) -> list[str]:
+    """The names after the module of each `pub use` at the root of a crate."""
+    return [n for use in re.findall(r"^pub use ([^;]+);", root, re.M)
+            for n in re.findall(r"[\w*]+", use.partition("::")[2] or use)]
+
+
+def root_items(root: str) -> list[str]:
+    """The other `pub` items at the root of a crate."""
+    return [i.strip() for i in re.findall(r"^pub (?!use\b)([^{;(]+)", root, re.M)]
+
+
+def public_functions(sources: dict[str, str]) -> list[str]:
+    return sorted(n for x in sources.values()
+                  for n in re.findall(r"\bpub\s+(?:(?:const|async|unsafe|extern(?:\s+\"[^\"]*\")?)\s+)*fn\s+(\w+)", x))
+
+
+def macro_exports(sources: dict[str, str]) -> list[str]:
+    return [f for f, x in sources.items() if re.search(r"\bmacro_export\b", x)]
+
+
 def gate_violations() -> list[str]:
     """Rule 8. In lib.rs an item of the root starts its line, those of the
     module gate_parts are indented (rustfmt)."""
     bad = []
     own = MEMBERS["idris-evidence-core"] + "/"
     root = (ROOT / own / "src/lib.rs").read_text(encoding="utf-8")
-    # The names after the module of each `pub use`; types start with a capital.
-    names = [n for use in re.findall(r"^pub use ([^;]+);", root, re.M)
-             for n in re.findall(r"[\w*]+", use.partition("::")[2] or use)]
-    functions = [n for n in names if not n[0].isupper()]
+    # Types start with a capital.
+    functions = [n for n in exports(root) if not n[0].isupper()]
     if functions != ["gate_a"]:
         bad.append(f"rule 8: the root of evidence-core exports {functions}, expected only gate_a")
-    items = [i.strip() for i in re.findall(r"^pub (?!use\b)([^{;(]+)", root, re.M)]
+    items = root_items(root)
     if items != [f"mod {GATE_PARTS}"]:
         bad.append(f"rule 8: public items in lib.rs {items}, expected only the module {GATE_PARTS}")
     sources = {f: (ROOT / f).read_text(encoding="utf-8") for f in spdx_files()
                if f.startswith(own + "src/") and f.endswith(".rs")}
-    public = sorted(n for x in sources.values()
-                    for n in re.findall(r"\bpub\s+(?:(?:const|async|unsafe|extern(?:\s+\"[^\"]*\")?)\s+)*fn\s+(\w+)", x))
+    public = public_functions(sources)
     if public != PUBLIC_FUNCTIONS:
         bad.append(f"rule 8: public functions of evidence-core {public}, expected {PUBLIC_FUNCTIONS}")
-    exporting = [f for f, x in sources.items() if re.search(r"\bmacro_export\b", x)]
+    exporting = macro_exports(sources)
     if exporting:
         bad.append(f"rule 8: evidence-core exports a macro: {exporting}")
     named = [f for f in spdx_files() if f.endswith(".rs")
@@ -322,6 +373,66 @@ def gate_violations() -> list[str]:
         bad.append(f"rule 8: {GATE_PARTS} named outside evidence-core: {outside}")
     if not any(f.startswith(own + "tests/") for f in named):
         bad.append(f"non-vacuity: rule 8 finds no {GATE_PARTS} in the tests of evidence-core")
+    return bad
+
+
+def signature_violations(meta: dict, pkgs: dict, ids: dict) -> list[str]:
+    """Rule 11."""
+    bad = []
+    for name, expected in (("idris-verifier", VERIFIER_DIRECT), ("idris-signer", SIGNER_DIRECT)):
+        direct = {(d["name"], d["kind"]) for d in pkgs[ids[name]]["dependencies"]}
+        if direct != expected:
+            bad.append(f"rule 11: {name} depends directly on {sorted(direct, key=str)}, "
+                       f"expected {sorted(expected, key=str)}")
+    nodes = meta["resolve"]["nodes"]
+    users = sorted(pkgs[n["id"]]["name"] for n in nodes
+                   if any(pkgs[d["pkg"]]["name"] == ED25519 for d in n["deps"]))
+    if users != ["idris-signer", "idris-verifier"]:
+        bad.append(f"rule 11: {users} depend on {ED25519}, expected only idris-signer and idris-verifier")
+    features = [sorted(n["features"]) for n in nodes if pkgs[n["id"]]["name"] == ED25519]
+    if features != [ED25519_FEATURES]:
+        bad.append(f"rule 11: {ED25519} is built with {features}, expected once, with {ED25519_FEATURES}")
+    own = MEMBERS["idris-signer"] + "/"
+    named = [f for f in spdx_files() if f.endswith(".rs")
+             and re.search(r"\bSigningKey\b", (ROOT / f).read_text(encoding="utf-8"))]
+    outside = [f for f in named if not f.startswith(own)]
+    if outside:
+        bad.append(f"rule 11: SigningKey named outside idris-signer: {outside}")
+    if named == outside:
+        bad.append("non-vacuity: rule 11 finds no SigningKey in idris-signer")
+    return bad
+
+
+def signer_violations() -> list[str]:
+    """Rule 12. rustfmt puts an item at the start of its line and leaves an empty
+    line between two items."""
+    own = MEMBERS["idris-signer"] + "/src/"
+    sources = {f: (ROOT / f).read_text(encoding="utf-8") for f in spdx_files()
+               if f.startswith(own) and f.endswith(".rs") and not f.startswith((own + "tests/", own + "tests.rs"))}
+    root = sources[own + "lib.rs"]
+    impls = sorted(i for x in sources.values()
+                   for i in re.findall(r"^\s*(?:unsafe\s+)?impl\b(?:<[^{]*?>)?\s*([^{]*?\sfor\s[^{]*?)\s*\{", x, re.M))
+    bad = []
+    for what, got, expected in (
+            ("public functions", public_functions(sources), SIGNER_FUNCTIONS),
+            ("implementations of traits", impls, SIGNER_IMPLS),
+            ("exports of the root", sorted(exports(root)), SIGNER_EXPORTS),
+            ("public items of the root", root_items(root), SIGNER_ITEMS),
+            ("exported macros", macro_exports(sources), [])):
+        if got != expected:
+            bad.append(f"rule 12: {what} of idris-signer {got}, expected {expected}")
+    for name in ("Prepared", "Seed"):
+        # What stands before the item, and its fields up to its end.
+        item = rf"^((?:[^\n]+\n)*)pub struct {name}\b[^;{{(]*(;|\{{.*?^\}}|\(.*?\);$)"
+        found = [m.groups() for x in sources.values() for m in re.finditer(item, x, re.M | re.S)]
+        if len(found) != 1:
+            bad.append(f"rule 12: {len(found)} structs {name} in idris-signer, expected 1")
+            continue
+        [(before, fields)] = found
+        if re.search(r"\bderive\b", before):
+            bad.append(f"rule 12: {name} derives a trait")
+        if re.search(r"\bpub\s+\w", fields):
+            bad.append(f"rule 12: {name} has a public field")
     return bad
 
 
