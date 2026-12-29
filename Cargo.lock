@@ -479,6 +479,7 @@ dependencies = [
  "fiat-crypto",
  "rustc_version",
  "subtle",
+ "zeroize",
 ]
 
 [[package]]
@@ -712,6 +713,7 @@ dependencies = [
  "ed25519",
  "sha2",
  "subtle",
+ "zeroize",
 ]
 
 [[package]]
@@ -1546,6 +1548,20 @@ dependencies = [
 [[package]]
 name = "idris-search"
 version = "0.0.1"
+
+[[package]]
+name = "idris-signer"
+version = "0.0.1"
+dependencies = [
+ "ed25519-dalek",
+ "getrandom 0.4.4",
+ "idris-codec",
+ "idris-core",
+ "idris-evidence-core",
+ "idris-graphemes",
+ "idris-storage",
+ "zeroize",
+]
 
 [[package]]
 name = "idris-storage"
@@ -4279,6 +4295,12 @@ dependencies = [
  "syn 3.0.10",
  "synstructure",
 ]
+
+[[package]]
+name = "zeroize"
+version = "1.9.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "85ccff8a4805aba1eaa4cd4afcd49f7557dd2cf5fd79ffc37f8959466effc5aa"
 
 [[package]]
 name = "zerotrie"

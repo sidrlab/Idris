@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "idris-signer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+idris-core = { path = "../core" }
+idris-evidence-core = { path = "../evidence-core" }
+idris-codec = { path = "../codec" }
+idris-graphemes = { path = "../graphemes" }
+idris-storage = { path = "../storage" }
+# The signature (docs/specs/signer.md, "Решения"). Without `legacy_compatibility`, as in
+# idris-verifier; `zeroize` wipes the seed inside the library.
+ed25519-dalek = { version = "=3.0.0", default-features = false, features = ["fast", "zeroize"] }
+# The seed: 32 random bytes of the OS, wiped in memory after use.
+getrandom = "=0.4.4"
+zeroize = { version = "=1.9.2", default-features = false }

@@ -76,6 +76,7 @@ MEMBERS = {
     "idris-codec": "crates/codec",
     "idris-graphemes": "crates/graphemes",
     "idris-verifier": "crates/verifier",
+    "idris-signer": "crates/signer",
     "idris-storage": "crates/storage",
     "idris-search": "crates/search",
     "idris-pdf": "crates/pdf",

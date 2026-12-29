@@ -52,7 +52,7 @@
 | `sha2` в тестах `idris-graphemes` | С | `=0.11.3`, уже в графе (#74) | MIT OR Apache-2.0 | `cargo deny` | суммы файлов Unicode |
 | `field-offset` (транзитивно: Tauri → `gtk` на Linux) | П | 0.3.6 → 0.3.8 в `Cargo.lock` | MIT OR Apache-2.0 | 2026-12-27 автор отозвал 0.3.2–0.3.7, поэтому `cargo deny` отклонял 0.3.6. Причина — [use-after-free](https://github.com/Diggsey/rust-field-offset/issues/31) в безопасном коде; 0.3.8 её исправляет и убирает `build.rs`. Код 0.3.8 сравнён с 0.3.6; `cargo deny`, clippy и тесты проходят (2026-12-29) | отозванная версия |
 
-Выбраны для [signer и V4](specs/signer.md#решения) и проверены до кода, 2026-12-30. `ed25519-dalek` и `curve25519-dalek` вошли с кодом `idris-verifier`, остальных в `Cargo.toml` ещё нет: они войдут с кодом signer. `cargo deny` с `deny.toml` продукта запущен на отдельном пробном проекте с этими версиями: `advisories ok, bans ok, licenses ok, sources ok`. В OSV записей о них нет.
+Выбраны для [signer и V4](specs/signer.md#решения) и проверены до кода, 2026-12-30. `ed25519-dalek` и `curve25519-dalek` вошли с кодом `idris-verifier`, `zeroize` и `getrandom` — с `idris-signer`. `dbus-secret-service` в `Cargo.toml` ещё нет: она войдёт с кодом Secret Service. `cargo deny` с `deny.toml` продукта запущен на отдельном пробном проекте с этими версиями: `advisories ok, bans ok, licenses ok, sources ok`. В OSV записей о них нет.
 
 | Зависимость | Роль | Версия | Лицензия | Безопасность и проверка | Причина |
 |---|---|---|---|---|---|

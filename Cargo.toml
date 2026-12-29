@@ -11,6 +11,7 @@ members = [
     "crates/codec",
     "crates/graphemes",
     "crates/verifier",
+    "crates/signer",
     "crates/storage",
     "crates/search",
     "crates/pdf",
