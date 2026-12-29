@@ -117,7 +117,7 @@ LICENCE = {name: "MPL-2.0" for name in MEMBERS} | {"idris-verifier": "Apache-2.0
 
 SPDX_ROOTS = ["crates", "apps", "tools/check-workspace.py", "tools/fetch-pdfium.sh",
               "tools/android-pdf-libs.sh", "tools/android-pdf-check.sh",
-              "tools/graphemes-tables.py", "Cargo.toml", "deny.toml", "rust-toolchain.toml",
+              "tools/graphemes-tables.py", "tools/codec-mutants.py", "Cargo.toml", "deny.toml", "rust-toolchain.toml",
               ".github/workflows/product.yml"]
 SPDX_SUFFIXES = {".rs", ".ts", ".css", ".html", ".toml", ".py", ".yml", ".typ", ".sh"}
 SPDX_NAMES = {".gitignore"}
