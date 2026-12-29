@@ -12,6 +12,7 @@
 - [Качество](specs/quality.md)
 - [Доказательный агент](specs/evidence-agent.md)
 - [evidence-core: граница и представление данных](specs/evidence-core.md)
+- [codec: запись в байты, адреса и пределы skeleton](specs/codec.md)
 - [Реестр ADR](adr/README.md)
 - [Утвержденная визуальная концепция](design/README.md)
 - [Формальная модель](../research/evidence-agent/FORMAL_MODEL.md)
