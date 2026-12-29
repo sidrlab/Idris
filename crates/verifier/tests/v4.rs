@@ -110,10 +110,10 @@ fn a_quote_is_shown_from_its_issue_to_its_term() {
     assert_answer("quote", &expected(), u64::MAX, expired());
 }
 
-/// Every item has its own term. At 2000 the quotes 31 and 41 are still shown.
+/// Every item has its own term: the item 1 until 2000, 41 until 2001, 31 until 3000.
 #[test]
 fn every_item_is_answered_by_itself_and_in_order() {
-    let contents = |first| {
+    let contents = |ended: &[u64]| {
         let verified = Quote {
             text: "A\u{628}\u{1F600}",
             ev: digest(32),
@@ -138,18 +138,29 @@ fn every_item_is_answered_by_itself_and_in_order() {
             page: Page::TextOnly { fac: digest(42) },
             ..quote(2001)
         };
-        released(vec![
-            (1, first),
+        let mut contents = vec![
+            (1, Content::Quote(quote(2000))),
             (31, Content::Quote(verified)),
             (41, Content::Quote(text_only)),
             (51, Content::Withheld(QuoteReason::PermissionDenied)),
             (61, Content::Unsupported { tag: 99 }),
-        ])
+        ];
+        for (pid, content) in &mut contents {
+            if ended.contains(pid) {
+                *content = Content::Expired;
+            }
+        }
+        released(contents)
     };
-    let all = contents(Content::Quote(quote(2000)));
-    assert_answer("items", &expected(), 1999, Ok(all));
-    let later = contents(Content::Expired);
-    assert_answer("items", &expected(), 2000, Ok(later));
+    for (t, ended) in [
+        (1999, &[][..]),
+        (2000, &[1]),
+        (2001, &[1, 41]),
+        (2999, &[1, 41]),
+        (3000, &[1, 31, 41]),
+    ] {
+        assert_answer("items", &expected(), t, Ok(contents(ended)));
+    }
 }
 
 #[test]

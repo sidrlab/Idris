@@ -141,23 +141,14 @@ fn another_label_or_scheme_of_the_object_is_refused() {
 /// may have another value: nothing in the unit says that it is wrong.
 #[test]
 fn the_fields_that_stand_twice_are_equal() {
-    let mut twice = Vec::new();
-    for field in [
-        META_CONTEXT,
-        META_T,
-        META_PPID,
-        META_KID,
-        KID,
-        PPID,
-        CONTEXT,
-        T,
-    ] {
-        twice.extend(field);
-    }
-    for field in [PID, QUOTE_PID, QUOTE_KID, QUOTE_PPID] {
-        twice.extend(field);
-    }
-    for i in twice {
+    let in_meta = [META_CONTEXT, META_T, META_PPID, META_KID];
+    let in_header = [CONTEXT, T, PPID, KID];
+    let in_item = [PID, QUOTE_PID, QUOTE_KID, QUOTE_PPID];
+    for i in [in_meta, in_header, in_item]
+        .into_iter()
+        .flatten()
+        .flatten()
+    {
         let mut su = line("quote");
         su[i] ^= 2;
         assert_eq!(signed_unit(&su), None, "{i}");
@@ -219,7 +210,8 @@ fn an_unknown_kind_has_a_tag_that_the_scheme_does_not_know() {
 }
 
 /// A translation, as a kind and as a decision; a quote under an unknown kind; and the
-/// numbers of constructors that the scheme does not have.
+/// numbers of constructors that the scheme does not have. After such a number stands what
+/// would be read after each of the known ones.
 #[test]
 fn any_other_kind_and_decision_is_refused() {
     let quote = &line("quote")[DECISION];
@@ -232,29 +224,45 @@ fn any_other_kind_and_decision_is_refused() {
         [&[1][..], &qref, &[2, 16]].concat(),
         [&[1][..], &qref, quote].concat(),
         [&[2][..], &tag, quote].concat(),
+        [&[2][..], &tag, &[0, 15]].concat(),
+        [&[2][..], &tag, &[1, 15]].concat(),
+        [&[2][..], &tag, &[3, 15]].concat(),
         [&[3][..], quote].concat(),
+        [&[3][..], &tag, &[2, 15]].concat(),
         [&[0, 1][..], &quote[1..]].concat(),
         [&[0, 3][..], &quote[1..]].concat(),
+        vec![0, 1, 6],
+        vec![0, 3, 6],
     ] {
-        assert_eq!(signed_unit(&with(KIND, &kind)), None, "{:?}", &kind[..2]);
+        assert_eq!(signed_unit(&with(KIND, &kind)), None, "{kind:?}");
     }
     let mut su = line("quote");
     su[UNIT.start] = 2;
     assert_eq!(signed_unit(&su), None);
+    assert_eq!(signed_unit(&with(UNIT, &[2, 3])), None);
 }
 
+/// In "quote" the territory and the purpose are equal, and a revision is selected.
 #[test]
-fn a_selection_is_present_or_absent() {
-    let absent = [&[0; 32][..], &[0]].concat();
-    for (option, accepted) in [(0, true), (2, false)] {
+fn a_context_has_its_fields_in_order_and_may_have_no_selection() {
+    let context = |option: u8| {
+        let mut c = [1u64, 2, 3, 4].map(u64::to_be_bytes).concat();
+        c.push(option);
         // In Meta and in the header alike; the later place first.
         let mut su = line("quote");
-        let mut c = absent.clone();
-        *c.last_mut().unwrap() = option;
         su.splice(CONTEXT, c.iter().copied());
-        su.splice(META_CONTEXT, c.iter().copied());
-        assert_eq!(signed_unit(&su).is_some(), accepted, "{option}");
-    }
+        su.splice(META_CONTEXT, c);
+        Some(signed_unit(&su)?.meta.c)
+    };
+    let read = Context {
+        subj: 1,
+        ter: 2,
+        pur: 3,
+        loc: 4,
+        sel: None,
+    };
+    assert_eq!(context(0), Some(read));
+    assert_eq!(context(2), None);
 }
 
 #[test]
@@ -266,7 +274,8 @@ fn a_page_is_read_and_its_anchors_ascend_strictly() {
         other => panic!("{other:?}"),
     };
     assert_eq!(page(&with(PAGE, &text_only)), Some(Page::TextOnly { fac }));
-    assert_eq!(page(&with(PAGE, &[3])), None);
+    let unknown = [&[3][..], &fac].concat();
+    assert_eq!(page(&with(PAGE, &unknown)), None);
 
     // A digest that is greater by its first byte, and less by the last one.
     let mut high = [0; 32];
@@ -303,7 +312,7 @@ fn a_text_is_strict_utf8() {
             other => panic!("{other:?}"),
         }
     };
-    for valid in ["e\u{301}\u{202E}", "\0\u{FEFF}é"] {
+    for valid in ["e\u{301}\u{202E}", "\u{FEFF}\0é"] {
         assert_eq!(text(valid.as_bytes()).as_deref(), Some(valid));
     }
     // An overlong form, a surrogate, a cut scalar, a byte alone.

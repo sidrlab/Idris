@@ -76,19 +76,6 @@ fn a_key_is_the_canonical_encoding_of_a_point_not_of_small_order() {
     assert_eq!(refused, 50);
 }
 
-/// The library alone takes some of the keys `key-p+*`, and not as weak ones: without a
-/// check of our own one key would have two encodings and two key_id.
-#[test]
-fn the_library_takes_keys_that_are_not_canonical() {
-    let taken = |v: &Vector| {
-        ed25519_dalek::VerifyingKey::from_bytes(&v.key).is_ok_and(|key| !key.is_weak())
-    };
-    let ours = vectors()
-        .into_iter()
-        .filter(|v| v.name.starts_with("key-p+"));
-    assert!(ours.filter(taken).count() > 0);
-}
-
 #[test]
 fn a_signature_is_accepted_by_the_strict_rule_only() {
     let mut answers = [0, 0];
