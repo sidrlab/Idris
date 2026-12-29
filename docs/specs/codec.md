@@ -41,7 +41,7 @@ CODEC требует закрепить эти значения до перво�
 | N_max | 100 элементов skeleton |
 | Пределы `dec_sk` | 100 элементов и 65 536 байтов `sb` |
 | `Time`, Δ | Миллисекунды от 1970-01-01T00:00:00Z без високосных секунд, как `SystemTime` |
-| SubjId | Первые 8 байтов key_id ([security](security.md)), прочитанные как big-endian |
+| SubjId | Первые 8 байтов [key_id](signer.md#типы-и-байты) ([security](security.md)), прочитанные как big-endian |
 | TerrId | 0 — «любая», значение контекста c. В правиле Π «любая территория» — это `Any`, а не `OneOf[0]` |
 | PurpId | 0 — «личное», 1 — «передача» |
 | Lang | Код отдельного языка по ISO 639-3, три строчные буквы, байты ASCII как число big-endian: `rus` — 0x727573. Вместо кода макроязыка берётся код отдельного языка, выбор записывается здесь: арабский — `arb`, а не `ara` |
@@ -125,10 +125,8 @@ OriginMethod := 0 package_import, 1 acquisition(n: u64)
 
 ## Открыто
 
-- Типы Meta, ReqAPI и SU, пустые `dpay`, `dO`, `dH`, `dRv`, `dX` и запись `enc(U)` внутри SU — в контракте signer ([#76](https://github.com/sidrlab/Idris/issues/76)).
 - ADR-0015 требует проверить WF_Π до публикации, а `evidence-core` даёт наружу только `gate_a`. Кто и чем проверяет — вместе с публикацией первой Π ([#78](https://github.com/sidrlab/Idris/issues/78)).
 - В записи о правах пары 2832482 внешняя модель разрешена с условием «no training». Ограничивает ли оно поставщика, решается вместе с первой Π. До решения считается, что да: Allow для external_model издатель не создаёт.
-- От каких байтов берётся key_id, а значит и SubjId, — в контракте signer ([#76](https://github.com/sidrlab/Idris/issues/76)).
 
 До первого Anchor и первой TextRevision, вместе с контрактом книжного пакета ([#78](https://github.com/sidrlab/Idris/issues/78)):
 
