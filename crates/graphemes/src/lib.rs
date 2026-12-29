@@ -4,8 +4,9 @@
 //! [`Graphemes`] that schema 1 of the manifest fixes.
 //!
 //! The rules GB1–GB999 are those of [UAX #29, revision 49], the classes of scalars
-//! come from the files in ucd/. Nothing here depends on another crate, a platform
-//! or the environment. tools/check-workspace.py enforces the dependencies.
+//! come from the files in ucd/. The one dependency is `idris-evidence-core`, for the
+//! trait; tools/check-workspace.py enforces it. Nothing here depends on a platform
+//! or the environment.
 //!
 //! [UAX #29, revision 49]: https://www.unicode.org/reports/tr29/tr29-49.html
 

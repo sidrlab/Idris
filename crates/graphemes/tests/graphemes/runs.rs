@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 //! The three rules that look back, over runs longer than the enumeration of
-//! `definition` and longer than any limit or narrow counter would allow.
+//! `definition`: at every place of 1500 scalars, and at the end of 100 000, where a
+//! limit up to that length or a counter of 16 bits would show.
 
 use crate::boundary;
 
@@ -14,6 +15,7 @@ const VIRAMA: char = '\u{094D}';
 const LINKER: char = '\u{1CF5}';
 const KA: char = '\u{0915}';
 const BA: char = 'ب';
+const LONG: usize = 100_001;
 
 /// `start`, `n` times `run`, `end`.
 fn text(start: &[char], run: char, n: usize, end: &[char]) -> Vec<char> {
@@ -47,6 +49,20 @@ fn flags_are_paired_from_the_start_of_their_run() {
     }
 }
 
+#[test]
+fn a_very_long_run_of_flags_is_counted_to_its_start() {
+    let after_a_letter = text(&[BA], FLAG, LONG, &[]);
+    for k in [LONG - 2, LONG - 1] {
+        let expected = Some(k % 2 == 0);
+        assert_eq!(
+            boundary(&after_a_letter, false, true, 1 + k),
+            expected,
+            "{k}"
+        );
+        assert_eq!(boundary(&after_a_letter[1..], false, true, k), None, "{k}");
+    }
+}
+
 /// The place before the last scalar: in a text that starts with the window,
 /// and in a window with something unknown before it.
 fn before_last(win: &[char]) -> (Option<bool>, Option<bool>) {
@@ -57,7 +73,7 @@ fn before_last(win: &[char]) -> (Option<bool>, Option<bool>) {
 #[test]
 fn an_emoji_is_joined_to_the_emoji_before_the_run_of_extend() {
     let end = [ZWJ, EMOJI];
-    for n in [0, 1, 1500, 1501] {
+    for n in [0, 1, 1500, LONG] {
         for run in [FATHA, ZWNJ, VIRAMA] {
             let joined = (Some(false), Some(false));
             assert_eq!(
@@ -89,7 +105,7 @@ fn an_emoji_is_joined_to_the_emoji_before_the_run_of_extend() {
 
 #[test]
 fn a_consonant_is_joined_to_the_linker_before_the_run_of_incb_extend() {
-    for n in [1, 1500, 1501] {
+    for n in [1, 1500, LONG] {
         for run in [FATHA, ZWJ] {
             for linker in [VIRAMA, LINKER] {
                 // Unicode 18: no consonant is needed before the linker.
