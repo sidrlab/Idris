@@ -2,7 +2,7 @@
 //! What has no canonical form is not written: a manifest or the Anchors of a page out
 //! of order, a manifest of another scheme.
 
-use idris_codec::{write_manifest, write_unit};
+use idris_codec::{write_manifest, write_signed_unit, write_unit};
 use idris_core::{AnchorId, EvId, OriginId};
 use idris_evidence_core::{Anchor, Entry, Manifest, PageState};
 
@@ -99,7 +99,12 @@ fn a_manifest_of_another_scheme_is_not_written() {
 
 #[test]
 fn the_anchors_of_a_page_ascend_strictly() {
-    let written = |pages| write_unit(&unit_of(pages)).is_some();
+    let written = |pages| {
+        let unit = unit_of(pages);
+        let alone = write_unit(&unit).is_some();
+        assert_eq!(write_signed_unit(&signed(unit, None)).is_some(), alone);
+        alone
+    };
     assert!(written(vec![verified(&[])]));
     assert!(written(vec![verified(&[45])]));
     assert!(written(vec![verified(&[45, 46, 256])]));

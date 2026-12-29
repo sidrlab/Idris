@@ -98,14 +98,31 @@ fn every_object_is_written_as_its_reference_bytes() {
             .map(|(name, v)| (*name, write_unit(v).unwrap())),
     );
 
+    written.extend([
+        ("request", write_request(&request())),
+        ("request-no-page", write_request(&request_no_page())),
+        ("limit-request", write_request(&limit_request())),
+    ]);
+    written.extend(
+        [
+            ("signed-unit", signed_unit()),
+            ("signed-unit-withheld", signed_unit_withheld()),
+            ("limit-signed-unit", limit_signed_unit()),
+        ]
+        .map(|(name, v)| (name, write_signed_unit(&v).unwrap())),
+    );
+
     let lines = reference();
     for (name, object) in &written {
         assert_eq!(object.bytes, lines[name].bytes, "{name}");
         assert_eq!(Some(object.address), lines[name].address, "{name}");
     }
-    // No object of the file is left out; those of a content have only an address here.
+    // No object of the file is left out; the crate gives only the address of these, and
+    // the two tests below compare it.
     let mut names: BTreeSet<&str> = written.iter().map(|(name, _)| *name).collect();
-    names.extend(["content", "content-empty"]);
+    names.extend(["content", "content-empty", "release-key"]);
+    names.extend(["tpayload-empty", "input-O-empty", "input-H-empty"]);
+    names.extend(["input-Rv-none", "input-X-empty"]);
     let objects = lines.iter().filter(|(_, line)| line.address.is_some());
     assert_eq!(names, objects.map(|(name, _)| *name).collect());
 }
@@ -115,6 +132,22 @@ fn a_content_has_the_reference_address() {
     let lines = reference();
     assert_eq!(Some(content_address(&[1, 200])), lines["content"].address);
     assert_eq!(Some(content_address(&[])), lines["content-empty"].address);
+}
+
+#[test]
+fn a_release_key_and_the_absent_inputs_have_the_reference_addresses() {
+    let lines = reference();
+    let address = |name: &str| lines[name].address.unwrap();
+    let key = std::array::from_fn(|i| 16 + i as u8);
+    assert_eq!(release_key_id(&key), address("release-key"));
+    let expected = Inputs {
+        dpay: address("tpayload-empty"),
+        d_o: address("input-O-empty"),
+        d_h: address("input-H-empty"),
+        d_rv: address("input-Rv-none"),
+        d_x: address("input-X-empty"),
+    };
+    assert_eq!(Inputs::none(), expected);
 }
 
 #[test]
@@ -183,8 +216,9 @@ fn the_address_field_is_not_a_part_of_the_object() {
     assert_eq!(write_policy(&pi), write_policy(&policy()));
 }
 
-/// The labels of CODEC.md, taken or set aside, and the two that docs/specs/codec.md
-/// adds: two values of different types never have the same bytes (law C4).
+/// The labels of CODEC.md, taken or set aside, and those that docs/specs/codec.md and
+/// docs/specs/signer.md add: two values of different types never have the same bytes
+/// (law C4).
 #[test]
 fn all_labels_differ() {
     let codec = include_str!("../../../../research/evidence-agent/CODEC.md");
@@ -196,7 +230,11 @@ fn all_labels_differ() {
         .filter(|part| part.starts_with("idris:"))
         .collect();
     assert_eq!(labels.len(), 21);
-    let new = ["idris:e0:origin", "idris:e0:content"];
+    let new = [
+        "idris:e0:origin",
+        "idris:e0:content",
+        "idris:e0:release-key",
+    ];
     let all: BTreeSet<&str> = labels.iter().copied().chain(new).collect();
-    assert_eq!(all.len(), 23);
+    assert_eq!(all.len(), 24);
 }

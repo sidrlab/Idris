@@ -98,6 +98,51 @@ Definition content (v : Bytes) : Bytes := enc (fObj 1 "idris:e0:content" fBytes)
 (* 0.0.1 *)
 Definition version : Text := [48; 46; 48; 46; 49].
 
+(* ---------- The labels of docs/specs/signer.md ---------- *)
+(* CodecSpec sets three of them aside and does not have release-key: their formats too
+   are put together here from its kinds. *)
+Inductive Route := route_quote.
+Record ReqAPI := mkReqAPI {
+  r_ns : nat; r_schema : nat; r_route : Route; r_rqid : Digest; r_c : RequestContext;
+  r_rev : RevId; r_aoff : nat; r_len : nat; r_preq : option PageRequest
+}.
+Record Meta := mkMeta {
+  m_ns : nat; m_schema : nat; m_rqid : Digest; m_c : RequestContext; m_t_s : Time;
+  m_ppid : PolicyId; m_kid : Digest
+}.
+Record SU := mkSU {
+  su_meta : Meta; su_unit : Unit; su_dsk : Digest; su_dpay : Digest; su_dreq : Digest;
+  su_dO : Digest; su_dH : Digest; su_dRv : Digest; su_dX : Digest; su_key_id : Digest
+}.
+Definition fRoute : Format Route := fSum (fun v => con0 match v with route_quote => 0 end).
+Definition fReqAPI : Format ReqAPI := fRow
+  (r_ns ~> u64 ;; r_schema ~> u64 ;; r_route ~> fRoute ;; r_rqid ~> did s32 ;;
+   r_c ~> fContext s32 ;; r_rev ~> did s32 ;; r_aoff ~> u64 ;; r_len ~> u64 ;;
+   r_preq ~> fOption (fPageRequest s32)).
+Definition fMeta : Format Meta := fRow
+  (m_ns ~> u64 ;; m_schema ~> u64 ;; m_rqid ~> did s32 ;; m_c ~> fContext s32 ;;
+   m_t_s ~> u64 ;; m_ppid ~> did s32 ;; m_kid ~> did s32).
+Definition fSU : Format SU := fRow
+  (su_meta ~> fMeta ;; su_unit ~> fUnit s32 ;; su_dsk ~> did s32 ;; su_dpay ~> did s32 ;;
+   su_dreq ~> did s32 ;; su_dO ~> did s32 ;; su_dH ~> did s32 ;; su_dRv ~> did s32 ;;
+   su_dX ~> did s32 ;; su_key_id ~> did s32).
+Definition release_key (v : Bytes) : Bytes := enc (fObj 1 "idris:e0:release-key" fBytes) v.
+Definition request (v : ReqAPI) : Bytes := enc (fObj 1 "idris:e0:request" fReqAPI) v.
+Definition signed_unit (v : SU) : Bytes := enc (fObj 1 "idris:e0:signed-unit" fSU) v.
+(* The type X has no value yet, as the type of a report in E0a. *)
+Definition input_X (v : nat * list Empty_set) : Bytes :=
+  enc (fObj 1 "idris:e0:input-X" (u64 ** fList fEmpty)) v.
+
+Definition request_page : ReqAPI := mkReqAPI 0 1 route_quote (mkId 51)
+  (mkContext (mkId 52) (mkId 53) (mkId 54) (mkId 55) (Some (mkId 56)))
+  (mkId 57) 58 59 (Some (mkPageRequest (mkId 60) true)).
+Definition request_no_page : ReqAPI := mkReqAPI 0 1 route_quote (mkId 51)
+  (mkContext (mkId 52) (mkId 53) (mkId 54) (mkId 55) None) (mkId 57) 58 59 None.
+Definition signed (u : Unit) (sel : option RevId) : SU := mkSU
+  (mkMeta 0 1 (mkId 61) (mkContext (mkId 62) (mkId 63) (mkId 64) (mkId 65) sel) 67
+    (mkId 68) (mkId 69))
+  u (mkId 70) (mkId 71) (mkId 72) (mkId 73) (mkId 74) (mkId 75) (mkId 76) (mkId 77).
+
 (* ---------- The bytes ---------- *)
 Definition unit_refusals : list (string * Reason) :=
   [("malformed_unit", malformed_unit); ("invalid_snapshot", invalid_snapshot);
@@ -147,10 +192,15 @@ Definition lines : list string :=
    object LSkeleton "skeleton-object" (enc (fSk s32) skeleton);
    object LSkeleton "skeleton-object-any" (bs [1; 200]);
    object LUnit "unit" unit_released;
-   object LUnit "unit-empty" unit_empty] ++
+   object LUnit "unit-empty" unit_empty;
+   (* The inputs of a unit without translations. *)
+   object LTPayload "tpayload-empty" [];
+   object LInputO "input-O-empty" (1, []);
+   object LInputH "input-H-empty" (1, []);
+   object LInputRv "input-Rv-none" (1, None)] ++
   map (fun '(name, w) => object LUnit ("unit-" ++ name)%string (UnitW w)) unit_refusals ++
   map (fun '(name, w) => encoding RReason ("reason-" ++ name)%string w) reasons ++
-  (* These two labels have no reader in the model. *)
+  (* These labels have no reader in the model. *)
   [line "origin-text_revision" true
      (origin (mkOrigin text_revision package_import (mkId 2) version 3));
    line "origin-facsimile_revision" true
@@ -158,5 +208,12 @@ Definition lines : list string :=
    line "origin-anchor" true (origin (mkOrigin anchor_origin package_import (mkId 2) version 3));
    line "origin-entry" true (origin (mkOrigin entry_origin (acquisition_run 4) (mkId 2) version 3));
    line "content" true (content (bs [1; 200]));
-   line "content-empty" true (content [])].
+   line "content-empty" true (content []);
+   (* The bytes 16, 17, ... 47. *)
+   line "release-key" true (release_key (bs (seq 16 32)));
+   line "request" true (request request_page);
+   line "request-no-page" true (request request_no_page);
+   line "signed-unit" true (signed_unit (signed unit_released (Some (mkId 66))));
+   line "signed-unit-withheld" true (signed_unit (signed (UnitW stale_policy) None));
+   line "input-X-empty" true (input_X (1, []))].
 Eval vm_compute in String.concat "" lines.

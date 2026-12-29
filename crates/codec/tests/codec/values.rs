@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 //! The values of `../reference/values.v` and `values.py`, under the same names.
 
-use idris_codec::{Origin, OriginKind, OriginMethod};
+use idris_codec::{Inputs, Meta, Origin, OriginKind, OriginMethod, QuoteRequest, SignedUnit};
 use idris_core::*;
 use idris_evidence_core::*;
 
@@ -378,6 +378,73 @@ pub fn origin(kind: OriginKind, method: OriginMethod) -> Origin {
     }
 }
 
+// ---------- What is signed ----------
+
+/// The numbers from `first` in the first four fields.
+fn context(first: u64, sel: Option<RevId>) -> RequestContext {
+    RequestContext {
+        subj: SubjId(first),
+        ter: TerrId(first + 1),
+        pur: PurpId(first + 2),
+        loc: Lang(first + 3),
+        sel,
+    }
+}
+
+pub fn request() -> QuoteRequest {
+    QuoteRequest {
+        rqid: digest(51),
+        c: context(52, Some(RevId(digest(56)))),
+        rev: RevId(digest(57)),
+        aoff: 58,
+        len: 59,
+        preq: Some(PageRequest {
+            fac: FacId(digest(60)),
+            fallback: true,
+        }),
+    }
+}
+
+pub fn request_no_page() -> QuoteRequest {
+    QuoteRequest {
+        c: context(52, None),
+        preq: None,
+        ..request()
+    }
+}
+
+/// `signed` of values.v.
+pub fn signed(unit: ReleaseUnit, sel: Option<RevId>) -> SignedUnit {
+    SignedUnit {
+        meta: Meta {
+            rqid: digest(61),
+            c: context(62, sel),
+            t_s: Time(67),
+            ppid: PolicyId(digest(68)),
+            kid: digest(69),
+        },
+        unit,
+        dsk: digest(70),
+        dreq: digest(72),
+        inputs: Inputs {
+            dpay: digest(71),
+            d_o: digest(73),
+            d_h: digest(74),
+            d_rv: digest(75),
+            d_x: digest(76),
+        },
+        key_id: digest(77),
+    }
+}
+
+pub fn signed_unit() -> SignedUnit {
+    signed(unit(), Some(RevId(digest(66))))
+}
+
+pub fn signed_unit_withheld() -> SignedUnit {
+    signed(ReleaseUnit::Withheld(UnitRefusal::StalePolicy), None)
+}
+
 // ---------- Limits: numbers near 2^64, digests of 32 different bytes ----------
 
 /// The k-th number from the end of u64.
@@ -565,5 +632,52 @@ pub fn limit_origin() -> Origin {
         source: d(0x10),
         core: edges(),
         t: Time(u(1)),
+    }
+}
+
+fn limit_context() -> RequestContext {
+    RequestContext {
+        subj: SubjId(u(0)),
+        ter: TerrId(u(1)),
+        pur: PurpId(u(2)),
+        loc: Lang(u(3)),
+        sel: Some(RevId(d(0x20))),
+    }
+}
+
+pub fn limit_request() -> QuoteRequest {
+    QuoteRequest {
+        rqid: d(0x10),
+        c: limit_context(),
+        rev: RevId(d(0x30)),
+        aoff: u(4),
+        len: u(5),
+        preq: Some(PageRequest {
+            fac: FacId(d(0x40)),
+            fallback: true,
+        }),
+    }
+}
+
+pub fn limit_signed_unit() -> SignedUnit {
+    SignedUnit {
+        meta: Meta {
+            rqid: d(0x10),
+            c: limit_context(),
+            t_s: Time(u(4)),
+            ppid: PolicyId(d(0x30)),
+            kid: d(0x40),
+        },
+        unit: limit_unit(),
+        dsk: d(0x50),
+        dreq: d(0x70),
+        inputs: Inputs {
+            dpay: d(0x60),
+            d_o: d(0x80),
+            d_h: d(0x90),
+            d_rv: d(0xA0),
+            d_x: d(0xB0),
+        },
+        key_id: d(0xC0),
     }
 }

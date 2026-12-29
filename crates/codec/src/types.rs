@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 //! The records and the sums of the scheme: the tables "Реестр типов" and "Номера
-//! конструкторов" of CODEC, and those of docs/specs/codec.md for `Origin`.
+//! конструкторов" of CODEC, those of docs/specs/codec.md for `Origin` and of
+//! docs/specs/signer.md for what is signed.
 //!
 //! The order of the fields in `record!` and `addressed!` is the order of the bytes,
 //! for writing and reading at once. A field left out does not compile.
@@ -15,8 +16,10 @@ use idris_evidence_core::{
     UnitRefusal,
 };
 
+use crate::SCHEMA;
 use crate::kinds::{Decode, Encode, Reader};
 use crate::origin::{Origin, OriginKind, OriginMethod};
+use crate::release::{Meta, QuoteRequest, SignedUnit};
 
 /// A type whose first field is the address of the rest: `x∖f` of CODEC is `x`
 /// without it.
@@ -295,6 +298,79 @@ impl Encode for QuoteRefusal {
             QuoteRefusal::PermissionRevoked => 13,
             QuoteRefusal::UnverifiedPage => 14,
         });
+    }
+}
+
+// ---------- What is signed ----------
+
+/// `ns` and `schema`, the first fields of `Meta` and `ReqAPI`. The `ns` 0 is the core on
+/// the device of the user (ADR-0013); a release by a server would have another number.
+fn put_issuer(out: &mut Vec<u8>) {
+    0u64.put(out);
+    SCHEMA.put(out);
+}
+
+impl Encode for QuoteRequest {
+    fn put(&self, out: &mut Vec<u8>) {
+        let QuoteRequest {
+            rqid,
+            c,
+            rev,
+            aoff,
+            len,
+            preq,
+        } = self;
+        put_issuer(out);
+        // The route `quote`; its own fields are those after `c`.
+        out.push(0);
+        rqid.put(out);
+        c.put(out);
+        rev.put(out);
+        aoff.put(out);
+        len.put(out);
+        preq.put(out);
+    }
+}
+
+impl Encode for Meta {
+    fn put(&self, out: &mut Vec<u8>) {
+        let Meta {
+            rqid,
+            c,
+            t_s,
+            ppid,
+            kid,
+        } = self;
+        put_issuer(out);
+        rqid.put(out);
+        c.put(out);
+        t_s.put(out);
+        ppid.put(out);
+        kid.put(out);
+    }
+}
+
+impl Encode for SignedUnit {
+    /// `unit` is written as it stands; `write_signed_unit` checks its Anchors.
+    fn put(&self, out: &mut Vec<u8>) {
+        let SignedUnit {
+            meta,
+            unit,
+            dsk,
+            dreq,
+            inputs,
+            key_id,
+        } = self;
+        meta.put(out);
+        unit.put(out);
+        dsk.put(out);
+        inputs.dpay.put(out);
+        dreq.put(out);
+        inputs.d_o.put(out);
+        inputs.d_h.put(out);
+        inputs.d_rv.put(out);
+        inputs.d_x.put(out);
+        key_id.put(out);
     }
 }
 

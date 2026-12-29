@@ -22,8 +22,9 @@
 //! of the fields in a macro of `types` is such a thing too. A moment is in milliseconds
 //! from 1970-01-01T00:00:00Z without leap seconds.
 //!
-//! A manifest and a unit are only written. The core never reads them back: a new issue
-//! assembles the manifest anew, and `idris-verifier` reads a unit with code of its own.
+//! A manifest, a unit, a signed unit and a request are only written. The core does not
+//! read them back: a new issue assembles the manifest anew, and `idris-verifier` reads a
+//! signed unit with code of its own.
 //!
 //! The crate depends on `idris-core`, `idris-evidence-core` and `sha2` alone;
 //! tools/check-workspace.py enforces it.
@@ -46,15 +47,17 @@
 mod kinds;
 mod object;
 mod origin;
+mod release;
 mod skeleton;
 mod types;
 
 pub use object::{
     Object, content_address, read_anchor, read_entry, read_origin, read_policy,
-    read_skeleton_object, skeleton_object, write_anchor, write_entry, write_manifest, write_origin,
-    write_policy, write_unit,
+    read_skeleton_object, release_key_id, skeleton_object, write_anchor, write_entry,
+    write_manifest, write_origin, write_policy, write_request, write_signed_unit, write_unit,
 };
 pub use origin::{Origin, OriginKind, OriginMethod};
+pub use release::{Inputs, Meta, QuoteRequest, SignedUnit};
 pub use skeleton::{N_MAX, SKELETON_BYTES_MAX, SkeletonRead, read_skeleton, write_skeleton};
 
 /// The number of the scheme, `n` of CODEC: it stands in every object, and as

@@ -2,9 +2,10 @@
 """The values of bytes.txt, encoded from the tables of CODEC.md, and bytes.txt itself.
 
 The encoder is that of check_tables.py: it reads the order of the fields, the kinds,
-the numbers of the constructors and the labels from the document. The objects of the
-two labels that only docs/specs/codec.md defines are written out here by hand. The
-values are those of values.v, under the same names; the bytes of both have to agree.
+the numbers of the constructors and the labels from the document. The types of
+docs/specs/signer.md are added to these tables, and the objects of the two labels that
+docs/specs/codec.md adds are written out by hand. The values are those of values.v,
+under the same names; the bytes of both have to agree.
 The values "limit-*" are here alone: nat of Rocq cannot hold numbers near 2^64.
 
 The fields of a value differ from each other, so that no two of them can be
@@ -140,6 +141,38 @@ assert hand["limit-origin"] == b"".join([
     enc("Bytes", b"idris:e0:origin"), enc("u64", 1), bytes([3, 1]), enc("u64", u(0)), enc("dig", d(0x10)),
     enc("Text", edges), enc("u64", u(1))]), "limit-origin by hand and by the kinds of the tables differ"
 
+# ---------- The labels of docs/specs/signer.md, "Типы и байты" ----------
+def fields(row):
+    return [tuple(x.strip() for x in f.split(":", 1)) for f in split_top(row)]
+SUMS["Route"] = {"quote": (0, [])}
+RECORDS["Meta"] = fields("ns: u64, schema: u64, rqid: dig, c: Context, t_s: u64, ppid: dig, kid: dig")
+RECORDS["ReqAPI"] = fields("ns: u64, schema: u64, route: Route, rqid: dig, c: Context, "
+                           "rev: dig, aoff: u64, len: u64, preq: Option PageRequest")
+RECORDS["SU"] = fields("meta: Meta, unit: Unit, dsk: dig, dpay: dig, dreq: dig, "
+                       "dO: dig, dH: dig, dRv: dig, dX: dig, key_id: dig")
+signer_labels = {"idris:e0:release-key": "Bytes", "idris:e0:request": "ReqAPI",
+                 "idris:e0:signed-unit": "SU", "idris:e0:input-X": "u64 × list X"}
+assert not signer_labels.keys() & LABELS.keys(), "CODEC.md has a type for a label of signer.md"
+LABELS.update(signer_labels)
+
+def context(subj, ter, pur, loc, sel):
+    return dict(subj=subj, ter=ter, pur=pur, loc=loc, sel=sel)
+def request(rqid, c, rev, aoff, len, preq):
+    return dict(ns=0, schema=1, route=("quote",), rqid=rqid, c=c, rev=rev, aoff=aoff, len=len, preq=preq)
+def signed(meta, unit, **digests):
+    return dict(meta=dict(ns=0, schema=1, **meta), unit=unit, **digests)
+request_page = request(51, context(52, 53, 54, 55, some(56)), 57, 58, 59, page(60, True))
+request_no_page = request(51, context(52, 53, 54, 55, none), 57, 58, 59, none)
+def signed_small(unit, sel):
+    return signed(dict(rqid=61, c=context(62, 63, 64, 65, sel), t_s=67, ppid=68, kid=69), unit,
+                  dsk=70, dpay=71, dreq=72, dO=73, dH=74, dRv=75, dX=76, key_id=77)
+limit_request = request(d(0x10), context(u(0), u(1), u(2), u(3), some(d(0x20))), d(0x30), u(4), u(5),
+                        page(d(0x40), True))
+limit_signed = signed(dict(rqid=d(0x10), c=context(u(0), u(1), u(2), u(3), some(d(0x20))), t_s=u(4),
+                           ppid=d(0x30), kid=d(0x40)), limit_unit,
+                      dsk=d(0x50), dpay=d(0x60), dreq=d(0x70), dO=d(0x80), dH=d(0x90), dRv=d(0xA0),
+                      dX=d(0xB0), key_id=d(0xC0))
+
 # ---------- The lines ----------
 objects = {
     "entry": obj("idris:e0:entry", entry_1),
@@ -164,6 +197,19 @@ objects = {
     "limit-policy": obj("idris:e0:policy", limit_policy),
     "limit-unit": obj("idris:e0:unit", limit_unit),
     **hand,
+    "release-key": obj("idris:e0:release-key", range(0x10, 0x30)),
+    "request": obj("idris:e0:request", request_page),
+    "request-no-page": obj("idris:e0:request", request_no_page),
+    "signed-unit": obj("idris:e0:signed-unit", signed_small(unit, some(66))),
+    "signed-unit-withheld": obj("idris:e0:signed-unit", signed_small(("UnitW", ("stale_policy",)), none)),
+    "limit-request": obj("idris:e0:request", limit_request),
+    "limit-signed-unit": obj("idris:e0:signed-unit", limit_signed),
+    # The inputs of a unit without translations.
+    "tpayload-empty": obj("idris:e0:tpayload", []),
+    "input-O-empty": obj("idris:e0:input-O", (1, [])),
+    "input-H-empty": obj("idris:e0:input-H", (1, [])),
+    "input-Rv-none": obj("idris:e0:input-Rv", (1, none)),
+    "input-X-empty": obj("idris:e0:input-X", (1, [])),
 }
 encodings = {
     "skeleton": enc("Sk", skeleton),

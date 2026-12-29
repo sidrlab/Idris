@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 //! The codec against the bytes of `../reference/bytes.txt`, which come from the
 //! accepted model and from the tables of CODEC.md, against the examples of
-//! docs/specs/codec-examples.md and against the laws C1 and C2. No expected value is
-//! taken from the crate itself.
+//! docs/specs/codec-examples.md and docs/specs/signer-examples.md and against the laws
+//! C1 and C2. No expected value is taken from the crate itself.
 
 mod examples;
 mod laws;
@@ -10,6 +10,7 @@ mod limits;
 mod order;
 mod random;
 mod reference;
+mod signer_examples;
 mod strict;
 mod text;
 mod values;

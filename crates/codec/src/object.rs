@@ -10,6 +10,7 @@ use sha2::{Digest as _, Sha256};
 use crate::SCHEMA;
 use crate::kinds::{Decode, Encode, Reader, put_bytes, put_set};
 use crate::origin::Origin;
+use crate::release::{Inputs, QuoteRequest, SignedUnit};
 use crate::types::Addressed;
 
 const MANIFEST: &str = "idris:e0:manifest";
@@ -18,6 +19,16 @@ const UNIT: &str = "idris:e0:unit";
 // The two labels that docs/specs/codec.md adds to those of CODEC.
 const ORIGIN: &str = "idris:e0:origin";
 const CONTENT: &str = "idris:e0:content";
+// The label that docs/specs/signer.md adds, and the three of CODEC whose types it gives.
+const RELEASE_KEY: &str = "idris:e0:release-key";
+const REQUEST: &str = "idris:e0:request";
+const SIGNED_UNIT: &str = "idris:e0:signed-unit";
+const INPUT_X: &str = "idris:e0:input-X";
+// The inputs of the gate that CODEC describes itself.
+const PAYLOAD: &str = "idris:e0:tpayload";
+const INPUT_O: &str = "idris:e0:input-O";
+const INPUT_H: &str = "idris:e0:input-H";
+const INPUT_RV: &str = "idris:e0:input-Rv";
 
 /// The bytes `obj(m, v)` and their address `digest(m, v)`, which is their SHA-256.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -42,6 +53,12 @@ fn head(label: &str) -> Vec<u8> {
 fn seal(bytes: Vec<u8>) -> Object {
     let address = address(&bytes);
     Object { bytes, address }
+}
+
+fn write(label: &str, x: &impl Encode) -> Object {
+    let mut out = head(label);
+    x.put(&mut out);
+    seal(out)
 }
 
 /// What `get` takes from the object `b` with this label and this scheme; `None` too
@@ -116,9 +133,7 @@ pub fn read_anchor(b: &[u8]) -> Option<Anchor> {
 /// The object of `x`; the address is its [`OriginId`].
 #[must_use]
 pub fn write_origin(x: &Origin) -> Object {
-    let mut out = head(ORIGIN);
-    x.put(&mut out);
-    seal(out)
+    write(ORIGIN, x)
 }
 
 /// The origin whose object is `b`, and its address; `None` if `b` is not the object of
@@ -171,14 +186,58 @@ pub fn read_skeleton_object(b: &[u8]) -> Option<(&[u8], Digest)> {
 /// Nothing else in `u` is checked.
 #[must_use]
 pub fn write_unit(u: &ReleaseUnit) -> Option<Object> {
-    if let ReleaseUnit::Released { items, .. } = u
-        && !items.iter().all(anchors_ascend)
-    {
-        return None;
+    all_anchors_ascend(u).then(|| write(UNIT, u))
+}
+
+/// The object of `x`, the bytes that the release key signs. `None` as in [`write_unit`].
+///
+/// The fields of `x` are not compared with each other: that `rqid`, `c`, the moment, the
+/// policy and the manifest are the same in the request, in `meta` and in the unit is for
+/// the caller.
+#[must_use]
+pub fn write_signed_unit(x: &SignedUnit) -> Option<Object> {
+    all_anchors_ascend(&x.unit).then(|| write(SIGNED_UNIT, x))
+}
+
+/// The object of `x`; the address is `dreq`.
+#[must_use]
+pub fn write_request(x: &QuoteRequest) -> Object {
+    write(REQUEST, x)
+}
+
+/// The key_id of the public key `key`, the 32 bytes of RFC 8032. That they are a point of
+/// the curve is not checked.
+#[must_use]
+pub fn release_key_id(key: &[u8; 32]) -> Digest {
+    let mut out = head(RELEASE_KEY);
+    put_bytes(key, &mut out);
+    address(&out)
+}
+
+impl Inputs {
+    /// Those of a unit without translations: every list is empty, and there are no
+    /// reports.
+    #[must_use]
+    pub fn none() -> Self {
+        // An empty list is only its length, and an absent value only its number: the type
+        // inside does not matter.
+        const EMPTY: u64 = 0;
+        const ABSENT: Option<u64> = None;
+        Inputs {
+            dpay: write(PAYLOAD, &EMPTY).address,
+            d_o: write(INPUT_O, &(SCHEMA, EMPTY)).address,
+            d_h: write(INPUT_H, &(SCHEMA, EMPTY)).address,
+            d_rv: write(INPUT_RV, &(SCHEMA, ABSENT)).address,
+            d_x: write(INPUT_X, &(SCHEMA, EMPTY)).address,
+        }
     }
-    let mut out = head(UNIT);
-    u.put(&mut out);
-    Some(seal(out))
+}
+
+fn all_anchors_ascend(u: &ReleaseUnit) -> bool {
+    match u {
+        ReleaseUnit::Released { items, .. } => items.iter().all(anchors_ascend),
+        ReleaseUnit::Withheld(_) => true,
+    }
 }
 
 /// The order of addresses is that of their encodings (law C5 of CODEC).
