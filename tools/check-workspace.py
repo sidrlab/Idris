@@ -48,6 +48,9 @@ Rules (ARCHITECTURE §3, ADR-0012, DECISION §31, §39, §42):
      exported. What this cannot see — a step called in the implementation of a
      trait for a public type, include! of a file that is not .rs, Rust in
      src-tauri/gen/ — is for the review.
+  9. idris-graphemes (docs/specs/graphemes.md) depends on idris-evidence-core,
+     which declares its trait, and through it on idris-core; on no external
+     crate, except those in GRAPHEMES_DEV in its tests.
 Non-vacuity: rule 2 applied to idris-client must fail on tauri, and rule 6
 must find pdfium-render under idris-pdf-worker, or the closure walk sees
 nothing; the Kotlin and manifest checks of rule 6 must find their files;
@@ -67,6 +70,7 @@ ROOT = Path(__file__).resolve().parent.parent
 MEMBERS = {
     "idris-core": "crates/core",
     "idris-evidence-core": "crates/evidence-core",
+    "idris-graphemes": "crates/graphemes",
     "idris-verifier": "crates/verifier",
     "idris-storage": "crates/storage",
     "idris-search": "crates/search",
@@ -79,6 +83,9 @@ EVIDENCE_CORE_EXTERNAL: set[str] = set()
 GATE_PARTS = "gate_parts"
 # gate_a and its steps: those of gate_parts.
 PUBLIC_FUNCTIONS = ["admit_q", "gate_a", "lookup", "quote_end", "slice"]
+GRAPHEMES_CLOSURE = {"idris-core", "idris-evidence-core"}
+# SHA-256 of the files of Unicode that its tests read.
+GRAPHEMES_DEV = {"sha2"}
 STANDALONE = {"idris-core", "idris-verifier"}
 PDF_PROCESS = "idris-pdf-worker"
 PDFIUM = "pdfium-render"
@@ -103,8 +110,9 @@ CAPABILITIES = "apps/client/src-tauri/capabilities"
 LICENCE = {name: "MPL-2.0" for name in MEMBERS} | {"idris-verifier": "Apache-2.0"}
 
 SPDX_ROOTS = ["crates", "apps", "tools/check-workspace.py", "tools/fetch-pdfium.sh",
-              "tools/android-pdf-libs.sh", "tools/android-pdf-check.sh", "Cargo.toml",
-              "deny.toml", "rust-toolchain.toml", ".github/workflows/product.yml"]
+              "tools/android-pdf-libs.sh", "tools/android-pdf-check.sh",
+              "tools/graphemes-tables.py", "Cargo.toml", "deny.toml", "rust-toolchain.toml",
+              ".github/workflows/product.yml"]
 SPDX_SUFFIXES = {".rs", ".ts", ".css", ".html", ".toml", ".py", ".yml", ".typ", ".sh"}
 SPDX_NAMES = {".gitignore"}
 SPDX_SKIP_PREFIXES = ("apps/client/src-tauri/gen/",)
@@ -214,6 +222,15 @@ def main() -> int:
 
     # Rule 8.
     errors += gate_violations()
+
+    # Rule 9. Equality: a closure walk that sees nothing fails too.
+    graphemes = ids["idris-graphemes"]
+    got = {pkgs[p]["name"] for p in closure(meta, graphemes)}
+    if got != GRAPHEMES_CLOSURE:
+        errors.append(f"rule 9: idris-graphemes depends on {sorted(got)}, expected {sorted(GRAPHEMES_CLOSURE)}")
+    dev = {d["name"] for d in pkgs[graphemes]["dependencies"] if d["kind"] == "dev"}
+    if dev != GRAPHEMES_DEV:
+        errors.append(f"rule 9: the tests of idris-graphemes depend on {sorted(dev)}, expected {sorted(GRAPHEMES_DEV)}")
 
     # Rule 5.
     files = spdx_files()

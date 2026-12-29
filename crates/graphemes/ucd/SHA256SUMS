@@ -1,0 +1,7 @@
+# Unicode Character Database 18.0.0: four files, unchanged, under Unicode-3.0 (LICENSE,
+# from https://www.unicode.org/license.txt). Each comes from
+# https://www.unicode.org/Public/18.0.0/ucd/ followed by its path below.
+0839dcb79e4ac639ecd538b1abf7c9d22e3f9dd265b7e182d33627aa4d75b45a  auxiliary/GraphemeBreakProperty.txt
+b0cf047ee94485bbdc846de2b902f5f8a815f6b674f9d04223cddadd91c9df31  auxiliary/GraphemeBreakTest.txt
+09c928886a178fcafd93c29e4bd59073a058e5a100b716d425cb563ab50f68c9  DerivedCoreProperties.txt
+80d00f8e616a0ef27fd6b8de3b758c06383b5d917e2977709578e68baf733bf1  emoji/emoji-data.txt

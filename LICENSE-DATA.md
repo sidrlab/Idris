@@ -8,6 +8,8 @@
 | Крейт проверяющего модуля evidence-core ([ADR-0012](docs/adr/0012-open-core-web.md)) | [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) |
 | Документация (файлы Markdown, кроме `LICENSE*`, и изображения в `docs/`) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/legalcode) |
 | Данные и разметка, созданные проектом: **Frame**, **Anchor**, результаты **Alignment**, глоссарии перевода, синтетические fixtures | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/legalcode) |
+| Файлы Unicode Character Database 18.0.0 в [`crates/graphemes/ucd/`](crates/graphemes/ucd/SHA256SUMS), без изменений; © Unicode, Inc. | [Unicode-3.0](crates/graphemes/ucd/LICENSE) |
+| Таблица, созданная из них, — `crates/graphemes/src/tables.rs` | MPL-2.0 и [Unicode-3.0](crates/graphemes/ucd/LICENSE): при распространении прилагается уведомление Unicode |
 
 Если данные получены из источника, лицензия которого ставит условия, действуют и условия источника: например, данные по текстам корпуса OpenITI подпадают под NC и SA его лицензии CC BY-NC-SA 4.0 ([условия библиотек](research/libraries/TERMS_2026-12-06.md)).
 

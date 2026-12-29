@@ -44,6 +44,13 @@
 | `jni` | П (Android) | `=0.21.1` без функций по умолчанию, уже в графе (Tauri на Android: `tao`, `wry`); транзитивно `jni-sys` 0.3.1 и 0.4.1 (с proc-macro `jni-sys-macros`: `syn`, `quote`, `proc-macro2`, `unicode-ident`), `cesu8`, `cfg-if`, `combine` (`bytes`, `memchr`), `log`, `thiserror` 1; для сборки `walkdir`, `same-file` | MIT OR Apache-2.0; `combine`, `bytes` MIT; `memchr`, `walkdir`, `same-file` Unlicense OR MIT; `unicode-ident` ещё Unicode-3.0 | `cargo deny` — то же | точка входа JNI в cdylib `idris-pdf-worker`, через которую `PdfService` вызывает PDFium (ADR-0016). Только безопасный API крейта; `unsafe` — один экспорт `no_mangle` |
 | `serde` с `derive`, `serde_json` в `idris-client` | П (Android) | `=1.0.230`, `=1.0.157`, уже в графе (Tauri) | MIT OR Apache-2.0 | то же | данные моста к `PdfPlugin` (ADR-0016) и JSON самопроверки в debug-сборке |
 
+## Введены в #76
+
+| Зависимость | Роль | Версия | Лицензия | Безопасность и проверка | Причина |
+|---|---|---|---|---|---|
+| Файлы Unicode Character Database | С; таблица из них — П | 18.0.0, в git: [`crates/graphemes/ucd/`](../crates/graphemes/ucd/SHA256SUMS), там же адрес и sha256 | Unicode-3.0 | суммы и класс каждого скаляра сверяет тест крейта; уведомление для экрана «Лицензии» — [#82](https://github.com/sidrlab/Idris/issues/82) | границы графем ([graphemes](specs/graphemes.md#данные)) |
+| `sha2` в тестах `idris-graphemes` | С | `=0.11.3`, уже в графе (#74) | MIT OR Apache-2.0 | `cargo deny` | суммы файлов Unicode |
+
 ## Открыто
 
 - **Арабский на Linux зависит от шрифтов системы.** Приложение шрифт не встраивает. На машине владельца WebKitGTK подставлял для арабского GNU FreeFont, и буквы не соединялись. Исправлено только на этой машине: Amiri в `~/.local/share/fonts` и правило fontconfig, которое ставит Noto Arabic и Amiri раньше FreeFont (2026-12-13). Встраивать ли шрифт в приложение (spike встраивал Amiri 1.003, OFL-1.1), решается вместе с отображением текста источника.

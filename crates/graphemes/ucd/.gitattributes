@@ -1,0 +1,2 @@
+# The tests compare the bytes with SHA256SUMS: no conversion of line ends.
+* -text
