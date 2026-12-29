@@ -24,9 +24,8 @@ pub(crate) struct Reader<'a>(pub(crate) &'a [u8]);
 
 impl<'a> Reader<'a> {
     pub(crate) fn byte(&mut self) -> Option<u8> {
-        let (first, rest) = self.0.split_first()?;
-        self.0 = rest;
-        Some(*first)
+        let [b] = self.array()?;
+        Some(b)
     }
 
     fn array<const N: usize>(&mut self) -> Option<[u8; N]> {

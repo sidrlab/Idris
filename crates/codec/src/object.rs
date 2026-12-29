@@ -44,10 +44,20 @@ fn seal(bytes: Vec<u8>) -> Object {
     Object { bytes, address }
 }
 
-/// The value of an object with this label and this scheme, not read yet.
-fn open<'a>(label: &str, b: &'a [u8]) -> Option<Reader<'a>> {
+/// What `get` takes from the object `b` with this label and this scheme; `None` too
+/// when `get` leaves a part of `b`.
+fn read<'a, T>(
+    label: &str,
+    b: &'a [u8],
+    get: impl FnOnce(&mut Reader<'a>) -> Option<T>,
+) -> Option<T> {
     let mut r = Reader(b);
-    (r.bytes()? == label.as_bytes() && u64::get(&mut r)? == SCHEMA).then_some(r)
+    if r.bytes()? != label.as_bytes() || u64::get(&mut r)? != SCHEMA {
+        return None;
+    }
+    let x = get(&mut r)?;
+    r.end()?;
+    Some(x)
 }
 
 fn write_addressed<T: Addressed>(x: &T) -> Object {
@@ -57,10 +67,7 @@ fn write_addressed<T: Addressed>(x: &T) -> Object {
 }
 
 fn read_addressed<T: Addressed>(b: &[u8]) -> Option<T> {
-    let mut r = open(T::LABEL, b)?;
-    let x = T::get_rest(address(b), &mut r)?;
-    r.end()?;
-    Some(x)
+    read(T::LABEL, b, |r| T::get_rest(address(b), r))
 }
 
 /// The object of `pi` without its `pid`, which is not read; the address is the `pid`
@@ -118,10 +125,7 @@ pub fn write_origin(x: &Origin) -> Object {
 /// an origin.
 #[must_use]
 pub fn read_origin(b: &[u8]) -> Option<(Origin, OriginId)> {
-    let mut r = open(ORIGIN, b)?;
-    let x = Origin::get(&mut r)?;
-    r.end()?;
-    Some((x, OriginId(address(b))))
+    Some((read(ORIGIN, b, Origin::get)?, OriginId(address(b))))
 }
 
 /// The object of the manifest `m`; the address is `kid(M)`. `None` when `m.schema` is
@@ -156,10 +160,7 @@ pub fn skeleton_object(sb: &[u8]) -> Object {
 /// `None` if there are none. `sb` itself is for [`read_skeleton`](crate::read_skeleton).
 #[must_use]
 pub fn read_skeleton_object(b: &[u8]) -> Option<(&[u8], Digest)> {
-    let mut r = open(SKELETON, b)?;
-    let sb = r.bytes()?;
-    r.end()?;
-    Some((sb, address(b)))
+    Some((read(SKELETON, b, Reader::bytes)?, address(b)))
 }
 
 /// The object of the unit `u`, what is signed for it. `None` when the Anchors of a
