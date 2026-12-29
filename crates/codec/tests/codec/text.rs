@@ -44,6 +44,7 @@ fn assert_exact(b: &[u8]) {
     if let Some(x) = read_text(b) {
         let bytes: Vec<u8> = x.iter().flat_map(|c| utf8(*c as u32)).collect();
         assert_eq!(bytes, b, "{b:02x?}");
+        assert_eq!(write_text(&x), b, "{b:02x?}");
     }
 }
 

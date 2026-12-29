@@ -197,7 +197,13 @@ fn anchors_ascend(item: &ReleaseItem) -> bool {
 /// scheme stand before it.
 #[must_use]
 pub fn content_address(b: &[u8]) -> Digest {
-    let mut out = head(CONTENT);
-    put_bytes(b, &mut out);
-    address(&out)
+    // The object itself is not made: `b` may be a whole facsimile.
+    let mut start = head(CONTENT);
+    (b.len() as u64).put(&mut start);
+    Digest(
+        Sha256::new_with_prefix(start)
+            .chain_update(b)
+            .finalize()
+            .into(),
+    )
 }

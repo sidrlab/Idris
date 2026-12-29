@@ -265,8 +265,9 @@ impl Encode for PageState {
     }
 }
 
-// The numbers of `Reason`. Rust has two types for them, and neither follows the order
-// of the scheme: the refusals of a unit are 0-3 and 5, those of a quote begin with 6.
+// The numbers of `Reason`. Rust has two types for them, and in neither is the number
+// of a reason its place: `invalid_context`, 4, is absent, and the refusals of a quote
+// begin with 6.
 
 impl Encode for UnitRefusal {
     fn put(&self, out: &mut Vec<u8>) {

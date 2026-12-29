@@ -120,6 +120,33 @@ fn a_reader_refuses_the_strings_of_every_other_type() {
     }
 }
 
+/// The label is compared whole: here its length and its bytes change together, so what
+/// follows it is read at its own place.
+#[test]
+fn a_part_of_a_label_or_a_longer_one_is_refused() {
+    // The skeleton itself, the last reader, has no label.
+    for (reader, (_, rewrite)) in READERS.iter().enumerate().take(5) {
+        for (name, b) in strings(reader) {
+            let (label, rest) = b[8..].split_at(usize::from(b[7]));
+            let with = |label: &[u8]| {
+                let length = (label.len() as u64).to_be_bytes();
+                rewrite(&[&length[..], label, rest].concat())
+            };
+            assert_eq!(with(label), Some(b.clone()), "{name}");
+            for end in 0..label.len() {
+                assert_eq!(
+                    with(&label[..end]),
+                    None,
+                    "{name}: {end} bytes of the label"
+                );
+            }
+            for more in [&b"2"[..], &[0], label] {
+                assert_eq!(with(&[label, more].concat()), None, "{name} and {more:?}");
+            }
+        }
+    }
+}
+
 /// The number of a list and the length of a string of bytes are only declared. With
 /// memory reserved for them these would fail with "capacity overflow", or want
 /// terabytes.

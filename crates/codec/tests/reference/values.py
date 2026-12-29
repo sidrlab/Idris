@@ -124,7 +124,6 @@ CORE = "0000000000000005" "302e302e31"  # 0.0.1
 T = "0000000000000003"
 EDGES = ("000000000000001d" "00" "7f" "c280" "dfbf" "e0a080" "ed9fbf" "ee8080" "efbbbf" "efbfbf" "f0908080"
          "f48fbfbf")
-assert by_hand(EDGES) == enc("Text", edges), "EDGES is not the encoding of edges"
 hand = {
     # kind, method and its number of the run, source, core, t
     "origin-text_revision": by_hand(ORIGIN, "00", "00", SOURCE, CORE, T),
@@ -136,6 +135,10 @@ hand = {
     "limit-origin": by_hand(ORIGIN, "03", "01" "ffffffffffffffff", bytes(range(0x10, 0x30)).hex(), EDGES,
                             "fffffffffffffffe"),
 }
+# The model does not have this one; its number, digest and text are kinds of the tables.
+assert hand["limit-origin"] == b"".join([
+    enc("Bytes", b"idris:e0:origin"), enc("u64", 1), bytes([3, 1]), enc("u64", u(0)), enc("dig", d(0x10)),
+    enc("Text", edges), enc("u64", u(1))]), "limit-origin by hand and by the kinds of the tables differ"
 
 # ---------- The lines ----------
 objects = {

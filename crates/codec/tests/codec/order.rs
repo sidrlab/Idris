@@ -3,7 +3,7 @@
 //! of order, a manifest of another scheme.
 
 use idris_codec::{write_manifest, write_unit};
-use idris_core::{AnchorId, EvId};
+use idris_core::{AnchorId, EvId, OriginId};
 use idris_evidence_core::{Anchor, Entry, Manifest, PageState};
 
 use crate::digest;
@@ -49,6 +49,15 @@ fn entries_ascend_strictly() {
 fn entries_with_one_address_ascend_by_their_contents() {
     let (less, greater) = (entry(), entry_again());
     assert_eq!(less.id, greater.id);
+    assert!(write_manifest(&of_entries(vec![less.clone(), greater.clone()])).is_some());
+    assert_eq!(write_manifest(&of_entries(vec![greater, less])), None);
+
+    // Only the last field differs.
+    let less = entry();
+    let greater = Entry {
+        orig: OriginId(digest(1 << 32)),
+        ..less.clone()
+    };
     assert!(write_manifest(&of_entries(vec![less.clone(), greater.clone()])).is_some());
     assert_eq!(write_manifest(&of_entries(vec![greater, less])), None);
 

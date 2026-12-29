@@ -98,9 +98,11 @@ fn a_skeleton_has_at_most_65_536_bytes() {
 /// even with a translation.
 #[test]
 fn a_translation_beyond_the_limits_is_malformed() {
-    let with = |mut frames: Vec<Vec<u8>>| {
-        frames.push(translation());
-        read_skeleton(&skeleton_bytes(&frames))
+    let with = |frames: Vec<Vec<u8>>| {
+        let last = read_skeleton(&skeleton_bytes(&[&frames[..], &[translation()]].concat()));
+        let first = read_skeleton(&skeleton_bytes(&[&[translation()], &frames[..]].concat()));
+        assert_eq!(first, last);
+        last
     };
     assert_eq!(with(quotes(99)), SkeletonRead::Translation);
     assert_eq!(with(quotes(100)), SkeletonRead::Malformed);
