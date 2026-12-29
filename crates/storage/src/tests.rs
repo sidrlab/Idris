@@ -58,7 +58,7 @@ fn failed_migration_leaves_no_partial_schema() {
         "CREATE TABLE half (a INTEGER) STRICT; CREATE TABLE broken (;",
     ];
     assert!(Store::open_with(&dir.db(), &broken).is_err());
-    let store = Store::open(&dir.db()).unwrap();
+    let store = Store::open_with(&dir.db(), &migrate::MIGRATIONS[..1]).unwrap();
     assert_eq!(store.schema_version().unwrap(), 1);
     assert!(table_exists(&store, "watermark"));
     assert!(!table_exists(&store, "half"));
@@ -73,6 +73,30 @@ fn schema_version_counts_the_applied_migrations() {
     ];
     let store = Store::open_with(&dir.db(), &two).unwrap();
     assert_eq!(store.schema_version().unwrap(), 2);
+}
+
+#[test]
+fn second_migration_keeps_the_records_of_the_first() {
+    let dir = TempDir::new("second-migration");
+    let mut store = Store::open_with(&dir.db(), &migrate::MIGRATIONS[..1]).unwrap();
+    let rev = policy_rev(100, &[]);
+    let mut tr = store.begin(|| Time(100)).unwrap();
+    tr.publish_policy(&rev, EPS).unwrap();
+    tr.commit().unwrap();
+    drop(store);
+    let store = Store::open(&dir.db()).unwrap();
+    assert_eq!(store.schema_version().unwrap(), 2);
+    assert_eq!(store.watermark().unwrap(), Some(Time(100)));
+    let ppid = PolicyId(rev.address);
+    assert_eq!(store.current_policy().unwrap().unwrap().pid, ppid);
+    assert_eq!(
+        store.audit_records().unwrap(),
+        [AuditRecord {
+            seq: 1,
+            t: Time(100),
+            event: AuditEvent::PolicyPublished { ppid },
+        }]
+    );
 }
 
 fn raw(store: &Store, sql: &str) -> Result<usize, rusqlite::Error> {
@@ -100,6 +124,8 @@ fn refused_by(result: Result<usize, rusqlite::Error>, message: &str) {
         "idris:watermark" => "refused by the schema: watermark",
         "idris:audit-time" => "refused by the schema: audit record time",
         "idris:audit-shape" => "refused by the schema: audit record shape",
+        "idris:ppid" => "policy revision is not Cur",
+        "idris:release-key" => "release key is not the current one",
         other => panic!("no error is named for {other}"),
     };
     assert_eq!(Error::from(e).to_string(), reason);
@@ -267,7 +293,7 @@ fn audit_log_has_no_column_that_holds_text() {
         .unwrap()
         .map(Result::unwrap)
         .collect();
-    assert_eq!(columns.len(), 16);
+    assert_eq!(columns.len(), 19);
     for (name, ty) in &columns {
         assert!(ty == "INTEGER" || ty == "BLOB", "{name}: {ty}");
     }
@@ -449,6 +475,249 @@ fn schema_checks_the_shape_of_audit_records() {
     raw(&store, &exec(", off, len", ", 4, 2")).unwrap();
 }
 
+fn insert_key(key_id: u8, t: u64) -> String {
+    format!(
+        "INSERT INTO release_key (key_id, public, t) VALUES (x'{}', x'{}', {t})",
+        hex(&[key_id; 32]),
+        hex(&[key_id + 100; 32])
+    )
+}
+
+/// [`store_with_policies`] at W = 300 with the keys 1 and then 2, the current one.
+fn store_with_keys(dir: &TempDir) -> (Store, [Object; 3]) {
+    let (mut store, p) = store_with_policies(dir);
+    store.begin(|| Time(300)).unwrap().commit().unwrap();
+    raw(&store, &insert_key(1, 300)).unwrap();
+    raw(&store, &insert_key(2, 300)).unwrap();
+    (store, p)
+}
+
+#[test]
+fn schema_keeps_release_keys_append_only_and_in_time() {
+    let dir = TempDir::new("key-schema");
+    let (store, _) = store_with_keys(&dir);
+    refused_by(
+        raw(&store, "UPDATE release_key SET public = key_id"),
+        "idris:append-only",
+    );
+    refused_by(raw(&store, "DELETE FROM release_key"), "idris:append-only");
+    // A key cannot be added again and so become the current one.
+    refused_by(raw(&store, &insert_key(1, 300)), "idris:append-only");
+    for t in [299, 301] {
+        refused_by(raw(&store, &insert_key(3, t)), "idris:audit-time");
+    }
+    raw(&store, &insert_key(3, 300)).unwrap();
+}
+
+#[test]
+fn schema_holds_only_32_bytes_as_a_release_key() {
+    let dir = TempDir::new("key-width");
+    let (store, _) = store_with_keys(&dir);
+    let whole = hex(&[7; 32]);
+    let insert = |id: &str, public: &str| {
+        raw(
+            &store,
+            &format!("INSERT INTO release_key (key_id, public, t) VALUES ({id}, {public}, 300)"),
+        )
+    };
+    let whole = format!("x'{whole}'");
+    for wrong in [
+        format!("x'{}'", hex(&[7; 31])),
+        format!("x'{}'", hex(&[7; 33])),
+        "NULL".to_string(),
+    ] {
+        assert!(insert(&wrong, &whole).is_err(), "key_id {wrong}");
+        assert!(insert(&whole, &wrong).is_err(), "public {wrong}");
+    }
+    insert(&whole, &whole).unwrap();
+}
+
+/// A release at t = 300 with the given columns beside `t` and `event`.
+fn insert_release(columns: &[(&str, String)]) -> String {
+    let names: String = columns.iter().map(|(n, _)| format!(", {n}")).collect();
+    let values: String = columns.iter().map(|(_, v)| format!(", {v}")).collect();
+    format!("INSERT INTO audit_log (t, event{names}) VALUES (300, 4{values})")
+}
+
+#[test]
+fn schema_checks_the_shape_of_a_release() {
+    let dir = TempDir::new("release-shape");
+    let (store, p) = store_with_keys(&dir);
+    let blob = |b: &[u8]| format!("x'{}'", hex(b));
+    let base = [
+        ("ppid", blob(&p[1].address.0)),
+        ("rqid", blob(&[5; 32])),
+        ("key_id", blob(&[2; 32])),
+    ];
+    // Without the Reason the unit was released, with it the whole unit is withheld.
+    raw(&store, &insert_release(&base)).unwrap();
+    for reason in 0..=5 {
+        let mut columns = base.to_vec();
+        columns.push(("reason", reason.to_string()));
+        raw(&store, &insert_release(&columns)).unwrap();
+    }
+    for missing in 0..base.len() {
+        let mut columns = base.to_vec();
+        columns.remove(missing);
+        refused_by(raw(&store, &insert_release(&columns)), "idris:audit-shape");
+    }
+    for (name, value) in [
+        ("op", "0".to_string()),
+        ("outcome", "0".to_string()),
+        ("subj", blob(&[0; 8])),
+        ("ter", blob(&[0; 8])),
+        ("pur", blob(&[0; 8])),
+        ("obj", blob(&[7; 32])),
+        ("unit", blob(&[7; 32])),
+        ("off", "0".to_string()),
+        ("len", "1".to_string()),
+        ("page", "0".to_string()),
+        ("decision", "1".to_string()),
+        ("lease", "400".to_string()),
+    ] {
+        let mut columns = base.to_vec();
+        columns.push((name, value));
+        refused_by(raw(&store, &insert_release(&columns)), "idris:audit-shape");
+    }
+    for (name, value) in [
+        ("rqid", blob(&[5; 31])),
+        ("rqid", blob(&[5; 33])),
+        ("reason", "-1".to_string()),
+        ("reason", "6".to_string()),
+    ] {
+        let mut columns: Vec<_> = base.iter().filter(|c| c.0 != name).cloned().collect();
+        columns.push((name, value));
+        let e = raw(&store, &insert_release(&columns)).unwrap_err();
+        assert!(e.to_string().contains("CHECK constraint failed"), "{e}");
+    }
+}
+
+#[test]
+fn schema_ties_a_release_to_cur_and_the_current_key() {
+    let dir = TempDir::new("release-current");
+    let (store, p) = store_with_keys(&dir);
+    let release = |ppid: &[u8], key_id: u8| {
+        insert_release(&[
+            ("ppid", format!("x'{}'", hex(ppid))),
+            ("rqid", format!("x'{}'", hex(&[5; 32]))),
+            ("key_id", format!("x'{}'", hex(&[key_id; 32]))),
+        ])
+    };
+    let (old, cur) = (&p[0].address.0, &p[1].address.0);
+    refused_by(raw(&store, &release(old, 2)), "idris:ppid");
+    refused_by(raw(&store, &release(cur, 1)), "idris:release-key");
+    refused_by(raw(&store, &release(cur, 9)), "idris:release-key");
+    raw(&store, &release(cur, 2)).unwrap();
+}
+
+#[test]
+fn stored_reason_is_the_number_of_the_specification() {
+    // A1-r5 Def. 9.2. The gate does not give 4, invalid_context.
+    use idris_evidence_core::UnitRefusal;
+    let dir = TempDir::new("release-reason");
+    let (mut store, p) = store_with_keys(&dir);
+    let release = |reason| Release {
+        ppid: PolicyId(p[1].address),
+        rqid: idris_core::Digest([5; 32]),
+        key_id: idris_core::Digest([2; 32]),
+        reason,
+    };
+    for (reason, number) in [
+        (None, None),
+        (Some(UnitRefusal::MalformedUnit), Some(0)),
+        (Some(UnitRefusal::InvalidSnapshot), Some(1)),
+        (Some(UnitRefusal::InvalidPolicy), Some(2)),
+        (Some(UnitRefusal::StalePolicy), Some(3)),
+        (Some(UnitRefusal::InvalidUnit), Some(5)),
+    ] {
+        let mut tr = store.begin(|| Time(300)).unwrap();
+        tr.record_release(&release(reason)).unwrap();
+        tr.commit().unwrap();
+        let stored: Option<i64> = store
+            .conn
+            .query_row(
+                "SELECT reason FROM audit_log ORDER BY seq DESC LIMIT 1",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(stored, number, "{reason:?}");
+    }
+    raw(
+        &store,
+        "INSERT INTO audit_log (t, event, ppid, rqid, key_id, reason) \
+         SELECT t, event, ppid, rqid, key_id, 4 FROM audit_log ORDER BY seq DESC LIMIT 1",
+    )
+    .unwrap();
+    assert!(matches!(
+        store.audit_records(),
+        Err(Error::Corrupt("reason"))
+    ));
+}
+
+#[test]
+fn stored_key_with_another_key_id_is_not_read() {
+    // The keys of `store_with_keys` are written past the API, with an invented key_id.
+    let dir = TempDir::new("key-corrupt");
+    let (store, _) = store_with_keys(&dir);
+    assert!(matches!(
+        store.current_release_key(),
+        Err(Error::Corrupt("key_id"))
+    ));
+}
+
+#[test]
+fn schema_refuses_a_release_before_the_first_key() {
+    let dir = TempDir::new("release-no-key");
+    let (store, p) = store_with_policies(&dir);
+    let sql = format!(
+        "INSERT INTO audit_log (t, event, ppid, rqid, key_id) VALUES (200, 4, x'{}', x'{1}', x'{1}')",
+        hex(&p[1].address.0),
+        hex(&[5; 32])
+    );
+    refused_by(raw(&store, &sql), "idris:release-key");
+}
+
+#[test]
+fn schema_keeps_the_fields_of_a_release_out_of_the_other_events() {
+    let dir = TempDir::new("release-fields");
+    let (store, p) = store_with_keys(&dir);
+    let (cur, eight, obj) = (hex(&p[1].address.0), hex(&[0; 8]), hex(&[7; 32]));
+    let decide = format!("300, 2, 14, 0, x'{cur}', x'{eight}', x'{eight}', x'{eight}', x'{obj}'");
+    let columns = "t, event, op, outcome, ppid, subj, ter, pur, obj";
+    raw(
+        &store,
+        &format!("INSERT INTO audit_log ({columns}, lease) VALUES ({decide}, 1000)"),
+    )
+    .unwrap();
+    let key = format!("x'{}'", hex(&[2; 32]));
+    for (name, value) in [("rqid", &key[..]), ("key_id", &key[..]), ("reason", "0")] {
+        for (columns, values) in [
+            ("t, event, ppid".to_string(), format!("300, 1, x'{cur}'")),
+            (format!("{columns}, lease"), format!("{decide}, 1000")),
+            (
+                "t, event, op, ppid, subj, ter, pur, obj, decision".to_string(),
+                format!(
+                    "300, 3, 14, x'{cur}', x'{eight}', x'{eight}', x'{eight}', x'{obj}', \
+                     (SELECT max(seq) FROM audit_log WHERE event = 2)"
+                ),
+            ),
+        ] {
+            let insert = |columns: &str, values: &str| {
+                raw(
+                    &store,
+                    &format!("INSERT INTO audit_log ({columns}) VALUES ({values})"),
+                )
+            };
+            refused_by(
+                insert(&format!("{columns}, {name}"), &format!("{values}, {value}")),
+                "idris:audit-shape",
+            );
+            insert(&columns, &values).unwrap();
+        }
+    }
+}
+
 #[test]
 fn connection_settings_of_adr_0015() {
     let dir = TempDir::new("pragmas");
@@ -477,7 +746,7 @@ fn connection_settings_of_adr_0015() {
 fn replace_is_refused_also_without_recursive_triggers() {
     // The *_once triggers do not depend on the connection setting.
     let dir = TempDir::new("replace-plain");
-    let (mut store, p) = store_with_policies(&dir);
+    let (mut store, p) = store_with_keys(&dir);
     let mut tr = store.begin(|| Time(300)).unwrap();
     tr.record_provenance(&Provenance {
         obj: idris_core::Digest([1; 32]),
@@ -519,6 +788,17 @@ fn replace_is_refused_also_without_recursive_triggers() {
                 "REPLACE INTO provenance (obj, kind, method, source, core_version, t) \
                  VALUES (x'{one}', 4, 2, x'{two}', 'forged', 300)"
             ),
+            "idris:append-only",
+        ),
+        (
+            insert_key(1, 300).replace("INSERT", "REPLACE"),
+            "idris:append-only",
+        ),
+        (
+            insert_key(3, 300)
+                .replace("INSERT", "REPLACE")
+                .replace("(key_id", "(seq, key_id")
+                .replace("(x'", "(1, x'"),
             "idris:append-only",
         ),
     ] {

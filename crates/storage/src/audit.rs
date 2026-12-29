@@ -5,6 +5,7 @@
 //! cannot get into it (PEP-3).
 
 use idris_core::{Context, Digest, Op, PolicyId, PurpId, RevId, SubjId, TerrId, Time};
+use idris_evidence_core::UnitRefusal;
 use rusqlite::{Row, params};
 
 use crate::transition::time_to_sql;
@@ -65,11 +66,23 @@ pub struct Execution {
     pub shown: Shown,
 }
 
+/// A signed release (docs/specs/signer.md): the revision of Π and the key, both the
+/// current ones, the request and, if the whole unit is withheld, its Reason. The unit
+/// itself is not named, not even by its digest (DECISION §78).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Release {
+    pub ppid: PolicyId,
+    pub rqid: Digest,
+    pub key_id: Digest,
+    pub reason: Option<UnitRefusal>,
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum AuditEvent {
     PolicyPublished { ppid: PolicyId },
     Decide { id: DecisionId, decision: Decision },
     Exec(Execution),
+    Release(Release),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -82,6 +95,7 @@ pub struct AuditRecord {
 const POLICY_PUBLISHED: i64 = 1;
 const DECIDE: i64 = 2;
 const EXEC: i64 = 3;
+const RELEASE: i64 = 4;
 
 fn int(v: u64) -> Result<i64, Error> {
     i64::try_from(v).map_err(|_| Error::OutOfRange)
@@ -89,6 +103,28 @@ fn int(v: u64) -> Result<i64, Error> {
 
 fn outcome_code(o: Outcome) -> i64 {
     OUTCOMES.iter().position(|x| *x == o).unwrap() as i64
+}
+
+/// The number of Reason (A1-r5 Def. 9.2). The gate does not give 4, invalid_context.
+fn reason_number(r: UnitRefusal) -> i64 {
+    match r {
+        UnitRefusal::MalformedUnit => 0,
+        UnitRefusal::InvalidSnapshot => 1,
+        UnitRefusal::InvalidPolicy => 2,
+        UnitRefusal::StalePolicy => 3,
+        UnitRefusal::InvalidUnit => 5,
+    }
+}
+
+fn reason(number: i64) -> Result<UnitRefusal, Error> {
+    Ok(match number {
+        0 => UnitRefusal::MalformedUnit,
+        1 => UnitRefusal::InvalidSnapshot,
+        2 => UnitRefusal::InvalidPolicy,
+        3 => UnitRefusal::StalePolicy,
+        5 => UnitRefusal::InvalidUnit,
+        _ => return Err(Error::Corrupt("reason")),
+    })
 }
 
 impl Transition<'_> {
@@ -161,6 +197,26 @@ impl Transition<'_> {
             Ok(())
         })
     }
+
+    /// Record a release at the moment of this transition. Refused if `ppid` is not Cur
+    /// or `key_id` is not the current key.
+    pub fn record_release(&mut self, r: &Release) -> Result<(), Error> {
+        self.step(|tx, t| {
+            tx.execute(
+                "INSERT INTO audit_log (t, event, ppid, rqid, key_id, reason) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![
+                    time_to_sql(t)?,
+                    RELEASE,
+                    &r.ppid.0.0[..],
+                    &r.rqid.0[..],
+                    &r.key_id.0[..],
+                    r.reason.map(reason_number),
+                ],
+            )?;
+            Ok(())
+        })
+    }
 }
 
 impl Store {
@@ -169,7 +225,7 @@ impl Store {
     pub fn audit_records(&self) -> Result<Vec<AuditRecord>, Error> {
         let mut st = self.conn.prepare(
             "SELECT seq, t, event, op, outcome, ppid, subj, ter, pur, obj, unit, off, len, page, \
-             decision, lease FROM audit_log ORDER BY seq",
+             decision, lease, rqid, key_id, reason FROM audit_log ORDER BY seq",
         )?;
         let rows = st.query_map([], |r| Ok(read_record(r)))?;
         rows.map(|r| r?).collect()
@@ -241,6 +297,12 @@ fn read_record(r: &Row<'_>) -> Result<AuditRecord, Error> {
                 shown,
             })
         }
+        RELEASE => AuditEvent::Release(Release {
+            ppid: PolicyId(digest(5)?),
+            rqid: digest(16)?,
+            key_id: digest(17)?,
+            reason: r.get::<_, Option<i64>>(18)?.map(reason).transpose()?,
+        }),
         _ => return Err(Error::Corrupt("audit event")),
     };
     Ok(AuditRecord {

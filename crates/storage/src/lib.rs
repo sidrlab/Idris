@@ -13,6 +13,7 @@ mod error;
 mod migrate;
 mod policy;
 mod provenance;
+mod release_key;
 mod transition;
 
 use std::path::Path;
@@ -21,10 +22,13 @@ use std::time::Duration;
 use idris_core::{PolicyId, Time};
 use rusqlite::{Connection, OptionalExtension};
 
-pub use audit::{AuditEvent, AuditRecord, Decision, DecisionId, Execution, Outcome, Shown};
+pub use audit::{
+    AuditEvent, AuditRecord, Decision, DecisionId, Execution, Outcome, Release, Shown,
+};
 pub use error::Error;
 pub use migrate::LATEST_SCHEMA;
 pub use provenance::{Method, ObjectKind, Provenance, ProvenanceRecord};
+pub use release_key::ReleaseKeyRecord;
 pub use transition::Transition;
 
 /// The current policy revision Cur, as the store indexes it.

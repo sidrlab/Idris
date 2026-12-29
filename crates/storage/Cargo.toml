@@ -15,10 +15,11 @@ workspace = true
 idris-core = { path = "../core" }
 # S2 and ADR-0015: the store reads the fields of Π from its bytes.
 idris-codec = { path = "../codec" }
+# The Reason of a withheld unit in the record of a release.
+idris-evidence-core = { path = "../evidence-core" }
 # ADR-0015: SQLite through rusqlite, one pinned SQLite on every platform
 # (bundled), no default features (they add a WASM SQLite build).
 rusqlite = { version = "=0.44.0", default-features = false, features = ["bundled"] }
 
 [dev-dependencies]
-idris-evidence-core = { path = "../evidence-core" }
 sha2 = "=0.11.3"

@@ -29,8 +29,10 @@ pub enum Error {
     /// A revocation of Entry or Anchor in Cur is missing or later in the new
     /// revision (S9).
     RevocationsNotMonotone,
-    /// A decision or execution names a revision of Π that is not Cur.
+    /// A decision, an execution or a release names a revision of Π that is not Cur.
     PolicyMismatch,
+    /// A release names a key that is not the current one.
+    ReleaseKeyMismatch,
     /// A decision outside Fresh of its revision, or with a lease after
     /// Π.iss + Π.Δ (PEP-1, A1-r5 Def. 5.4).
     NotFresh,
@@ -69,6 +71,7 @@ impl fmt::Display for Error {
             Error::PolicyFromFuture => write!(f, "policy revision is issued after t + ε"),
             Error::RevocationsNotMonotone => write!(f, "revocations of Cur are not kept (S9)"),
             Error::PolicyMismatch => write!(f, "policy revision is not Cur"),
+            Error::ReleaseKeyMismatch => write!(f, "release key is not the current one"),
             Error::NotFresh => write!(f, "decision outside the freshness of its policy"),
             Error::ExecWithoutAllow => write!(f, "execution without an Allow decision"),
             Error::ProvenanceConflict => write!(f, "conflicting provenance record"),
@@ -94,6 +97,7 @@ fn raised(msg: &str) -> Option<Error> {
         "idris:closed-list" => Error::Refused("closed list"),
         "idris:watermark" => Error::Refused("watermark"),
         "idris:ppid" => Error::PolicyMismatch,
+        "idris:release-key" => Error::ReleaseKeyMismatch,
         "idris:fresh" => Error::NotFresh,
         "idris:exec" => Error::ExecWithoutAllow,
         "idris:audit-time" => Error::Refused("audit record time"),
