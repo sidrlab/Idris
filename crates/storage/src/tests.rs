@@ -64,18 +64,45 @@ fn failed_migration_leaves_no_partial_schema() {
     assert!(!table_exists(&store, "half"));
 }
 
+#[test]
+fn schema_version_counts_the_applied_migrations() {
+    let dir = TempDir::new("schema-version");
+    let two = [
+        migrate::MIGRATIONS[0],
+        "CREATE TABLE next (a INTEGER) STRICT;",
+    ];
+    let store = Store::open_with(&dir.db(), &two).unwrap();
+    assert_eq!(store.schema_version().unwrap(), 2);
+}
+
 fn raw(store: &Store, sql: &str) -> Result<usize, rusqlite::Error> {
     store.conn.execute(sql, [])
 }
 
+/// The schema refuses with `message`, and the caller of the crate gets the error
+/// of that reason, not a bare [`Error::Sqlite`].
 fn refused_by(result: Result<usize, rusqlite::Error>, message: &str) {
-    match result {
-        Err(e) => assert!(
-            e.to_string().contains(message),
-            "expected {message}, got {e}"
-        ),
+    let e = match result {
+        Err(e) => e,
         Ok(n) => panic!("expected {message}, statement changed {n} rows"),
-    }
+    };
+    assert!(
+        e.to_string().contains(message),
+        "expected {message}, got {e}"
+    );
+    let reason = match message {
+        "idris:S9" => "revocations of Cur are not kept (S9)",
+        "idris:policy-not-newer" => "policy revision is not newer than Cur",
+        "idris:append-only" => "refused by the schema: append-only record",
+        "idris:sealed" => "refused by the schema: revocations of an accepted revision",
+        "idris:cur" => "refused by the schema: Cur",
+        "idris:closed-list" => "refused by the schema: closed list",
+        "idris:watermark" => "refused by the schema: watermark",
+        "idris:audit-time" => "refused by the schema: audit record time",
+        "idris:audit-shape" => "refused by the schema: audit record shape",
+        other => panic!("no error is named for {other}"),
+    };
+    assert_eq!(Error::from(e).to_string(), reason);
 }
 
 #[test]
