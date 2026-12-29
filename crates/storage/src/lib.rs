@@ -14,6 +14,7 @@ mod migrate;
 mod policy;
 mod provenance;
 mod release_key;
+mod snapshot;
 mod transition;
 
 use std::path::Path;
@@ -29,6 +30,7 @@ pub use error::Error;
 pub use migrate::LATEST_SCHEMA;
 pub use provenance::{Method, ObjectKind, Provenance, ProvenanceRecord};
 pub use release_key::ReleaseKeyRecord;
+pub use snapshot::Snapshot;
 pub use transition::Transition;
 
 /// The current policy revision Cur, as the store indexes it.

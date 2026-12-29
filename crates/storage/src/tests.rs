@@ -667,6 +667,33 @@ fn stored_key_with_another_key_id_is_not_read() {
 }
 
 #[test]
+fn stored_policy_that_is_not_the_addressed_one_is_not_read() {
+    let first = policy_rev(100, &[]);
+    let pid = policy_rev(200, &[]).address;
+    for body in [vec![0], first.bytes.clone()] {
+        let dir = TempDir::new("policy-corrupt");
+        let mut store = Store::open(&dir.db()).unwrap();
+        let mut tr = store.begin(|| Time(100)).unwrap();
+        tr.publish_policy(&first, EPS).unwrap();
+        tr.commit().unwrap();
+        store
+            .conn
+            .execute(
+                "INSERT INTO policy_revision (pid, schema, iss, delta, body) \
+                 VALUES (?1, 1, 200, 30, ?2)",
+                rusqlite::params![&pid.0[..], body],
+            )
+            .unwrap();
+        let set = format!("UPDATE current_policy SET pid = x'{}'", hex(&pid.0));
+        raw(&store, &set).unwrap();
+        assert!(matches!(
+            store.snapshot(|| Time(300)),
+            Err(Error::Corrupt("policy"))
+        ));
+    }
+}
+
+#[test]
 fn schema_refuses_a_release_before_the_first_key() {
     let dir = TempDir::new("release-no-key");
     let (store, p) = store_with_policies(&dir);

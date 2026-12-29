@@ -4,7 +4,7 @@
 
 use idris_codec::release_key_id;
 use idris_core::Digest;
-use rusqlite::{OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::transition::time_to_sql;
 use crate::{Error, Store, Transition, digest_from_sql};
@@ -31,6 +31,11 @@ impl Transition<'_> {
             Ok(key_id)
         })
     }
+
+    /// As [`Store::current_release_key`], in this transition: with a key added in it.
+    pub fn current_release_key(&self) -> Result<Option<ReleaseKeyRecord>, Error> {
+        read_current_release_key(&self.tx)
+    }
 }
 
 impl Store {
@@ -38,22 +43,27 @@ impl Store {
     /// address of its bytes. That they are a point of the curve is for the caller to
     /// check.
     pub fn current_release_key(&self) -> Result<Option<ReleaseKeyRecord>, Error> {
-        let row: Option<(Vec<u8>, Vec<u8>)> = self
-            .conn
-            .query_row(
-                "SELECT key_id, public FROM release_key ORDER BY seq DESC LIMIT 1",
-                [],
-                |r| Ok((r.get(0)?, r.get(1)?)),
-            )
-            .optional()?;
-        row.map(|(key_id, public)| {
-            let key_id = digest_from_sql(&key_id)?;
-            let public = digest_from_sql(&public)?.0;
-            if release_key_id(&public) != key_id {
-                return Err(Error::Corrupt("key_id"));
-            }
-            Ok(ReleaseKeyRecord { key_id, public })
-        })
-        .transpose()
+        read_current_release_key(&self.conn)
     }
+}
+
+pub(crate) fn read_current_release_key(
+    conn: &Connection,
+) -> Result<Option<ReleaseKeyRecord>, Error> {
+    let row: Option<(Vec<u8>, Vec<u8>)> = conn
+        .query_row(
+            "SELECT key_id, public FROM release_key ORDER BY seq DESC LIMIT 1",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?;
+    row.map(|(key_id, public)| {
+        let key_id = digest_from_sql(&key_id)?;
+        let public = digest_from_sql(&public)?.0;
+        if release_key_id(&public) != key_id {
+            return Err(Error::Corrupt("key_id"));
+        }
+        Ok(ReleaseKeyRecord { key_id, public })
+    })
+    .transpose()
 }

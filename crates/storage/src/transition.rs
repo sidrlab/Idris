@@ -7,10 +7,10 @@
 use idris_core::Time;
 use rusqlite::{Transaction, TransactionBehavior};
 
-use crate::{Error, Store, read_watermark};
+use crate::{Error, PolicyHead, Store, read_current_policy, read_watermark};
 
 pub struct Transition<'a> {
-    tx: Transaction<'a>,
+    pub(crate) tx: Transaction<'a>,
     t: Time,
     /// Set by the first failed step: such a transition is only rolled back.
     poisoned: bool,
@@ -44,6 +44,11 @@ impl Transition<'_> {
     /// The moment of this transition; every record it writes carries it.
     pub fn time(&self) -> Time {
         self.t
+    }
+
+    /// As [`Store::current_policy`], in this transition: with a revision published in it.
+    pub fn current_policy(&self) -> Result<Option<PolicyHead>, Error> {
+        read_current_policy(&self.tx)
     }
 
     /// Make the transition durable (synchronous=FULL: after the WAL is synced).
