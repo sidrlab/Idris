@@ -8,14 +8,14 @@ mod common;
 use std::path::Path;
 use std::process::{Command, ExitStatus, Stdio};
 
-use common::{EPS, TempDir, policy};
+use common::{EPS, TempDir, pid, policy};
 use idris_core::{Context, Digest, Op, PurpId, RevId, SubjId, TerrId, Time};
 use idris_storage::{Decision, Error, Execution, Outcome, Shown, Store, Transition};
 
 const CHILD: &str = "IDRIS_STORAGE_TEST_CHILD";
 
 fn offline(tr: &mut Transition<'_>) {
-    let ppid = policy(100, &[], &[]).pid;
+    let ppid = pid(&policy(100, &[], &[]));
     let did = tr
         .decide(&Decision {
             op: Op::Offline,
@@ -73,7 +73,7 @@ fn child() {
                     pur: PurpId(0),
                 },
                 obj: RevId(Digest([7; 32])),
-                ppid: policy(100, &[], &[]).pid,
+                ppid: pid(&policy(100, &[], &[])),
                 outcome: Outcome::Allow,
                 lease: Time(10_000),
             })

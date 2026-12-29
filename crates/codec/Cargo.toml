@@ -14,5 +14,5 @@ workspace = true
 [dependencies]
 idris-core = { path = "../core" }
 idris-evidence-core = { path = "../evidence-core" }
-# The addresses of the scheme are SHA-256 (A1-r5 §15); the version of idris-storage.
+# The addresses of the scheme are SHA-256 (A1-r5 §15).
 sha2 = "=0.11.3"

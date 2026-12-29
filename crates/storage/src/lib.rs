@@ -24,7 +24,6 @@ use rusqlite::{Connection, OptionalExtension};
 pub use audit::{AuditEvent, AuditRecord, Decision, DecisionId, Execution, Outcome, Shown};
 pub use error::Error;
 pub use migrate::LATEST_SCHEMA;
-pub use policy::PolicyRevision;
 pub use provenance::{Method, ObjectKind, Provenance, ProvenanceRecord};
 pub use transition::Transition;
 

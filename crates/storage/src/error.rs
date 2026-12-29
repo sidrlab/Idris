@@ -15,11 +15,13 @@ pub enum Error {
     /// The moment of a transition is before the watermark W (S11): refused
     /// without content and without a Reason.
     ClockBehindWatermark,
-    /// A number does not fit the stored width (a moment ≥ 2^63).
+    /// A number does not fit the stored width (a moment ≥ 2^63, also iss + Δ of a
+    /// policy).
     OutOfRange,
-    /// A content address is not SHA-256 of the canonical bytes, or the bytes
-    /// do not start with the expected tag and schema (S2).
+    /// A content address is not the one of the bytes (S2).
     AddressMismatch,
+    /// The bytes are not the object of a policy of the scheme 1.
+    NotAPolicy,
     /// The revision of Π is not newer than Cur (ADR-0014).
     PolicyNotNewer,
     /// iss of the revision of Π is after t + ε (ADR-0014).
@@ -62,6 +64,7 @@ impl fmt::Display for Error {
             Error::ClockBehindWatermark => write!(f, "clock is behind the watermark"),
             Error::OutOfRange => write!(f, "number out of the stored range"),
             Error::AddressMismatch => write!(f, "content address does not match the bytes"),
+            Error::NotAPolicy => write!(f, "the bytes are not a policy revision"),
             Error::PolicyNotNewer => write!(f, "policy revision is not newer than Cur"),
             Error::PolicyFromFuture => write!(f, "policy revision is issued after t + ε"),
             Error::RevocationsNotMonotone => write!(f, "revocations of Cur are not kept (S9)"),

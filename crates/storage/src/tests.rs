@@ -4,6 +4,8 @@
 
 use std::path::PathBuf;
 
+use idris_codec::Object;
+
 use super::*;
 
 const EPS: u64 = 1_000_000;
@@ -97,23 +99,22 @@ fn schema_keeps_the_watermark_from_going_back() {
     raw(&store, "UPDATE watermark SET t = 101").unwrap();
 }
 
-fn policy_rev(iss: u64, rve: &[([u8; 32], u64)]) -> PolicyRevision {
+fn policy_rev(iss: u64, rve: &[([u8; 32], u64)]) -> Object {
     use idris_core::{Digest, EvId};
-    use sha2::{Digest as _, Sha256};
-    let mut body = policy::obj_prefix("idris:e0:policy", 1);
-    body.extend_from_slice(format!("{iss} {rve:?}").as_bytes());
-    PolicyRevision {
-        pid: PolicyId(Digest(Sha256::digest(&body).into())),
-        schema: 1,
+    idris_codec::write_policy(&idris_evidence_core::Policy {
+        pid: PolicyId(Digest([0; 32])),
         iss: Time(iss),
         delta: 100_000,
-        body,
+        rules: vec![],
+        rvb: vec![],
+        rvo: vec![],
         rve: rve
             .iter()
             .map(|&(e, t)| (EvId(Digest(e)), Time(t)))
             .collect(),
         rva: vec![],
-    }
+        auth: vec![],
+    })
 }
 
 fn hex(b: &[u8]) -> String {
@@ -122,7 +123,7 @@ fn hex(b: &[u8]) -> String {
 
 /// Two published revisions p1 (iss 100) and p2 (iss 200, Cur), and p3
 /// (iss 300) written to PolicyStore but not Cur, which drops the revocation.
-fn store_with_policies(dir: &TempDir) -> (Store, [PolicyRevision; 3]) {
+fn store_with_policies(dir: &TempDir) -> (Store, [Object; 3]) {
     let mut store = Store::open(&dir.db()).unwrap();
     let p = [
         policy_rev(100, &[([1; 32], 20)]),
@@ -138,7 +139,7 @@ fn store_with_policies(dir: &TempDir) -> (Store, [PolicyRevision; 3]) {
         .conn
         .execute(
             "INSERT INTO policy_revision (pid, schema, iss, delta, body) VALUES (?1, 1, 300, 30, x'00')",
-            [&p[2].pid.0.0[..]],
+            [&p[2].address.0[..]],
         )
         .unwrap();
     (store, p)
@@ -148,29 +149,32 @@ fn store_with_policies(dir: &TempDir) -> (Store, [PolicyRevision; 3]) {
 fn schema_moves_cur_only_forward() {
     let dir = TempDir::new("cur-schema");
     let (store, p) = store_with_policies(&dir);
-    let set = |pid: &PolicyId| format!("UPDATE current_policy SET pid = x'{}'", hex(&pid.0.0));
-    refused_by(raw(&store, &set(&p[0].pid)), "idris:policy-not-newer");
-    refused_by(raw(&store, &set(&p[1].pid)), "idris:policy-not-newer");
-    refused_by(raw(&store, &set(&p[2].pid)), "idris:S9");
+    let set = |rev: &Object| format!("UPDATE current_policy SET pid = x'{}'", hex(&rev.address.0));
+    refused_by(raw(&store, &set(&p[0])), "idris:policy-not-newer");
+    refused_by(raw(&store, &set(&p[1])), "idris:policy-not-newer");
+    refused_by(raw(&store, &set(&p[2])), "idris:S9");
     refused_by(raw(&store, "DELETE FROM current_policy"), "idris:cur");
     refused_by(
         raw(
             &store,
             &format!(
                 "INSERT OR REPLACE INTO current_policy (one, pid) VALUES (1, x'{}')",
-                hex(&p[0].pid.0.0)
+                hex(&p[0].address.0)
             ),
         ),
         "idris:cur",
     );
-    assert_eq!(store.current_policy().unwrap().unwrap().pid, p[1].pid);
+    assert_eq!(
+        store.current_policy().unwrap().unwrap().pid,
+        PolicyId(p[1].address)
+    );
 }
 
 #[test]
 fn schema_keeps_policy_store_append_only() {
     let dir = TempDir::new("pol-schema");
     let (store, p) = store_with_policies(&dir);
-    let cur = hex(&p[1].pid.0.0);
+    let cur = hex(&p[1].address.0);
     refused_by(
         raw(&store, "UPDATE policy_revision SET iss = iss + 1000"),
         "idris:append-only",
@@ -198,14 +202,14 @@ fn schema_keeps_policy_store_append_only() {
         "idris:append-only",
     );
     // Cur and older revisions are sealed: no revocation can be added to them.
-    for pid in [&p[0].pid, &p[1].pid] {
+    for rev in [&p[0], &p[1]] {
         refused_by(
             raw(
                 &store,
                 &format!(
                     "INSERT INTO policy_revocation (pid, list, id, theta) \
                      VALUES (x'{}', 0, x'{}', 5)",
-                    hex(&pid.0.0),
+                    hex(&rev.address.0),
                     hex(&[7; 32])
                 ),
             ),
@@ -247,7 +251,7 @@ fn schema_keeps_audit_log_append_only_and_in_time() {
     let dir = TempDir::new("audit-schema");
     let (mut store, p) = store_with_policies(&dir);
     store.begin(|| Time(300)).unwrap().commit().unwrap();
-    let cur = hex(&p[1].pid.0.0);
+    let cur = hex(&p[1].address.0);
     refused_by(
         raw(&store, "UPDATE audit_log SET t = 0"),
         "idris:append-only",
@@ -385,13 +389,13 @@ fn schema_checks_the_shape_of_audit_records() {
                 pur: idris_core::PurpId(1),
             },
             obj: idris_core::RevId(idris_core::Digest([7; 32])),
-            ppid: p[1].pid,
+            ppid: PolicyId(p[1].address),
             outcome: Outcome::Allow,
             lease: Time(1000),
         })
         .unwrap();
     tr.commit().unwrap();
-    let (cur, obj) = (hex(&p[1].pid.0.0), hex(&[7; 32]));
+    let (cur, obj) = (hex(&p[1].address.0), hex(&[7; 32]));
     refused_by(
         raw(
             &store,
@@ -461,7 +465,7 @@ fn replace_is_refused_also_without_recursive_triggers() {
         .conn
         .pragma_update(None, "recursive_triggers", "OFF")
         .unwrap();
-    let (old, cur) = (hex(&p[0].pid.0.0), hex(&p[1].pid.0.0));
+    let (old, cur) = (hex(&p[0].address.0), hex(&p[1].address.0));
     let (one, two) = (hex(&[1; 32]), hex(&[2; 32]));
     for (sql, message) in [
         (
@@ -494,5 +498,8 @@ fn replace_is_refused_also_without_recursive_triggers() {
         refused_by(raw(&store, &sql), message);
     }
     assert_eq!(store.watermark().unwrap(), Some(Time(300)));
-    assert_eq!(store.current_policy().unwrap().unwrap().pid, p[1].pid);
+    assert_eq!(
+        store.current_policy().unwrap().unwrap().pid,
+        PolicyId(p[1].address)
+    );
 }

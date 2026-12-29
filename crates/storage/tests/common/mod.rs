@@ -37,23 +37,9 @@ impl Drop for TempDir {
     }
 }
 
+use idris_codec::{Object, write_policy};
 use idris_core::{AnchorId, Digest, EvId, PolicyId, Time};
-use idris_storage::PolicyRevision;
-use sha2::{Digest as _, Sha256};
-
-pub const SCHEMA: u64 = 1;
-
-/// obj(tag, v) prefix of A1-r5 §15: enc_bytes(DS_Tag) ‖ enc_u64(schema).
-pub fn obj_prefix(tag: &str, schema: u64) -> Vec<u8> {
-    let mut b = (tag.len() as u64).to_be_bytes().to_vec();
-    b.extend_from_slice(tag.as_bytes());
-    b.extend_from_slice(&schema.to_be_bytes());
-    b
-}
-
-pub fn sha256(b: &[u8]) -> Digest {
-    Digest(Sha256::digest(b).into())
-}
+use idris_evidence_core::Policy;
 
 pub fn ev(n: u8) -> EvId {
     EvId(Digest([n; 32]))
@@ -63,21 +49,35 @@ pub fn anchor(n: u8) -> AnchorId {
     AnchorId(Digest([n; 32]))
 }
 
-/// A revision of Π whose bytes are the right obj prefix and an opaque body;
-/// the store checks only the prefix and the address (S2).
-pub fn policy(iss: u64, rve: &[(EvId, u64)], rva: &[(AnchorId, u64)]) -> PolicyRevision {
-    let mut body = obj_prefix("idris:e0:policy", SCHEMA);
-    body.extend_from_slice(format!("iss={iss} rve={rve:?} rva={rva:?}").as_bytes());
-    PolicyRevision {
-        pid: PolicyId(sha256(&body)),
-        schema: SCHEMA,
+/// The object of a revision of Π with Δ = [`DELTA`] and these revocations.
+pub fn policy(iss: u64, rve: &[(EvId, u64)], rva: &[(AnchorId, u64)]) -> Object {
+    policy_with_delta(iss, DELTA, rve, rva)
+}
+
+pub fn policy_with_delta(
+    iss: u64,
+    delta: u64,
+    rve: &[(EvId, u64)],
+    rva: &[(AnchorId, u64)],
+) -> Object {
+    write_policy(&Policy {
+        pid: PolicyId(Digest([0; 32])),
         iss: Time(iss),
-        delta: 100_000,
-        body,
+        delta,
+        rules: vec![],
+        rvb: vec![],
+        rvo: vec![],
         rve: rve.iter().map(|&(e, t)| (e, Time(t))).collect(),
         rva: rva.iter().map(|&(a, t)| (a, Time(t))).collect(),
-    }
+        auth: vec![],
+    })
 }
+
+pub fn pid(object: &Object) -> PolicyId {
+    PolicyId(object.address)
+}
+
+pub const DELTA: u64 = 100_000;
 
 /// ε of the tests (ticks): large, so only the dedicated test hits it.
 pub const EPS: u64 = 1_000_000;

@@ -1498,7 +1498,9 @@ version = "0.0.1"
 name = "idris-storage"
 version = "0.0.1"
 dependencies = [
+ "idris-codec",
  "idris-core",
+ "idris-evidence-core",
  "rusqlite",
  "sha2",
 ]
