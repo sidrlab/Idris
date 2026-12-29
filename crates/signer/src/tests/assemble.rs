@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 //! `assemble` of A1-r5 §16.1: what of the store the manifest of a skeleton takes.
 
-use idris_codec::{read_anchor, write_anchor, write_manifest};
+use idris_codec::write_manifest;
 use idris_core::*;
 use idris_evidence_core::*;
 
-use super::{addressed, digest, word};
+use super::{addressed, addressed_anchor, anchor, digest, word};
 use crate::assemble::assemble;
 
 /// An entry of the revision `rev` whose text of ten letters begins at `base`.
@@ -17,29 +17,6 @@ fn entry(rev: u8, base: u64) -> Entry {
         txt: vec!['ا'; 10],
         ..word()
     })
-}
-
-/// A verified Anchor of [off, off + len) of the revision `rev` in the facsimile `fac`.
-fn anchor(rev: u8, fac: u8, off: u64, len: u64) -> Anchor {
-    addressed_anchor(Anchor {
-        aid: AnchorId(digest(0)),
-        rev: RevId(digest(rev)),
-        off,
-        len,
-        fac: FacId(digest(fac)),
-        page: PageIdx(0),
-        label: vec![],
-        st: AnchorStatus::Verified,
-        basis: AnchorBasis {
-            method: 0,
-            reviewer: None,
-            prov: OriginId(digest(5)),
-        },
-    })
-}
-
-fn addressed_anchor(a: Anchor) -> Anchor {
-    read_anchor(&write_anchor(&a).bytes).unwrap()
 }
 
 /// The quote [off, off + len) of the text of `ev`, with its page in `fac`.

@@ -1560,6 +1560,8 @@ dependencies = [
  "idris-evidence-core",
  "idris-graphemes",
  "idris-storage",
+ "idris-verifier",
+ "rusqlite",
  "zeroize",
 ]
 

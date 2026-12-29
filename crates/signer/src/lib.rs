@@ -22,26 +22,53 @@
     ),
     deny(clippy::expect_used)
 )]
-#![cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "`prepare` and `sign`, which call it, come next (#76)"
-    )
-)]
 
 mod assemble;
+mod key;
 mod release;
 mod seed;
 #[cfg(test)]
 mod tests;
 
-pub use release::{Prepared, Request};
+use idris_storage::Error;
+
+pub use key::{KeyStore, Unavailable, replace_key};
+pub use release::{Prepared, Request, Signed, prepare, sign};
+pub use seed::Seed;
 
 /// Why nothing was signed. This is no answer of the gate: there is no Reason, and AuditLog
-/// has no record of it.
+/// has no record of it. The caller may begin anew once after [`Refusal::Changed`], and once
+/// with a new rqid after [`Refusal::KeyChanged`].
 #[derive(Debug)]
 pub enum Refusal {
+    /// No policy was ever accepted.
+    NoPolicy,
+    /// The clock is behind the watermark, or behind the snapshot that the unit was computed
+    /// from.
+    Clock,
     /// The skeleton asks for a translation, which this version does not have.
     Translation,
+    /// Since the snapshot another policy was accepted, or the policy or a quote of a
+    /// released unit has reached the end of its term.
+    Changed,
+    /// Since the snapshot the key was replaced.
+    KeyChanged,
+    /// The key store of the OS is closed or does not answer, or the user has refused to
+    /// open it, or it does not give back the new seed that it has taken. The OS gives no
+    /// random bytes for a new seed.
+    KeyUnavailable,
+    /// The key store is open, but the seed of the current key is not in it. Only
+    /// [`replace_key`] on the command of the user helps.
+    KeyLost,
+    /// The database has failed, or a record in it cannot be read.
+    Store(Error),
+}
+
+impl From<Error> for Refusal {
+    fn from(e: Error) -> Refusal {
+        match e {
+            Error::ClockBehindWatermark => Refusal::Clock,
+            other => Refusal::Store(other),
+        }
+    }
 }

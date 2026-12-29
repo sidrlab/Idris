@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 //! The release of a unit (docs/specs/signer.md, «Выпуск»).
 
+use std::sync::Mutex;
+
 use idris_codec::{
     Inputs, Meta, N_MAX, Object, QuoteRequest, SCHEMA, SignedUnit, SkeletonRead, read_skeleton,
     skeleton_object, write_manifest, write_request, write_signed_unit,
@@ -10,10 +12,12 @@ use idris_evidence_core::{
     Anchor, Entry, Manifest, PageRequest, Policy, ReleaseItem, ReleaseUnit, RequestContext, gate_a,
 };
 use idris_graphemes::Unicode18;
-use idris_storage::{Release, ReleaseKeyRecord};
+use idris_storage::{Error, Release, ReleaseKeyRecord, Snapshot, Store};
+use idris_verifier::ReleaseKey;
 
 use crate::Refusal;
 use crate::assemble::assemble;
+use crate::key::{KeyStore, create_key, lock};
 
 /// What the user asked for, and what the core has for the answer. The moment, the policy,
 /// the key and the subject are not here: the crate takes them from the store itself (threat
@@ -48,11 +52,106 @@ pub struct Prepared {
     pub(crate) su: Vec<u8>,
     /// The object of the manifest M.
     pub(crate) manifest: Object,
+    /// The moment of the snapshot.
+    pub(crate) t_s: Time,
+    /// The public key of `release.key_id`.
+    pub(crate) public: [u8; 32],
     /// The record of this release for AuditLog.
     pub(crate) release: Release,
     /// The first moment at which a released unit may no longer be signed: the end of Π or
     /// of the term of a quote. `None` if the whole unit is withheld.
     pub(crate) deadline: Option<Time>,
+}
+
+/// The signed unit. Its bytes and those of the manifest have the text of the quotes: they
+/// are to be stored, and only what V4 gives is to be shown.
+pub struct Signed {
+    /// The object of the signed unit.
+    pub su: Vec<u8>,
+    /// The signature of `su`.
+    pub signature: [u8; 64],
+    /// The object of the manifest M.
+    pub manifest: Object,
+}
+
+/// Steps 1 and 2 of the release: the answer of the gate to `rq` on a snapshot of the
+/// database at the moment that `clock` gives. If there is no key yet, it is created first;
+/// nothing else is changed.
+///
+/// The checks are in this order: the clock, the policy, the key, the translation.
+pub fn prepare(
+    store: &Mutex<Store>,
+    keys: &dyn KeyStore,
+    clock: impl Fn() -> Time,
+    rq: &Request<'_>,
+) -> Result<Prepared, Refusal> {
+    loop {
+        let Snapshot { t, policy, key } = lock(store).snapshot(&clock)?;
+        let policy = policy.ok_or(Refusal::NoPolicy)?;
+        if let Some(key) = key {
+            // V4 has to trust this key, and the rule is written there.
+            if ReleaseKey::from_bytes(&key.public).is_none() {
+                return Err(Refusal::Store(Error::Corrupt("release key")));
+            }
+            return compute(t, &policy, &key, rq);
+        }
+        // Then there is a key, and the snapshot is taken anew.
+        create_key(store, keys, &clock, false)?;
+    }
+}
+
+/// Step 3 of the release: sign `prepared` at the moment t_sig that `clock` gives and record
+/// it in AuditLog. The signature is given only after the COMMIT.
+///
+/// The first of these that does not hold is the refusal, and then nothing is signed or
+/// recorded:
+/// - the key store answers, or [`Refusal::KeyUnavailable`];
+/// - it has the seed of the key of the snapshot, or [`Refusal::KeyLost`], but
+///   [`Refusal::KeyChanged`] if that key is not the current one any more;
+/// - t_sig is not before the watermark or the snapshot, or [`Refusal::Clock`];
+/// - the key is still the current one, or [`Refusal::KeyChanged`];
+/// - so is the policy, and a released unit has not come to its end, or
+///   [`Refusal::Changed`].
+pub fn sign(
+    store: &Mutex<Store>,
+    keys: &dyn KeyStore,
+    clock: impl FnOnce() -> Time,
+    prepared: Prepared,
+) -> Result<Signed, Refusal> {
+    let key_id = prepared.release.key_id;
+    // Before the transition: the key store may wait for the user.
+    let seed = keys.get(&key_id)?;
+    let Some(seed) = seed.filter(|seed| seed.public() == prepared.public) else {
+        let current = lock(store).current_release_key()?;
+        return Err(match current {
+            Some(key) if key.key_id == key_id => Refusal::KeyLost,
+            _ => Refusal::KeyChanged,
+        });
+    };
+    let mut store = lock(store);
+    let mut transition = store.begin(clock)?;
+    let t_sig = transition.time();
+    if t_sig < prepared.t_s {
+        return Err(Refusal::Clock);
+    }
+    let key = transition.current_release_key()?;
+    if key.is_none_or(|key| key.key_id != key_id) {
+        return Err(Refusal::KeyChanged);
+    }
+    let policy = transition.current_policy()?;
+    if policy.is_none_or(|policy| policy.pid != prepared.release.ppid)
+        || prepared.deadline.is_some_and(|deadline| t_sig >= deadline)
+    {
+        return Err(Refusal::Changed);
+    }
+    let signature = seed.sign(&prepared.su);
+    transition.record_release(&prepared.release)?;
+    transition.commit()?;
+    Ok(Signed {
+        su: prepared.su,
+        signature,
+        manifest: prepared.manifest,
+    })
 }
 
 /// Step 2 of the release: the unit that answers `rq` at `t_s` under `policy`, the current
@@ -123,6 +222,8 @@ pub(crate) fn compute(
     Ok(Prepared {
         su,
         manifest,
+        t_s,
+        public: key.public,
         release: Release {
             ppid: policy.pid,
             rqid: rq.rqid,

@@ -3,68 +3,13 @@
 //! signed units are those that the tests of `idris-verifier` read: neither the bytes nor
 //! the signatures there are of the product.
 
-use idris_codec::{Object, release_key_id, write_skeleton};
+use idris_codec::{Object, write_skeleton};
 use idris_core::*;
 use idris_evidence_core::*;
-use idris_storage::ReleaseKeyRecord;
 
-use super::{SEEDS, addressed, digest, hex, word};
+use super::{addressed, digest, hex, policy, record, seed, skeleton, translation, word};
 use crate::release::{Prepared, compute};
-use crate::seed::Seed;
 use crate::{Refusal, Request};
-
-fn seed(key: usize) -> Seed {
-    Seed::from_slice(&hex(SEEDS[key])).unwrap()
-}
-
-fn record(key: usize) -> ReleaseKeyRecord {
-    let public = seed(key).public();
-    ReleaseKeyRecord {
-        key_id: release_key_id(&public),
-        public,
-    }
-}
-
-/// The policy 9 allows the citation until 2000 and is fresh in [500, 500 + `delta`).
-fn policy(delta: u64) -> Policy {
-    Policy {
-        pid: PolicyId(digest(9)),
-        iss: Time(500),
-        delta,
-        rules: vec![Rule {
-            rid: RuleId(1),
-            eff: Effect::Allow,
-            subj: Pat::Any,
-            obj: Pat::Any,
-            ter: Pat::Any,
-            pur: Pat::Any,
-            op: Op::Citation,
-            prv: Pat::Any,
-            basis: BasisId(1),
-            from: Time(0),
-            until: Time(2000),
-        }],
-        rvb: vec![],
-        rvo: vec![],
-        rve: vec![],
-        rva: vec![],
-        auth: vec![],
-    }
-}
-
-/// The skeleton of the unit 1 with the word as its item 1 and with `more`.
-fn skeleton(more: Vec<SkeletonItem>) -> Vec<u8> {
-    let mut items = vec![SkeletonItem::Quote(QuoteItem {
-        pid: PropId(1),
-        ev: word().id,
-        off: 0,
-        len: 3,
-        preq: None,
-    })];
-    items.extend(more);
-    let uid = UnitId(1);
-    write_skeleton(&Skeleton { uid, items }).unwrap()
-}
 
 /// The user selected the word and asked for no page.
 fn answer(
@@ -194,16 +139,6 @@ fn a_skeleton_that_cannot_be_read() {
 
 #[test]
 fn a_translation_beside_a_quote_is_refused_without_a_unit() {
-    let item = SkeletonItem::Unknown {
-        pid: PropId(2),
-        tag: 9,
-        body: 1u64.to_be_bytes().to_vec(),
-    };
-    let mut bytes = skeleton(vec![item]);
-    // The frame of the last item: the tag, the number, the length of the body, the body,
-    // 8 bytes each. The tag 1 is ST, and its body names the quote.
-    let tag = bytes.len() - 32 + 7;
-    assert_eq!(std::mem::replace(&mut bytes[tag], 1), 9);
-    let refused = answer(0, 7, 1000, &policy(5000), &bytes);
+    let refused = answer(0, 7, 1000, &policy(5000), &translation());
     assert!(matches!(refused, Err(Refusal::Translation)));
 }

@@ -17,9 +17,15 @@ idris-evidence-core = { path = "../evidence-core" }
 idris-codec = { path = "../codec" }
 idris-graphemes = { path = "../graphemes" }
 idris-storage = { path = "../storage" }
+# The one rule for a public key, that of V4.
+idris-verifier = { path = "../verifier" }
 # The signature (docs/specs/signer.md, "Решения"). Without `legacy_compatibility`, as in
 # idris-verifier; `zeroize` wipes the seed inside the library.
 ed25519-dalek = { version = "=3.0.0", default-features = false, features = ["fast", "zeroize"] }
 # The seed: 32 random bytes of the OS, wiped in memory after use.
 getrandom = "=0.4.4"
 zeroize = { version = "=1.9.2", default-features = false }
+
+[dev-dependencies]
+# A database whose COMMIT fails.
+rusqlite = { version = "=0.44.0", default-features = false, features = ["bundled"] }
