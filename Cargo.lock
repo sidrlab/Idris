@@ -1442,6 +1442,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "idris-codec"
+version = "0.0.1"
+dependencies = [
+ "idris-core",
+ "idris-evidence-core",
+ "sha2",
+]
+
+[[package]]
 name = "idris-core"
 version = "0.0.1"
 

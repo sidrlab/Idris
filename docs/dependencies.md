@@ -25,7 +25,7 @@
 |---|---|---|---|---|---|
 | `rusqlite` без функций по умолчанию, с `bundled` | П | `=0.44.0` | MIT | `cargo deny` (строка графа выше): `advisories ok, bans ok, licenses ok, sources ok` (2026-12-13) | хранилище ядра — SQLite через `rusqlite` (DECISION §42, [ADR-0015](adr/0015-core-storage.md)). Функции по умолчанию добавляют сборку SQLite для WASM — в P1 не нужна |
 | `libsqlite3-sys` и SQLite из него | П | 0.41.0; SQLite 3.55.0 (`bundled`) | MIT; SQLite — общественное достояние | то же | одна закреплённая SQLite на всех платформах (ADR-0015). Сборка для `aarch64-linux-android` с NDK r30 и `minSdk` 24 проходит, тесты на Android не запускались: устройства не было (2026-12-13) |
-| `sha2` | П | `=0.11.3` — как в spike | MIT OR Apache-2.0 | то же; выбор SHA-256 — [модель угроз](specs/security.md#алгоритмы-и-ключи) | хранилище заново вычисляет адрес ревизии Π (S2) |
+| `sha2` | П | `=0.11.3` — как в spike | MIT OR Apache-2.0 | то же; выбор SHA-256 — [модель угроз](specs/security.md#алгоритмы-и-ключи) | хранилище заново вычисляет адрес ревизии Π (S2); кодек вычисляет адреса всех объектов схемы ([codec](specs/codec.md)) |
 | `cc`, `pkg-config`, `vcpkg` | С | 1.14.0, 0.3.34, 0.2.15 | MIT OR Apache-2.0 | то же | сборка SQLite из исходников (`libsqlite3-sys`) |
 
 ## Введены в #75

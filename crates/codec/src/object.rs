@@ -1,0 +1,202 @@
+// SPDX-License-Identifier: MPL-2.0
+//! The objects: a label, the number of the scheme, a value; and their addresses.
+
+use idris_core::{Digest, OriginId};
+use idris_evidence_core::{
+    Anchor, Entry, Manifest, PageState, Policy, QuoteOut, ReleaseItem, ReleaseUnit,
+};
+use sha2::{Digest as _, Sha256};
+
+use crate::SCHEMA;
+use crate::kinds::{Decode, Encode, Reader, put_bytes, put_set};
+use crate::origin::Origin;
+use crate::types::Addressed;
+
+const MANIFEST: &str = "idris:e0:manifest";
+const SKELETON: &str = "idris:e0:skeleton";
+const UNIT: &str = "idris:e0:unit";
+// The two labels that docs/specs/codec.md adds to those of CODEC.
+const ORIGIN: &str = "idris:e0:origin";
+const CONTENT: &str = "idris:e0:content";
+
+/// The bytes `obj(m, v)` and their address `digest(m, v)`, which is their SHA-256.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Object {
+    pub bytes: Vec<u8>,
+    pub address: Digest,
+}
+
+fn address(b: &[u8]) -> Digest {
+    Digest(Sha256::digest(b).into())
+}
+
+/// The bytes of an object before its value.
+fn head(label: &str) -> Vec<u8> {
+    let mut out = Vec::new();
+    put_bytes(label.as_bytes(), &mut out);
+    SCHEMA.put(&mut out);
+    out
+}
+
+/// The object whose bytes are complete.
+fn seal(bytes: Vec<u8>) -> Object {
+    let address = address(&bytes);
+    Object { bytes, address }
+}
+
+/// The value of an object with this label and this scheme, not read yet.
+fn open<'a>(label: &str, b: &'a [u8]) -> Option<Reader<'a>> {
+    let mut r = Reader(b);
+    (r.bytes()? == label.as_bytes() && u64::get(&mut r)? == SCHEMA).then_some(r)
+}
+
+fn write_addressed<T: Addressed>(x: &T) -> Object {
+    let mut out = head(T::LABEL);
+    x.put_rest(&mut out);
+    seal(out)
+}
+
+fn read_addressed<T: Addressed>(b: &[u8]) -> Option<T> {
+    let mut r = open(T::LABEL, b)?;
+    let x = T::get_rest(address(b), &mut r)?;
+    r.end()?;
+    Some(x)
+}
+
+/// The object of `pi` without its `pid`, which is not read; the address is the `pid`
+/// that `pi` should have.
+#[must_use]
+pub fn write_policy(pi: &Policy) -> Object {
+    write_addressed(pi)
+}
+
+/// The object of `e` without its `id`, which is not read; the address is the `id`
+/// that `e` should have.
+#[must_use]
+pub fn write_entry(e: &Entry) -> Object {
+    write_addressed(e)
+}
+
+/// The object of `a` without its `aid`, which is not read; the address is the `aid`
+/// that `a` should have.
+#[must_use]
+pub fn write_anchor(a: &Anchor) -> Object {
+    write_addressed(a)
+}
+
+/// The policy whose object is `b`, with the address of `b` as its `pid`; `None` if `b`
+/// is not the object of a policy. Whether it is the address looked for, the caller
+/// checks.
+#[must_use]
+pub fn read_policy(b: &[u8]) -> Option<Policy> {
+    read_addressed(b)
+}
+
+/// The entry whose object is `b`, with the address of `b` as its `id`; otherwise as
+/// [`read_policy`].
+#[must_use]
+pub fn read_entry(b: &[u8]) -> Option<Entry> {
+    read_addressed(b)
+}
+
+/// The Anchor whose object is `b`, with the address of `b` as its `aid`; otherwise as
+/// [`read_policy`].
+#[must_use]
+pub fn read_anchor(b: &[u8]) -> Option<Anchor> {
+    read_addressed(b)
+}
+
+/// The object of `x`; the address is its [`OriginId`].
+#[must_use]
+pub fn write_origin(x: &Origin) -> Object {
+    let mut out = head(ORIGIN);
+    x.put(&mut out);
+    seal(out)
+}
+
+/// The origin whose object is `b`, and its address; `None` if `b` is not the object of
+/// an origin.
+#[must_use]
+pub fn read_origin(b: &[u8]) -> Option<(Origin, OriginId)> {
+    let mut r = open(ORIGIN, b)?;
+    let x = Origin::get(&mut r)?;
+    r.end()?;
+    Some((x, OriginId(address(b))))
+}
+
+/// The object of the manifest `m`; the address is `kid(M)`. `None` when `m.schema` is
+/// not [`SCHEMA`], or the entries or the Anchors do not ascend strictly by their
+/// encodings, that is by address, and with one address by the fields after it.
+///
+/// The addresses inside `m` are written as they stand. That each is the address of its
+/// entry or Anchor follows only if `m` is made of what [`read_entry`] and
+/// [`read_anchor`] gave.
+#[must_use]
+pub fn write_manifest(m: &Manifest) -> Option<Object> {
+    if m.schema != SCHEMA {
+        return None;
+    }
+    let mut out = head(MANIFEST);
+    m.schema.put(&mut out);
+    put_set(&m.entries, &mut out)?;
+    put_set(&m.anchors, &mut out)?;
+    Some(seal(out))
+}
+
+/// The object of any bytes `sb` in the place of a skeleton, readable or not; the
+/// address is `dsk`.
+#[must_use]
+pub fn skeleton_object(sb: &[u8]) -> Object {
+    let mut out = head(SKELETON);
+    put_bytes(sb, &mut out);
+    seal(out)
+}
+
+/// The bytes `sb` whose [`skeleton_object`] is `b`, and `dsk`, the address of `b`;
+/// `None` if there are none. `sb` itself is for [`read_skeleton`](crate::read_skeleton).
+#[must_use]
+pub fn read_skeleton_object(b: &[u8]) -> Option<(&[u8], Digest)> {
+    let mut r = open(SKELETON, b)?;
+    let sb = r.bytes()?;
+    r.end()?;
+    Some((sb, address(b)))
+}
+
+/// The object of the unit `u`, what is signed for it. `None` when the Anchors of a
+/// verified page do not ascend strictly; the gate gives no such unit.
+#[must_use]
+pub fn write_unit(u: &ReleaseUnit) -> Option<Object> {
+    if let ReleaseUnit::Released { items, .. } = u
+        && !items.iter().all(anchors_ascend)
+    {
+        return None;
+    }
+    let mut out = head(UNIT);
+    u.put(&mut out);
+    Some(seal(out))
+}
+
+/// The order of addresses is that of their encodings (law C5 of CODEC).
+fn anchors_ascend(item: &ReleaseItem) -> bool {
+    match item {
+        ReleaseItem::Quote {
+            decision:
+                Ok(QuoteOut {
+                    page: PageState::Verified { anchors, .. },
+                    ..
+                }),
+            ..
+        } => anchors.is_sorted_by(|x, y| x < y),
+        _ => true,
+    }
+}
+
+/// The address of a file or another string of bytes `b` as the content of a revision:
+/// RevId, FacId or ObjId. It is not the SHA-256 of `b`: the label and the number of the
+/// scheme stand before it.
+#[must_use]
+pub fn content_address(b: &[u8]) -> Digest {
+    let mut out = head(CONTENT);
+    put_bytes(b, &mut out);
+    address(&out)
+}

@@ -51,6 +51,9 @@ Rules (ARCHITECTURE §3, ADR-0012, DECISION §31, §39, §42):
   9. idris-graphemes (docs/specs/graphemes.md) depends on idris-evidence-core,
      which declares its trait, and through it on idris-core; on no external
      crate, except those in GRAPHEMES_DEV in its tests.
+  10. idris-codec (docs/specs/codec.md) depends directly on CODEC_DIRECT and
+     nothing else, not in its tests either; of the Idris crates its closure
+     has only those named there.
 Non-vacuity: rule 2 applied to idris-client must fail on tauri, and rule 6
 must find pdfium-render under idris-pdf-worker, or the closure walk sees
 nothing; the Kotlin and manifest checks of rule 6 must find their files;
@@ -70,6 +73,7 @@ ROOT = Path(__file__).resolve().parent.parent
 MEMBERS = {
     "idris-core": "crates/core",
     "idris-evidence-core": "crates/evidence-core",
+    "idris-codec": "crates/codec",
     "idris-graphemes": "crates/graphemes",
     "idris-verifier": "crates/verifier",
     "idris-storage": "crates/storage",
@@ -86,6 +90,8 @@ PUBLIC_FUNCTIONS = ["admit_q", "gate_a", "lookup", "quote_end", "slice"]
 GRAPHEMES_CLOSURE = {"idris-core", "idris-evidence-core"}
 # SHA-256 of the files of Unicode that its tests read.
 GRAPHEMES_DEV = {"sha2"}
+# sha2: the addresses of the scheme are SHA-256.
+CODEC_DIRECT = {"idris-core", "idris-evidence-core", "sha2"}
 STANDALONE = {"idris-core", "idris-verifier"}
 PDF_PROCESS = "idris-pdf-worker"
 PDFIUM = "pdfium-render"
@@ -231,6 +237,16 @@ def main() -> int:
     dev = {d["name"] for d in pkgs[graphemes]["dependencies"] if d["kind"] == "dev"}
     if dev != GRAPHEMES_DEV:
         errors.append(f"rule 9: the tests of idris-graphemes depend on {sorted(dev)}, expected {sorted(GRAPHEMES_DEV)}")
+
+    # Rule 10. Equality, as in rule 9.
+    codec = ids["idris-codec"]
+    direct = {d["name"] for d in pkgs[codec]["dependencies"]}
+    if direct != CODEC_DIRECT:
+        errors.append(f"rule 10: idris-codec depends directly on {sorted(direct)}, expected {sorted(CODEC_DIRECT)}")
+    got = {pkgs[p]["name"] for p in closure(meta, codec) if p in members}
+    if got != CODEC_DIRECT - {"sha2"}:
+        errors.append(f"rule 10: idris-codec reaches the Idris crates {sorted(got)}, "
+                      f"expected {sorted(CODEC_DIRECT - {'sha2'})}")
 
     # Rule 5.
     files = spdx_files()
