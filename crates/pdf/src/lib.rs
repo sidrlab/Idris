@@ -104,6 +104,8 @@ pub enum PdfError {
 /// The operations, the same on every platform: `run` does one request.
 macro_rules! operations {
     () => {
+        /// The size of every page, in their order; empty for a document without
+        /// pages.
         pub fn info(&self, pdf: $crate::Input) -> Result<Vec<$crate::PageSize>, $crate::PdfError> {
             match self.run(pdf, $crate::protocol::Op::Info)? {
                 $crate::protocol::Reply::Info(pages) => Ok(pages),

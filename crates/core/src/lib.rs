@@ -150,6 +150,7 @@ impl Op {
         }
     }
 
+    /// The kind whose [`code`](Op::code) is `code`; `None` from 16 on.
     pub fn from_code(code: u8) -> Option<Op> {
         Op::ALL.get(usize::from(code)).copied()
     }

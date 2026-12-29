@@ -89,6 +89,9 @@ impl Request {
         args
     }
 
+    /// The request of the arguments that [`to_args`](Request::to_args) writes;
+    /// `None` if their count or the operation is another, or a number does not
+    /// parse. The values are not checked: page 0 is read too.
     pub fn from_args(args: &[OsString]) -> Option<Request> {
         fn num<T: std::str::FromStr>(s: &OsStr) -> Option<T> {
             s.to_str()?.parse().ok()
