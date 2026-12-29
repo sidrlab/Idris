@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 //! The three rules that look back, over runs longer than the enumeration of
-//! `definition`: at every place of 1500 scalars, and at the end of 100 000, where a
-//! limit up to that length or a counter of 16 bits would show.
+//! `definition`: flags at every place of 1500 scalars and at the end of 100 000,
+//! emoji and consonants after a run of either length. A limit up to that length or
+//! a counter of 16 bits would show.
 
 use crate::boundary;
 
@@ -137,4 +138,21 @@ fn a_consonant_is_joined_to_the_linker_before_the_run_of_incb_extend() {
             );
         }
     }
+}
+
+#[test]
+fn a_run_may_mix_all_that_its_rule_skips() {
+    let joined = (Some(false), Some(false));
+    let apart = (Some(true), Some(true));
+    let unknown = (Some(true), None);
+
+    let emoji = [FATHA, ZWNJ, VIRAMA, FATHA, ZWJ, EMOJI];
+    assert_eq!(before_last(&[&[EMOJI], &emoji[..]].concat()), joined);
+    assert_eq!(before_last(&[&[BA], &emoji[..]].concat()), apart);
+    assert_eq!(before_last(&emoji), unknown);
+
+    let consonant = [FATHA, ZWJ, FATHA, FATHA, ZWJ, KA];
+    assert_eq!(before_last(&[&[VIRAMA], &consonant[..]].concat()), joined);
+    assert_eq!(before_last(&[&[KA], &consonant[..]].concat()), apart);
+    assert_eq!(before_last(&consonant), unknown);
 }

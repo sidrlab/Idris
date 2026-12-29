@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 //! The definition of the answer, by enumeration: the truth about every text that
 //! fits the window, or `None` when two of them disagree.
+//!
+//! The texts tried have at most two scalars before the window and one after it, all
+//! of them representatives. No longer text adds an answer: the rules see only the
+//! three properties of a scalar; none looks further right than the scalar after the
+//! place; and whatever a rule can find on the left (the class of the neighbour, a
+//! linker or an emoji before a run, an odd or an even number of indicators) two
+//! scalars before the window already give.
 
 use std::thread;
 

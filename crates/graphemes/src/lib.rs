@@ -10,6 +10,7 @@
 //!
 //! [UAX #29, revision 49]: https://www.unicode.org/reports/tr29/tr29-49.html
 
+// No input makes the crate panic; the same lints as in `idris-evidence-core`.
 #![forbid(
     clippy::indexing_slicing,
     clippy::string_slice,
@@ -81,8 +82,9 @@ fn at_end(eot: bool, a: Class) -> Option<bool> {
 }
 
 /// Do the rules keep the neighbours `a` and `b` in one cluster? `before` is the
-/// window up to `a`. The order of the rules matters: the first that applies
-/// decides. `None` only from the three that look back.
+/// window up to `a`. The first rule that applies decides: GB3 has to stand before
+/// GB4 and GB5, these before GB9, GB9a and GB9b, and GB999 last; no other order
+/// changes an answer. `None` only from the three that look back.
 fn joined(before: &[char], sot: bool, a: Class, b: Class) -> Option<bool> {
     use Class::*;
     match (a, b) {
@@ -94,7 +96,8 @@ fn joined(before: &[char], sot: bool, a: Class, b: Class) -> Option<bool> {
         (L, L | V | Lv | Lvt) | (Lv | V, V | T) | (Lvt | T, T) => Some(true),
         // GB9 (every class with GCB=Extend, and ZWJ), GB9a, GB9b.
         (_, Extend | ExtendLinker | Zwnj | Zwj | SpacingMark) | (Prepend, _) => Some(true),
-        // GB9c: Linker InCB=Extend* × Consonant.
+        // GB9c: Linker InCB=Extend* × Consonant. Unicode 17 wanted a consonant
+        // before the linker as well, Unicode 18 does not.
         (ExtendLinker | Linker, Consonant) => Some(true),
         (Extend | Zwj, Consonant) => preceded(
             before,
@@ -142,7 +145,10 @@ fn preceded(
 /// a window has an unknown length.
 ///
 /// The run is counted to its end, without a limit: a limit would answer `None`
-/// where the window decides, and would be a constant of the schema.
+/// where the window decides, and would be a constant of the schema. The price is
+/// time: a step for each indicator before the place, so that asking about every
+/// place of a run takes the square of its length. Nothing here bounds the run, the
+/// caller has to.
 fn odd_run(before: &[char], sot: bool) -> Option<bool> {
     let mut odd = true;
     for &c in before.iter().rev() {

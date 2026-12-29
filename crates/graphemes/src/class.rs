@@ -31,7 +31,7 @@ pub(crate) enum Class {
     Prepend,
     /// GCB=Regional_Indicator: half of a flag.
     RegionalIndicator,
-    /// GCB=L, V, T, LV, LVT: Hangul.
+    /// GCB=L, V, T, LV, LVT: Hangul; in V the vowels of Kirat Rai too.
     L,
     V,
     T,
