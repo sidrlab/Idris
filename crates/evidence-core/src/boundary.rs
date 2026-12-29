@@ -10,9 +10,10 @@ use crate::span::append;
 /// about the revision, whatever lies beyond the window; `None` means that the
 /// window does not decide.
 ///
-/// The gate asks for 0 ≤ j ≤ |win| only. At j = 0 with `sot` and at j = |win| with
-/// `eot` there is a boundary. Without the flag the neighbour is not in the
-/// window, and the answer is `Some` only when the other scalar decides alone.
+/// The gate asks for 0 ≤ j ≤ |win| only. In a window with a scalar there is a
+/// boundary at j = 0 with `sot` and at j = |win| with `eot`. Without the flag the
+/// neighbour is not in the window, and the answer is `Some` only when the other
+/// scalar decides alone. An empty window decides nothing, with any flags: `None`.
 ///
 /// The caller promises a pure function that answers on every input, of the
 /// Unicode version fixed by the schema of the manifest.
