@@ -5,10 +5,16 @@ use idris_evidence_core::{QuoteItem, Skeleton, SkeletonItem};
 
 use crate::kinds::{Decode, Encode, Reader, put_bytes};
 
-/// N_max of the scheme: the most items a skeleton has. For `gate_a`.
+/// N_max of the scheme: the most items a skeleton has. For `gate_a`, whose time the
+/// limits of the store (docs/specs/evidence-core.md) keep in bounds for this number.
+///
+/// Reading checks it already, so that no manifest is assembled and compared for more
+/// items. In the product 101 items are therefore `malformed_unit`, and `gate_a` never
+/// comes to answer `invalid_unit` for their number.
 pub const N_MAX: u64 = 100;
 
-/// The most bytes a skeleton has.
+/// The most bytes a skeleton has: six times what 100 quotes with a page take. Only the
+/// bodies of unknown items, which the gate does not read, can need the rest.
 pub const SKELETON_BYTES_MAX: usize = 65_536;
 
 /// The tags of the kinds that A1-r5 knows, KnownTags.
@@ -18,8 +24,8 @@ const ST: u64 = 1;
 /// The answer of [`read_skeleton`].
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum SkeletonRead {
-    /// Not a skeleton: the gate is asked with `None` and an empty manifest, and answers
-    /// `malformed_unit`.
+    /// Not a skeleton: the gate is asked with `None` and answers `malformed_unit` before
+    /// it looks at the manifest, for which the empty one will do.
     Malformed,
     /// A skeleton with a request for a translation. This version of the product has
     /// none: the caller refuses without asking the gate and without a signed unit.

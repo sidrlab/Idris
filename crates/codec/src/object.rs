@@ -132,9 +132,12 @@ pub fn read_origin(b: &[u8]) -> Option<(Origin, OriginId)> {
 /// not [`SCHEMA`], or the entries or the Anchors do not ascend strictly by their
 /// encodings, that is by address, and with one address by the fields after it.
 ///
+/// The number of the scheme is checked here because the gate does not look at it, and
+/// `kid` goes under the signature.
+///
 /// The addresses inside `m` are written as they stand. That each is the address of its
-/// entry or Anchor follows only if `m` is made of what [`read_entry`] and
-/// [`read_anchor`] gave.
+/// entry or Anchor is for the caller: what [`read_entry`] and [`read_anchor`] give has
+/// the right one.
 #[must_use]
 pub fn write_manifest(m: &Manifest) -> Option<Object> {
     if m.schema != SCHEMA {
@@ -163,8 +166,9 @@ pub fn read_skeleton_object(b: &[u8]) -> Option<(&[u8], Digest)> {
     Some((read(SKELETON, b, Reader::bytes)?, address(b)))
 }
 
-/// The object of the unit `u`, what is signed for it. `None` when the Anchors of a
-/// verified page do not ascend strictly; the gate gives no such unit.
+/// The object of the unit `u`; the address is the digest of the unit. `None` when the
+/// Anchors of a verified page do not ascend strictly; the gate gives no such unit.
+/// Nothing else in `u` is checked.
 #[must_use]
 pub fn write_unit(u: &ReleaseUnit) -> Option<Object> {
     if let ReleaseUnit::Released { items, .. } = u
@@ -194,7 +198,9 @@ fn anchors_ascend(item: &ReleaseItem) -> bool {
 
 /// The address of a file or another string of bytes `b` as the content of a revision:
 /// RevId, FacId or ObjId. It is not the SHA-256 of `b`: the label and the number of the
-/// scheme stand before it.
+/// scheme stand before it. Without them a file with the bytes of the object of an
+/// external identifier, the label `idris:e0:ext-id` of CODEC, would have the address of
+/// that identifier, which can be a RevId too.
 #[must_use]
 pub fn content_address(b: &[u8]) -> Digest {
     // The object itself is not made: `b` may be a whole facsimile.

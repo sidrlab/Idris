@@ -208,7 +208,8 @@ impl Encode for ReleaseUnit {
 written! { UnitHeader { uid, kid, ppid, c, at } }
 written! { RequestContext { subj, ter, pur, loc, sel } }
 
-/// `Item`: its number, its `Kind` and its `Decision`.
+/// `Item`: its number, its `Kind` and its `Decision`. The number 1 of both, KT and DT,
+/// is of a translation, which `ReleaseItem` does not have.
 impl Encode for ReleaseItem {
     fn put(&self, out: &mut Vec<u8>) {
         match self {

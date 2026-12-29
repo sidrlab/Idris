@@ -9,14 +9,21 @@
 //! these bytes. Where a type has a field for its own address, the object is
 //! without that field.
 //!
-//! Every function is pure and answers any input without a panic. A function that
-//! reads accepts exactly the bytes that the one that writes gives for some value
-//! (laws C1 and C2 of CODEC): nothing is repaired, normalized or skipped, and the
-//! reason of a refusal is not told. What a value means is not checked here: a
+//! Every function is pure and answers any input without a panic, as long as the
+//! answer fits into memory. A function that reads accepts exactly the bytes that the
+//! one that writes gives for some value (laws C1 and C2 of CODEC): nothing is
+//! repaired, normalized or skipped, and the reason of a refusal is not told.
+//! [`read_skeleton`] alone tells apart one more thing, a request for a translation,
+//! which is never written. What a value means is not checked here: a
 //! policy that G3 would refuse is read like any other.
 //!
 //! Once an object of the scheme 1 is stored or signed, no byte written here may
-//! change, and nor may the limits of a skeleton: that would be a new scheme.
+//! change, and nor may the limits of a skeleton: that would be a new scheme. The order
+//! of the fields in a macro of `types` is such a thing too. A moment is in milliseconds
+//! from 1970-01-01T00:00:00Z without leap seconds.
+//!
+//! A manifest and a unit are only written. The core never reads them back: a new issue
+//! assembles the manifest anew, and `idris-verifier` reads a unit with code of its own.
 //!
 //! The crate depends on `idris-core`, `idris-evidence-core` and `sha2` alone;
 //! tools/check-workspace.py enforces it.
@@ -55,7 +62,8 @@ pub use skeleton::{N_MAX, SKELETON_BYTES_MAX, SkeletonRead, read_skeleton, write
 pub const SCHEMA: u64 = 1;
 
 /// The scalars whose UTF-8 is `b`, all of `b`; `None` if there are none such. U+FEFF
-/// at the start is a scalar like any other, and é is one scalar or two, as written.
+/// at the start is a scalar like any other. Nothing is normalized: é of one scalar and é
+/// of two stay different texts.
 #[must_use]
 pub fn read_text(b: &[u8]) -> Option<Vec<char>> {
     Some(std::str::from_utf8(b).ok()?.chars().collect())

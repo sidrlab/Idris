@@ -4,15 +4,16 @@
 use idris_core::{Digest, Time};
 
 /// What the core recorded when an object came into being (ADR-0015). Its address is
-/// `Entry::orig` and the `prov` of the basis of an Anchor. The address of the object
-/// itself is not here: it depends on this one.
+/// `Entry::orig` and the `prov` of the basis of an Anchor, so it cannot name the object
+/// itself: the address of an Entry or an Anchor depends on this one.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Origin {
     pub kind: OriginKind,
     pub method: OriginMethod,
-    /// The digest of the package or of the revision it was taken from.
+    /// The digest of what it was taken from: the package of an import, the revision of
+    /// an acquisition.
     pub source: Digest,
-    /// The version of the core that made the record.
+    /// The version of the build of the core that made the record.
     pub core: Vec<char>,
     pub t: Time,
 }
