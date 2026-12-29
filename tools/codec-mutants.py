@@ -1,42 +1,15 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
-"""Mutants of idris-codec (docs/specs/codec.md): the tests refuse each of them.
+"""Mutants of idris-codec (docs/specs/codec.md): the tests refuse each of them. How they are
+written, run and judged is in crate_mutants.py.
 
 Usage (from anywhere): python3 -I tools/codec-mutants.py [PART OF A NAME]
-  With an argument only the mutants with this text in their names.
-
-A mutant is a name, a file of crates/codec/src and replacements in it, each of a text
-that stands there exactly once. The script copies the crates it needs from the
-working folder, uncommitted changes included, into a temporary folder and runs the
-tests of the crate there on every mutant, WORKERS at a time. The working folder is
-not touched. Each copy builds in a folder of its own: in a common CARGO_TARGET_DIR
-the copies run the binaries of each other, and every mutant looks refused.
-
-When the code changes, a mutant may not find its text: this is a failure too, and
-the mutant is to be written anew, not dropped. Mutants made by an operator, as those
-of cargo-mutants, are not here.
-Exit code 0 only if the unchanged code passes, every mutant compiles and is refused,
-and those in EQUIVALENT, which answer as the code does, are not.
 """
-import os
-import re
-import resource
-import shutil
-import subprocess
 import sys
-import tempfile
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from queue import Queue
 
-ROOT = Path(__file__).resolve().parent.parent
-CRATES = ["crates/core", "crates/evidence-core", "crates/codec"]
-# Read by the tests of the crate.
-OTHER = ["research/evidence-agent/CODEC.md", "Cargo.lock", "rust-toolchain.toml"]
-WORKERS = 4
-# A mutant that reserves memory by a declared length has to fail, not to fill the machine.
-MEMORY = 8 << 30
-SECONDS = 300
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from crate_mutants import main
 
 KINDS, TYPES, OBJECT, SKELETON, LIB = "kinds.rs", "types.rs", "object.rs", "skeleton.rs", "lib.rs"
 MUTANTS = [
@@ -454,96 +427,6 @@ MUTANTS = [
 EQUIVALENT = {"numbered: a byte more before the refusal"}
 
 
-def workspace(parent: Path, number: int) -> Path:
-    """A copy of the crates that the tests of the codec need, a workspace of its own."""
-    w = parent / f"copy-{number}"
-    for crate in CRATES:
-        shutil.copytree(ROOT / crate, w / crate)
-    for name in OTHER:
-        (w / name).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy(ROOT / name, w / name)
-    manifest = (ROOT / "Cargo.toml").read_text(encoding="utf-8")
-    members = ", ".join(f'"{c}"' for c in CRATES)
-    manifest, n = re.subn(r"^members = \[.*?\]", f"members = [{members}]", manifest, flags=re.S | re.M)
-    assert n == 1, "no list of members in Cargo.toml"
-    (w / "Cargo.toml").write_text(manifest, encoding="utf-8")
-    return w
-
-
-def outcome(w: Path) -> tuple[str, str]:
-    """How the tests end in the copy `w`, and the tests that failed."""
-    # Optimized, the tests take a second instead of fourteen.
-    env = dict(os.environ, CARGO_TARGET_DIR=str(w / "target"), CARGO_PROFILE_DEV_OPT_LEVEL="1",
-               CARGO_PROFILE_DEV_DEBUG="0", CARGO_TERM_COLOR="never")
-    try:
-        run = subprocess.run(["cargo", "test", "-q", "--offline", "-p", "idris-codec", "--test", "codec"],
-                             cwd=w, env=env, capture_output=True, text=True, errors="replace", timeout=SECONDS)
-    except subprocess.TimeoutExpired:
-        return "refused", f"no end in {SECONDS} s"
-    if run.returncode == 0:
-        return "SURVIVED", ""
-    text = run.stdout + run.stderr
-    if "could not compile" in text:
-        return "DOES NOT COMPILE", "; ".join(re.findall(r"^error.*", text, re.M)[:2])
-    failed = sorted(set(re.findall(r"^([\w:]+) --- FAILED", text, re.M)))
-    if failed:
-        return "refused", ", ".join(failed)
-    # Not a failed test: only an abort of the tests themselves counts.
-    if "signal" in text and "running " in text:
-        return "refused", "the tests were aborted"
-    return "FAILED", text[-300:].replace("\n", " | ")
-
-
-def main() -> int:
-    part = sys.argv[1] if len(sys.argv) > 1 else ""
-    chosen = [m for m in MUTANTS if part in m[0]]
-    names = [m[0] for m in MUTANTS]
-    assert len(set(names)) == len(names), "two mutants with one name"
-    assert EQUIVALENT <= set(names), "EQUIVALENT names no mutant"
-    if not chosen:
-        print(f"no mutant with {part!r} in its name", file=sys.stderr)
-        return 1
-    resource.setrlimit(resource.RLIMIT_AS, (MEMORY, MEMORY))
-    free = Queue()
-
-    def judge(mutant) -> tuple[str, str, str]:
-        name, file, *replacements = mutant
-        w = free.get()
-        path = w / "crates/codec/src" / file
-        original = path.read_text(encoding="utf-8")
-        try:
-            text = original
-            for old, new in replacements:
-                if text.count(old) != 1:
-                    return name, "NOT APPLIED", f"{file} has {text.count(old)} times: {old!r}"
-                text = text.replace(old, new)
-            path.write_text(text, encoding="utf-8")
-            return name, *outcome(w)
-        finally:
-            path.write_text(original, encoding="utf-8")
-            free.put(w)
-
-    with tempfile.TemporaryDirectory(prefix="idris-codec-mutants.") as parent:
-        with ThreadPoolExecutor(WORKERS) as pool:
-            for w in pool.map(lambda i: workspace(Path(parent), i), range(WORKERS)):
-                free.put(w)
-            w = free.get()
-            unchanged = outcome(w)
-            free.put(w)
-            if unchanged[0] != "SURVIVED":
-                print(f"the tests fail on the unchanged code: {unchanged}", file=sys.stderr)
-                return 1
-            wrong = 0
-            for name, result, why in pool.map(judge, chosen):
-                expected = "SURVIVED" if name in EQUIVALENT else "refused"
-                if result != expected:
-                    wrong += 1
-                    print(f"{result}: {name}. {why}", flush=True)
-    equivalent = sum(m[0] in EQUIVALENT for m in chosen)
-    print(f"mutants {len(chosen)}: to be refused {len(chosen) - equivalent}, equivalent {equivalent}, "
-          f"not as expected {wrong}")
-    return 1 if wrong else 0
-
-
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main("codec", MUTANTS, EQUIVALENT, needs=["crates/core", "crates/evidence-core"],
+                  other=["research/evidence-agent/CODEC.md"]))
