@@ -122,8 +122,9 @@ CONTENT = "0000000000000010" "69647269733a65303a636f6e74656e74" "000000000000000
 SOURCE = "00" * 31 + "02"
 CORE = "0000000000000005" "302e302e31"  # 0.0.1
 T = "0000000000000003"
-EDGES = ("000000000000001c" "00" "7f" "c280" "dfbf" "e0a080" "ed9fbf" "ee8080" "efbbbf" "efbfbf" "f0908080"
+EDGES = ("000000000000001d" "00" "7f" "c280" "dfbf" "e0a080" "ed9fbf" "ee8080" "efbbbf" "efbfbf" "f0908080"
          "f48fbfbf")
+assert by_hand(EDGES) == enc("Text", edges), "EDGES is not the encoding of edges"
 hand = {
     # kind, method and its number of the run, source, core, t
     "origin-text_revision": by_hand(ORIGIN, "00", "00", SOURCE, CORE, T),
