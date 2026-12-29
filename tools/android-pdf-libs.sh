@@ -31,6 +31,6 @@ tools/fetch-pdfium.sh android-arm64
 abi=$out/arm64-v8a
 mkdir -p "$abi"
 # Copies, not links: the APK must hold the files built now.
-cp -f "target/aarch64-linux-android/$dir/libidris_pdf_worker.so" "$abi/"
+cp -f "${CARGO_TARGET_DIR:-target}/aarch64-linux-android/$dir/libidris_pdf_worker.so" "$abi/"
 cp -f target/pdfium/android-arm64/lib/libpdfium.so "$abi/"
 echo "android-pdf-libs: $abi"
