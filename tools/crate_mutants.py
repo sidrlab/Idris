@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
 """The run of the mutants of a crate that are written by hand. The lists are in
-codec-mutants.py and verifier-mutants.py, which call `main` and are run
+codec-mutants.py, verifier-mutants.py and signer-mutants.py, which call `main` and are run
   python3 -I tools/<name>-mutants.py [PART OF A NAME]     (from anywhere)
 With an argument they take only the mutants with this text in their names.
 
