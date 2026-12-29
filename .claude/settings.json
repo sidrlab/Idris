@@ -63,10 +63,15 @@
       "Bash(cargo fmt --all --check*)",
       "Bash(cargo deny --locked check*)",
       "Bash(python3 -I tools/check-workspace.py*)",
+      "Bash(python3 -I tools/check-docs.py*)",
+      "Bash(tools/check.sh*)",
       "Bash(tools/fetch-pdfium.sh*)",
       "Bash(npm ci*)",
       "Bash(npm run build:ui*)",
       "Bash(npm run test:ui*)"
     ]
+  },
+  "enabledPlugins": {
+    "superpowers@claude-plugins-official": true
   }
 }

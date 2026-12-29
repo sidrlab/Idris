@@ -18,7 +18,7 @@ Rust workspace (`crates/`, `apps/client` на Tauri 2) с инструмента
 tools/fetch-pdfium.sh                      # закреплённый PDFium для процесса pdf (ADR-0016)
 cd apps/client && npm ci
 npx tauri dev                              # Linux
-npx tauri android build --debug --apk      # Android; Gradle собирает и библиотеки процесса pdf (tools/android-pdf-libs.sh)
+npx tauri android build --debug --apk --target aarch64  # Android, только arm64; Gradle собирает и библиотеки процесса pdf (tools/android-pdf-libs.sh)
 ```
 
 ## Проверки
