@@ -69,7 +69,9 @@ pub(crate) fn put_set<T: Encode>(l: &[T], out: &mut Vec<u8>) -> Option<()> {
         return None;
     }
     (l.len() as u64).put(out);
-    out.extend(encodings.into_iter().flatten());
+    for b in &encodings {
+        out.extend_from_slice(b);
+    }
     Some(())
 }
 
