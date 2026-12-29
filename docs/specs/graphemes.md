@@ -1,6 +1,6 @@
 # graphemes — границы графем по окну
 
-Контракт крейта `crates/graphemes`, на согласовании владельца. Крейт реализует trait [`Graphemes`](../../crates/evidence-core/src/boundary.rs): параметр gbw модели, [A1-r5](../../research/evidence-agent/A1_SPECIFICATION_R5_CANDIDATE.md) Опр. 4.1. Gate спрашивает его, не разрезает ли край цитаты букву с огласовкой или другой графемный кластер. Примеры — в [graphemes-examples](graphemes-examples.md).
+Контракт крейта `crates/graphemes` (`idris-graphemes`), согласован владельцем 2026-12-29 вместе с примерами ([DECISION §75](../architecture-v0.2/DECISION.md#75-2026-12-29--границы-графем-свои-правила-unicode-1800)). Крейт реализует trait [`Graphemes`](../../crates/evidence-core/src/boundary.rs): параметр gbw модели, [A1-r5](../../research/evidence-agent/A1_SPECIFICATION_R5_CANDIDATE.md) Опр. 4.1. Gate спрашивает его, не разрезает ли край цитаты букву с огласовкой или другой графемный кластер. Примеры — в [graphemes-examples](graphemes-examples.md).
 
 ## Граница крейта
 
