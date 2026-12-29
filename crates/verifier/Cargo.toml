@@ -10,3 +10,10 @@ repository.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+# The strict rule of the signature (docs/specs/signer.md, "Решения"). Without
+# `legacy_compatibility`: it takes an S not below the order of the group.
+ed25519-dalek = { version = "=3.0.0", default-features = false, features = ["fast"] }
+# The key_id is a SHA-256.
+sha2 = "=0.11.3"

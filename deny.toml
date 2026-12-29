@@ -48,6 +48,9 @@ allow = [
 multiple-versions = "allow"
 wildcards = "deny"
 allow-wildcard-paths = true
+# ed25519-dalek (#76) allows 5.0.0 too: RUSTSEC-2026-0620, wrong arithmetic with AVX-512,
+# is fixed in 5.1.0, and the build for AVX-512 in 5.1.1.
+deny = [{ crate = "curve25519-dalek:<5.1.1", reason = "docs/specs/signer.md, the library of the signature" }]
 
 [sources]
 unknown-registry = "deny"
