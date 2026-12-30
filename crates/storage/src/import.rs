@@ -98,27 +98,25 @@ impl<'a> Records<'a> {
         let fac = FacId(content_address(package.pdf()));
         let obj = ObjId(fac.0);
         let rev = text_revision_address(obj, package.text());
-        let mut objects = vec![
-            (ObjectKind::TextRevision, rev.0),
-            (ObjectKind::FacsimileRevision, fac.0),
-        ];
-        let mut items = vec![
-            Item::Text(rev, obj, package.text()),
-            Item::Facsimile(fac, package.pdf()),
-            Item::Manifest(digest, package.manifest()),
-        ];
-        for anchor in package.anchors() {
-            let object = write_anchor(anchor);
-            objects.push((ObjectKind::Anchor, object.address));
-            items.push(Item::Anchor(anchor, object));
-        }
-        for (kind, obj) in objects {
-            items.push(Item::Provenance(Provenance {
+        let provenance = |kind, obj| {
+            Item::Provenance(Provenance {
                 obj,
                 kind,
                 method: Method::PackageImport,
                 source: digest,
-            }));
+            })
+        };
+        let mut items = vec![
+            Item::Text(rev, obj, package.text()),
+            provenance(ObjectKind::TextRevision, rev.0),
+            Item::Facsimile(fac, package.pdf()),
+            provenance(ObjectKind::FacsimileRevision, fac.0),
+            Item::Manifest(digest, package.manifest()),
+        ];
+        for anchor in package.anchors() {
+            let object = write_anchor(anchor);
+            items.push(provenance(ObjectKind::Anchor, object.address));
+            items.push(Item::Anchor(anchor, object));
         }
         Records { rev, fac, items }
     }

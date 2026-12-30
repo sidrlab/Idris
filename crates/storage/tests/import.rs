@@ -8,9 +8,15 @@ use common::{
     CTX, DELTA, EPS, FOREVER, TempDir, package, package_with_label, pair, pair_with_a_wrong_page,
     pid, storage_policy, with_rules,
 };
-use idris_codec::write_policy;
-use idris_core::{Context, Op, PurpId, Time};
-use idris_evidence_core::{Effect, Pat, Policy, PolicyDecision, Rule};
+use idris_codec::{N_MAX, SCHEMA, write_policy};
+use idris_core::{
+    Context, Digest, EvId, Lang, Op, OriginId, PageIdx, PropId, PurpId, Time, UnitId,
+};
+use idris_evidence_core::{
+    Effect, Entry, Graphemes, Manifest, PageRequest, PageState, Pat, Policy, PolicyDecision,
+    QuoteItem, QuoteRefusal, ReleaseItem, ReleaseUnit, RequestContext, Rule, Skeleton,
+    SkeletonItem, gate_a,
+};
 use idris_package::{Package, first_policy};
 use idris_storage::{
     AuditEvent, Decision, DecisionId, Error, Execution, Import, Method, ObjectKind, Provenance,
@@ -36,7 +42,7 @@ fn import(store: &mut Store, t: u64, package: &Package) -> Result<Import, Error>
 }
 
 /// The addresses of the objects of `package` with their kinds: the text, the PDF, the Anchors.
-fn objects(package: &Package) -> Vec<(ObjectKind, idris_core::Digest)> {
+fn objects(package: &Package) -> Vec<(ObjectKind, Digest)> {
     let mut objects = vec![
         (ObjectKind::TextRevision, package.rev().0),
         (ObjectKind::FacsimileRevision, package.fac().0),
@@ -282,18 +288,102 @@ fn context_of_the_import_is_the_one_that_is_decided() {
     assert_eq!(answer, Import::Imported);
 }
 
-/// F-014: one line of `rva` reaches the Anchor on every installation.
-#[test]
-fn anchors_have_the_same_addresses_on_every_installation() {
-    let pair = pair();
-    let mut found = Vec::new();
-    for (name, t) in [("import-first", 200), ("import-second", 90_000)] {
-        let dir = TempDir::new(name);
-        let mut store = allowing(&dir, &[&pair]);
-        import(&mut store, t, &pair).unwrap();
-        found.push(store.anchors(pair.rev()).unwrap());
+/// The quotes here are whole pages, so where the clusters end does not matter.
+struct EveryPlace;
+
+impl Graphemes for EveryPlace {
+    fn boundary(&self, _: &[char], _: bool, _: bool, _: usize) -> Option<bool> {
+        Some(true)
     }
-    assert_eq!(found[0], found[1]);
+}
+
+/// The page of a quote of the whole page 12 of the pair, counted from 0, as the gate answers
+/// at `t` by Cur and the Anchors of the store.
+fn page_of_the_quote(store: &mut Store, t: u64, pair: &Package) -> Result<PageIdx, QuoteRefusal> {
+    let policy = store.snapshot(|| Time(t)).unwrap().policy.unwrap();
+    let right = &pair.anchors()[9];
+    assert_eq!((right.off, right.len, right.page), (4521, 590, PageIdx(11)));
+    let text = pair.text().chars();
+    let entry = Entry {
+        id: EvId(Digest([1; 32])),
+        rev: pair.rev(),
+        rlen: None,
+        obj: pair.obj(),
+        base: right.off,
+        txt: text.skip(4521).take(590).collect(),
+        cl: vec![],
+        cr: vec![],
+        att: vec![],
+        orig: OriginId(Digest([2; 32])),
+    };
+    let quote = QuoteItem {
+        pid: PropId(1),
+        ev: entry.id,
+        off: 0,
+        len: right.len,
+        preq: Some(PageRequest {
+            fac: pair.fac(),
+            fallback: false,
+        }),
+    };
+    let m = Manifest {
+        schema: SCHEMA,
+        entries: vec![entry],
+        anchors: store.anchors(pair.rev()).unwrap(),
+    };
+    let c = RequestContext {
+        subj: CTX.subj,
+        ter: CTX.ter,
+        pur: CTX.pur,
+        loc: Lang(0),
+        sel: None,
+    };
+    let sk = Skeleton {
+        uid: UnitId(1),
+        items: vec![SkeletonItem::Quote(quote)],
+    };
+    let kid = Digest([3; 32]);
+    let unit = gate_a(&EveryPlace, N_MAX, kid, &m, &policy, &c, Time(t), Some(&sk));
+    let ReleaseUnit::Released { items, .. } = unit else {
+        panic!("{unit:?}");
+    };
+    let [ReleaseItem::Quote { decision, .. }] = &items[..] else {
+        panic!("{items:?}");
+    };
+    decision.clone().map(|quote| match quote.page {
+        PageState::Verified { pages, .. } if pages.len() == 1 => pages[0],
+        other => panic!("{other:?}"),
+    })
+}
+
+/// F-014 and «Ошибка в странице» of the examples: the page 12 is tied to the page 13, and one
+/// line of `rva` takes this Anchor back on every installation, whenever it was imported.
+#[test]
+fn one_revocation_reaches_the_anchor_on_every_installation() {
+    let (wrong, right) = (pair_with_a_wrong_page(), pair());
+    let (twelfth, thirteenth) = (Ok(PageIdx(11)), Ok(PageIdx(12)));
+    let refused = Err(QuoteRefusal::UnverifiedPage);
+    let mut revoking = first_policy(&right, Time(1000)).unwrap();
+    revoking.rva.push((wrong.anchors()[9].aid, Time(1000)));
+    for t in [200, 900] {
+        for corrected_before in [false, true] {
+            let dir = TempDir::new("import-wrong-page");
+            let mut store = Store::open(&dir.db()).unwrap();
+            publish(&mut store, 100, &first_policy(&right, Time(100)).unwrap());
+            import(&mut store, t, &wrong).unwrap();
+            assert_eq!(page_of_the_quote(&mut store, t, &right), thirteenth);
+            if corrected_before {
+                // Without the revocation the two Anchors dispute the page.
+                import(&mut store, t, &right).unwrap();
+                assert_eq!(page_of_the_quote(&mut store, t, &right), refused);
+            }
+            publish(&mut store, 1000, &revoking);
+            let revoked = if corrected_before { twelfth } else { refused };
+            assert_eq!(page_of_the_quote(&mut store, 1000, &right), revoked);
+            import(&mut store, 1001, &right).unwrap();
+            assert_eq!(page_of_the_quote(&mut store, 1001, &right), twelfth);
+        }
+    }
 }
 
 #[test]

@@ -83,6 +83,9 @@ impl Store {
         conn.pragma_update(None, "recursive_triggers", "ON")?;
         // Deleted content is overwritten in the file (not in WAL frames).
         conn.pragma_update(None, "secure_delete", "ON")?;
+        // Until a deletion ends SQLite keeps the old pages for its rollback, and by default,
+        // from 64 KiB on, in a temporary file outside the database, which nothing wipes.
+        conn.pragma_update(None, "temp_store", "MEMORY")?;
         migrate::apply(&mut conn, migrations, found)?;
         Ok(Store { conn })
     }

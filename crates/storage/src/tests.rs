@@ -787,6 +787,7 @@ fn connection_settings_of_adr_0015() {
     assert_eq!(get("foreign_keys"), "1");
     assert_eq!(get("recursive_triggers"), "1");
     assert_eq!(get("secure_delete"), "1");
+    assert_eq!(get("temp_store"), "2"); // MEMORY
     assert!(!dir.db().with_extension("sqlite-shm").exists());
 }
 

@@ -100,23 +100,21 @@ fn read_file(
 }
 
 pub(crate) fn read_anchors(conn: &Connection, rev: RevId) -> Result<Vec<Anchor>, Error> {
-    let mut st =
-        conn.prepare("SELECT aid, rev, fac, st, body FROM anchor WHERE rev = ?1 ORDER BY aid")?;
-    let rows = st.query_map([&rev.0.0[..]], |r| Ok(anchor_of_row(r)))?;
-    rows.map(|r| r?).collect()
+    anchors_where(conn, "rev", rev.0)
 }
 
 /// Whether the Anchor with the address `aid` is stored, whole.
 pub(crate) fn has_anchor(conn: &Connection, aid: Digest) -> Result<bool, Error> {
-    let anchor = conn
-        .query_row(
-            "SELECT aid, rev, fac, st, body FROM anchor WHERE aid = ?1",
-            [&aid.0[..]],
-            |r| Ok(anchor_of_row(r)),
-        )
-        .optional()?
-        .transpose()?;
-    Ok(anchor.is_some())
+    Ok(!anchors_where(conn, "aid", aid)?.is_empty())
+}
+
+/// The Anchors with `value` in `column`, in the ascending order of their addresses.
+fn anchors_where(conn: &Connection, column: &str, value: Digest) -> Result<Vec<Anchor>, Error> {
+    let mut st = conn.prepare(&format!(
+        "SELECT aid, rev, fac, st, body FROM anchor WHERE {column} = ?1 ORDER BY aid"
+    ))?;
+    let rows = st.query_map([&value.0[..]], |r| Ok(anchor_of_row(r)))?;
+    rows.map(|r| r?).collect()
 }
 
 /// The Anchor of the bytes, if every column says the same as they do.
