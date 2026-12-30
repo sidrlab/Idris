@@ -656,3 +656,7 @@ W12 принят (§67 — [в ветке `formal/a2-e0a-w12`](https://github.co
 ## 83. 2026-12-30 — контракт книжного пакета согласован
 
 Владелец согласовал [контракт](../specs/book-package.md) книжного пакета, [`pep_answer`](../specs/evidence-core.md#pep_answer) и примеры к обоим ([пакет](../specs/book-package-examples.md), [`pep_answer`](../specs/evidence-core-examples.md#pep_answer)) в редакции `c568cb7` с точной очисткой по §82 ([#78](https://github.com/sidrlab/Idris/issues/78)). Правки после третьей рецензии рецензент не смотрел, владелец об этом знал.
+
+## 84. 2026-12-31 — `temp_store=MEMORY` в ADR-0015
+
+Владелец оставил настройку SQLite `temp_store=MEMORY`, добавленную в принятый [ADR-0015](../adr/0015-core-storage.md) при работе над [#78](https://github.com/sidrlab/Idris/issues/78). Причина: без неё SQLite на Linux пишет страницы удаляемого PDF во временный файл вне базы, который никто не затирает (у пары туда попадало 99 % файла). Цена: на время удаления нужна память до размера PDF.
