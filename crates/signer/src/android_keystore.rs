@@ -93,13 +93,11 @@ impl KeyStore for AndroidKeys {
             Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
             Err(_) => return Err(Unavailable),
         };
-        let Some((nonce, sealed)) = content.split_first_chunk::<NONCE>() else {
+        // The Keystore answers a wrong length with another error than a wrong tag.
+        let parts = content.split_first_chunk::<NONCE>();
+        let Some((nonce, sealed)) = parts.filter(|(_, sealed)| sealed.len() == SEALED) else {
             return Ok(None);
         };
-        // The Keystore answers a wrong length with another error than a wrong tag.
-        if sealed.len() != SEALED {
-            return Ok(None);
-        }
         self.java(|env| {
             let get = "(Ljava/lang/String;[C)Ljava/security/Key;";
             let (keystore, name) = (keystore(env)?, env.new_string(&name)?);
@@ -167,11 +165,10 @@ fn in_frame<T>(
     env: &mut JNIEnv,
     f: impl FnOnce(&mut JNIEnv) -> JniResult<T>,
 ) -> Result<T, Unavailable> {
-    let answer = env.with_local_frame(32, f);
-    if answer.is_err() {
+    env.with_local_frame(32, f).map_err(|_| {
         let _ = env.exception_clear();
-    }
-    answer.map_err(|_| Unavailable)
+        Unavailable
+    })
 }
 
 /// `KeyStore.getInstance("AndroidKeyStore")`, loaded.

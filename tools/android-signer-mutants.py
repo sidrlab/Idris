@@ -13,9 +13,9 @@ The working folder, uncommitted changes included, is copied into a temporary one
 build folder of its own, and every mutant is built and run there, one after another. The
 first build takes a few minutes, a mutant about 20 seconds.
 The exit code is 0 only if the unchanged code passes, every mutant compiles and is refused,
-and the equivalent one, which answers as the code does, is not. What the check cannot see is not in the list: sync_all, the release of the
-references of Java, and that only a wrong tag, not another error of doFinal, is no seed:
-no other error could be caused there.
+and the equivalent one, which answers as the code does, is not. What the check cannot see is
+not in the list: sync_all, the release of the references of Java, and that only a wrong tag,
+not another error of doFinal, is no seed: no other error could be caused there.
 """
 import os
 import re
@@ -30,12 +30,12 @@ FILE = "crates/signer/src/android_keystore.rs"
 ADB = f"{os.environ.get('ANDROID_HOME', '')}/platform-tools/adb"
 SECONDS = 900
 
-WRONG_LENGTH = "        if sealed.len() != SEALED {\n            return Ok(None);\n        }\n"
+LENGTH = "parts.filter(|(_, sealed)| sealed.len() == SEALED)"
 NO_FILE = "            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),\n"
 NO_KEY = "            if key.is_null() {\n                return Ok(None);\n            }\n"
 REFUSED = "                &[mode, (&key).into(), (&spec).into()],\n            )?;\n"
 DELETE_KEY = '"deleteEntry",\n                "(Ljava/lang/String;)V"'
-CLEAR = "    if answer.is_err() {\n        let _ = env.exception_clear();\n    }\n"
+CLEAR = "        let _ = env.exception_clear();\n"
 
 MUTANTS = [
     ("name: one for every seed", ('format!("release-key-{}", hex(key_id))',
@@ -53,12 +53,11 @@ MUTANTS = [
     ("get: without a file it is unavailable", (NO_FILE, "")),
     ("get: an unreadable file is none", ("            Err(_) => return Err(Unavailable),\n",
                                          "            Err(_) => return Ok(None),\n")),
-    ("get: a file shorter than the nonce is unavailable",
-     ("split_first_chunk::<NONCE>() else {\n            return Ok(None);",
-      "split_first_chunk::<NONCE>() else {\n            return Err(Unavailable);")),
-    ("get: any length", (WRONG_LENGTH, "")),
-    ("get: a longer file", ("sealed.len() != SEALED", "sealed.len() < SEALED")),
-    ("get: a shorter file", ("sealed.len() != SEALED", "sealed.len() > SEALED")),
+    ("get: a file of another length is unavailable",
+     (f"{LENGTH} else {{\n            return Ok(None);", f"{LENGTH} else {{\n            return Err(Unavailable);")),
+    ("get: any length", (LENGTH, "parts")),
+    ("get: a longer file", (LENGTH, LENGTH.replace("==", ">="))),
+    ("get: a shorter file", (LENGTH, LENGTH.replace("==", "<="))),
     ("get: without a key it is unavailable", (NO_KEY, "")),
     ("get: a wrong tag is unavailable", ("if is_wrong_tag(env)? => return Ok(None)",
                                          "if is_wrong_tag(env)? => return Err(Error::JavaException)")),
