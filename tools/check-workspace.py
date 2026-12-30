@@ -64,11 +64,14 @@ Rules (ARCHITECTURE §3, ADR-0012, DECISION §31, §39, §42):
      docs/specs/security.md). Outside its tests idris-signer has exactly the
      `pub` functions SIGNER_FUNCTIONS, methods too, and the implementations of
      traits SIGNER_IMPLS; its root exports exactly SIGNER_EXPORTS and
-     SIGNER_ITEMS, and no macro. Prepared has no public field, and neither
-     Prepared nor Seed derives anything: a derive could make a Prepared, copy
-     either, or print or serialize a seed. What this cannot see — what those
-     functions do, code that a macro writes, include! of a file that is not .rs —
-     is for the review.
+     SIGNER_ITEMS, and no macro. Its one trait, KeyStore, has only the functions
+     KEY_STORE, without bodies, and there is no `pub` constant. Prepared has no
+     public field, and neither Prepared nor Seed derives anything: a derive could
+     make a Prepared, copy either, or print or serialize a seed. What this cannot
+     see — what those functions do, a variant of Refusal or a field of Signed that
+     gives a seed away, the types in the implementations of traits, code that a
+     macro writes, include! of a file that is not .rs, a module by #[path] from
+     outside src/ or from the tests — is for the review.
 Non-vacuity: rule 2 applied to idris-client must fail on tauri, and rule 6
 must find pdfium-render under idris-pdf-worker, or the closure walk sees
 nothing; the Kotlin and manifest checks of rule 6 must find their files;
@@ -128,6 +131,7 @@ SIGNER_IMPLS = ["Default for SecretServiceKeys", "From<Error> for Refusal", "Fro
 SIGNER_EXPORTS = ["AndroidKeys", "KeyStore", "Prepared", "Request", "SecretServiceKeys", "Seed", "Signed", "Unavailable",
                   "prepare", "replace_key", "sign"]
 SIGNER_ITEMS = ["enum Refusal"]
+KEY_STORE = ["fn put", "fn get", "fn delete"]
 PDF_PROCESS = "idris-pdf-worker"
 PDFIUM = "pdfium-render"
 # allow, expect or warn of unsafe_code, alone or in a list of lints.
@@ -415,7 +419,11 @@ def signer_violations() -> list[str]:
     own = MEMBERS["idris-signer"] + "/src/"
     sources = {f: (ROOT / f).read_text(encoding="utf-8") for f in spdx_files()
                if f.startswith(own) and f.endswith(".rs") and not f.startswith((own + "tests/", own + "tests.rs"))}
+    sources = {f: re.sub(r"//[^\n]*", "", x) for f, x in sources.items()}
     root = sources[own + "lib.rs"]
+    traits = [m.groups() for x in sources.values() for m in re.finditer(r"\btrait\s+(\w+)[^{;]*\{(.*?)^\}", x, re.M | re.S)]
+    items = [i for _, body in traits for i in re.findall(r"\b(?:fn|const|type)\s+\w+|\{", body)]
+    constants = [c for x in sources.values() for c in re.findall(r"\bpub\s+(?:const|static)\s+(?:mut\s+)?(\w+)\s*:", x)]
     impls = sorted(i for x in sources.values()
                    for i in re.findall(r"^\s*(?:unsafe\s+)?impl\b(?:<[^{]*?>)?\s*([^{]*?\sfor\s[^{]*?)\s*\{", x, re.M))
     bad = []
@@ -424,12 +432,15 @@ def signer_violations() -> list[str]:
             ("implementations of traits", impls, SIGNER_IMPLS),
             ("exports of the root", sorted(exports(root)), SIGNER_EXPORTS),
             ("public items of the root", root_items(root), SIGNER_ITEMS),
+            ("traits", [name for name, _ in traits], ["KeyStore"]),
+            ("items of the trait KeyStore", items, KEY_STORE),
+            ("public constants", constants, []),
             ("exported macros", macro_exports(sources), [])):
         if got != expected:
             bad.append(f"rule 12: {what} of idris-signer {got}, expected {expected}")
     for name in ("Prepared", "Seed"):
-        # What stands before the item, and its fields up to its end.
-        item = rf"^((?:[^\n]+\n)*)pub struct {name}\b[^;{{(]*(;|\{{.*?^\}}|\(.*?\);$)"
+        # Its attributes from the end of the item before it, and its fields up to its end.
+        item = rf"(?:\A|[;}}])\s*((?:#\[[^\]]*\]\s*)*)pub struct {name}\b[^;{{(]*(;|\{{.*?^\}}|\(.*?\);$)"
         found = [m.groups() for x in sources.values() for m in re.finditer(item, x, re.M | re.S)]
         if len(found) != 1:
             bad.append(f"rule 12: {len(found)} structs {name} in idris-signer, expected 1")
