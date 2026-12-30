@@ -156,6 +156,8 @@ fn the_request_has_the_context_and_the_object_it_was_given() {
     }
 }
 
+/// All 16 operations, although the product must not ask here about one that has
+/// a provider.
 #[test]
 fn a_rule_answers_only_for_its_own_operation() {
     let all = || (0..16).map(|code| Op::from_code(code).expect("one of the 16"));
@@ -226,8 +228,8 @@ fn a_policy_that_is_not_fresh_answers_for_the_moment_asked() {
     assert_eq!(storage(&until(130), 130), (Unknown, 110));
 }
 
-/// Lemma L5.2 of A1-r5, on the examples; here also for moments at which the
-/// policy is not fresh.
+/// Lemma L5.2 of A1-r5, on the examples; here also for the moments before the
+/// policy begins. After its end the lease is past, and there is nothing to check.
 #[test]
 fn the_outcome_stays_the_same_until_the_lease() {
     let pi = example();

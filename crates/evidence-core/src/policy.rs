@@ -106,8 +106,10 @@ pub enum PolicyDecision {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct PepAnswer {
     pub outcome: PolicyDecision,
-    /// Until this moment, not included, the outcome stays the same. It is not
-    /// after the moment of the request when the policy has ended by then.
+    /// Until this moment, not included, the outcome under the same policy stays
+    /// the same. It is not after the moment of the request when the policy has
+    /// ended by then. After that moment it does not mean that the policy is fresh:
+    /// it may not have begun.
     pub lease: Time,
 }
 
@@ -252,14 +254,21 @@ pub(crate) fn lease_q(pi: &Policy, rq: &Req, ev: EvId, used: &[AnchorId]) -> Tim
 /// neither, so an operation that has a provider, such as external_model, must not
 /// be decided by this function.
 ///
-/// The answer is that of the model if iss + Δ < 2⁶⁴, which G3 demands. Beyond,
-/// the outcome still is, and the lease is 2⁶⁴ − 1 where that of the model is
-/// greater. The lease is computed with every outcome, not only with Allow.
+/// The policy must be valid, as G3 demands; that is not checked here, and the
+/// caller must not ask with another. If iss + Δ < 2⁶⁴, the answer is that of the
+/// model. Beyond, the outcome still is, and the lease is 2⁶⁴ − 1 where that of
+/// the model is greater.
+///
+/// The answer is about `pi` alone: a newer revision of the policy may change it
+/// before the lease. The lease is computed with every outcome, not only with
+/// Allow: a refusal, too, may end at a known moment.
 ///
 /// Freshness is not checked: a policy that has ended or has not begun may answer
 /// Allow too. A decision of the PEP needs a fresh one, and the caller checks that
-/// first. The cleanup of the store does not: a revocation holds in a policy that
-/// has ended as well.
+/// first. The cleanup of the store does not: it deletes a text on every outcome
+/// but Allow, and a revocation or the end of a rule counts in a policy that has
+/// ended as well. The lease of such a policy is its end, already past, and says
+/// nothing of the changes ahead.
 ///
 /// An Allow of citation, translation or derived_display permits no release: that
 /// is decided by [`gate_a`](crate::gate_a) alone.
