@@ -36,6 +36,17 @@ fn the_first_release_creates_the_key() {
     assert_key_works(&device, 1000);
 }
 
+/// The key store waits for the user twice: for `put` and for `get`.
+#[test]
+fn the_unit_is_of_a_moment_after_the_creation_of_the_key() {
+    let device = Device::empty();
+    device.publish(500, &policy(5000));
+    device.wait.set(100);
+    let prepared = device.prepare(1000).unwrap();
+    assert_eq!(prepared.t_s, Time(1200));
+    assert_eq!(device.watermark(), Some(Time(1200)));
+}
+
 #[test]
 fn the_next_release_takes_the_same_key() {
     let device = Device::empty();

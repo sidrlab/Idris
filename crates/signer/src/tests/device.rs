@@ -38,6 +38,10 @@ pub(super) struct Device {
     pub(super) fault: Cell<Fault>,
     /// What another thread does while the key store takes the next seed.
     pub(super) meanwhile: RefCell<Option<Act>>,
+    /// How long each call of the key store waits for the user.
+    pub(super) wait: Cell<u64>,
+    /// How long it has waited since the clock was set.
+    waited: Cell<u64>,
 }
 
 impl Device {
@@ -64,6 +68,8 @@ impl Device {
             seeds: RefCell::default(),
             fault: Cell::new(Fault::None),
             meanwhile: RefCell::default(),
+            wait: Cell::default(),
+            waited: Cell::default(),
         }
     }
 
@@ -146,6 +152,17 @@ impl Device {
         releases.collect()
     }
 
+    /// A clock that shows `t` now. It is read only with the database in hand: a moment that was
+    /// read before a wait is already past.
+    fn clock(&self, t: u64) -> impl Fn() -> Time {
+        self.waited.set(0);
+        move || {
+            let held = matches!(self.store.try_lock(), Err(TryLockError::WouldBlock));
+            assert!(held, "the clock is read before the wait for the database");
+            Time(t + self.waited.get())
+        }
+    }
+
     /// The unit for the word of the examples, computed at the moment `t`.
     pub(super) fn prepare(&self, t: u64) -> Result<Prepared, Refusal> {
         self.prepare_skeleton(t, &skeleton(vec![]))
@@ -157,15 +174,15 @@ impl Device {
     }
 
     pub(super) fn prepare_request(&self, t: u64, rq: &Request<'_>) -> Result<Prepared, Refusal> {
-        crate::prepare(&self.store, self, || Time(t), rq)
+        crate::prepare(&self.store, self, self.clock(t), rq)
     }
 
     pub(super) fn sign(&self, t: u64, prepared: Prepared) -> Result<Signed, Refusal> {
-        crate::sign(&self.store, self, || Time(t), prepared)
+        crate::sign(&self.store, self, self.clock(t), prepared)
     }
 
     pub(super) fn replace_key(&self, t: u64) -> Result<(), Refusal> {
-        crate::replace_key(&self.store, self, || Time(t))
+        crate::replace_key(&self.store, self, self.clock(t))
     }
 }
 
@@ -191,6 +208,7 @@ impl Device {
     fn answers(&self) -> Result<(), Unavailable> {
         let free = !matches!(self.store.try_lock(), Err(TryLockError::WouldBlock));
         assert!(free, "the database waits for the key store");
+        self.waited.set(self.waited.get() + self.wait.get());
         if self.fault.get() == Fault::Closed {
             return Err(Unavailable);
         }

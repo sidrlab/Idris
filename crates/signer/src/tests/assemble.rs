@@ -155,6 +155,18 @@ fn an_anchor_is_taken_only_verified_and_of_the_revision_and_facsimile() {
     assert_eq!(taken(None), []);
 }
 
+#[test]
+fn every_quote_brings_its_own_anchors() {
+    let [x, y] = [entry(2, 0), entry(2, 100)];
+    let items = vec![
+        quote(1, x.id, 0, 10, Some(6)),
+        quote(2, y.id, 0, 10, Some(6)),
+    ];
+    let mut anchors = vec![anchor(2, 6, 0, 10), anchor(2, 6, 100, 10)];
+    anchors.sort_by_key(|a| a.aid);
+    assert_eq!(manifest(items, &[x, y], &anchors).anchors, anchors);
+}
+
 /// The revision of one quote and the facsimile of another do not make a request.
 #[test]
 fn an_anchor_answers_one_quote_as_a_whole() {

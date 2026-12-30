@@ -36,6 +36,9 @@ CURRENT_POLICY = """\
     }
 """
 SEED = "    let seed = keys.get(&key_id)?;\n"
+SNAPSHOT = "    loop {\n        let Snapshot { t, policy, key } = lock(store).snapshot(&clock)?;\n"
+# The clock is read too early: its moment, `now`, is past when it is used.
+EARLY = "    let now = clock();\n    let clock = || now;\n"
 LOST = """\
             Some(key) if key.key_id == key_id => Refusal::KeyLost,
             _ => Refusal::KeyChanged,
@@ -103,6 +106,17 @@ MUTANTS = [
     ("sign: no seed is a lost key", RELEASE, (LOST, "            _ => Refusal::KeyChanged,\n")),
     ("sign: the database waits for the key store", RELEASE,
      (SEED, "    let guard = lock(store);\n" + SEED + "    drop(guard);\n")),
+    ("sign: a failed database is a replaced key", RELEASE,
+     ("let current = lock(store).current_release_key()?;", "let current = lock(store).current_release_key().ok().flatten();")),
+    # The moment of a transition.
+    ("sign: the clock before the key store", RELEASE, (SEED, EARLY + SEED)),
+    ("sign: the clock before the wait for the database", RELEASE,
+     ("    let mut store = lock(store);\n", EARLY + "    let mut store = lock(store);\n")),
+    ("key: the clock before the key store", KEY, (PUT, EARLY + PUT)),
+    ("prepare: the key is of the moment of the snapshot", RELEASE,
+     ("create_key(store, keys, &clock, false)?;", "create_key(store, keys, || t, false)?;")),
+    ("prepare: the unit is of the moment before the creation of the key", RELEASE,
+     (SNAPSHOT, "    let first = lock(store).snapshot(&clock)?.t;\n" + SNAPSHOT + "        let t = t.min(first);\n")),
     # `sign`: what is signed, recorded and given.
     ("sign: the manifest is signed", RELEASE,
      ("seed.sign(&prepared.su)", "seed.sign(&prepared.manifest.bytes)")),
@@ -163,6 +177,10 @@ MUTANTS = [
      ("at.saturating_add(u128::from(n))", "u128::from((at as u64).wrapping_add(n))")),
     ("assemble: the base is left out", ASSEMBLE, ("after(u128::from(e.base), q.off)", "u128::from(q.off)")),
     ("assemble: only the first quote", ASSEMBLE, ("for item in &sk.items {", "for item in sk.items.iter().take(1) {")),
+    ("assemble: the Anchors of the first quote alone", ASSEMBLE,
+     ("if let Some(p) = &q.preq {", "if let Some(p) = q.preq.as_ref().filter(|_| used_anchors.is_empty()) {")),
+    ("assemble: the Anchors of the last quote alone", ASSEMBLE,
+     ("            used_anchors.extend(", "            used_anchors.clear();\n            used_anchors.extend(")),
     # `create_key` and `replace_key`.
     ("key: without the reading back", KEY, (READ_BACK, "")),
     ("key: any seed is read back", KEY, ("kept.is_none_or(|kept| kept.public() != public)", "kept.is_none()")),

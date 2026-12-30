@@ -72,6 +72,19 @@ fn a_released_unit_is_signed_while_the_policy_is_fresh() {
     device.sign(1499, prepared).unwrap();
 }
 
+/// The user types the password while the term of the quote, 2000, comes.
+#[test]
+fn the_term_is_checked_after_the_wait_for_the_key_store() {
+    let device = Device::ready();
+    device.wait.set(500);
+    let prepared = device.prepare(1000).unwrap();
+    refused!(device.sign(1500, prepared), Refusal::Changed);
+    assert_nothing_signed(&device, 500);
+    let prepared = device.prepare(1000).unwrap();
+    device.sign(1499, prepared).unwrap();
+    assert_eq!(device.watermark(), Some(Time(1999)));
+}
+
 /// Otherwise the reason `stale_policy` could never be given (DECISION §78).
 #[test]
 fn a_withheld_unit_is_signed_under_a_policy_that_is_not_fresh() {
@@ -192,6 +205,19 @@ fn a_seed_that_is_missing_or_of_another_key_is_a_lost_key() {
     let prepared = device.prepare(1000).unwrap();
     refused!(device.sign(1000, prepared), Refusal::KeyLost);
     assert_nothing_signed(&device, 500);
+}
+
+/// Not `KeyChanged`, after which the caller tries again.
+#[test]
+fn a_database_that_cannot_name_the_current_key_has_failed() {
+    let prepared = Device::ready().prepare(1000).unwrap();
+    // The key_id is not the address of the key.
+    let device = Device::with_schema(
+        "DROP TRIGGER release_key_time;
+         INSERT INTO release_key (key_id, public, t) VALUES (zeroblob(32), zeroblob(32), 0);",
+    );
+    let refused = device.sign(1000, prepared);
+    refused!(refused, Refusal::Store(Error::Corrupt("key_id")));
 }
 
 #[test]
