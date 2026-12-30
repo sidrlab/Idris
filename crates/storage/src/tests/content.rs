@@ -571,6 +571,22 @@ fn checkpoint_that_is_not_complete_is_an_error() {
     checkpoint(&writer).unwrap();
 }
 
+/// The text is deleted, but the caller has to know that its traces may be left.
+#[test]
+fn cleanup_without_its_checkpoint_is_an_error() {
+    let dir = TempDir::new("content-no-checkpoint");
+    let book = book();
+    let mut store = store_with(&dir, &book, &policy(&book, &[200]));
+    // Without a WAL SQLite has nothing to write back, as above.
+    store
+        .conn
+        .execute_batch("PRAGMA journal_mode = DELETE")
+        .unwrap();
+    let answer = store.cleanup(|| Time(200), &CTX);
+    assert!(matches!(answer, Err(Error::Checkpoint)), "{answer:?}");
+    assert_eq!(store.text_revision(book.rev()).unwrap(), None);
+}
+
 #[test]
 fn cleanup_is_read_back_with_every_outcome() {
     let dir = TempDir::new("content-outcomes");

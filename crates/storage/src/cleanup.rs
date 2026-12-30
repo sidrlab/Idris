@@ -50,7 +50,8 @@ impl Transition<'_> {
             // The lease is never after iss + Δ, so in a policy that has ended it would hide the
             // changes ahead. Neither the outcome nor the moments of the changes depend on Δ
             // (A1-r5 Def. 5.3, 5.4). Such a copy looks fresh, so it does not leave this
-            // function. Cur has iss + Δ < 2⁶³, `publish_policy` checks that.
+            // function. Cur has iss + Δ < 2⁶³, `publish_policy` checks that. A mutant with a
+            // longer Δ survives: the lease is a least moment, and `next` starts at LAST.
             pi.delta = LAST - pi.iss.0;
             let mut next = LAST;
             let mut deleted = false;
