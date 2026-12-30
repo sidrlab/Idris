@@ -148,11 +148,13 @@ impl Random {
             kind: self.one(&[TextRevision, FacsimileRevision, Anchor, Entry]),
             method: match self.option(Self::number) {
                 None => OriginMethod::PackageImport,
-                Some(run) => OriginMethod::Acquisition { run },
+                Some(run) => OriginMethod::Acquisition {
+                    run,
+                    core: self.text(),
+                    t: Time(self.number()),
+                },
             },
             source: self.digest(),
-            core: self.text(),
-            t: Time(self.number()),
         }
     }
 

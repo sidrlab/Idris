@@ -376,16 +376,18 @@ impl Encode for SignedUnit {
 
 // ---------- The origin ----------
 
-record! { Origin { kind, method, source, core, t } }
+record! { Origin { kind, method, source } }
 numbered! { OriginKind { 0 TextRevision, 1 FacsimileRevision, 2 Anchor, 3 Entry } }
 
 impl Encode for OriginMethod {
     fn put(&self, out: &mut Vec<u8>) {
         match self {
             OriginMethod::PackageImport => out.push(0),
-            OriginMethod::Acquisition { run } => {
+            OriginMethod::Acquisition { run, core, t } => {
                 out.push(1);
                 run.put(out);
+                core.put(out);
+                t.put(out);
             }
         }
     }
@@ -397,6 +399,8 @@ impl Decode for OriginMethod {
             0 => Some(OriginMethod::PackageImport),
             1 => Some(OriginMethod::Acquisition {
                 run: Decode::get(r)?,
+                core: Decode::get(r)?,
+                t: Decode::get(r)?,
             }),
             _ => None,
         }

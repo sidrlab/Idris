@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 //! The objects: a label, the number of the scheme, a value; and their addresses.
 
-use idris_core::{Digest, OriginId};
+use idris_core::{Digest, ObjId, OriginId, RevId};
 use idris_evidence_core::{
     Anchor, Entry, Manifest, PageState, Policy, QuoteOut, ReleaseItem, ReleaseUnit,
 };
@@ -16,9 +16,10 @@ use crate::types::Addressed;
 const MANIFEST: &str = "idris:e0:manifest";
 const SKELETON: &str = "idris:e0:skeleton";
 const UNIT: &str = "idris:e0:unit";
-// The two labels that docs/specs/codec.md adds to those of CODEC.
+// The three labels that docs/specs/codec.md adds to those of CODEC.
 const ORIGIN: &str = "idris:e0:origin";
 const CONTENT: &str = "idris:e0:content";
+const TEXT_REVISION: &str = "idris:e0:text-revision";
 // The label that docs/specs/signer.md adds, and the three of CODEC whose types it gives.
 const RELEASE_KEY: &str = "idris:e0:release-key";
 const REQUEST: &str = "idris:e0:request";
@@ -255,15 +256,29 @@ fn anchors_ascend(item: &ReleaseItem) -> bool {
     }
 }
 
-/// The address of a file or another string of bytes `b` as the content of a revision:
-/// RevId, FacId or ObjId. It is not the SHA-256 of `b`: the label and the number of the
-/// scheme stand before it. Without them a file with the bytes of the object of an
-/// external identifier, the label `idris:e0:ext-id` of CODEC, would have the address of
-/// that identifier, which can be a RevId too.
+/// The address of the file `b`: the FacId and the ObjId of a facsimile, the digest of a
+/// book package from the bytes of its manifest. It is not the SHA-256 of `b`: the label
+/// and the number of the scheme stand before it. Without them a file with the bytes of
+/// the object of an external identifier, the label `idris:e0:ext-id` of CODEC, would have
+/// the address of that identifier, which can be an ObjId too.
 #[must_use]
 pub fn content_address(b: &[u8]) -> Digest {
-    // The object itself is not made: `b` may be a whole facsimile.
-    let mut start = head(CONTENT);
+    address_ending_with(b, head(CONTENT))
+}
+
+/// The RevId of the text `text` taken from the file whose [`content_address`] is `obj`.
+/// The same text from two files is two revisions, each with its own rights, and one
+/// revision never has two `obj`. That the text was taken from this file is not checked.
+#[must_use]
+pub fn text_revision_address(obj: ObjId, text: &str) -> RevId {
+    let mut start = head(TEXT_REVISION);
+    obj.put(&mut start);
+    RevId(address_ending_with(text.as_bytes(), start))
+}
+
+/// The address of the object that is `start` and then `b` as `Bytes`, or as `Text` when
+/// `b` is UTF-8. The object itself is not made: `b` may be a whole facsimile.
+fn address_ending_with(b: &[u8], mut start: Vec<u8>) -> Digest {
     (b.len() as u64).put(&mut start);
     Digest(
         Sha256::new_with_prefix(start)

@@ -53,8 +53,9 @@ mod types;
 
 pub use object::{
     Object, content_address, read_anchor, read_entry, read_origin, read_policy,
-    read_skeleton_object, release_key_id, skeleton_object, write_anchor, write_entry,
-    write_manifest, write_origin, write_policy, write_request, write_signed_unit, write_unit,
+    read_skeleton_object, release_key_id, skeleton_object, text_revision_address, write_anchor,
+    write_entry, write_manifest, write_origin, write_policy, write_request, write_signed_unit,
+    write_unit,
 };
 pub use origin::{Origin, OriginKind, OriginMethod};
 pub use release::{Inputs, Meta, QuoteRequest, SignedUnit};

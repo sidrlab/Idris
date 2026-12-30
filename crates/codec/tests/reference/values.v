@@ -81,20 +81,21 @@ Definition unit_empty : Unit := UnitOk
 (* ---------- The labels of docs/specs/codec.md ---------- *)
 (* They are not in CodecSpec: their formats are put together here from its kinds. *)
 Inductive OriginKind := text_revision | facsimile_revision | anchor_origin | entry_origin.
-Inductive OriginMethod := package_import | acquisition_run (n : nat).
-Record Origin := mkOrigin {
-  o_kind : OriginKind; o_method : OriginMethod; o_source : Digest; o_core : Text; o_t : Time
-}.
+Inductive OriginMethod := package_import | acquisition_run (n : nat) (core : Text) (t : Time).
+Record Origin := mkOrigin { o_kind : OriginKind; o_method : OriginMethod; o_source : Digest }.
 Local Open Scope format_scope.
 Definition fOriginKind : Format OriginKind := fSum (fun v => con0 match v with
   | text_revision => 0 | facsimile_revision => 1 | anchor_origin => 2 | entry_origin => 3 end).
 Definition fOriginMethod : Format OriginMethod := fSum (fun v => match v with
-  | package_import => con0 0 | acquisition_run n => con 1 u64 n end).
+  | package_import => con0 0
+  | acquisition_run n core t => con 1 (u64 ** fText ** u64) (n, (core, t)) end).
 Definition fOrigin : Format Origin := fRow
-  (o_kind ~> fOriginKind ;; o_method ~> fOriginMethod ;; o_source ~> did s32 ;;
-   o_core ~> fText ;; o_t ~> u64).
+  (o_kind ~> fOriginKind ;; o_method ~> fOriginMethod ;; o_source ~> did s32).
 Definition origin (v : Origin) : Bytes := enc (fObj 1 "idris:e0:origin" fOrigin) v.
 Definition content (v : Bytes) : Bytes := enc (fObj 1 "idris:e0:content" fBytes) v.
+(* The digital object and the text taken from it. *)
+Definition text_revision_object (v : ObjId * Text) : Bytes :=
+  enc (fObj 1 "idris:e0:text-revision" (did s32 ** fText)) v.
 (* 0.0.1 *)
 Definition version : Text := [48; 46; 48; 46; 49].
 
@@ -202,13 +203,14 @@ Definition lines : list string :=
   map (fun '(name, w) => encoding RReason ("reason-" ++ name)%string w) reasons ++
   (* These labels have no reader in the model. *)
   [line "origin-text_revision" true
-     (origin (mkOrigin text_revision package_import (mkId 2) version 3));
+     (origin (mkOrigin text_revision package_import (mkId 2)));
    line "origin-facsimile_revision" true
-     (origin (mkOrigin facsimile_revision (acquisition_run 5) (mkId 2) version 3));
-   line "origin-anchor" true (origin (mkOrigin anchor_origin package_import (mkId 2) version 3));
-   line "origin-entry" true (origin (mkOrigin entry_origin (acquisition_run 4) (mkId 2) version 3));
+     (origin (mkOrigin facsimile_revision (acquisition_run 5 version 3) (mkId 2)));
+   line "origin-anchor" true (origin (mkOrigin anchor_origin package_import (mkId 2)));
+   line "origin-entry" true (origin (mkOrigin entry_origin (acquisition_run 4 version 3) (mkId 2)));
    line "content" true (content (bs [1; 200]));
    line "content-empty" true (content []);
+   line "text-revision" true (text_revision_object (mkId 2, [65; 1576; 2325; 128512]));
    (* The bytes 16, 17, ... 47. *)
    line "release-key" true (release_key (bs (seq 16 32)));
    line "request" true (request request_page);

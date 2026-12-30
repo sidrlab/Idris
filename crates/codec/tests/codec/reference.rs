@@ -4,11 +4,11 @@
 use std::collections::BTreeSet;
 
 use idris_codec::*;
-use idris_core::{AnchorId, EvId, OriginId, PolicyId};
+use idris_core::{AnchorId, EvId, ObjId, OriginId, PolicyId, RevId};
 use idris_evidence_core::{Anchor, Entry, Policy, ReleaseUnit, Skeleton, UnitRefusal};
 
-use crate::reference;
 use crate::values::*;
+use crate::{digest, reference};
 
 pub fn entries() -> Vec<(&'static str, Entry)> {
     vec![
@@ -38,15 +38,15 @@ pub fn policies() -> Vec<(&'static str, Policy)> {
 
 pub fn origins() -> Vec<(&'static str, Origin)> {
     use OriginKind::*;
-    use OriginMethod::*;
+    use OriginMethod::PackageImport;
     vec![
         ("origin-text_revision", origin(TextRevision, PackageImport)),
         (
             "origin-facsimile_revision",
-            origin(FacsimileRevision, Acquisition { run: 5 }),
+            origin(FacsimileRevision, acquisition(5)),
         ),
         ("origin-anchor", origin(Anchor, PackageImport)),
-        ("origin-entry", origin(Entry, Acquisition { run: 4 })),
+        ("origin-entry", origin(Entry, acquisition(4))),
         ("limit-origin", limit_origin()),
     ]
 }
@@ -118,9 +118,10 @@ fn every_object_is_written_as_its_reference_bytes() {
         assert_eq!(Some(object.address), lines[name].address, "{name}");
     }
     // No object of the file is left out; the crate gives only the address of these, and
-    // the two tests below compare it.
+    // the three tests below compare it.
     let mut names: BTreeSet<&str> = written.iter().map(|(name, _)| *name).collect();
     names.extend(["content", "content-empty", "release-key"]);
+    names.extend(["text-revision", "limit-text-revision"]);
     names.extend(["tpayload-empty", "input-O-empty", "input-H-empty"]);
     names.extend(["input-Rv-none", "input-X-empty"]);
     let objects = lines.iter().filter(|(_, line)| line.address.is_some());
@@ -132,6 +133,15 @@ fn a_content_has_the_reference_address() {
     let lines = reference();
     assert_eq!(Some(content_address(&[1, 200])), lines["content"].address);
     assert_eq!(Some(content_address(&[])), lines["content-empty"].address);
+}
+
+#[test]
+fn a_text_revision_has_the_reference_address() {
+    let lines = reference();
+    let address = |name: &str| RevId(lines[name].address.unwrap());
+    let of = |obj, text: Vec<char>| text_revision_address(ObjId(obj), &String::from_iter(text));
+    assert_eq!(of(digest(2), entry().txt), address("text-revision"));
+    assert_eq!(of(d(0x10), edges()), address("limit-text-revision"));
 }
 
 #[test]
@@ -198,7 +208,7 @@ fn every_skeleton_is_written_and_read_as_its_reference_bytes() {
 /// the object is the same.
 #[test]
 fn the_address_field_is_not_a_part_of_the_object() {
-    let other = crate::digest(77);
+    let other = digest(77);
     let e = Entry {
         id: EvId(other),
         ..entry()
@@ -233,8 +243,9 @@ fn all_labels_differ() {
     let new = [
         "idris:e0:origin",
         "idris:e0:content",
+        "idris:e0:text-revision",
         "idris:e0:release-key",
     ];
     let all: BTreeSet<&str> = labels.iter().copied().chain(new).collect();
-    assert_eq!(all.len(), 24);
+    assert_eq!(all.len(), 25);
 }

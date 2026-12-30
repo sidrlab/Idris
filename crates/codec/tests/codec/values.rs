@@ -373,6 +373,12 @@ pub fn origin(kind: OriginKind, method: OriginMethod) -> Origin {
         kind,
         method,
         source: digest(2),
+    }
+}
+
+pub fn acquisition(run: u64) -> OriginMethod {
+    OriginMethod::Acquisition {
+        run,
         core: text("0.0.1"),
         t: Time(3),
     }
@@ -453,7 +459,7 @@ fn u(k: u64) -> u64 {
 }
 
 /// The bytes `first`, `first` + 1, ...
-fn d(first: u8) -> Digest {
+pub fn d(first: u8) -> Digest {
     Digest(std::array::from_fn(|i| first + i as u8))
 }
 
@@ -472,7 +478,7 @@ fn high() -> Digest {
 
 /// The first and the last scalar of each width of UTF-8, those around the surrogates,
 /// U+FEFF.
-fn edges() -> Vec<char> {
+pub fn edges() -> Vec<char> {
     text("\0\u{7F}\u{80}\u{7FF}\u{800}\u{D7FF}\u{E000}\u{FEFF}\u{FFFF}\u{10000}\u{10FFFF}")
 }
 
@@ -628,10 +634,12 @@ pub fn limit_unit() -> ReleaseUnit {
 pub fn limit_origin() -> Origin {
     Origin {
         kind: OriginKind::Entry,
-        method: OriginMethod::Acquisition { run: u(0) },
+        method: OriginMethod::Acquisition {
+            run: u(0),
+            core: edges(),
+            t: Time(u(1)),
+        },
         source: d(0x10),
-        core: edges(),
-        t: Time(u(1)),
     }
 }
 

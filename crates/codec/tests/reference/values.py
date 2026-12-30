@@ -3,7 +3,7 @@
 
 The encoder is that of check_tables.py: it reads the order of the fields, the kinds,
 the numbers of the constructors and the labels from the document. The types of
-docs/specs/signer.md are added to these tables, and the objects of the two labels that
+docs/specs/signer.md are added to these tables, and the objects of the three labels that
 docs/specs/codec.md adds are written out by hand. The values are those of values.v,
 under the same names; the bytes of both have to agree.
 The values "limit-*" are here alone: nat of Rocq cannot hold numbers near 2^64.
@@ -120,26 +120,34 @@ def by_hand(*parts):
     return bytes.fromhex("".join(parts))
 ORIGIN = "000000000000000f" "69647269733a65303a6f726967696e" "0000000000000001"  # idris:e0:origin
 CONTENT = "0000000000000010" "69647269733a65303a636f6e74656e74" "0000000000000001"  # idris:e0:content
+TEXT_REVISION = ("0000000000000016" "69647269733a65303a" "746578742d7265766973696f6e"
+                 "0000000000000001")  # idris:e0:text-revision
 SOURCE = "00" * 31 + "02"
 CORE = "0000000000000005" "302e302e31"  # 0.0.1
 T = "0000000000000003"
 EDGES = ("000000000000001d" "00" "7f" "c280" "dfbf" "e0a080" "ed9fbf" "ee8080" "efbbbf" "efbfbf" "f0908080"
          "f48fbfbf")
 hand = {
-    # kind, method and its number of the run, source, core, t
-    "origin-text_revision": by_hand(ORIGIN, "00", "00", SOURCE, CORE, T),
-    "origin-facsimile_revision": by_hand(ORIGIN, "01", "01" "0000000000000005", SOURCE, CORE, T),
-    "origin-anchor": by_hand(ORIGIN, "02", "00", SOURCE, CORE, T),
-    "origin-entry": by_hand(ORIGIN, "03", "01" "0000000000000004", SOURCE, CORE, T),
+    # kind, method and for an acquisition the number of the run, core and t; source
+    "origin-text_revision": by_hand(ORIGIN, "00", "00", SOURCE),
+    "origin-facsimile_revision": by_hand(ORIGIN, "01", "01" "0000000000000005", CORE, T, SOURCE),
+    "origin-anchor": by_hand(ORIGIN, "02", "00", SOURCE),
+    "origin-entry": by_hand(ORIGIN, "03", "01" "0000000000000004", CORE, T, SOURCE),
     "content": by_hand(CONTENT, "0000000000000002" "01c8"),
     "content-empty": by_hand(CONTENT, "0000000000000000"),
-    "limit-origin": by_hand(ORIGIN, "03", "01" "ffffffffffffffff", bytes(range(0x10, 0x30)).hex(), EDGES,
-                            "fffffffffffffffe"),
+    "limit-origin": by_hand(ORIGIN, "03", "01" "ffffffffffffffff", EDGES, "fffffffffffffffe",
+                            bytes(range(0x10, 0x30)).hex()),
+    # The digital object, the text taken from it
+    "text-revision": by_hand(TEXT_REVISION, SOURCE, "000000000000000a" "41" "d8a8" "e0a495" "f09f9880"),
+    "limit-text-revision": by_hand(TEXT_REVISION, bytes(range(0x10, 0x30)).hex(), EDGES),
 }
-# The model does not have this one; its number, digest and text are kinds of the tables.
+# The model does not have these two; their numbers, digests and texts are kinds of the tables.
 assert hand["limit-origin"] == b"".join([
-    enc("Bytes", b"idris:e0:origin"), enc("u64", 1), bytes([3, 1]), enc("u64", u(0)), enc("dig", d(0x10)),
-    enc("Text", edges), enc("u64", u(1))]), "limit-origin by hand and by the kinds of the tables differ"
+    enc("Bytes", b"idris:e0:origin"), enc("u64", 1), bytes([3, 1]), enc("u64", u(0)), enc("Text", edges),
+    enc("u64", u(1)), enc("dig", d(0x10))]), "limit-origin by hand and by the kinds of the tables differ"
+assert hand["limit-text-revision"] == b"".join([
+    enc("Bytes", b"idris:e0:text-revision"), enc("u64", 1), enc("dig", d(0x10)), enc("Text", edges)]), \
+    "limit-text-revision by hand and by the kinds of the tables differ"
 
 # ---------- The labels of docs/specs/signer.md, "Типы и байты" ----------
 def fields(row):

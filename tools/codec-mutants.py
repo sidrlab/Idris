@@ -43,7 +43,27 @@ MUTANTS = [
     ("QuoteOut: kid<->ppid", TYPES, ("aoff, kid, ppid, page", "aoff, ppid, kid, page")),
     ("QuoteOut: page<->vu", TYPES, ("ppid, page, vu }", "ppid, vu, page }")),
     ("Origin: kind<->method", TYPES,
-     ("{ kind, method, source, core, t }", "{ method, kind, source, core, t }")),
+     ("{ kind, method, source }", "{ method, kind, source }")),
+    ("Origin: method<->source", TYPES,
+     ("{ kind, method, source }", "{ kind, source, method }")),
+    ("Acquisition: run<->t, both ways", TYPES,
+     ("                run.put(out);\n                core.put(out);\n                t.put(out);",
+      "                t.put(out);\n                core.put(out);\n                run.put(out);"),
+     ("                run: Decode::get(r)?,\n                core: Decode::get(r)?,\n"
+      "                t: Decode::get(r)?,",
+      "                t: Decode::get(r)?,\n                core: Decode::get(r)?,\n"
+      "                run: Decode::get(r)?,")),
+    ("Acquisition write only: core<->t", TYPES,
+     ("                core.put(out);\n                t.put(out);",
+      "                t.put(out);\n                core.put(out);")),
+    ("Acquisition read only: run<->t", TYPES,
+     ("                run: Decode::get(r)?,\n                core: Decode::get(r)?,\n"
+      "                t: Decode::get(r)?,",
+      "                t: Decode::get(r)?,\n                core: Decode::get(r)?,\n"
+      "                run: Decode::get(r)?,")),
+    ("Acquisition: no core", TYPES,
+     ("                core.put(out);\n", "                let _ = core;\n"),
+     ("                core: Decode::get(r)?,\n", "                core: Vec::new(),\n")),
     # What is signed.
     ("issuer: ns<->schema", TYPES,
      ("    0u64.put(out);\n    SCHEMA.put(out);", "    SCHEMA.put(out);\n    0u64.put(out);")),
@@ -229,7 +249,21 @@ MUTANTS = [
     ("content: no length", OBJECT, ("    (b.len() as u64).put(&mut start);\n", "")),
     ("content: no start", OBJECT, ("Sha256::new_with_prefix(start)", "{ let _ = start; Sha256::new() }")),
     ("content: under the label of a skeleton", OBJECT,
-     ("let mut start = head(CONTENT);", "let mut start = head(SKELETON);")),
+     ("address_ending_with(b, head(CONTENT))", "address_ending_with(b, head(SKELETON))")),
+    ("label: text-revision", OBJECT, ('"idris:e0:text-revision"', '"idris:e0:text_revision"')),
+    ("text revision: under the label of a content", OBJECT,
+     ("let mut start = head(TEXT_REVISION);", "let mut start = head(CONTENT);")),
+    ("text revision: the text alone", OBJECT,
+     ("    obj.put(&mut start);\n", "    let _ = (obj, &mut start);\n")),
+    ("text revision: the file after the text", OBJECT,
+     ("    let mut start = head(TEXT_REVISION);\n    obj.put(&mut start);\n"
+      "    RevId(address_ending_with(text.as_bytes(), start))",
+      "    let mut out = head(TEXT_REVISION);\n    put_bytes(text.as_bytes(), &mut out);\n"
+      "    obj.put(&mut out);\n    RevId(address(&out))")),
+    ("text revision: the length in scalars", OBJECT,
+     ("    RevId(address_ending_with(text.as_bytes(), start))",
+      "    (text.chars().count() as u64).put(&mut start);\n"
+      "    start.extend_from_slice(text.as_bytes());\n    RevId(address(&start))")),
     # Text.
     ("text: U+FEFF skipped", LIB,
      ("Some(std::str::from_utf8(b).ok()?.chars().collect())",
@@ -315,10 +349,14 @@ MUTANTS = [
     ("OriginMethod: any number is a run", TYPES,
      ("            1 => Some(OriginMethod::Acquisition {\n"
       "                run: Decode::get(r)?,\n"
+      "                core: Decode::get(r)?,\n"
+      "                t: Decode::get(r)?,\n"
       "            }),\n"
       "            _ => None,",
       "            _ => Some(OriginMethod::Acquisition {\n"
       "                run: Decode::get(r)?,\n"
+      "                core: Decode::get(r)?,\n"
+      "                t: Decode::get(r)?,\n"
       "            }),")),
     ("Op: 16 is 0", TYPES, ("Op::from_code(r.byte()?)", "Op::from_code(r.byte()? % 16)")),
     ("numbered: a byte more before the refusal", TYPES,

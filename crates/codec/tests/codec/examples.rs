@@ -150,30 +150,29 @@ fn a_policy_is_read() {
 
 #[test]
 fn origins() {
-    const T: u64 = 1_798_545_600_000;
-    const DAY: u64 = 86_400_000;
-    let import = |t: u64| {
+    let import = |facsimile: u64| {
         write_origin(&Origin {
             kind: OriginKind::Anchor,
             method: OriginMethod::PackageImport,
-            source: digest(7),
-            core: text("0.0.1"),
-            t: Time(t),
+            source: digest(facsimile),
         })
     };
-    assert_object(&import(T), 86, "9b72cbd8");
-    assert_object(&import(T + DAY), 86, "89ec471d");
-    let acquisition = |run: u64| {
+    assert_object(&import(7), 65, "b9a29a84");
+    assert_object(&import(8), 65, "f3a88c7d");
+    let acquisition = |run: u64, core: &str| {
         write_origin(&Origin {
             kind: OriginKind::Entry,
-            method: OriginMethod::Acquisition { run },
+            method: OriginMethod::Acquisition {
+                run,
+                core: text(core),
+                t: Time(1_798_545_600_000),
+            },
             source: digest(2),
-            core: text("0.0.1"),
-            t: Time(T),
         })
     };
-    assert_object(&acquisition(1), 94, "537023da");
-    assert_object(&acquisition(2), 94, "3d351297");
+    assert_object(&acquisition(1, "0.0.1"), 94, "71816158");
+    assert_object(&acquisition(2, "0.0.1"), 94, "7c653761");
+    assert_object(&acquisition(1, "0.0.2"), 94, "346eabae");
 }
 
 #[test]
@@ -189,4 +188,12 @@ fn the_address_of_a_content() {
     let object = [&head[..], &6u64.to_be_bytes(), file].concat();
     assert_eq!(sha256(&object), content_address(file));
     assert_starts(sha256(&of_scheme_2(&object)), "16863337");
+}
+
+/// The numbers are those of docs/specs/book-package-examples.md too.
+#[test]
+fn the_address_of_a_text_revision() {
+    let of = |obj: u64, text: &str| text_revision_address(ObjId(digest(obj)), text).0;
+    assert_starts(of(4, "قلم"), "76836c4d");
+    assert_starts(of(5, "قلم"), "832e11ce");
 }
