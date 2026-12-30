@@ -20,8 +20,8 @@ use crate::assemble::assemble;
 use crate::key::{KeyStore, create_key, lock};
 
 /// What the user asked for, and what the core has for the answer. The moment, the policy,
-/// the key and the subject are not here: the crate takes them from the store itself (threat
-/// У10 of docs/specs/security.md).
+/// the key, the subject and the Anchors are not here: the crate takes them from the store
+/// itself (threat У10 of docs/specs/security.md).
 #[derive(Clone, Copy)]
 pub struct Request<'a> {
     /// 32 random bytes of the OS. One rqid is of one request: the same place, page, `loc`
@@ -38,11 +38,8 @@ pub struct Request<'a> {
     /// The bytes of the skeleton made for this place. That its quotes lie inside it and ask
     /// for the same page is for the caller.
     pub skeleton: &'a [u8],
-    /// The records of the store, each as `read_entry` or `read_anchor` of the codec gives
-    /// it; among them every verified Anchor of the facsimile that the quotes meet, for
-    /// without one of them a dispute about the page goes unseen.
+    /// The entries that the quotes name, each as `read_entry` of the codec gives it.
     pub entries: &'a [Entry],
-    pub anchors: &'a [Anchor],
 }
 
 /// An answer of the gate, ready to be signed. Only this crate makes one, and nothing else
@@ -86,14 +83,20 @@ pub fn prepare(
     rq: &Request<'_>,
 ) -> Result<Prepared, Refusal> {
     loop {
-        let Snapshot { t, policy, key } = lock(store).snapshot(&clock)?;
+        // A quote of another revision is refused before its page, so its Anchors are not needed.
+        let Snapshot {
+            t,
+            policy,
+            key,
+            anchors,
+        } = lock(store).snapshot(&clock, rq.rev)?;
         let policy = policy.ok_or(Refusal::NoPolicy)?;
         if let Some(key) = key {
             // V4 has to trust this key, and the rule is written there.
             if ReleaseKey::from_bytes(&key.public).is_none() {
                 return Err(Refusal::Store(Error::Corrupt("release key")));
             }
-            return compute(t, &policy, &key, rq);
+            return compute(t, &policy, &key, &anchors, rq);
         }
         // Then there is a key, and the snapshot is taken anew.
         create_key(store, keys, &clock, false)?;
@@ -159,7 +162,8 @@ pub fn sign(
 }
 
 /// Step 2 of the release: the unit that answers `rq` at `t_s` under `policy`, the current
-/// one, with everything that is signed beside it. It depends on the arguments alone.
+/// one, with everything that is signed beside it. `anchors` are those of `rq.rev`. The unit
+/// depends on the arguments alone.
 ///
 /// A skeleton that cannot be read is answered too, by `malformed_unit` with the empty
 /// manifest. The one refusal is [`Refusal::Translation`].
@@ -167,6 +171,7 @@ pub(crate) fn compute(
     t_s: Time,
     policy: &Policy,
     key: &ReleaseKeyRecord,
+    anchors: &[Anchor],
     rq: &Request<'_>,
 ) -> Result<Prepared, Refusal> {
     let sk = match read_skeleton(rq.skeleton) {
@@ -175,7 +180,7 @@ pub(crate) fn compute(
         SkeletonRead::Decoded(sk) => Some(sk),
     };
     let m = match &sk {
-        Some(sk) => assemble(sk, rq.entries, rq.anchors),
+        Some(sk) => assemble(sk, rq.entries, anchors),
         None => Manifest {
             schema: SCHEMA,
             entries: vec![],

@@ -36,7 +36,16 @@ CURRENT_POLICY = """\
     }
 """
 SEED = "    let seed = keys.get(&key_id)?;\n"
-SNAPSHOT = "    loop {\n        let Snapshot { t, policy, key } = lock(store).snapshot(&clock)?;\n"
+SNAPSHOT = """\
+    loop {
+        // A quote of another revision is refused before its page, so its Anchors are not needed.
+        let Snapshot {
+            t,
+            policy,
+            key,
+            anchors,
+        } = lock(store).snapshot(&clock, rq.rev)?;
+"""
 # The clock is read too early: its moment, `now`, is past when it is used.
 EARLY = "    let now = clock();\n    let clock = || now;\n"
 LOST = """\
@@ -116,7 +125,7 @@ MUTANTS = [
     ("prepare: the key is of the moment of the snapshot", RELEASE,
      ("create_key(store, keys, &clock, false)?;", "create_key(store, keys, || t, false)?;")),
     ("prepare: the unit is of the moment before the creation of the key", RELEASE,
-     (SNAPSHOT, "    let first = lock(store).snapshot(&clock)?.t;\n" + SNAPSHOT + "        let t = t.min(first);\n")),
+     (SNAPSHOT, "    let first = lock(store).snapshot(&clock, rq.rev)?.t;\n" + SNAPSHOT + "        let t = t.min(first);\n")),
     # `sign`: what is signed, recorded and given.
     ("sign: the manifest is signed", RELEASE,
      ("seed.sign(&prepared.su)", "seed.sign(&prepared.manifest.bytes)")),
@@ -133,6 +142,8 @@ MUTANTS = [
       "        return Err(Refusal::Translation);\n    }\n    loop {\n")),
     ("prepare: a clock behind the watermark is an error of the database", LIB,
      ("            Error::ClockBehindWatermark => Refusal::Clock,\n", "")),
+    ("prepare: without the Anchors", RELEASE, ("&key, &anchors, rq)", "&key, &[], rq)")),
+    ("prepare: the Anchors of no revision", RELEASE, ("snapshot(&clock, rq.rev)", "snapshot(&clock, RevId(rq.rqid))")),
     # `compute`: every field from another source.
     ("gate: a limit of one item", RELEASE, ("gate_a(&Unicode18, N_MAX,", "gate_a(&Unicode18, 1,")),
     source("Meta.rqid", META, META.replace("rq.rqid", "key.key_id")),
@@ -214,4 +225,4 @@ MUTANTS = [
 
 if __name__ == "__main__":
     sys.exit(main("signer", MUTANTS, set(),
-                  needs=[f"crates/{c}" for c in ("core", "evidence-core", "codec", "graphemes", "storage", "verifier")]))
+                  needs=[f"crates/{c}" for c in ("core", "evidence-core", "codec", "package", "graphemes", "storage", "verifier")]))

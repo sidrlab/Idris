@@ -150,7 +150,6 @@ fn two_words() -> Entry {
 /// A unit with every kind of item and every kind of page.
 #[test]
 fn v4_gives_every_field_of_the_answer_of_the_gate() {
-    let device = Device::ready();
     let entries = [two_words()];
     let anchors = [(5, 6, 3), (11, 9, 4)].map(|(off, len, page)| {
         let page = PageIdx(page);
@@ -159,6 +158,8 @@ fn v4_gives_every_field_of_the_answer_of_the_gate() {
             ..anchor(2, 6, off, len)
         })
     });
+    // The third one is of another revision at the same place.
+    let device = Device::with_anchors(&[&anchors[..], &[anchor(3, 6, 5, 6)]].concat());
     let quote = |pid, ev, off, len, page: Option<(u8, bool)>| {
         SkeletonItem::Quote(QuoteItem {
             pid: PropId(pid),
@@ -196,7 +197,6 @@ fn v4_gives_every_field_of_the_answer_of_the_gate() {
             fac: FacId(digest(6)),
             fallback: true,
         }),
-        anchors: &anchors,
         ..request(7, &bytes, &entries)
     };
     let prepared = device.prepare_request(1000, &rq).unwrap();
@@ -205,7 +205,11 @@ fn v4_gives_every_field_of_the_answer_of_the_gate() {
     let m = assemble(&sk, &entries, &anchors);
     let manifest = write_manifest(&m).unwrap();
     assert_eq!(signed.manifest, manifest);
-    let policy = device.store().snapshot(|| Time(1500)).unwrap().policy;
+    let policy = device
+        .store()
+        .snapshot(|| Time(1500), rq.rev)
+        .unwrap()
+        .policy;
     let c = context(device.key().unwrap(), &rq);
     let kid = manifest.address;
     let unit = gate_a(

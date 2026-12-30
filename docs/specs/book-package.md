@@ -13,6 +13,7 @@
 | [`policy.rs`](../../crates/package/src/policy.rs) | `first_policy`: первая Π из записи о правах |
 | [`0003_content.sql`](../../crates/storage/migrations/0003_content.sql) | Таблицы содержимого, Anchor и манифестов, событие `cleanup`. Что можно записать и удалить, решают триггеры |
 | [`content.rs`](../../crates/storage/src/content.rs) | Чтение текста, PDF, Anchor и манифеста с пересчётом адреса |
+| [`snapshot.rs`](../../crates/storage/src/snapshot.rs) | Anchor запрошенной ревизии — в том же снимке, что и Cur: из него [signer](signer.md#выпуск) собирает M |
 | [`import.rs`](../../crates/storage/src/import.rs) | `Store::import_package` и [предел Anchor](evidence-core.md#пределы-записей) |
 | [`cleanup.rs`](../../crates/storage/src/cleanup.rs) | `Store::cleanup` и контрольная точка |
 | [`audit.rs`](../../crates/storage/src/audit.rs), [`policy.rs`](../../crates/storage/src/policy.rs) | `Transition::decide` — решение PEP по Cur; проверка WF_Π в `publish_policy` |

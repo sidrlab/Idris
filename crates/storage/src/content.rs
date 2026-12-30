@@ -3,8 +3,8 @@
 //! PDF, the Anchors and the manifest. Every read counts the address of the bytes again (S2)
 //! and gives [`Error::Corrupt`] when it is not the one asked for.
 //!
-//! The store has one connection, so several reads under one lock see one state. That Cur
-//! lets a text be shown is not checked here.
+//! That Cur lets a text be shown is not checked here. A release takes its Anchors from
+//! [`Store::snapshot`], so that they are of one moment with Cur.
 
 use idris_codec::{content_address, read_anchor, text_revision_address};
 use idris_core::{Digest, FacId, ObjId, RevId};

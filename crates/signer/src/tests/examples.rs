@@ -29,9 +29,8 @@ fn answer(
         preq: None,
         skeleton,
         entries: &[word()],
-        anchors: &[],
     };
-    compute(Time(t), policy, &record(key), &request)
+    compute(Time(t), policy, &record(key), &[], &request)
 }
 
 fn assert_signed(prepared: &Prepared, key: usize, name: &str) {
@@ -91,9 +90,8 @@ fn deadline(policy: &Policy, entries: &[Entry; 2], [first, second]: [usize; 2]) 
         preq: None,
         skeleton: &write_skeleton(&Skeleton { uid, items }).unwrap(),
         entries,
-        anchors: &[],
     };
-    let prepared = compute(Time(1000), policy, &record(0), &request).unwrap();
+    let prepared = compute(Time(1000), policy, &record(0), &[], &request).unwrap();
     prepared.deadline
 }
 

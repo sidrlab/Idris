@@ -708,7 +708,7 @@ fn stored_policy_that_is_not_the_addressed_one_is_not_read() {
         let set = format!("UPDATE current_policy SET pid = x'{}'", hex(&pid.0));
         raw(&store, &set).unwrap();
         assert!(matches!(
-            store.snapshot(|| Time(300)),
+            store.snapshot(|| Time(300), idris_core::RevId(idris_core::Digest([1; 32]))),
             Err(Error::Corrupt("policy"))
         ));
     }

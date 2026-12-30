@@ -65,4 +65,4 @@ MUTANTS = [
 if __name__ == "__main__":
     os.environ.update(RUNNER)
     sys.exit(main("signer", MUTANTS, set(),
-                  needs=[f"crates/{c}" for c in ("core", "evidence-core", "codec", "graphemes", "storage", "verifier")]))
+                  needs=[f"crates/{c}" for c in ("core", "evidence-core", "codec", "package", "graphemes", "storage", "verifier")]))

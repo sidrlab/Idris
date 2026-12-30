@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Mutex, MutexGuard, TryLockError};
 
-use idris_codec::write_policy;
+use idris_codec::{write_anchor, write_policy};
 use idris_core::*;
 use idris_evidence_core::*;
 use idris_storage::{AuditEvent, Release, Store};
@@ -31,6 +31,11 @@ pub(super) enum Fault {
 
 type Act = Box<dyn FnOnce(&Device)>;
 
+fn blob(b: &[u8]) -> String {
+    let hex: String = b.iter().map(|b| format!("{b:02x}")).collect();
+    format!("x'{hex}'")
+}
+
 pub(super) struct Device {
     pub(super) dir: PathBuf,
     pub(super) store: Mutex<Store>,
@@ -50,7 +55,7 @@ impl Device {
         Device::with_schema("")
     }
 
-    /// The same, where `sql` has been added to the schema.
+    /// The same, where `sql` has been run in the database.
     pub(super) fn with_schema(sql: &str) -> Device {
         static N: AtomicU32 = AtomicU32::new(0);
         let n = N.fetch_add(1, Ordering::Relaxed);
@@ -71,6 +76,21 @@ impl Device {
             wait: Cell::default(),
             waited: Cell::default(),
         }
+    }
+
+    /// A device whose store has `anchors`, with the policy of the examples and the key 0.
+    pub(super) fn with_anchors(anchors: &[Anchor]) -> Device {
+        let insert = |a: &Anchor| {
+            let object = write_anchor(a);
+            let [aid, rev, fac] = [object.address, a.rev.0, a.fac.0].map(|d| blob(&d.0));
+            let body = blob(&object.bytes);
+            format!(
+                "INSERT INTO anchor (aid, rev, fac, st, body) VALUES ({aid}, {rev}, {fac}, 0, {body});"
+            )
+        };
+        let device = Device::with_schema(&anchors.iter().map(insert).collect::<String>());
+        device.accept_policy_and_key();
+        device
     }
 
     /// A device whose COMMIT fails after a row was added to `table`, if `when` holds of it.
@@ -198,7 +218,6 @@ pub(super) fn request<'a>(rqid: u8, skeleton: &'a [u8], entries: &'a [Entry]) ->
         preq: None,
         skeleton,
         entries,
-        anchors: &[],
     }
 }
 
