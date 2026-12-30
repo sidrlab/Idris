@@ -43,8 +43,14 @@ pub enum Error {
     /// object under the same Cur (PEP-1).
     ExecWithoutAllow,
     /// Provenance of the same object, method and source already exists with
-    /// other content.
+    /// another kind of the object.
     ProvenanceConflict,
+    /// With the package more than 100 Anchors of one revision and one facsimile would meet
+    /// a stretch of 10 000 scalars.
+    AnchorLimit,
+    /// The checkpoint after a cleanup did not go through: what was deleted may still be in
+    /// the files of the database.
+    Checkpoint,
     /// The schema refused an edit of an append-only record or a backward move
     /// of Cur or the watermark.
     Refused(&'static str),
@@ -80,6 +86,8 @@ impl fmt::Display for Error {
             Error::NotFresh => write!(f, "decision outside the freshness of its policy"),
             Error::ExecWithoutAllow => write!(f, "execution without an Allow decision"),
             Error::ProvenanceConflict => write!(f, "conflicting provenance record"),
+            Error::AnchorLimit => write!(f, "too many Anchors in one place of the text"),
+            Error::Checkpoint => write!(f, "the checkpoint after a cleanup is not complete"),
             Error::Refused(why) => write!(f, "refused by the schema: {why}"),
             Error::Poisoned => write!(f, "an earlier step of the transition failed"),
             Error::Pragma(p) => write!(f, "PRAGMA {p} did not take effect"),
@@ -106,6 +114,7 @@ fn raised(msg: &str) -> Option<Error> {
         "idris:fresh" => Error::NotFresh,
         "idris:exec" => Error::ExecWithoutAllow,
         "idris:audit-time" => Error::Refused("audit record time"),
+        "idris:content" => Error::Refused("content of a source"),
         "idris:audit-shape" => Error::Refused("audit record shape"),
         _ => return None,
     })

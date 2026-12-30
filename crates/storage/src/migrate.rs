@@ -14,6 +14,7 @@ pub(crate) const APPLICATION_ID: i32 = 0x4964_7273;
 pub(crate) const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0001_initial.sql"),
     include_str!("../migrations/0002_release.sql"),
+    include_str!("../migrations/0003_content.sql"),
 ];
 
 /// The schema number this build creates and understands.

@@ -6,7 +6,7 @@
 
 use idris_core::{Context, Digest, Op, PolicyId, PurpId, RevId, SubjId, TerrId, Time};
 use idris_evidence_core::{PepAnswer, PolicyDecision, UnitRefusal, pep_answer};
-use rusqlite::{Row, params};
+use rusqlite::{Connection, Row, params};
 
 use crate::snapshot::read_policy_of_cur;
 use crate::transition::time_to_sql;
@@ -70,12 +70,23 @@ pub struct Release {
     pub reason: Option<UnitRefusal>,
 }
 
+/// A text deleted by the cleanup: the outcome, not Allow, of storage under Cur `ppid`,
+/// which may have ended.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Cleanup {
+    pub ctx: Context,
+    pub obj: RevId,
+    pub ppid: PolicyId,
+    pub outcome: PolicyDecision,
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum AuditEvent {
     PolicyPublished { ppid: PolicyId },
     Decide { id: DecisionId, decision: Decision },
     Exec(Execution),
     Release(Release),
+    Cleanup(Cleanup),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -89,6 +100,7 @@ const POLICY_PUBLISHED: i64 = 1;
 const DECIDE: i64 = 2;
 const EXEC: i64 = 3;
 const RELEASE: i64 = 4;
+const CLEANUP: i64 = 5;
 
 fn int(v: u64) -> Result<i64, Error> {
     i64::try_from(v).map_err(|_| Error::OutOfRange)
@@ -235,6 +247,25 @@ impl Transition<'_> {
     }
 }
 
+/// Record why a text is deleted. The schema demands it before the deletion.
+pub(crate) fn record_cleanup(conn: &Connection, t: Time, c: &Cleanup) -> Result<(), Error> {
+    conn.execute(
+        "INSERT INTO audit_log (t, event, outcome, ppid, subj, ter, pur, obj) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+        params![
+            time_to_sql(t)?,
+            CLEANUP,
+            outcome_code(c.outcome),
+            &c.ppid.0.0[..],
+            &c.ctx.subj.0.to_be_bytes()[..],
+            &c.ctx.ter.0.to_be_bytes()[..],
+            &c.ctx.pur.0.to_be_bytes()[..],
+            &c.obj.0.0[..],
+        ],
+    )?;
+    Ok(())
+}
+
 impl Store {
     /// All records of AuditLog in order. History of reading is user data (А4):
     /// it stays on the device.
@@ -268,6 +299,10 @@ fn read_record(r: &Row<'_>) -> Result<AuditRecord, Error> {
             pur: PurpId(scalar(8)?),
         })
     };
+    let outcome = || -> Result<PolicyDecision, Error> {
+        let code = uint(4)? as usize;
+        OUTCOMES.get(code).copied().ok_or(Error::Corrupt("outcome"))
+    };
     let op = || -> Result<Op, Error> {
         u8::try_from(r.get::<_, i64>(3)?)
             .ok()
@@ -285,9 +320,7 @@ fn read_record(r: &Row<'_>) -> Result<AuditRecord, Error> {
                 ctx: ctx()?,
                 obj: RevId(digest(9)?),
                 ppid: PolicyId(digest(5)?),
-                outcome: *OUTCOMES
-                    .get(uint(4)? as usize)
-                    .ok_or(Error::Corrupt("outcome"))?,
+                outcome: outcome()?,
                 lease: Time(uint(15)?),
             },
         },
@@ -318,6 +351,12 @@ fn read_record(r: &Row<'_>) -> Result<AuditRecord, Error> {
             rqid: digest(16)?,
             key_id: digest(17)?,
             reason: r.get::<_, Option<i64>>(18)?.map(reason).transpose()?,
+        }),
+        CLEANUP => AuditEvent::Cleanup(Cleanup {
+            ctx: ctx()?,
+            obj: RevId(digest(9)?),
+            ppid: PolicyId(digest(5)?),
+            outcome: outcome()?,
         }),
         _ => return Err(Error::Corrupt("audit event")),
     };

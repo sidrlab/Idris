@@ -1600,7 +1600,9 @@ dependencies = [
  "idris-codec",
  "idris-core",
  "idris-evidence-core",
+ "idris-package",
  "rusqlite",
+ "serde_json",
  "sha2",
 ]
 

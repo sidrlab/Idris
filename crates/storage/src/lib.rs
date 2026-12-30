@@ -9,7 +9,10 @@
 //! append-only records and backward moves of Cur and the watermark.
 
 mod audit;
+mod cleanup;
+mod content;
 mod error;
+mod import;
 mod migrate;
 mod policy;
 mod provenance;
@@ -23,8 +26,12 @@ use std::time::Duration;
 use idris_core::{PolicyId, Time};
 use rusqlite::{Connection, OptionalExtension};
 
-pub use audit::{AuditEvent, AuditRecord, Decision, DecisionId, Execution, Release, Shown};
+pub use audit::{
+    AuditEvent, AuditRecord, Cleanup, Decision, DecisionId, Execution, Release, Shown,
+};
+pub use content::TextRevision;
 pub use error::Error;
+pub use import::Import;
 pub use migrate::LATEST_SCHEMA;
 pub use provenance::{Method, ObjectKind, Provenance, ProvenanceRecord};
 pub use release_key::ReleaseKeyRecord;

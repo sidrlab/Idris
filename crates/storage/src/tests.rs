@@ -2,41 +2,14 @@
 //! Tests that need the private connection: the schema as the second line of
 //! defence (ADR-0015), probed with raw SQL that bypasses the typed API.
 
-use std::path::PathBuf;
+#[path = "../tests/common/mod.rs"]
+mod common;
+mod content;
 
+use common::{EPS, TempDir};
 use idris_codec::Object;
 
 use super::*;
-
-const EPS: u64 = 1_000_000;
-
-pub(crate) struct TempDir(PathBuf);
-
-impl TempDir {
-    pub(crate) fn new(name: &str) -> TempDir {
-        use std::sync::atomic::{AtomicU32, Ordering};
-        static N: AtomicU32 = AtomicU32::new(0);
-        let dir = std::env::temp_dir().join(format!(
-            "idris-storage-unit-{}-{}-{}",
-            std::process::id(),
-            N.fetch_add(1, Ordering::Relaxed),
-            name
-        ));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        TempDir(dir)
-    }
-
-    pub(crate) fn db(&self) -> PathBuf {
-        self.0.join("core.sqlite")
-    }
-}
-
-impl Drop for TempDir {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
-}
 
 fn table_exists(store: &Store, name: &str) -> bool {
     store
@@ -76,8 +49,8 @@ fn schema_version_counts_the_applied_migrations() {
 }
 
 #[test]
-fn second_migration_keeps_the_records_of_the_first() {
-    let dir = TempDir::new("second-migration");
+fn later_migrations_keep_the_records_of_the_first() {
+    let dir = TempDir::new("later-migrations");
     let mut store = Store::open_with(&dir.db(), &migrate::MIGRATIONS[..1]).unwrap();
     let rev = policy_rev(100, &[]);
     let mut tr = store.begin(|| Time(100)).unwrap();
@@ -85,7 +58,7 @@ fn second_migration_keeps_the_records_of_the_first() {
     tr.commit().unwrap();
     drop(store);
     let store = Store::open(&dir.db()).unwrap();
-    assert_eq!(store.schema_version().unwrap(), 2);
+    assert_eq!(store.schema_version().unwrap(), LATEST_SCHEMA);
     assert_eq!(store.watermark().unwrap(), Some(Time(100)));
     let ppid = PolicyId(rev.address);
     assert_eq!(store.current_policy().unwrap().unwrap().pid, ppid);
@@ -126,6 +99,7 @@ fn refused_by(result: Result<usize, rusqlite::Error>, message: &str) {
         "idris:audit-shape" => "refused by the schema: audit record shape",
         "idris:ppid" => "policy revision is not Cur",
         "idris:release-key" => "release key is not the current one",
+        "idris:content" => "refused by the schema: content of a source",
         "idris:fresh" => "decision outside the freshness of its policy",
         other => panic!("no error is named for {other}"),
     };
@@ -362,7 +336,6 @@ fn schema_keeps_provenance_append_only() {
         kind: ObjectKind::Entry,
         method: Method::Acquisition,
         source: idris_core::Digest([2; 32]),
-        declared: None,
     })
     .unwrap();
     tr.commit().unwrap();
@@ -828,7 +801,6 @@ fn replace_is_refused_also_without_recursive_triggers() {
         kind: ObjectKind::Entry,
         method: Method::Acquisition,
         source: idris_core::Digest([2; 32]),
-        declared: None,
     })
     .unwrap();
     tr.commit().unwrap();
