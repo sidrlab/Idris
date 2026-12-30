@@ -27,7 +27,7 @@ const CONTENT_TYPE: &str = "application/octet-stream";
 const CONNECTION: Duration = Duration::from_secs(2);
 /// For the whole call: enough to type a password. A user who does not see the window gets a
 /// refusal after this time, not a release that never ends.
-const CALL: Duration = Duration::from_secs(120);
+pub(crate) const CALL: Duration = Duration::from_secs(120);
 
 /// The Secret Service of the desktop: GNOME Keyring, KWallet. A seed is a secret of its
 /// default collection. If that is locked, the key store itself asks the user for the

@@ -14,7 +14,7 @@ use idris_core::*;
 
 use super::device::{Device, request};
 use super::{policy, refused, seed, skeleton, word};
-use crate::secret_service::SecretServiceKeys;
+use crate::secret_service::{CALL, SecretServiceKeys};
 use crate::{KeyStore, Refusal, Unavailable, prepare, replace_key, sign};
 
 /// Longer than any call here takes.
@@ -158,6 +158,23 @@ fn a_window_closed_by_the_user_is_unavailable() {
             assert!(refused.join().unwrap(), "the call {n}");
         });
     }
+}
+
+/// The window as the user sees it, with the limit of the product. Which steps the person takes
+/// is printed by the tool.
+#[test]
+#[ignore = "tools/kwallet_runner.py --by-hand"]
+fn by_hand_the_password_opens_the_wallet_and_a_closed_window_does_not() {
+    pid("KSECRETD");
+    let keys = SecretServiceKeys::default();
+    keys.put(&key_id(0), &seed(0)).unwrap();
+    close_the_wallet();
+    assert_eq!(kept(&keys, 0), Some(*seed(0).as_bytes()));
+    close_the_wallet();
+    let begin = Instant::now();
+    assert_eq!(keys.get(&key_id(0)).err(), Some(Unavailable));
+    // The person has closed it, not the limit.
+    assert!(begin.elapsed() < CALL);
 }
 
 /// The library alone would wait without an end, and the key store would be closed until the
