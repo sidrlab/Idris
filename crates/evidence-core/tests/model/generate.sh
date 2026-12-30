@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: MPL-2.0
 # Recompute from the accepted Rocq model, GateA of the commit MODEL below:
 # admit_q.txt, the expected values of tests/composition.rs, on the cases of
-# admit_q.v; admit_q_examples.txt and gate_a_examples.txt, the examples of
-# docs/specs/evidence-core-examples.md, on those of the .v files of these names.
+# admit_q.v; admit_q_examples.txt, gate_a_examples.txt and pep_answer_examples.txt,
+# the examples of docs/specs/evidence-core-examples.md, on those of the .v files of
+# these names.
 # Needs rocq; works in a temporary directory.
 # Usage: generate.sh          rewrite the .txt files
 #        generate.sh --check  compare with them, exit code 1 on a difference
@@ -25,7 +26,7 @@ cp "$here"/*.v "$work/cases/"
 rocq c -q -Q . Idris "$work/cases/admit_q.v" >"$work/out"
 # One string, a case per line: drop the quotes and the type Rocq prints.
 # gate_a_examples.v takes its data from admit_q_examples.v, compiled before it.
-for f in admit_q_examples gate_a_examples; do
+for f in admit_q_examples gate_a_examples pep_answer_examples; do
   rocq c -q -Q . Idris -Q "$work/cases" Examples "$work/cases/$f.v" |
     sed -e '1s/^ *= "//' -e 's/"$//' -e '/^ *: string$/d' >"$work/$f.txt"
 done
@@ -58,12 +59,13 @@ if grep -q unexpected "$work/admit_q.txt"; then
   echo "a step other than QS1 and QS2 refused" >&2
   exit 1
 fi
-if grep -q unexpected "$work/admit_q_examples.txt" "$work/gate_a_examples.txt"; then
+if grep -q unexpected "$work/admit_q_examples.txt" "$work/gate_a_examples.txt" \
+  "$work/pep_answer_examples.txt"; then
   echo "an example is outside the domain or its answer is not of the path of quotes" >&2
   exit 1
 fi
 
-for f in admit_q.txt admit_q_examples.txt gate_a_examples.txt; do
+for f in admit_q.txt admit_q_examples.txt gate_a_examples.txt pep_answer_examples.txt; do
   if [ "${1:-}" = --check ]; then
     diff "$here/$f" "$work/$f"
     echo "$f agrees with the model" >&2
