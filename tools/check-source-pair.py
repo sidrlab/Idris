@@ -10,7 +10,9 @@ Checks: FacsimileRevision bytes and SHA-256, page count read from the PDF, matn 
 for every TextRevision its SHA-256, scalar count and page spans; verified Page-Anchor
 cover the text without gaps or overlaps on every matn page; the encoding convention
 (#61 Q26, Q29) for letter-level text; illegible marks inside the text; the rights table
-holds each of the 11 operations of docs/specs/security.md exactly once.
+holds each of the 11 operations of docs/specs/security.md exactly once; the fields that make
+the pair a book package, with the numbers of docs/specs/book-package.md, and printed labels
+that go up by one with the page. The product reads the package with its own code, crates/package.
 """
 import copy
 import hashlib
@@ -25,6 +27,9 @@ import zlib
 OPERATIONS = ('discovery', 'remote view', 'citation', 'storage', 'index', 'OCR',
               'external model', 'translation', 'offline', 'export', 'redistribution')
 DECISIONS = ('allow', 'deny', 'unknown')
+CONDITIONS = ('attribution', 'unchanged', 'no training', 'original shown unchanged')
+# The numbers of docs/specs/book-package.md.
+BASIS_IDS, METHODS, REVIEWERS = (1,), (1,), (1,)
 TATWEEL = 'ـ'
 # Vowel marks and other Arabic diacritics: absent from letter-level text (Q29).
 MARKS = re.compile('[ؐ-ًؚ-ٰٟۖ-ۭ]')
@@ -94,6 +99,43 @@ def check_spans(spans, text, matn, what, verified, errors):
         errors.append(f'{what}: last {tail} scalars are not covered by any page')
     if not verified and text[prev:] not in ('', '\n'):
         errors.append(f'{what}: text after the last page span')
+
+
+def check_labels(anchors, what, errors):
+    """Who checked the pages, and the numbers printed on them."""
+    for field, known in (('method', METHODS), ('reviewer', REVIEWERS)):
+        if anchors.get(field) not in known:
+            errors.append(f'{what}: {field} {anchors.get(field)!r} not in {known}')
+    prev = None
+    for s in anchors.get('spans') or []:
+        page, label = s.get('page'), s.get('label')
+        if not isinstance(label, str) or len(label) > 32:
+            errors.append(f'{what}: page {page} label {label!r} is not a string of at most 32 scalars')
+            return
+        number = int(label) if label.isdecimal() else None
+        if None not in (prev, number) and number - prev[1] != page - prev[0]:
+            errors.append(f'{what}: page {page} label {label} does not follow {prev[1]} of page {prev[0]}')
+        prev = None if number is None else (page, number)
+
+
+def check_package(m, errors):
+    package, bases = m.get('package') or {}, m.get('bases') or {}
+    if package.get('format') != 1:
+        errors.append(f'package: format {package.get("format")!r}, must be 1')
+    named = [t for t in m.get('text_revisions') or [] if t.get('id') == package.get('text_revision')]
+    if len(named) != 1 or not named[0].get('page_anchors'):
+        errors.append(f'package: {package.get("text_revision")!r} is not one TextRevision with Page-Anchor')
+    attribution = package.get('attribution')
+    if not isinstance(attribution, str) or not 1 <= len(attribution) <= 500:
+        errors.append('package: attribution is not a string of 1 to 500 scalars')
+    for name, number in bases.items():
+        if number not in BASIS_IDS:
+            errors.append(f'bases: {name!r} has BasisId {number!r}, not in {BASIS_IDS}')
+    for r in m.get('rights') or []:
+        if r.get('basis') is not None and r['basis'] not in bases:
+            errors.append(f'rights: {r.get("operation")!r} has basis {r["basis"]!r}, not in bases')
+        if not isinstance(r.get('conditions'), list) or not set(r['conditions']) <= set(CONDITIONS):
+            errors.append(f'rights: {r.get("operation")!r} conditions {r.get("conditions")!r} not in {CONDITIONS}')
 
 
 def check_letters(text, what, errors):
@@ -175,6 +217,7 @@ def check_pair(root):
             if anchors.get('status') != 'verified' or anchors.get('unit') != 'Unicode scalar':
                 errors.append(f'{what}: Page-Anchor must be verified and in Unicode scalars')
             check_spans(anchors.get('spans') or [], text, matn, what + ' Page-Anchor', True, errors)
+            check_labels(anchors, what + ' Page-Anchor', errors)
         elif 'page_spans' in t:
             check_spans(t['page_spans'], text, matn, what + ' page_spans', False, errors)
         else:
@@ -201,6 +244,7 @@ def check_pair(root):
             errors.append(f'rights: {r.get("operation")!r} decision {r.get("decision")!r} not in {DECISIONS}')
         if r.get('decision') == 'allow' and not r.get('basis'):
             errors.append(f'rights: {r.get("operation")!r} allowed without basis')
+    check_package(m, errors)
     return errors
 
 
@@ -263,6 +307,16 @@ CASES = [
     ('rights operation missing', lambda d, m: m['rights'].pop(), "'redistribution' appears 0 times"),
     ('rights operation duplicated', lambda d, m: m['rights'].append(copy.deepcopy(m['rights'][0])), "'discovery' appears 2 times"),
     ('rights decision invalid', lambda d, m: m['rights'][0].update(decision='maybe'), 'decision'),
+    ('rights condition unknown', lambda d, m: m['rights'][0].update(conditions=['paid']), "conditions ['paid']"),
+    ('basis without a number', lambda d, m: m['bases'].clear(), 'not in bases'),
+    ('basis with an unknown number', lambda d, m: m['bases'].update(B1=2), 'has BasisId 2'),
+    ('package format', lambda d, m: m['package'].update(format=2), 'format 2'),
+    ('package names the raw OCR', lambda d, m: m['package'].update(text_revision='ocr-raw'), "'ocr-raw' is not one"),
+    ('package without attribution', lambda d, m: m['package'].update(attribution=''), 'attribution'),
+    ('method unknown', lambda d, m: _verified(m)['page_anchors'].update(method=2), 'method 2'),
+    ('reviewer missing', lambda d, m: _verified(m)['page_anchors'].pop('reviewer'), 'reviewer None'),
+    ('label missing', lambda d, m: _span(m, 12).pop('label'), 'page 12 label None'),
+    ('label of the PDF page', lambda d, m: _span(m, 12).update(label='١٢'), 'page 12 label ١٢ does not follow 10'),
     ('path leaves pair directory', lambda d, m: _verified(m).update(path='../x.txt'), 'leaves the pair directory'),
 ]
 

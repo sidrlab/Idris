@@ -1,5 +1,10 @@
 {
   "pair": "islamhouse-2832482",
+  "package": {
+    "format": 1,
+    "text_revision": "letters",
+    "attribution": "المقدمة الآجرومية، سلسلة متون معهد السنة (٢)، ١٤٤٢، IslamHouse.com"
+  },
   "facsimile_revision": {
     "path": "facsimile/ar-almuqadimat-alajrumia.pdf",
     "url": "https://d1.islamhouse.com/data/ar/ih_books/single_010/ar-almuqadimat-alajrumia.pdf",
@@ -13,6 +18,9 @@
       "first": 3,
       "last": 29
     }
+  },
+  "bases": {
+    "B1": 1
   },
   "rights": [
     {
@@ -269,143 +277,172 @@
       "encoding": "UTF-8, print lines LF-terminated, no NFC; Arabic letters only U+0600-06FF, no presentation forms, no tatweel (Q26); footnotes at the end of their page (Q23)",
       "page_anchors": {
         "status": "verified",
+        "method": 1,
+        "reviewer": 1,
         "unit": "Unicode scalar",
         "interval": "start inclusive, end exclusive; each page includes its last LF; contiguous from 0 to scalars",
         "spans": [
           {
             "page": 3,
             "start": 0,
-            "end": 409
+            "end": 409,
+            "label": "٢"
           },
           {
             "page": 4,
             "start": 409,
-            "end": 646
+            "end": 646,
+            "label": "٣"
           },
           {
             "page": 5,
             "start": 646,
-            "end": 1658
+            "end": 1658,
+            "label": "٤"
           },
           {
             "page": 6,
             "start": 1658,
-            "end": 2104
+            "end": 2104,
+            "label": "٥"
           },
           {
             "page": 7,
             "start": 2104,
-            "end": 2849
+            "end": 2849,
+            "label": "٦"
           },
           {
             "page": 8,
             "start": 2849,
-            "end": 3372
+            "end": 3372,
+            "label": "٧"
           },
           {
             "page": 9,
             "start": 3372,
-            "end": 3571
+            "end": 3571,
+            "label": "٨"
           },
           {
             "page": 10,
             "start": 3571,
-            "end": 4118
+            "end": 4118,
+            "label": "٩"
           },
           {
             "page": 11,
             "start": 4118,
-            "end": 4521
+            "end": 4521,
+            "label": "١٠"
           },
           {
             "page": 12,
             "start": 4521,
-            "end": 5111
+            "end": 5111,
+            "label": "١١"
           },
           {
             "page": 13,
             "start": 5111,
-            "end": 5924
+            "end": 5924,
+            "label": "١٢"
           },
           {
             "page": 14,
             "start": 5924,
-            "end": 6433
+            "end": 6433,
+            "label": "١٣"
           },
           {
             "page": 15,
             "start": 6433,
-            "end": 6692
+            "end": 6692,
+            "label": "١٤"
           },
           {
             "page": 16,
             "start": 6692,
-            "end": 6913
+            "end": 6913,
+            "label": "١٥"
           },
           {
             "page": 17,
             "start": 6913,
-            "end": 7204
+            "end": 7204,
+            "label": "١٦"
           },
           {
             "page": 18,
             "start": 7204,
-            "end": 7488
+            "end": 7488,
+            "label": "١٧"
           },
           {
             "page": 19,
             "start": 7488,
-            "end": 7946
+            "end": 7946,
+            "label": "١٨"
           },
           {
             "page": 20,
             "start": 7946,
-            "end": 8208
+            "end": 8208,
+            "label": "١٩"
           },
           {
             "page": 21,
             "start": 8208,
-            "end": 8536
+            "end": 8536,
+            "label": "٢٠"
           },
           {
             "page": 22,
             "start": 8536,
-            "end": 8769
+            "end": 8769,
+            "label": "٢١"
           },
           {
             "page": 23,
             "start": 8769,
-            "end": 9029
+            "end": 9029,
+            "label": "٢٢"
           },
           {
             "page": 24,
             "start": 9029,
-            "end": 9668
+            "end": 9668,
+            "label": "٢٣"
           },
           {
             "page": 25,
             "start": 9668,
-            "end": 9975
+            "end": 9975,
+            "label": "٢٤"
           },
           {
             "page": 26,
             "start": 9975,
-            "end": 10266
+            "end": 10266,
+            "label": "٢٥"
           },
           {
             "page": 27,
             "start": 10266,
-            "end": 10396
+            "end": 10396,
+            "label": "٢٦"
           },
           {
             "page": 28,
             "start": 10396,
-            "end": 10626
+            "end": 10626,
+            "label": "٢٧"
           },
           {
             "page": 29,
             "start": 10626,
-            "end": 11097
+            "end": 11097,
+            "label": "٢٨"
           }
         ]
       },
