@@ -17,7 +17,12 @@ from kwallet_runner import RUNNER
 FILE = "secret_service.rs"
 OPEN = "unlocked(&service)?"
 ANY = "service.get_default_collection()?"
-GET = "            let collection = unlocked(&service)?;\n            let items ="
+GET = "find(&unlocked(&service)?, &name)"
+CLOSED = """\
+    if seed.is_none() && collection.is_locked()? {
+        return Err(Error::Locked);
+    }
+"""
 DELETE = "            let collection = unlocked(&service)?;\n            for item"
 LATE = "        if late.as_ref().is_some_and(|thread| !thread.is_finished()) {\n"
 
@@ -29,10 +34,9 @@ MUTANTS = [
     ("put: beside the seed of the same name", FILE, ("secret, true,", "secret, false,")),
     ("put: into a locked wallet", FILE, (f"{OPEN}.create_item", f"{ANY}.create_item")),
     ("get: from a locked wallet", FILE, (GET, GET.replace(OPEN, ANY))),
-    ("get: a secret that is not given is none", FILE,
-     ("Zeroizing::new(item.get_secret()?)", "Zeroizing::new(item.get_secret().unwrap_or_default())"),
-     (GET, GET.replace(OPEN, ANY))),
-    ("get: any secret of the wallet", FILE, ("collection.search_items(named(&name))?;", "collection.get_all_items()?;")),
+    ("get: a wallet closed meanwhile has no seed", FILE, (CLOSED, "")),
+    ("get: a wallet closed meanwhile has no seed of this name", FILE, ("None => None,", "None => return Ok(None),")),
+    ("get: any secret of the wallet", FILE, ("collection.search_items(named(name))?", "collection.get_all_items()?")),
     ("delete: from a locked wallet", FILE, (DELETE, DELETE.replace(OPEN, ANY))),
     ("delete: every secret of the wallet", FILE,
      ("in collection.search_items(named(&name))? {", "in collection.get_all_items()? {")),

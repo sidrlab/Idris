@@ -8,13 +8,14 @@ use std::sync::Mutex;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use dbus_secret_service::{EncryptionType, SecretService};
+use dbus_secret_service::{EncryptionType, Error, SecretService};
 use idris_codec::release_key_id;
 use idris_core::*;
 
 use super::device::{Device, request};
 use super::{policy, refused, seed, skeleton, word};
-use crate::secret_service::{CALL, SecretServiceKeys};
+use crate::key::hex;
+use crate::secret_service::{CALL, SecretServiceKeys, find};
 use crate::{KeyStore, Refusal, Unavailable, prepare, replace_key, sign};
 
 /// Longer than any call here takes.
@@ -157,6 +158,24 @@ fn a_window_closed_by_the_user_is_unavailable() {
             close_the_window();
             assert!(refused.join().unwrap(), "the call {n}");
         });
+    }
+}
+
+/// The user closes the wallet when it was found open and its secret is not read yet: KWallet
+/// then gives 0 bytes and no error.
+#[test]
+#[ignore = "tools/kwallet_runner.py"]
+fn a_wallet_closed_before_the_seed_is_read_is_unavailable() {
+    keys(LONG).put(&key_id(0), &seed(0)).unwrap();
+    let service = SecretService::connect(EncryptionType::Plain).unwrap();
+    let wallet = service.get_default_collection().unwrap();
+    let find = |key| find(&wallet, &hex(&key_id(key)));
+    assert!(matches!(find(0), Ok(Some(_))));
+    assert!(matches!(find(1), Ok(None)));
+    close_the_wallet();
+    // One that is there, and one that is not.
+    for key in [0, 1] {
+        assert!(matches!(find(key), Err(Error::Locked)), "the key {key}");
     }
 }
 

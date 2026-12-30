@@ -35,7 +35,7 @@ pub(crate) const CALL: Duration = Duration::from_secs(120);
 ///
 /// [`Unavailable`]: the user has not given the password, the key store or the bus does not
 /// answer, or there is no default collection. The last call may still wait for the user:
-/// then the next one does not begin.
+/// then the next one does not begin. That is known only to this value, so a process has one.
 pub struct SecretServiceKeys {
     limit: Duration,
     /// The thread of the last call, if that call was given up.
@@ -59,8 +59,10 @@ impl SecretServiceKeys {
     /// The answer of `action`, which has a thread of its own: the library waits for the
     /// user without a limit. After `limit` the call is given up, but its thread goes on
     /// until the user has closed the window with the password, and drops its answer. Until
-    /// then every other call is refused at once, or each would open one more window. A call
-    /// waits for one of another thread that is not given up yet.
+    /// then every other call is refused at once, or each would open one more window. If the
+    /// key store ends together with its window, the thread is not told, and every call is
+    /// refused until the next start of Idris. A call waits for one of another thread that is
+    /// not given up yet.
     pub(crate) fn ask<T: Send + 'static>(
         &self,
         action: impl FnOnce() -> Result<T, Error> + Send + 'static,
@@ -103,13 +105,7 @@ impl KeyStore for SecretServiceKeys {
         let name = hex(key_id);
         self.ask(move || {
             let service = connect()?;
-            let collection = unlocked(&service)?;
-            let items = collection.search_items(named(&name))?;
-            let Some(item) = items.first() else {
-                return Ok(None);
-            };
-            let secret = Zeroizing::new(item.get_secret()?);
-            Ok(Seed::from_slice(&secret))
+            find(&unlocked(&service)?, &name)
         })
     }
 
@@ -131,12 +127,24 @@ fn connect() -> Result<SecretService, Error> {
     SecretService::connect_with_connection_timeout(EncryptionType::Plain, CONNECTION)
 }
 
-/// The default collection, after the user has unlocked it if it was locked. Only then does
-/// a seed that is not found mean that there is none.
+/// The default collection, after the user has unlocked it if it was locked.
 fn unlocked(service: &SecretService) -> Result<Collection<'_>, Error> {
     let collection = service.get_default_collection()?;
     collection.ensure_unlocked()?;
     Ok(collection)
+}
+
+/// The seed under `name`. That there is none means something only of a collection that is still
+/// open: KWallet gives 0 bytes and no error for a secret of a closed one.
+pub(crate) fn find(collection: &Collection<'_>, name: &str) -> Result<Option<Seed>, Error> {
+    let seed = match collection.search_items(named(name))?.first() {
+        Some(item) => Seed::from_slice(&Zeroizing::new(item.get_secret()?)),
+        None => None,
+    };
+    if seed.is_none() && collection.is_locked()? {
+        return Err(Error::Locked);
+    }
+    Ok(seed)
 }
 
 fn named(name: &str) -> HashMap<&str, &str> {
