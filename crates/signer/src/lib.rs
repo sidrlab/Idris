@@ -44,8 +44,8 @@ pub use release::{Prepared, Request, Signed, prepare, sign};
 pub use secret_service::SecretServiceKeys;
 pub use seed::Seed;
 
-/// Why nothing was signed. This is no answer of the gate: there is no Reason, and AuditLog
-/// has no record of it. The caller may begin anew once after [`Refusal::Changed`], and once
+/// Why no signature was given. This is no answer of the gate: there is no Reason, and AuditLog
+/// has no record of it, except perhaps after [`Refusal::Store`] of [`sign`]. The caller may begin anew once after [`Refusal::Changed`], and once
 /// with a new rqid after [`Refusal::KeyChanged`].
 #[derive(Debug)]
 pub enum Refusal {

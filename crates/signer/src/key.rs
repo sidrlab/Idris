@@ -55,9 +55,10 @@ pub fn replace_key(
 /// Create a key and make it the current one, if there is none or if it may `replace` that
 /// one. After a success there is a current key, of this call or of another thread.
 ///
-/// The public key reaches the database after its seed was read back, so no current key is
-/// without a seed. A seed without its key may be left behind, and no one uses it: after an
-/// error of the database it is not removed, for the COMMIT may have succeeded.
+/// The public key reaches the database after its seed was read back. This does not prove that
+/// the seed is on the disk: KWallet writes its file some seconds later, and if it ends before
+/// that, the key is lost. A seed without its key may be left behind, and no one uses it: after
+/// an error of the database it is not removed, for the COMMIT may have succeeded.
 pub(crate) fn create_key(
     store: &Mutex<Store>,
     keys: &dyn KeyStore,

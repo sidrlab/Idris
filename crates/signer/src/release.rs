@@ -104,7 +104,8 @@ pub fn prepare(
 /// it in AuditLog. The signature is given only after the COMMIT.
 ///
 /// The first of these that does not hold is the refusal, and then nothing is signed or
-/// recorded:
+/// recorded; only after [`Refusal::Store`] there may be a record without a signature, if the
+/// outcome of the COMMIT is not known:
 /// - the key store answers, or [`Refusal::KeyUnavailable`];
 /// - it has the seed of the key of the snapshot, or [`Refusal::KeyLost`], but
 ///   [`Refusal::KeyChanged`] if that key is not the current one any more;
