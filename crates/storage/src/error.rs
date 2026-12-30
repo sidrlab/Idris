@@ -22,6 +22,10 @@ pub enum Error {
     AddressMismatch,
     /// The bytes are not the object of a policy of the scheme 1.
     NotAPolicy,
+    /// The revision of Π violates WF_Π, and G3 of the gate would refuse every unit.
+    InvalidPolicy,
+    /// There is no Cur: no revision of Π was ever published.
+    NoPolicy,
     /// The revision of Π is not newer than Cur (ADR-0014).
     PolicyNotNewer,
     /// iss of the revision of Π is after t + ε (ADR-0014).
@@ -29,12 +33,11 @@ pub enum Error {
     /// A revocation of Entry or Anchor in Cur is missing or later in the new
     /// revision (S9).
     RevocationsNotMonotone,
-    /// A decision, an execution or a release names a revision of Π that is not Cur.
+    /// An execution or a release names a revision of Π that is not Cur.
     PolicyMismatch,
     /// A release names a key that is not the current one.
     ReleaseKeyMismatch,
-    /// A decision outside Fresh of its revision, or with a lease after
-    /// Π.iss + Π.Δ (PEP-1, A1-r5 Def. 5.4).
+    /// Cur has ended or has not begun at the moment of a decision (PEP-1).
     NotFresh,
     /// An execution without an Allow decision of the same operation and
     /// object under the same Cur (PEP-1).
@@ -67,6 +70,8 @@ impl fmt::Display for Error {
             Error::OutOfRange => write!(f, "number out of the stored range"),
             Error::AddressMismatch => write!(f, "content address does not match the bytes"),
             Error::NotAPolicy => write!(f, "the bytes are not a policy revision"),
+            Error::InvalidPolicy => write!(f, "policy revision is not well-formed"),
+            Error::NoPolicy => write!(f, "no policy revision was published"),
             Error::PolicyNotNewer => write!(f, "policy revision is not newer than Cur"),
             Error::PolicyFromFuture => write!(f, "policy revision is issued after t + ε"),
             Error::RevocationsNotMonotone => write!(f, "revocations of Cur are not kept (S9)"),

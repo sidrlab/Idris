@@ -5,9 +5,12 @@
 
 mod common;
 
-use common::{DELTA, EPS, TempDir, anchor, ev, pid, policy, policy_with_delta};
-use idris_codec::{Object, skeleton_object};
-use idris_core::{Digest, Time};
+use common::{
+    DELTA, EPS, TempDir, anchor, ev, pid, policy, policy_with_delta, rev, rule, with_rules,
+};
+use idris_codec::{Object, skeleton_object, write_policy};
+use idris_core::{Digest, Op, Time};
+use idris_evidence_core::Effect;
 use idris_storage::{Error, PolicyHead, Store};
 use sha2::{Digest as _, Sha256};
 
@@ -112,6 +115,28 @@ fn moments_from_2_to_the_63_are_refused() {
             delta: LAST - 100,
         })
     );
+}
+
+/// WF_Π, G3 of the gate: Δ ≥ 1, the numbers of the rules differ, no rule has an empty term.
+#[test]
+fn revision_that_the_gate_calls_invalid_is_refused() {
+    let dir = TempDir::new("pol-wf");
+    let mut store = Store::open(&dir.db()).unwrap();
+    let storage = |rid, until| rule(rid, Effect::Allow, Op::Storage, rev(7), until);
+    for bad in [
+        with_rules(100, 0, vec![]),
+        with_rules(100, DELTA, vec![storage(1, 500), storage(1, 600)]),
+        with_rules(100, DELTA, vec![storage(1, 0)]),
+    ] {
+        assert!(matches!(
+            publish(&mut store, 100, &write_policy(&bad)),
+            Err(Error::InvalidPolicy)
+        ));
+        assert_eq!(store.current_policy().unwrap(), None);
+    }
+    // One that is not fresh yet is valid all the same.
+    let good = with_rules(200, DELTA, vec![storage(1, 500), storage(2, 1)]);
+    publish(&mut store, 100, &write_policy(&good)).unwrap();
 }
 
 #[test]

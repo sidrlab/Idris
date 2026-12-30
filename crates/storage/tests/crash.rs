@@ -8,38 +8,37 @@ mod common;
 use std::path::Path;
 use std::process::{Command, ExitStatus, Stdio};
 
-use common::{EPS, TempDir, pid, policy};
-use idris_core::{Context, Digest, Op, PurpId, RevId, SubjId, TerrId, Time};
-use idris_storage::{Decision, Error, Execution, Outcome, Shown, Store, Transition};
+use common::{DELTA, EPS, TempDir, policy, rev, rule, with_rules};
+use idris_codec::{Object, write_policy};
+use idris_core::{Context, Op, PurpId, SubjId, TerrId, Time};
+use idris_evidence_core::Effect;
+use idris_storage::{Decision, DecisionId, Error, Execution, Shown, Store, Transition};
 
 const CHILD: &str = "IDRIS_STORAGE_TEST_CHILD";
 
+/// Π with iss 100 that allows offline with the revision 7.
+fn cur() -> Object {
+    let rule = rule(1, Effect::Allow, Op::Offline, rev(7), 10_000);
+    write_policy(&with_rules(100, DELTA, vec![rule]))
+}
+
+fn decide(tr: &mut Transition<'_>) -> (DecisionId, Decision) {
+    let ctx = Context {
+        subj: SubjId(1),
+        ter: TerrId(0),
+        pur: PurpId(1),
+    };
+    tr.decide(Op::Offline, &ctx, rev(7)).unwrap()
+}
+
 fn offline(tr: &mut Transition<'_>) {
-    let ppid = pid(&policy(100, &[], &[]));
-    let did = tr
-        .decide(&Decision {
-            op: Op::Offline,
-            ctx: Context {
-                subj: SubjId(1),
-                ter: TerrId(0),
-                pur: PurpId(1),
-            },
-            obj: RevId(Digest([7; 32])),
-            ppid,
-            outcome: Outcome::Allow,
-            lease: Time(10_000),
-        })
-        .unwrap();
+    let (decision, d) = decide(tr);
     tr.execute(&Execution {
-        decision: did,
-        ctx: Context {
-            subj: SubjId(1),
-            ter: TerrId(0),
-            pur: PurpId(1),
-        },
-        op: Op::Offline,
-        obj: RevId(Digest([7; 32])),
-        ppid,
+        decision,
+        ctx: d.ctx,
+        op: d.op,
+        obj: d.obj,
+        ppid: d.ppid,
         shown: Shown::Page(3),
     })
     .unwrap();
@@ -65,19 +64,7 @@ fn child() {
     match scenario {
         "publish" => tr.publish_policy(&policy(600, &[], &[]), EPS).unwrap(),
         "decide" => {
-            tr.decide(&Decision {
-                op: Op::Storage,
-                ctx: Context {
-                    subj: SubjId(1),
-                    ter: TerrId(0),
-                    pur: PurpId(0),
-                },
-                obj: RevId(Digest([7; 32])),
-                ppid: pid(&policy(100, &[], &[])),
-                outcome: Outcome::Allow,
-                lease: Time(10_000),
-            })
-            .unwrap();
+            decide(&mut tr);
         }
         "execute" => offline(&mut tr),
         "commit" => {
@@ -104,7 +91,7 @@ fn prepared(name: &str) -> TempDir {
     let dir = TempDir::new(name);
     let mut store = Store::open(&dir.db()).unwrap();
     let mut tr = store.begin(|| Time(100)).unwrap();
-    tr.publish_policy(&policy(100, &[], &[]), EPS).unwrap();
+    tr.publish_policy(&cur(), EPS).unwrap();
     tr.commit().unwrap();
     dir
 }

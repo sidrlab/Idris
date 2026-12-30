@@ -38,7 +38,8 @@ impl Store {
     }
 }
 
-fn read_policy_of_cur(conn: &Connection) -> Result<Option<Policy>, Error> {
+/// Cur, read from its bytes. [`Error::Corrupt`] if they are not the policy of its address.
+pub(crate) fn read_policy_of_cur(conn: &Connection) -> Result<Option<Policy>, Error> {
     let row: Option<(Vec<u8>, Vec<u8>)> = conn
         .query_row(
             "SELECT r.pid, r.body FROM current_policy c \

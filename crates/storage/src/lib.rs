@@ -23,9 +23,7 @@ use std::time::Duration;
 use idris_core::{PolicyId, Time};
 use rusqlite::{Connection, OptionalExtension};
 
-pub use audit::{
-    AuditEvent, AuditRecord, Decision, DecisionId, Execution, Outcome, Release, Shown,
-};
+pub use audit::{AuditEvent, AuditRecord, Decision, DecisionId, Execution, Release, Shown};
 pub use error::Error;
 pub use migrate::LATEST_SCHEMA;
 pub use provenance::{Method, ObjectKind, Provenance, ProvenanceRecord};

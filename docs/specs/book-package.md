@@ -1,6 +1,6 @@
 # Книжный пакет — формат, адреса, импорт, очистка
 
-Контракт для P1 ([#78](https://github.com/sidrlab/Idris/issues/78)). Согласован владельцем ([DECISION §83](../architecture-v0.2/DECISION.md#83-2026-12-30--контракт-книжного-пакета-согласован)); в коде пока адреса ([codec](codec.md#новые-метки)), крейт [`idris-package`](../../crates/package/src/lib.rs) и [`pep_answer`](evidence-core.md#pep_answer), без хранилища. Отдельно решены адреса Anchor и TextRevision ([DECISION §80](../architecture-v0.2/DECISION.md#80-2026-12-30--адреса-anchor-и-textrevision-f-014-f-016)), судьба общего PDF, очистка по просроченной Π и SubjId до ключа ([DECISION §82](../architecture-v0.2/DECISION.md#82-2026-12-30--общий-pdf-очистка-по-просроченной-π-subjid-до-ключа)). Примеры — в [book-package-examples](book-package-examples.md). Состав пакета задан в [DECISION §42](../architecture-v0.2/DECISION.md#42-2026-12-13--p1-разрешён), хранение и очистка — в [ADR-0015](../adr/0015-core-storage.md), решения PEP — в [ADR-0014](../adr/0014-local-pep.md). Обозначения `obj` и `digest` — из [CODEC](../../research/evidence-agent/CODEC.md).
+Контракт для P1 ([#78](https://github.com/sidrlab/Idris/issues/78)). Согласован владельцем ([DECISION §83](../architecture-v0.2/DECISION.md#83-2026-12-30--контракт-книжного-пакета-согласован)); в коде пока адреса ([codec](codec.md#новые-метки)), крейт [`idris-package`](../../crates/package/src/lib.rs), [`pep_answer`](evidence-core.md#pep_answer) и две части хранилища: [`Transition::decide`](../../crates/storage/src/audit.rs) и проверка WF_Π в [`publish_policy`](../../crates/storage/src/policy.rs). Таблиц, импорта и очистки ещё нет. Отдельно решены адреса Anchor и TextRevision ([DECISION §80](../architecture-v0.2/DECISION.md#80-2026-12-30--адреса-anchor-и-textrevision-f-014-f-016)), судьба общего PDF, очистка по просроченной Π и SubjId до ключа ([DECISION §82](../architecture-v0.2/DECISION.md#82-2026-12-30--общий-pdf-очистка-по-просроченной-π-subjid-до-ключа)). Примеры — в [book-package-examples](book-package-examples.md). Состав пакета задан в [DECISION §42](../architecture-v0.2/DECISION.md#42-2026-12-13--p1-разрешён), хранение и очистка — в [ADR-0015](../adr/0015-core-storage.md), решения PEP — в [ADR-0014](../adr/0014-local-pep.md). Обозначения `obj` и `digest` — из [CODEC](../../research/evidence-agent/CODEC.md).
 
 ## Граница
 
@@ -93,7 +93,7 @@
 3. Не Allow — ответ `Refused` с исходом. Сохраняется только запись решения.
 4. Allow — записываются запись исполнения, недостающие манифест, текст, PDF и Anchor, а также Provenance каждого объекта. Ответ — `Imported`.
 
-**Решение вычисляет хранилище.** `Transition::decide` принимает операцию, контекст и объект, сама читает Cur, проверяет Fresh, получает исход и lease от `pep_answer` и записывает их. Сейчас исход передаёт вызывающий код, и ошибка в нём попала бы в журнал как решение PEP.
+**Решение вычисляет хранилище.** `Transition::decide` принимает операцию, контекст и объект, сама читает Cur, проверяет Fresh, получает исход и lease от `pep_answer` и записывает их. Если бы исход передавал вызывающий код, ошибка в нём попала бы в журнал как решение PEP.
 
 **[Предел Anchor](evidence-core.md#пределы-записей)** проверяется в шаге 4 по всем Anchor той же пары ревизии и факсимиле в базе, вместе с отозванными. Нарушение — ошибка `AnchorLimit`, пакет не импортируется.
 

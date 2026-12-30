@@ -126,6 +126,7 @@ fn refused_by(result: Result<usize, rusqlite::Error>, message: &str) {
         "idris:audit-shape" => "refused by the schema: audit record shape",
         "idris:ppid" => "policy revision is not Cur",
         "idris:release-key" => "release key is not the current one",
+        "idris:fresh" => "decision outside the freshness of its policy",
         other => panic!("no error is named for {other}"),
     };
     assert_eq!(Error::from(e).to_string(), reason);
@@ -428,26 +429,74 @@ fn schema_keeps_the_closed_lists() {
     }
 }
 
+/// Allow of the operation with the code `op` for the revision 7 under `rev`.
+fn insert_decision(rev: &Object, op: u8, t: u64, lease: u64) -> String {
+    format!(
+        "INSERT INTO audit_log (t, event, op, outcome, ppid, subj, ter, pur, obj, lease) \
+         VALUES ({t}, 2, {op}, 0, x'{}', x'0000000000000001', x'0000000000000000', \
+         x'0000000000000001', x'{}', {lease})",
+        hex(&rev.address.0),
+        hex(&[7; 32])
+    )
+}
+
+/// The store takes the outcome and the lease from Π itself; this is the second line.
+#[test]
+fn schema_ties_a_decision_to_cur_and_its_freshness() {
+    let dir = TempDir::new("decide-schema");
+    let (mut store, p) = store_with_policies(&dir);
+    let at = |store: &mut Store, t| store.begin(|| Time(t)).unwrap().commit().unwrap();
+    // Cur has iss 200 and Δ 100 000. W = 200.
+    refused_by(
+        raw(&store, &insert_decision(&p[0], 14, 200, 1000)),
+        "idris:ppid",
+    );
+    refused_by(
+        raw(&store, &insert_decision(&p[1], 14, 200, 100_201)),
+        "idris:fresh",
+    );
+    raw(&store, &insert_decision(&p[1], 14, 200, 100_200)).unwrap();
+    // The lease is after the moment, and the operation is one of Prot, from 3 on.
+    refused_by(
+        raw(&store, &insert_decision(&p[1], 14, 200, 200)),
+        "idris:audit-shape",
+    );
+    raw(&store, &insert_decision(&p[1], 14, 200, 201)).unwrap();
+    refused_by(
+        raw(&store, &insert_decision(&p[1], 2, 200, 1000)),
+        "idris:audit-shape",
+    );
+    raw(&store, &insert_decision(&p[1], 3, 200, 1000)).unwrap();
+    // Π has ended.
+    at(&mut store, 100_200);
+    refused_by(
+        raw(&store, &insert_decision(&p[1], 14, 100_200, 100_201)),
+        "idris:fresh",
+    );
+
+    // Π has not begun: published at 100 with iss = 150.
+    let dir = TempDir::new("decide-early");
+    let mut store = Store::open(&dir.db()).unwrap();
+    let early = policy_rev(150, &[]);
+    let mut tr = store.begin(|| Time(100)).unwrap();
+    tr.publish_policy(&early, EPS).unwrap();
+    tr.commit().unwrap();
+    at(&mut store, 149);
+    refused_by(
+        raw(&store, &insert_decision(&early, 14, 149, 1000)),
+        "idris:fresh",
+    );
+    at(&mut store, 150);
+    raw(&store, &insert_decision(&early, 14, 150, 1000)).unwrap();
+}
+
 #[test]
 fn schema_checks_the_shape_of_audit_records() {
     let dir = TempDir::new("audit-shape");
     let (mut store, p) = store_with_policies(&dir);
-    let mut tr = store.begin(|| Time(300)).unwrap();
-    let did = tr
-        .decide(&Decision {
-            op: idris_core::Op::Offline,
-            ctx: idris_core::Context {
-                subj: idris_core::SubjId(1),
-                ter: idris_core::TerrId(0),
-                pur: idris_core::PurpId(1),
-            },
-            obj: idris_core::RevId(idris_core::Digest([7; 32])),
-            ppid: PolicyId(p[1].address),
-            outcome: Outcome::Allow,
-            lease: Time(1000),
-        })
-        .unwrap();
-    tr.commit().unwrap();
+    store.begin(|| Time(300)).unwrap().commit().unwrap();
+    raw(&store, &insert_decision(&p[1], 14, 300, 1000)).unwrap();
+    let did = store.conn.last_insert_rowid();
     let (cur, obj) = (hex(&p[1].address.0), hex(&[7; 32]));
     refused_by(
         raw(
@@ -460,8 +509,7 @@ fn schema_checks_the_shape_of_audit_records() {
         format!(
             "INSERT INTO audit_log (t, event, op, ppid, subj, ter, pur, obj, decision{extra_cols}) \
              VALUES (300, 3, 14, x'{cur}', x'0000000000000001', x'0000000000000000', \
-             x'0000000000000001', x'{obj}', {}{extra_vals})",
-            did.0
+             x'0000000000000001', x'{obj}', {did}{extra_vals})"
         )
     };
     for (cols, vals) in [

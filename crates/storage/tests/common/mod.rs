@@ -38,8 +38,8 @@ impl Drop for TempDir {
 }
 
 use idris_codec::{Object, write_policy};
-use idris_core::{AnchorId, Digest, EvId, PolicyId, Time};
-use idris_evidence_core::Policy;
+use idris_core::{AnchorId, BasisId, Digest, EvId, Op, PolicyId, RevId, RuleId, Time};
+use idris_evidence_core::{Effect, Pat, Policy, Rule};
 
 pub fn ev(n: u8) -> EvId {
     EvId(Digest([n; 32]))
@@ -61,16 +61,46 @@ pub fn policy_with_delta(
     rva: &[(AnchorId, u64)],
 ) -> Object {
     write_policy(&Policy {
+        rve: rve.iter().map(|&(e, t)| (e, Time(t))).collect(),
+        rva: rva.iter().map(|&(a, t)| (a, Time(t))).collect(),
+        ..with_rules(iss, delta, vec![])
+    })
+}
+
+/// Π without revocations.
+pub fn with_rules(iss: u64, delta: u64, rules: Vec<Rule>) -> Policy {
+    Policy {
         pid: PolicyId(Digest([0; 32])),
         iss: Time(iss),
         delta,
-        rules: vec![],
+        rules,
         rvb: vec![],
         rvo: vec![],
-        rve: rve.iter().map(|&(e, t)| (e, Time(t))).collect(),
-        rva: rva.iter().map(|&(a, t)| (a, Time(t))).collect(),
+        rve: vec![],
+        rva: vec![],
         auth: vec![],
-    })
+    }
+}
+
+/// The rule `rid` about `op` with `obj` for everyone, in force in [0, `until`).
+pub fn rule(rid: u64, eff: Effect, op: Op, obj: RevId, until: u64) -> Rule {
+    Rule {
+        rid: RuleId(rid),
+        eff,
+        subj: Pat::Any,
+        obj: Pat::OneOf(vec![obj]),
+        ter: Pat::Any,
+        pur: Pat::Any,
+        op,
+        prv: Pat::Any,
+        basis: BasisId(1),
+        from: Time(0),
+        until: Time(until),
+    }
+}
+
+pub fn rev(n: u8) -> RevId {
+    RevId(Digest([n; 32]))
 }
 
 pub fn pid(object: &Object) -> PolicyId {

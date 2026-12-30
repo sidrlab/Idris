@@ -5,26 +5,19 @@
 //! cannot get into it (PEP-3).
 
 use idris_core::{Context, Digest, Op, PolicyId, PurpId, RevId, SubjId, TerrId, Time};
-use idris_evidence_core::UnitRefusal;
+use idris_evidence_core::{PepAnswer, PolicyDecision, UnitRefusal, pep_answer};
 use rusqlite::{Row, params};
 
+use crate::snapshot::read_policy_of_cur;
 use crate::transition::time_to_sql;
 use crate::{Error, Store, Transition, digest_from_sql, time_from_sql};
 
-/// Result of eval (A1-r5 Def. 5.3).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Outcome {
-    Allow,
-    DenyRule,
-    DenyRevoked,
-    Unknown,
-}
-
-const OUTCOMES: [Outcome; 4] = [
-    Outcome::Allow,
-    Outcome::DenyRule,
-    Outcome::DenyRevoked,
-    Outcome::Unknown,
+/// The outcomes by their numbers in `audit_log`.
+const OUTCOMES: [PolicyDecision; 4] = [
+    PolicyDecision::Allow,
+    PolicyDecision::DenyRule,
+    PolicyDecision::DenyRevoked,
+    PolicyDecision::Unknown,
 ];
 
 /// Decide of the PEP for a protected operation (A1-r5 §16.4): the request
@@ -36,7 +29,7 @@ pub struct Decision {
     pub ctx: Context,
     pub obj: RevId,
     pub ppid: PolicyId,
-    pub outcome: Outcome,
+    pub outcome: PolicyDecision,
     pub lease: Time,
 }
 
@@ -101,7 +94,7 @@ fn int(v: u64) -> Result<i64, Error> {
     i64::try_from(v).map_err(|_| Error::OutOfRange)
 }
 
-fn outcome_code(o: Outcome) -> i64 {
+fn outcome_code(o: PolicyDecision) -> i64 {
     OUTCOMES.iter().position(|x| *x == o).unwrap() as i64
 }
 
@@ -138,11 +131,34 @@ impl Transition<'_> {
         })
     }
 
-    /// Record Decide at the moment of this transition. Refused if `ppid` is
-    /// not Cur, the operation is not protected, the lease is not after t, or
-    /// the decision is outside Fresh of Cur or its lease after Π.iss + Π.Δ.
-    pub fn decide(&mut self, d: &Decision) -> Result<DecisionId, Error> {
+    /// Decide of the PEP: whether Cur lets `ctx` do `op` with `obj` at the moment of this
+    /// transition, and until when, as [`pep_answer`] says. Every outcome is recorded, and
+    /// only Allow permits. [`Error::NoPolicy`] if there is no Cur, [`Error::NotFresh`] if
+    /// it has ended or has not begun; an operation outside Prot is refused by the schema.
+    ///
+    /// An operation that has a provider, such as external_model, must not be decided here:
+    /// the rules for that provider would not be applied.
+    pub fn decide(
+        &mut self,
+        op: Op,
+        ctx: &Context,
+        obj: RevId,
+    ) -> Result<(DecisionId, Decision), Error> {
         self.step(|tx, t| {
+            let pi = read_policy_of_cur(tx)?.ok_or(Error::NoPolicy)?;
+            // Fresh(Π, t): t ∈ [iss, iss + Δ), A1-r5 Def. 5.1.
+            if t.0.checked_sub(pi.iss.0).is_none_or(|age| age >= pi.delta) {
+                return Err(Error::NotFresh);
+            }
+            let PepAnswer { outcome, lease } = pep_answer(&pi, ctx, obj, op, t);
+            let d = Decision {
+                op,
+                ctx: *ctx,
+                obj,
+                ppid: pi.pid,
+                outcome,
+                lease,
+            };
             tx.execute(
                 "INSERT INTO audit_log (t, event, op, outcome, ppid, subj, ter, pur, obj, lease) \
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
@@ -159,7 +175,7 @@ impl Transition<'_> {
                     time_to_sql(d.lease)?,
                 ],
             )?;
-            Ok(DecisionId(tx.last_insert_rowid() as u64))
+            Ok((DecisionId(tx.last_insert_rowid() as u64), d))
         })
     }
 
