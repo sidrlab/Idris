@@ -24,7 +24,7 @@ pub const MAX_PAGES: u32 = 100_000;
 pub const MAX_PAGE_SIDE_PT: f32 = 1_000_000.0;
 
 /// What the pdf process does with the document. Pages are numbered from 1,
-/// as in Page-Anchor (domain.md).
+/// as in the book package; `Anchor.page` is one less.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Op {
     /// Number of pages and the size of each.
