@@ -4,7 +4,9 @@ package org.sidrlab.idris.pdf
 import android.app.Activity
 import android.app.Service
 import android.content.Context
+import android.content.Intent
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyInfo
 import android.security.keystore.KeyProperties
 import android.system.Os
 import android.system.OsConstants
@@ -20,6 +22,8 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.security.KeyStore
 import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.SecretKeyFactory
 
 /**
  * The device check of the pdf process (ADR-0016, `tools/android-pdf-check.sh`),
@@ -35,6 +39,9 @@ import javax.crypto.KeyGenerator
  *   `probe` runs them in [PdfService] (isolated), `probe-open` in
  *   [PdfProbeService], the same code with the app's UID, where each must
  *   pass.
+ *
+ * And of the device check of the key store (`tools/android-signer-check.sh`):
+ * `am start --es signer-selftest F` makes the Rust side run it.
  */
 internal object PdfDebug {
   private const val KEY = "idris-probe"
@@ -44,13 +51,47 @@ internal object PdfDebug {
 
   /** In MainActivity, before the Rust side starts. */
   fun environment(activity: Activity) {
-    val out = activity.intent?.getStringExtra("pdf-selftest")
-    if (out == null || !Regex("[A-Za-z0-9_-][A-Za-z0-9._-]*").matches(out)) {
-      Os.unsetenv("IDRIS_PDF_SELFTEST")
-      return
-    }
-    val dir = activity.getExternalFilesDir(null) ?: return
-    Os.setenv("IDRIS_PDF_SELFTEST", File(dir, out).path, true)
+    val pdf = report(activity, "pdf-selftest")
+    if (pdf == null) Os.unsetenv("IDRIS_PDF_SELFTEST") else Os.setenv("IDRIS_PDF_SELFTEST", pdf, true)
+    report(activity, "signer-selftest")?.let { signer(activity.intent, it) }
+  }
+
+  /** The file of the report if the app was launched for this self-test. */
+  private fun report(activity: Activity, extra: String): String? {
+    val out = activity.intent?.getStringExtra(extra) ?: return null
+    if (!Regex("[A-Za-z0-9_-][A-Za-z0-9._-]*").matches(out)) return null
+    val dir = activity.getExternalFilesDir(null) ?: return null
+    return File(dir, out).path
+  }
+
+  /**
+   * For apps/client/src-tauri/src/signer_selftest.rs: a key that may not
+   * decrypt, and what the Keystore says of the key left by the last start.
+   * The answer is in the intent: an emulator that translates arm64 code keeps
+   * an environment of its own for it, without what is set here.
+   */
+  private fun signer(intent: Intent, report: String) {
+    intent.putExtra("signer-report", report)
+    aesKey("release-key-" + "ee".repeat(32), KeyProperties.PURPOSE_ENCRYPT)
+    val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+    val key = ks.getKey("release-key-" + "dd".repeat(32), null) as SecretKey? ?: return
+    val info = SecretKeyFactory.getInstance(key.algorithm, "AndroidKeyStore")
+      .getKeySpec(key, KeyInfo::class.java) as KeyInfo
+    val text = "${key.algorithm} ${info.keySize} ${info.blockModes.joinToString()}, " +
+      (if (key.encoded == null) "not exported" else "exported") +
+      @Suppress("DEPRECATION") (if (info.isInsideSecureHardware) ", in hardware" else ", in software")
+    intent.putExtra("signer-key", text)
+  }
+
+  private fun aesKey(alias: String, purposes: Int) {
+    KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").apply {
+      init(
+        KeyGenParameterSpec.Builder(alias, purposes)
+          .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+          .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+          .build(),
+      )
+    }.generateKey()
   }
 
   fun service(stub: String?): Class<out Service>? =
@@ -64,16 +105,7 @@ internal object PdfDebug {
     val db = File(dir, "idris-probe.sqlite")
     if (!db.exists()) db.writeText("probe")
     val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-    if (!ks.containsAlias(KEY)) {
-      KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").apply {
-        init(
-          KeyGenParameterSpec.Builder(KEY, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
-            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-            .build(),
-        )
-      }.generateKey()
-    }
+    if (!ks.containsAlias(KEY)) aesKey(KEY, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
     val server = listener ?: ServerSocket(0, 50, InetAddress.getLoopbackAddress()).also { listener = it }
     return arrayOf(db.path, dir.path, server.localPort.toString())
   }

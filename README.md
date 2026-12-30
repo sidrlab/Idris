@@ -31,4 +31,4 @@ tools/check.sh
 
 Только документы — `python3 -I tools/check-docs.py` (локальные ссылки и якоря). CI [product](.github/workflows/product.yml) выполняет те же проверки, кроме документов, — по тегу, когда подзадаче он нужен (DECISION §44).
 
-Если менялся процесс pdf на Android — ещё `tools/android-pdf-check.sh` на телефоне arm64 по adb (ADR-0016); в CI её нет.
+Если менялся процесс pdf на Android — ещё `tools/android-pdf-check.sh` на телефоне arm64 по adb (ADR-0016), если хранилище ключей на Android — `tools/android-signer-check.sh`; в CI их нет.

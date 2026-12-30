@@ -23,6 +23,8 @@
     deny(clippy::expect_used)
 )]
 
+#[cfg(target_os = "android")]
+mod android_keystore;
 mod assemble;
 mod key;
 mod release;
@@ -34,6 +36,8 @@ mod tests;
 
 use idris_storage::Error;
 
+#[cfg(target_os = "android")]
+pub use android_keystore::AndroidKeys;
 pub use key::{KeyStore, Unavailable, replace_key};
 pub use release::{Prepared, Request, Signed, prepare, sign};
 #[cfg(target_os = "linux")]

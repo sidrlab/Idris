@@ -12,6 +12,7 @@ use dbus_secret_service::{Collection, EncryptionType, Error, SecretService};
 use idris_core::Digest;
 use zeroize::Zeroizing;
 
+use crate::key::hex;
 use crate::{KeyStore, Seed, Unavailable};
 
 /// The attribute by which a seed is found; its value is the key_id in hex. With another
@@ -136,10 +137,6 @@ fn unlocked(service: &SecretService) -> Result<Collection<'_>, Error> {
     let collection = service.get_default_collection()?;
     collection.ensure_unlocked()?;
     Ok(collection)
-}
-
-fn hex(key_id: &Digest) -> String {
-    key_id.0.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 fn named(name: &str) -> HashMap<&str, &str> {

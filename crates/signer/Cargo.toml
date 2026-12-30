@@ -30,6 +30,11 @@ zeroize = { version = "=1.9.2", default-features = false, features = ["alloc"] }
 # The Secret Service, which keeps the seed (docs/specs/signer.md, "Решения").
 dbus-secret-service = { version = "=4.2.1", default-features = false }
 
+[target.'cfg(target_os = "android")'.dependencies]
+# The Android Keystore, which encrypts the seed (docs/specs/signer.md, "Решения"); the
+# version of Tauri, whose JNIEnv the client hands over.
+jni = { version = "=0.21.1", default-features = false }
+
 [dev-dependencies]
 # A database whose COMMIT fails.
 rusqlite = { version = "=0.44.0", default-features = false, features = ["bundled"] }

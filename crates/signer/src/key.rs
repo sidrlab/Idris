@@ -91,6 +91,12 @@ pub(crate) fn create_key(
     Ok(())
 }
 
+/// The name of a seed in the key store of the OS.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+pub(crate) fn hex(key_id: &Digest) -> String {
+    key_id.0.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
 /// The database. A thread that panicked with it has left nothing half done: its
 /// transition was rolled back.
 pub(crate) fn lock(store: &Mutex<Store>) -> MutexGuard<'_, Store> {

@@ -23,8 +23,8 @@ LATE = "        if late.as_ref().is_some_and(|thread| !thread.is_finished()) {\n
 
 MUTANTS = [
     ("name: another attribute", FILE, ('"org.sidrlab.idris.release-key"', '"org.sidrlab.idris.key"')),
-    ("name: in capitals", FILE, ("{byte:02x}", "{byte:02X}")),
-    ("name: without the zeros", FILE, ("{byte:02x}", "{byte:x}")),
+    ("name: in capitals", "key.rs", ("{byte:02x}", "{byte:02X}")),
+    ("name: without the zeros", "key.rs", ("{byte:02x}", "{byte:x}")),
     ("put: as a text", FILE, ('"application/octet-stream"', '"text/plain"')),
     ("put: beside the seed of the same name", FILE, ("secret, true,", "secret, false,")),
     ("put: into a locked wallet", FILE, (f"{OPEN}.create_item", f"{ANY}.create_item")),

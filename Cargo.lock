@@ -1500,7 +1500,10 @@ dependencies = [
 name = "idris-client"
 version = "0.0.1"
 dependencies = [
+ "idris-core",
  "idris-pdf",
+ "idris-signer",
+ "idris-storage",
  "serde",
  "serde_json",
  "tauri",
@@ -1573,6 +1576,7 @@ dependencies = [
  "idris-graphemes",
  "idris-storage",
  "idris-verifier",
+ "jni",
  "rusqlite",
  "zeroize",
 ]
