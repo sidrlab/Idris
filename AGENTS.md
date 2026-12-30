@@ -13,7 +13,7 @@
 - **Проверка доказательств, инструменты, окружение, CI** — [verification/evidence-agent/README.md](verification/evidence-agent/README.md).
 - **Продукт** — [VISION.md](VISION.md) (назначение), [ARCHITECTURE.md](ARCHITECTURE.md) (модули со ссылками на контракты, инварианты I1–I13), [ADR](docs/adr/README.md), нужные `docs/specs/*.md`, ACCEPTANCE и ARCHITECTURE_REVIEW (условия C1–C8, замечания AV).
 - **R6** — `docs/specs/evidence-agent.md`, `research/evidence-agent/RESEARCH_PROGRAM.md`, `FORMAL_MODEL.md`.
-- **Рабочая папка** одна, на каждый этап — своя ветка. Чистоту проверки обеспечивает `verification/evidence-agent/tools/reproduce-at.sh` (чистая копия точного SHA), а не отдельная папка. В `main` напрямую не коммитить: любая правка делается в рабочей ветке той же папки и вливается в `main` без squash и rebase.
+- **Рабочая папка** у каждой учётной записи одна — свой клон; на каждый этап — своя ветка. Клоны сверяются через GitHub: в начале сессии `git pull --ff-only`, в конце — push. Одновременно из двух клонов в одной ветке не работать. Чистоту проверки обеспечивает `verification/evidence-agent/tools/reproduce-at.sh` (чистая копия точного SHA), а не отдельная папка. В `main` напрямую не коммитить: любая правка делается в рабочей ветке той же папки и вливается в `main` без squash и rebase.
 
 ## Нормативная база
 
