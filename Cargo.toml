@@ -9,6 +9,7 @@ members = [
     "crates/core",
     "crates/evidence-core",
     "crates/codec",
+    "crates/package",
     "crates/graphemes",
     "crates/verifier",
     "crates/signer",

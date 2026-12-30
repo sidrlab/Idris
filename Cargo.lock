@@ -1539,6 +1539,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "idris-package"
+version = "0.0.1"
+dependencies = [
+ "idris-codec",
+ "idris-core",
+ "idris-evidence-core",
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "idris-pdf"
 version = "0.0.1"
 dependencies = [

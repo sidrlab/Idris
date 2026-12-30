@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "idris-package"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+idris-core = { path = "../core" }
+idris-evidence-core = { path = "../evidence-core" }
+idris-codec = { path = "../codec" }
+# The checksums of the files of a package are plain SHA-256.
+sha2 = "=0.11.3"
+# The manifest (docs/dependencies.md, "Введены в #78"). Without `derive`: it would take an
+# array for an object and null for a field that is not there.
+serde = { version = "=1.0.230", default-features = false, features = ["std"] }
+serde_json = "=1.0.157"

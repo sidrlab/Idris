@@ -72,6 +72,8 @@ Rules (ARCHITECTURE §3, ADR-0012, DECISION §31, §39, §42):
      gives a seed away, the types in the implementations of traits, code that a
      macro writes, include! of a file that is not .rs, a module by #[path] from
      outside src/ or from the tests — is for the review.
+  13. idris-package (docs/specs/book-package.md) depends directly on PACKAGE_DIRECT
+     and, outside its tests, on nothing else: it has no database and no process.
 Non-vacuity: rule 2 applied to idris-client must fail on tauri, and rule 6
 must find pdfium-render under idris-pdf-worker, or the closure walk sees
 nothing; the Kotlin and manifest checks of rule 6 must find their files;
@@ -93,6 +95,7 @@ MEMBERS = {
     "idris-core": "crates/core",
     "idris-evidence-core": "crates/evidence-core",
     "idris-codec": "crates/codec",
+    "idris-package": "crates/package",
     "idris-graphemes": "crates/graphemes",
     "idris-verifier": "crates/verifier",
     "idris-signer": "crates/signer",
@@ -112,6 +115,8 @@ GRAPHEMES_CLOSURE = {"idris-core", "idris-evidence-core"}
 GRAPHEMES_DEV = {"sha2"}
 # sha2: the addresses of the scheme are SHA-256.
 CODEC_DIRECT = {"idris-core", "idris-evidence-core", "sha2"}
+# sha2: the checksums of the files; serde, serde_json: the manifest.
+PACKAGE_DIRECT = {"idris-core", "idris-evidence-core", "idris-codec", "sha2", "serde", "serde_json"}
 STANDALONE = {"idris-core", "idris-verifier"}
 ED25519 = "ed25519-dalek"
 # Of the build of the whole workspace: fast for both crates, zeroize for the signer.
@@ -290,6 +295,11 @@ def main() -> int:
     if got != CODEC_DIRECT - {"sha2"}:
         errors.append(f"rule 10: idris-codec reaches the Idris crates {sorted(got)}, "
                       f"expected {sorted(CODEC_DIRECT - {'sha2'})}")
+
+    # Rule 13.
+    direct = {d["name"] for d in pkgs[ids["idris-package"]]["dependencies"] if d["kind"] != "dev"}
+    if direct != PACKAGE_DIRECT:
+        errors.append(f"rule 13: idris-package depends directly on {sorted(direct)}, expected {sorted(PACKAGE_DIRECT)}")
 
     # Rules 11 and 12.
     errors += signature_violations(meta, pkgs, ids)
