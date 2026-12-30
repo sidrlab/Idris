@@ -170,8 +170,8 @@ fn decide<G: Graphemes>(
 /// `pi`, `c` and `t` from one snapshot, and `kid`, `n_max` and `g` belong to `m`
 /// and its schema. Nothing here checks that; `m.schema` is not even read.
 ///
-/// The product calls this function alone. Its steps, such as `admit_q`, trust
-/// the checks made before them.
+/// The product calls this function and never a step of it, such as `admit_q`:
+/// each trusts the checks made before it.
 #[allow(
     clippy::too_many_arguments,
     reason = "the inputs of Def. 10.4; no two have the same type"

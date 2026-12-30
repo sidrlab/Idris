@@ -41,7 +41,7 @@ Rules (ARCHITECTURE §3, ADR-0012, DECISION §31, §39, §42):
      once in each of UNSAFE_FILES (close_range on Linux, the JNI entry point
      on Android) and nowhere else.
   8. The product calls gate_a and never a step of it (docs/specs/evidence-core.md):
-     the only function at the root of evidence-core is gate_a, the only public
+     the functions at the root of evidence-core are ROOT_FUNCTIONS, the only public
      module is gate_parts, which holds the steps for the tests, and no Rust
      file of another crate names that module. In all of its sources the `pub`
      functions, methods too, are exactly PUBLIC_FUNCTIONS, and no macro is
@@ -108,8 +108,10 @@ MEMBERS = {
 EVIDENCE_CORE_WORKSPACE = {"idris-core"}
 EVIDENCE_CORE_EXTERNAL: set[str] = set()
 GATE_PARTS = "gate_parts"
-# gate_a and its steps: those of gate_parts.
-PUBLIC_FUNCTIONS = ["admit_q", "gate_a", "lookup", "quote_end", "slice"]
+# The release of a unit and the answer to a request of the PEP.
+ROOT_FUNCTIONS = ["gate_a", "pep_answer"]
+# These two and the steps of gate_a: those of gate_parts.
+PUBLIC_FUNCTIONS = ["admit_q", "gate_a", "lookup", "pep_answer", "quote_end", "slice"]
 GRAPHEMES_CLOSURE = {"idris-core", "idris-evidence-core"}
 # SHA-256 of the files of Unicode that its tests read.
 GRAPHEMES_DEV = {"sha2"}
@@ -373,8 +375,8 @@ def gate_violations() -> list[str]:
     root = (ROOT / own / "src/lib.rs").read_text(encoding="utf-8")
     # Types start with a capital.
     functions = [n for n in exports(root) if not n[0].isupper()]
-    if functions != ["gate_a"]:
-        bad.append(f"rule 8: the root of evidence-core exports {functions}, expected only gate_a")
+    if functions != ROOT_FUNCTIONS:
+        bad.append(f"rule 8: the root of evidence-core exports {functions}, expected {ROOT_FUNCTIONS}")
     items = root_items(root)
     if items != [f"mod {GATE_PARTS}"]:
         bad.append(f"rule 8: public items in lib.rs {items}, expected only the module {GATE_PARTS}")

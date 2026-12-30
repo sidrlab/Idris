@@ -3,8 +3,9 @@
 //! slice and admission; no network, LLM or search (ARCHITECTURE §3, contract
 //! docs/specs/evidence-core.md). The check V4 of a signed package is in
 //! `idris-verifier`, not here. Of the Idris crates it may depend only on
-//! `idris-core`, and on no external crate yet. The product calls [`gate_a`]
-//! and never the module [`gate_parts`]. tools/check-workspace.py enforces both.
+//! `idris-core`, and on no external crate yet. The product calls [`gate_a`] and
+//! [`pep_answer`], never the module [`gate_parts`]. tools/check-workspace.py
+//! enforces both.
 //!
 //! Every function is pure and total: no input makes it panic. For `gate_a` and
 //! `admit_q` this holds when it holds for the [`Graphemes`] they are given and
@@ -41,7 +42,7 @@ pub use admit::{PageRequest, PageState, QuoteItem, QuoteOut, QuoteRefusal, Reque
 pub use boundary::Graphemes;
 pub use gate::{ReleaseItem, ReleaseUnit, Skeleton, SkeletonItem, UnitHeader, UnitRefusal, gate_a};
 pub use manifest::{Anchor, AnchorBasis, AnchorStatus, Entry, Manifest};
-pub use policy::{AuthEntry, Effect, Pat, Policy, Rule};
+pub use policy::{AuthEntry, Effect, Pat, PepAnswer, Policy, PolicyDecision, Rule, pep_answer};
 
 /// The steps of [`gate_a`], public only for the tests of this crate. Each trusts
 /// the checks before it: `admit_q` alone gives a quote under an expired policy.

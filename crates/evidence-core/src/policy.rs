@@ -9,8 +9,8 @@
 //! numbers, and text is copied by `span::append`.
 
 use idris_core::{
-    AnchorId, BasisId, EvId, KeyId, Lang, Op, PolicyId, ProtoId, ProvId, PurpId, RevId, ReviewerId,
-    RuleId, SubjId, TerrId, Time,
+    AnchorId, BasisId, Context, EvId, KeyId, Lang, Op, PolicyId, ProtoId, ProvId, PurpId, RevId,
+    ReviewerId, RuleId, SubjId, TerrId, Time,
 };
 
 /// A pattern of a rule (Def. 5.1): every value, or one of the list. An empty
@@ -86,13 +86,27 @@ pub(crate) struct Req {
     pub(crate) at: Time,
 }
 
-/// The answer of [`eval`]; the two Deny of the model are separate here.
+/// The outcome of a request, the values of eval in Def. 5.3; the two Deny of the
+/// model are separate here. Only `Allow` permits.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum PolicyDecision {
+pub enum PolicyDecision {
     Allow,
+    /// The object is revoked, or a rule would allow and the basis of each such
+    /// rule is revoked.
     DenyRevoked,
+    /// A rule forbids it.
     DenyRule,
+    /// No rule in force matches.
     Unknown,
+}
+
+/// The answer of [`pep_answer`].
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct PepAnswer {
+    pub outcome: PolicyDecision,
+    /// Until this moment, not included, the outcome stays the same. It is not
+    /// after the moment of the request when the policy has ended by then.
+    pub lease: Time,
 }
 
 impl<T: PartialEq> Pat<T> {
@@ -201,8 +215,8 @@ fn next_revocation<T: PartialEq>(l: &[(T, Time)], x: &T, t: Time, cap: Time) -> 
 ///
 /// When iss + Δ exceeds u64 the cap is 2⁶⁴ − 1. After eval = Allow this is
 /// exact: the `until` of the rule in force is in Chg, after t and at most
-/// 2⁶⁴ − 1. Without an Allow the result means nothing there; G3 excludes such
-/// a policy.
+/// 2⁶⁴ − 1. After another outcome the result is 2⁶⁴ − 1 where that of the
+/// model is greater. G3 excludes such a policy.
 fn lease(pi: &Policy, rq: &Req) -> Time {
     let mut v = match pi.iss.0.checked_add(pi.delta) {
         Some(end) => Time(end),
@@ -226,4 +240,38 @@ pub(crate) fn lease_q(pi: &Policy, rq: &Req, ev: EvId, used: &[AnchorId]) -> Tim
         v = next_revocation(&pi.rva, a, rq.at, v);
     }
     v
+}
+
+/// What the policy says to the PEP, which permits and records every protected
+/// operation (A1-r5 §16.4): whether `c` may do `op` with the revision `obj` at
+/// `t`, and until when that answer holds. These are eval and lease of Def. 5.3
+/// and 5.4 for the request without a provider: no operation of this version of
+/// the product has one, so a rule for listed providers does not match.
+///
+/// The answer is that of the model if iss + Δ < 2⁶⁴, which G3 demands. Beyond,
+/// the outcome still is, and the lease is 2⁶⁴ − 1 where that of the model is
+/// greater. The lease is computed with every outcome, not only with Allow.
+///
+/// Freshness is not checked: a policy that has ended or has not begun may answer
+/// Allow too. A decision of the PEP needs a fresh one, and the caller checks that
+/// first. The cleanup of the store does not: a revocation holds in a policy that
+/// has ended as well.
+///
+/// An Allow of citation, translation or derived_display permits no release: that
+/// is decided by [`gate_a`](crate::gate_a) alone.
+#[must_use]
+pub fn pep_answer(pi: &Policy, c: &Context, obj: RevId, op: Op, t: Time) -> PepAnswer {
+    let rq = Req {
+        subj: c.subj,
+        obj,
+        op,
+        ter: c.ter,
+        pur: c.pur,
+        prv: None,
+        at: t,
+    };
+    PepAnswer {
+        outcome: eval(pi, &rq),
+        lease: lease(pi, &rq),
+    }
 }
