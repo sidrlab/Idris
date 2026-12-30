@@ -256,6 +256,69 @@ fn v4_gives_every_field_of_the_answer_of_the_gate() {
     }
 }
 
+/// Obligation 4 of docs/specs/signer.md broken: the quote of another revision is withheld, and
+/// that of the selected one keeps its page, whatever the order of the entries.
+#[test]
+fn a_quote_of_another_revision_takes_nothing_from_the_selected_one() {
+    let anchors = [anchor(2, 6, 0, 3), anchor(3, 6, 0, 3)];
+    let device = Device::with_anchors(&anchors);
+    let foreign = |orig| {
+        addressed(Entry {
+            rev: RevId(digest(3)),
+            orig: OriginId(digest(orig)),
+            ..word()
+        })
+    };
+    let entries = [foreign(5), word(), foreign(6)];
+    let page = PageRequest {
+        fac: FacId(digest(6)),
+        fallback: false,
+    };
+    let items = (1..).zip(&entries).map(|(pid, e)| {
+        SkeletonItem::Quote(QuoteItem {
+            pid: PropId(pid),
+            ev: e.id,
+            off: 0,
+            len: 3,
+            preq: Some(page),
+        })
+    });
+    let uid = UnitId(1);
+    let sk = Skeleton {
+        uid,
+        items: items.collect(),
+    };
+    let bytes = write_skeleton(&sk).unwrap();
+    let rq = Request {
+        preq: Some(page),
+        ..request(7, &bytes, &entries)
+    };
+    let prepared = device.prepare_request(1000, &rq).unwrap();
+    let signed = device.sign(1000, prepared).unwrap();
+    let m = assemble(&sk, &entries, &anchors[..1]);
+    assert_eq!(m.anchors, anchors[..1]);
+    assert_eq!(signed.manifest, write_manifest(&m).unwrap());
+
+    let expected = expected(&device, &rq);
+    let Ok(v4::Unit::Released(items)) = verify(&signed, &device, &expected, 1000) else {
+        panic!("not released");
+    };
+    let mismatch = v4::Content::Withheld(v4::QuoteReason::ContextMismatch);
+    assert_eq!(
+        (&items[0].content, &items[2].content),
+        (&mismatch, &mismatch)
+    );
+    let v4::Content::Quote(quote) = &items[1].content else {
+        panic!("{:?}", items[1].content);
+    };
+    let page = v4::Page::Verified {
+        fac: digest(6).0,
+        pages: vec![0],
+        anchors: vec![anchors[0].aid.0.0],
+    };
+    assert_eq!(quote.page, page);
+}
+
 /// The units are made by hand: the gate does not give all reasons for one skeleton.
 #[test]
 fn v4_gives_every_reason_as_it_was_written() {

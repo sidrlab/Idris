@@ -38,7 +38,9 @@ CURRENT_POLICY = """\
 SEED = "    let seed = keys.get(&key_id)?;\n"
 SNAPSHOT = """\
     loop {
-        // A quote of another revision is refused before its page, so its Anchors are not needed.
+        // The Anchors are of one moment with Cur: read apart from it, they could miss an
+        // import in between, and with it a dispute about the page. The other revisions are not
+        // needed: a quote of theirs is refused before its page.
         let Snapshot {
             t,
             policy,
@@ -144,6 +146,10 @@ MUTANTS = [
      ("            Error::ClockBehindWatermark => Refusal::Clock,\n", "")),
     ("prepare: without the Anchors", RELEASE, ("&key, &anchors, rq)", "&key, &[], rq)")),
     ("prepare: the Anchors of no revision", RELEASE, ("snapshot(&clock, rq.rev)", "snapshot(&clock, RevId(rq.rqid))")),
+    ("prepare: the Anchors of the revision of the first entry", RELEASE,
+     ("snapshot(&clock, rq.rev)", "snapshot(&clock, rq.entries.first().map_or(rq.rev, |e| e.rev))")),
+    ("prepare: the Anchors of the revision of the last entry", RELEASE,
+     ("snapshot(&clock, rq.rev)", "snapshot(&clock, rq.entries.last().map_or(rq.rev, |e| e.rev))")),
     # `compute`: every field from another source.
     ("gate: a limit of one item", RELEASE, ("gate_a(&Unicode18, N_MAX,", "gate_a(&Unicode18, 1,")),
     source("Meta.rqid", META, META.replace("rq.rqid", "key.key_id")),

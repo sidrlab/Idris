@@ -83,7 +83,9 @@ pub fn prepare(
     rq: &Request<'_>,
 ) -> Result<Prepared, Refusal> {
     loop {
-        // A quote of another revision is refused before its page, so its Anchors are not needed.
+        // The Anchors are of one moment with Cur: read apart from it, they could miss an
+        // import in between, and with it a dispute about the page. The other revisions are not
+        // needed: a quote of theirs is refused before its page.
         let Snapshot {
             t,
             policy,

@@ -89,8 +89,8 @@ fn moments_from_2_to_the_63_are_refused() {
     // The lists that the store keeps in the bytes alone.
     let kept_in_bytes = |rvb: u64, rvo: u64| {
         write_policy(&Policy {
-            rvb: vec![(BasisId(1), Time(rvb))],
-            rvo: vec![(rev(1), Time(rvo))],
+            rvb: vec![(BasisId(1), Time(100)), (BasisId(2), Time(rvb))],
+            rvo: vec![(rev(1), Time(100)), (rev(2), Time(rvo))],
             ..with_rules(100, 1, vec![])
         })
     };
@@ -125,8 +125,9 @@ fn moments_from_2_to_the_63_are_refused() {
             delta: LAST - 100,
         })
     );
-    let store = &mut Store::open(&TempDir::new("pol-range-bytes").db()).unwrap();
-    publish(store, 100, &kept_in_bytes(LAST, LAST)).unwrap();
+    let dir = TempDir::new("pol-range-bytes");
+    let mut store = Store::open(&dir.db()).unwrap();
+    publish(&mut store, 100, &kept_in_bytes(LAST, LAST)).unwrap();
 }
 
 /// WF_Π, G3 of the gate: Δ ≥ 1, the numbers of the rules differ, no rule has an empty term.
