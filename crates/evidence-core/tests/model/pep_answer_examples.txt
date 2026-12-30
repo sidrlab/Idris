@@ -4,8 +4,10 @@ t=50 op=storage obj=11 : deny_rule lease=110 fresh
 t=50 op=storage obj=12 : deny_revoked lease=110 fresh
 t=50 op=storage obj=14 : deny_revoked lease=110 fresh
 t=50 op=storage obj=15 : unknown lease=110 fresh
+t=30 op=storage obj=14 : allow lease=40 fresh
+t=40 op=storage obj=12 : allow lease=45 fresh
 t=50 op=index obj=10 : unknown lease=60 fresh
-t=60 op=index obj=10 : allow lease=110 fresh
+t=60 op=index obj=10 : allow lease=100 fresh
 t=5 op=storage obj=10 : allow lease=110 not_fresh
 t=109 op=storage obj=13 : allow lease=110 fresh
 t=110 op=storage obj=13 : allow lease=110 not_fresh

@@ -10,13 +10,13 @@ Open Scope nat_scope.
 
 (* Fresh in [10, 110). Revision 11 has a Deny, 12 is revoked, 13 is revoked
    after the end of Fresh, the ground of the rule of 14 is revoked, 15 has no
-   rule. The rule of index begins at 60. *)
+   rule. The rule of index is in force in [60, 100). *)
 Definition pi : Policy := mkPolicy (mkId 1) 10 100
   [ mkRule (mkId 1) AllowRule Any (OneOf [mkId 10; mkId 11; mkId 12; mkId 13]) Any Any
       storage Any (mkId 1) 0 1000;
     mkRule (mkId 2) DenyRule Any (OneOf [mkId 11]) Any Any storage Any (mkId 1) 0 1000;
     mkRule (mkId 3) AllowRule Any (OneOf [mkId 14]) Any Any storage Any (mkId 2) 0 1000;
-    mkRule (mkId 4) AllowRule Any (OneOf [mkId 10]) Any Any index Any (mkId 1) 60 1000 ]
+    mkRule (mkId 4) AllowRule Any (OneOf [mkId 10]) Any Any index Any (mkId 1) 60 100 ]
   [(mkId 2, 40)] [(mkId 12, 45); (mkId 13, 130)] [] [] [].
 
 Definition num (n : nat) : string := NilEmpty.string_of_uint (Nat.to_uint n).
@@ -36,6 +36,8 @@ Definition cases : list string :=
     case 50 storage "storage" 12;
     case 50 storage "storage" 14;
     case 50 storage "storage" 15;
+    case 30 storage "storage" 14;
+    case 40 storage "storage" 12;
     case 50 index "index" 10;
     case 60 index "index" 10;
     case 5 storage "storage" 10;
