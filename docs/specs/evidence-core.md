@@ -102,7 +102,7 @@
 
 ### pep_answer
 
-**Черновик к [#78](https://github.com/sidrlab/Idris/issues/78):** не согласован, кода нет. Ответ Π на запрос PEP. Нужен хранилищу: для [решения PEP и очистки](book-package.md#импорт). Примеры с ответами модели — в [evidence-core-examples](evidence-core-examples.md#pep_answer).
+Согласована в [DECISION §83](../architecture-v0.2/DECISION.md#83-2026-12-30--контракт-книжного-пакета-согласован) для [#78](https://github.com/sidrlab/Idris/issues/78), кода ещё нет. Ответ Π на запрос PEP. Нужен хранилищу: для [решения PEP и очистки](book-package.md#импорт). Примеры с ответами модели — в [evidence-core-examples](evidence-core-examples.md#pep_answer).
 
 ```text
 pep_answer(Π, c, obj, op, t) := ⟨ outcome = eval(Π, rq), lease = lease(Π, rq) ⟩     -- Опр. 5.3, 5.4
