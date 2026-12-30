@@ -33,6 +33,9 @@ pub(crate) struct Meta {
 /// The signed unit whose object is the whole of `su`. `None` if there is none, and also if
 /// it has a translation, if the header does not repeat `meta`, if a quote does not repeat
 /// its item and the header, or if a decision is not one of its kind.
+///
+/// The other digests of SU are read over: V4 does not have the inputs of the gate that they
+/// are of, and only a new computation of the decision can compare them (V2 of A1-r5).
 pub(crate) fn signed_unit(su: &[u8]) -> Option<SignedUnit<'_>> {
     let mut r = Reader(su);
     if r.bytes()? != LABEL.as_bytes() || r.u64()? != SCHEMA {

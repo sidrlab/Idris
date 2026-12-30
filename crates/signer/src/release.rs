@@ -122,6 +122,7 @@ pub fn sign(
     // Before the transition: the key store may wait for the user.
     let seed = keys.get(&key_id)?;
     let Some(seed) = seed.filter(|seed| seed.public() == prepared.public) else {
+        // The seed of a key that was replaced is removed: this is no lost key.
         let current = lock(store).current_release_key()?;
         return Err(match current {
             Some(key) if key.key_id == key_id => Refusal::KeyLost,
@@ -134,6 +135,8 @@ pub fn sign(
     if t_sig < prepared.t_s {
         return Err(Refusal::Clock);
     }
+    // `record_release` refuses another key and another policy too, but with one error for
+    // both, and the caller has to tell them apart.
     let key = transition.current_release_key()?;
     if key.is_none_or(|key| key.key_id != key_id) {
         return Err(Refusal::KeyChanged);

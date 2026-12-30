@@ -20,6 +20,8 @@ CLOCK = """\
     }
 """
 CURRENT_KEY = """\
+    // `record_release` refuses another key and another policy too, but with one error for
+    // both, and the caller has to tell them apart.
     let key = transition.current_release_key()?;
     if key.is_none_or(|key| key.key_id != key_id) {
         return Err(Refusal::KeyChanged);

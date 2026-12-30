@@ -65,8 +65,9 @@ pub enum Refusal {
     /// open it, or it does not give back the new seed that it has taken. The OS gives no
     /// random bytes for a new seed.
     KeyUnavailable,
-    /// The key store is open, but the seed of the current key is not in it. Only
-    /// [`replace_key`] on the command of the user helps.
+    /// The key store is open, but the seed of the current key is not in it, cannot be
+    /// decrypted, or gives another public key. Only [`replace_key`] on the command of the
+    /// user helps.
     KeyLost,
     /// The database has failed, or a record in it cannot be read.
     Store(Error),
