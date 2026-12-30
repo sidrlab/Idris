@@ -1,6 +1,6 @@
 # Книжный пакет — формат, адреса, импорт, очистка
 
-Контракт для P1 ([#78](https://github.com/sidrlab/Idris/issues/78)). Согласован владельцем ([DECISION §83](../architecture-v0.2/DECISION.md#83-2026-12-30--контракт-книжного-пакета-согласован)), кода ещё нет. Отдельно решены адреса Anchor и TextRevision ([DECISION §80](../architecture-v0.2/DECISION.md#80-2026-12-30--адреса-anchor-и-textrevision-f-014-f-016)), судьба общего PDF, очистка по просроченной Π и SubjId до ключа ([DECISION §82](../architecture-v0.2/DECISION.md#82-2026-12-30--общий-pdf-очистка-по-просроченной-π-subjid-до-ключа)). Примеры — в [book-package-examples](book-package-examples.md). Состав пакета задан в [DECISION §42](../architecture-v0.2/DECISION.md#42-2026-12-13--p1-разрешён), хранение и очистка — в [ADR-0015](../adr/0015-core-storage.md), решения PEP — в [ADR-0014](../adr/0014-local-pep.md). Обозначения `obj` и `digest` — из [CODEC](../../research/evidence-agent/CODEC.md).
+Контракт для P1 ([#78](https://github.com/sidrlab/Idris/issues/78)). Согласован владельцем ([DECISION §83](../architecture-v0.2/DECISION.md#83-2026-12-30--контракт-книжного-пакета-согласован)); в коде пока только [адреса](#адреса). Отдельно решены адреса Anchor и TextRevision ([DECISION §80](../architecture-v0.2/DECISION.md#80-2026-12-30--адреса-anchor-и-textrevision-f-014-f-016)), судьба общего PDF, очистка по просроченной Π и SubjId до ключа ([DECISION §82](../architecture-v0.2/DECISION.md#82-2026-12-30--общий-pdf-очистка-по-просроченной-π-subjid-до-ключа)). Примеры — в [book-package-examples](book-package-examples.md). Состав пакета задан в [DECISION §42](../architecture-v0.2/DECISION.md#42-2026-12-13--p1-разрешён), хранение и очистка — в [ADR-0015](../adr/0015-core-storage.md), решения PEP — в [ADR-0014](../adr/0014-local-pep.md). Обозначения `obj` и `digest` — из [CODEC](../../research/evidence-agent/CODEC.md).
 
 ## Граница
 
@@ -64,10 +64,7 @@
 | `prov` у Anchor | OriginId записи ⟨`anchor`, `package_import`, источник = FacId этого Anchor⟩ |
 | Дайджест пакета, `source` в Provenance | `digest(idris:e0:content, байты manifest.json)`. SHA-256 обоих файлов в манифесте есть, поэтому он отвечает за весь пакет |
 
-```text
-Origin       := kind: OriginKind, method: OriginMethod, source: dig
-OriginMethod := 0 package_import | 1 acquisition(n: u64, core: Text, t: u64)
-```
+Метки и тип `Origin` — в [контракте кодека](codec.md#новые-метки).
 
 - **Anchor** получает один и тот же адрес на всех установках и во всех версиях пакета, пока не меняются текст, место, страница, метка и сведения о проверке. Одна строка в `rva` отзывает его везде, куда дошла эта Π.
 - **Когда и чем импортировано** — в Provenance, по адресу объекта: дайджест пакета, версия ядра и `t`. Второй пакет с той же связью добавляет вторую запись Provenance, а не второй Anchor.
