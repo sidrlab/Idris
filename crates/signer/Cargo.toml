@@ -24,7 +24,11 @@ idris-verifier = { path = "../verifier" }
 ed25519-dalek = { version = "=3.0.0", default-features = false, features = ["fast", "zeroize"] }
 # The seed: 32 random bytes of the OS, wiped in memory after use.
 getrandom = "=0.4.4"
-zeroize = { version = "=1.9.2", default-features = false }
+zeroize = { version = "=1.9.2", default-features = false, features = ["alloc"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# The Secret Service, which keeps the seed (docs/specs/signer.md, "Решения").
+dbus-secret-service = { version = "=4.2.1", default-features = false }
 
 [dev-dependencies]
 # A database whose COMMIT fails.

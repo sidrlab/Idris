@@ -6,7 +6,11 @@ mod device;
 mod examples;
 mod fields;
 mod key;
+#[cfg(target_os = "linux")]
+mod kwallet;
 mod release;
+#[cfg(target_os = "linux")]
+mod secret_service;
 mod seed;
 
 use idris_codec::{read_anchor, release_key_id, write_anchor, write_skeleton};

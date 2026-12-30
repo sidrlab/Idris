@@ -115,13 +115,16 @@ ED25519 = "ed25519-dalek"
 ED25519_FEATURES = ["fast", "zeroize"]
 # Pairs of a package and the kind of the edge, None for a normal one.
 VERIFIER_DIRECT = {(ED25519, None), ("sha2", None)}
-SIGNER_DIRECT = {(ED25519, None), ("getrandom", None), ("zeroize", None), ("rusqlite", "dev")} | {
+# dbus-secret-service: the key store on Linux.
+SIGNER_DIRECT = {(ED25519, None), ("dbus-secret-service", None), ("getrandom", None), ("zeroize", None),
+                 ("rusqlite", "dev")} | {
     (name, None) for name in ("idris-core", "idris-evidence-core", "idris-codec",
                               "idris-graphemes", "idris-storage", "idris-verifier")}
 # from_slice and as_bytes are those of Seed, for an implementation of KeyStore.
 SIGNER_FUNCTIONS = ["as_bytes", "from_slice", "prepare", "replace_key", "sign"]
-SIGNER_IMPLS = ["From<Error> for Refusal", "From<Unavailable> for Refusal", "fmt::Debug for Seed"]
-SIGNER_EXPORTS = ["KeyStore", "Prepared", "Request", "Seed", "Signed", "Unavailable",
+SIGNER_IMPLS = ["Default for SecretServiceKeys", "From<Error> for Refusal", "From<Unavailable> for Refusal",
+                "KeyStore for SecretServiceKeys", "fmt::Debug for Seed"]
+SIGNER_EXPORTS = ["KeyStore", "Prepared", "Request", "SecretServiceKeys", "Seed", "Signed", "Unavailable",
                   "prepare", "replace_key", "sign"]
 SIGNER_ITEMS = ["enum Refusal"]
 PDF_PROCESS = "idris-pdf-worker"
@@ -150,6 +153,7 @@ SPDX_ROOTS = ["crates", "apps", "tools/check-workspace.py", "tools/fetch-pdfium.
               "tools/android-pdf-libs.sh", "tools/android-pdf-check.sh",
               "tools/graphemes-tables.py", "tools/crate_mutants.py", "tools/codec-mutants.py",
               "tools/verifier-mutants.py", "tools/signer-mutants.py", "tools/storage-trigger-mutants.py",
+              "tools/kwallet_runner.py", "tools/kwallet-mutants.py",
               "Cargo.toml", "deny.toml", "rust-toolchain.toml",
               ".github/workflows/product.yml"]
 SPDX_SUFFIXES = {".rs", ".ts", ".css", ".html", ".toml", ".py", ".yml", ".typ", ".sh"}

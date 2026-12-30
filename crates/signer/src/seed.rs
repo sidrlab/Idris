@@ -29,6 +29,14 @@ impl Seed {
         Some(seed)
     }
 
+    /// Another seed of the same bytes, for the thread that keeps it.
+    #[cfg(target_os = "linux")]
+    pub(crate) fn copy(&self) -> Seed {
+        let mut seed = Seed::zero();
+        seed.0.copy_from_slice(self.as_bytes());
+        seed
+    }
+
     fn zero() -> Seed {
         Seed(Box::new(Zeroizing::new([0; 32])))
     }

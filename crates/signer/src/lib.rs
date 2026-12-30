@@ -26,6 +26,8 @@
 mod assemble;
 mod key;
 mod release;
+#[cfg(target_os = "linux")]
+mod secret_service;
 mod seed;
 #[cfg(test)]
 mod tests;
@@ -34,6 +36,8 @@ use idris_storage::Error;
 
 pub use key::{KeyStore, Unavailable, replace_key};
 pub use release::{Prepared, Request, Signed, prepare, sign};
+#[cfg(target_os = "linux")]
+pub use secret_service::SecretServiceKeys;
 pub use seed::Seed;
 
 /// Why nothing was signed. This is no answer of the gate: there is no Reason, and AuditLog
