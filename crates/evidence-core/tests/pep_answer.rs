@@ -16,8 +16,9 @@ const C: Context = Context {
     pur: PurpId(6),
 };
 
+/// No byte is zero by default, so a part of the address that is lost shows.
 fn rev(n: u64) -> RevId {
-    let mut bytes = [0; 32];
+    let mut bytes = [7; 32];
     bytes[24..].copy_from_slice(&n.to_be_bytes());
     RevId(Digest(bytes))
 }

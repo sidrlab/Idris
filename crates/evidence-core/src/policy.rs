@@ -90,13 +90,15 @@ pub(crate) struct Req {
 /// model are separate here. Only `Allow` permits.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum PolicyDecision {
+    /// The object is not revoked, no rule in force forbids the request, and one
+    /// whose basis is not revoked allows it.
     Allow,
-    /// The object is revoked, or a rule would allow and the basis of each such
-    /// rule is revoked.
+    /// The object is revoked, whatever the rules say. Or no rule in force forbids
+    /// the request, some allow it, and the basis of each of these is revoked.
     DenyRevoked,
-    /// A rule forbids it.
+    /// The object is not revoked, and a rule in force forbids the request.
     DenyRule,
-    /// No rule in force matches.
+    /// The object is not revoked, and no rule in force matches.
     Unknown,
 }
 
@@ -246,7 +248,9 @@ pub(crate) fn lease_q(pi: &Policy, rq: &Req, ev: EvId, used: &[AnchorId]) -> Tim
 /// operation (A1-r5 §16.4): whether `c` may do `op` with the revision `obj` at
 /// `t`, and until when that answer holds. These are eval and lease of Def. 5.3
 /// and 5.4 for the request without a provider: no operation of this version of
-/// the product has one, so a rule for listed providers does not match.
+/// the product has one. A rule for listed providers does not match here, a Deny
+/// neither, so an operation that has a provider, such as external_model, must not
+/// be decided by this function.
 ///
 /// The answer is that of the model if iss + Δ < 2⁶⁴, which G3 demands. Beyond,
 /// the outcome still is, and the lease is 2⁶⁴ − 1 where that of the model is
