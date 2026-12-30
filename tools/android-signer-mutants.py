@@ -4,16 +4,16 @@
 check, tools/android-signer-check.sh, refuses each of them.
 
 Usage (from anywhere): python3 -I tools/android-signer-mutants.py [PART OF A NAME]
-  A phone or an emulator in adb, ANDROID_SERIAL if more than one; ANDROID_HOME and NDK_HOME.
-  With an argument only the mutants with this text in their names. The app of the last
-  mutant stays installed: run the device check once more after it.
+  ANDROID_SERIAL is an emulator, not a phone: before each mutant the app is removed with its
+  data, or the keys of the last one would fail the next. ANDROID_HOME and NDK_HOME are set.
+  With an argument only the mutants with this text in their names.
 
 A mutant is a name and replacements, each of a text that stands in the file exactly once.
 The working folder, uncommitted changes included, is copied into a temporary one with a
-build folder of its own, and every mutant is built and run there, one after another: there
-is one phone. The first build takes a few minutes, a mutant about 20 seconds.
-The exit code is 0 only if the unchanged code passes and every mutant compiles and is
-refused. What the check cannot see is not in the list: sync_all, the release of the
+build folder of its own, and every mutant is built and run there, one after another. The
+first build takes a few minutes, a mutant about 20 seconds.
+The exit code is 0 only if the unchanged code passes, every mutant compiles and is refused,
+and the equivalent one, which answers as the code does, is not. What the check cannot see is not in the list: sync_all, the release of the
 references of Java, and that only a wrong tag, not another error of doFinal, is no seed:
 no other error could be caused there.
 """
@@ -27,6 +27,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 FILE = "crates/signer/src/android_keystore.rs"
+ADB = f"{os.environ.get('ANDROID_HOME', '')}/platform-tools/adb"
 SECONDS = 900
 
 WRONG_LENGTH = "        if sealed.len() != SEALED {\n            return Ok(None);\n        }\n"
@@ -71,11 +72,16 @@ MUTANTS = [
     ("java: an exception stays in the thread", (CLEAR, "")),
 ]
 
+# The tag of a longer file is wrong, and the answer is the same.
+EQUIVALENT = {"get: a longer file"}
+
 
 def check(copy: Path) -> tuple[str, str]:
     """How the device check ends in `copy`, and what has failed."""
     # Without debug information the library is a tenth in size, and faster to link and install.
     env = dict(os.environ, CARGO_TARGET_DIR=str(copy / "target/cargo"), CARGO_PROFILE_DEV_DEBUG="0")
+    # It fails if the app is not there.
+    subprocess.run([ADB, "uninstall", "org.sidrlab.idris"], capture_output=True)
     try:
         run = subprocess.run([copy / "tools/android-signer-check.sh"], cwd=copy, env=env, stdin=subprocess.DEVNULL,
                              capture_output=True, text=True, errors="replace", timeout=SECONDS)
@@ -98,6 +104,9 @@ def main() -> int:
     chosen = [m for m in MUTANTS if part in m[0]]
     if not chosen:
         print(f"no mutant with {part!r} in its name", file=sys.stderr)
+        return 1
+    if not os.environ.get("ANDROID_SERIAL", "").startswith("emulator-"):
+        print("ANDROID_SERIAL is not an emulator: the app would be removed from the phone", file=sys.stderr)
         return 1
     # On the disk: /tmp may lie in memory, and the build takes a few gigabytes.
     cache = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache"))
@@ -129,9 +138,11 @@ def main() -> int:
             else:
                 path.write_text(text, encoding="utf-8")
                 result, why = check(copy)
-            wrong += result != "refused"
+            wrong += result != ("SURVIVED" if name in EQUIVALENT else "refused")
             print(f"{result}: {name}. {why[:160]}", flush=True)
-    print(f"mutants {len(chosen)}: not as expected {wrong}")
+    same = sum(m[0] in EQUIVALENT for m in chosen)
+    print(f"mutants {len(chosen)}: to be refused {len(chosen) - same}, equivalent {same}, "
+          f"not as expected {wrong}")
     return 1 if wrong else 0
 
 
