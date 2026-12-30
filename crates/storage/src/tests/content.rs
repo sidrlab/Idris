@@ -179,6 +179,14 @@ fn schema_takes_a_text_only_with_the_execution_of_its_storage() {
     // that come before COMMIT can answer `idris:content`.
     let insert = |store: &Store, rev: u8| raw(store, &insert_text(&[rev; 32], &[8; 32]));
     refused_by(insert(&store, 7), "idris:content");
+    // A decision alone is not enough, whatever it says.
+    for (rev, outcome) in [(7, PolicyDecision::Allow), (6, PolicyDecision::Unknown)] {
+        let mut tr = store.begin(|| Time(100)).unwrap();
+        let decided = tr.decide(Op::Storage, &CTX, RevId(Digest([rev; 32])));
+        assert_eq!(decided.unwrap().1.outcome, outcome);
+        tr.commit().unwrap();
+        refused_by(insert(&store, rev), "idris:content");
+    }
     allowed(&mut store, 100, Op::Cache);
     refused_by(insert(&store, 7), "idris:content");
     allowed(&mut store, 100, Op::Storage);
@@ -345,6 +353,10 @@ fn damaged_records_are_not_read() {
             matches!(read, Err(Error::Corrupt(w)) if w == what),
             "{table}: {set}: {read:?}"
         );
+        if table == "anchor" && !set.starts_with("rev") {
+            let snapshot = store.snapshot(|| Time(100), book.rev());
+            assert!(matches!(snapshot, Err(Error::Corrupt("anchor"))), "{set}");
+        }
         for t in [101, 100 + DELTA] {
             let answer = import(&mut store, t, &book);
             assert!(

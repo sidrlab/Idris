@@ -9,8 +9,8 @@ use common::{
     DELTA, EPS, TempDir, anchor, ev, pid, policy, policy_with_delta, rev, rule, with_rules,
 };
 use idris_codec::{Object, skeleton_object, write_policy};
-use idris_core::{Digest, Op, Time};
-use idris_evidence_core::Effect;
+use idris_core::{BasisId, Digest, Op, Time};
+use idris_evidence_core::{Effect, Policy};
 use idris_storage::{Error, PolicyHead, Store};
 use sha2::{Digest as _, Sha256};
 
@@ -86,6 +86,14 @@ fn bytes_must_be_the_object_of_a_policy() {
 #[test]
 fn moments_from_2_to_the_63_are_refused() {
     const LAST: u64 = i64::MAX as u64;
+    // The lists that the store keeps in the bytes alone.
+    let kept_in_bytes = |rvb: u64, rvo: u64| {
+        write_policy(&Policy {
+            rvb: vec![(BasisId(1), Time(rvb))],
+            rvo: vec![(rev(1), Time(rvo))],
+            ..with_rules(100, 1, vec![])
+        })
+    };
     let dir = TempDir::new("pol-range");
     let mut store = Store::open(&dir.db()).unwrap();
     for bad in [
@@ -96,6 +104,8 @@ fn moments_from_2_to_the_63_are_refused() {
         policy_with_delta(LAST + 1, 1, &[], &[]),
         policy(100, &[(ev(1), LAST + 1)], &[]),
         policy(100, &[], &[(anchor(1), LAST + 1)]),
+        kept_in_bytes(LAST + 1, LAST),
+        kept_in_bytes(LAST, LAST + 1),
     ] {
         let mut tr = store.begin(|| Time(100)).unwrap();
         assert!(matches!(
@@ -115,6 +125,8 @@ fn moments_from_2_to_the_63_are_refused() {
             delta: LAST - 100,
         })
     );
+    let store = &mut Store::open(&TempDir::new("pol-range-bytes").db()).unwrap();
+    publish(store, 100, &kept_in_bytes(LAST, LAST)).unwrap();
 }
 
 /// WF_Π, G3 of the gate: Δ ≥ 1, the numbers of the rules differ, no rule has an empty term.

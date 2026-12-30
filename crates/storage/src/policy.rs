@@ -102,6 +102,12 @@ impl Transition<'_> {
                     rev.bytes
                 ],
             )?;
+            // These two lists stay in the bytes alone, for S9 does not ask for them; their
+            // moments have the same bound.
+            let rvb = pi.rvb.iter().map(|(_, theta)| theta);
+            for theta in rvb.chain(pi.rvo.iter().map(|(_, theta)| theta)) {
+                time_to_sql(*theta)?;
+            }
             let mut revocations = BTreeSet::new();
             for (e, theta) in &pi.rve {
                 revocations.insert((0i64, e.0.0, time_to_sql(*theta)?));

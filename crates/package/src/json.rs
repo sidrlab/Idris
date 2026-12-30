@@ -21,8 +21,10 @@ pub(crate) enum Json {
 }
 
 impl Json {
-    /// The value whose text is `b`, all of `b`, in UTF-8; [`Refusal::Manifest`] too when
-    /// arrays and objects are nested deeper than 127, the limit of `serde_json`.
+    /// The value whose text is `b`, all of `b`, in UTF-8. [`Refusal::Manifest`] too, even in
+    /// a field that is not read, for what the grammar of JSON allows and `serde_json` does
+    /// not take: arrays and objects nested deeper than 127, a number beyond f64, a string
+    /// with half of a surrogate pair.
     pub(crate) fn read(b: &[u8]) -> Result<Json, Refusal> {
         // From bytes, `serde_json` would take a string that is not UTF-8 in a place that
         // it skips.

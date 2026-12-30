@@ -8,8 +8,8 @@ use common::{
     CTX, DELTA, EPS, FOREVER, TempDir, leaves_a_trace, package, pair, pid, storage_policy,
 };
 use idris_codec::write_policy;
-use idris_core::{Context, Op, PurpId, RevId, Time};
-use idris_evidence_core::{Pat, Policy, PolicyDecision, pep_answer};
+use idris_core::{Context, Op, PurpId, RevId, RuleId, Time};
+use idris_evidence_core::{Effect, Pat, Policy, PolicyDecision, Rule, pep_answer};
 use idris_package::Package;
 use idris_storage::{AuditEvent, Cleanup, Error, Import, Store};
 
@@ -115,6 +115,34 @@ fn text_is_deleted_at_the_end_of_its_rule() {
     assert_eq!(cleanup(&mut store, 1000), None);
     assert!(!has_text(&store, &book) && !has_pdf(&store, &book));
     assert_eq!(last_cleanup(&store).1.outcome, PolicyDecision::Unknown);
+}
+
+/// That the right comes back at 500 is no reason to keep the text, nor to clean up then: no
+/// text is left.
+#[test]
+fn text_is_deleted_by_a_deny_and_while_its_rule_has_not_begun() {
+    let book = book(b"pdf", "text");
+    let texts = [(book.rev(), FOREVER)];
+    let mut deny = storage_policy(200, DELTA, &texts, &[]);
+    let mut later = deny.clone();
+    deny.rules.push(Rule {
+        rid: RuleId(2),
+        eff: Effect::Deny,
+        until: Time(500),
+        ..deny.rules[0].clone()
+    });
+    later.rules[0].from = Time(500);
+    for (policy, outcome) in [
+        (deny, PolicyDecision::DenyRule),
+        (later, PolicyDecision::Unknown),
+    ] {
+        let dir = TempDir::new("cleanup-not-allowed");
+        let mut store = with_packages(&dir, &storage_policy(100, DELTA, &texts, &[]), &[&book]);
+        publish(&mut store, 200, &policy);
+        assert_eq!(cleanup(&mut store, 200), None);
+        assert!(!has_text(&store, &book) && !has_pdf(&store, &book));
+        assert_eq!(last_cleanup(&store).1.outcome, outcome);
+    }
 }
 
 /// The end of the policy closes the display, not the store; the changes that the policy

@@ -234,6 +234,21 @@ fn the_manifest_is_json_in_utf_8() {
     assert_eq!(book.read_as(bytes).err(), Some(Refusal::Manifest));
 }
 
+/// The grammar of JSON has them, the reader does not, not even in a field that is not read.
+#[test]
+fn a_number_beyond_f64_and_half_of_a_surrogate_pair_are_refused() {
+    let book = edited(|b| b.manifest["note"] = "HERE".into());
+    for (value, expected) in [
+        ("1e308", None),
+        ("1e999", Some(Refusal::Manifest)),
+        (r#""\ud83d\ude00""#, None),
+        (r#""\ud83d""#, Some(Refusal::Manifest)),
+    ] {
+        let json = book.json().replace("\"HERE\"", value);
+        assert_eq!(book.read_as(json).err(), expected, "{value}");
+    }
+}
+
 /// The stack of the reader is bounded: 126 arrays stand in the object of the manifest, the
 /// next one is refused, and so is a megabyte of them.
 #[test]

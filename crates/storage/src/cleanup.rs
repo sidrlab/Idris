@@ -17,7 +17,8 @@ impl Store {
     /// Delete every text whose storage Cur does not allow in the context `ctx` at the moment
     /// of this transition, each with a record in AuditLog, and the PDFs that no text refers to
     /// any more. The addresses, the Anchors, Provenance and the manifests stay. The answer is
-    /// the moment of the next cleanup, if a known change of rights lies ahead of some text.
+    /// the moment of the next cleanup: the first known change of rights ahead of the texts
+    /// that are left, `None` if there is none.
     ///
     /// A policy that has ended or has not begun deletes nothing by that alone, but its
     /// revocations and the ends of its rules count. The texts are not read, so a damaged one
