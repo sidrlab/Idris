@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-//! The checks of a book package, in the order of the contract, and what comes out of them.
+//! The checks of a book package, in the order of [`Refusal`], and what comes out of them.
 
 use idris_codec::{
     Origin, OriginKind, OriginMethod, content_address, text_revision_address, write_anchor,
@@ -44,29 +44,38 @@ const OPERATIONS: [(&str, Op); 11] = [
     ("redistribution", Op::Redistribution),
 ];
 
-/// Why a package is not read: the first check that fails, in the order of the contract. The
-/// variants stand in that order, except that `TooLarge` is also for the files.
+/// Why a package is not read: the first check that fails. The variants stand in the order of
+/// the checks, except that `TooLarge` is also for the files. `Missing`, `TooLarge` and
+/// `Digest` are checked for the text and then for the PDF, and only after both `Text`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Refusal {
-    /// The manifest, the text or the PDF is over its limit.
+    /// The manifest is over 1 MiB, the text over 4 MiB or the PDF over 64 MiB.
     TooLarge,
-    /// The manifest is not JSON, or a field that is read is not there, is repeated or has
-    /// another type or form.
+    /// The manifest is not JSON in UTF-8. A field that is read is not there, is repeated or
+    /// has another type; but without `rights` or a needed `basis` it is `Rights`, and without
+    /// `page_anchors` `AnchorStatus`. The format is not 1. The attribution is empty or over
+    /// 500 scalars. Two text revisions have one `id`, or none has the one that the package
+    /// names.
     Manifest,
-    /// The path of a file could lead out of the package.
+    /// A path has not the form that [`read_package`] describes and could lead out of the
+    /// package.
     Path,
-    /// There is no record of rights, or it does not say one known thing about each
-    /// operation.
+    /// There is no record of rights, or it has not each of the 11 operations exactly once. A
+    /// decision or a condition is unknown. An operation is allowed without a basis, or a basis
+    /// is not in `bases`. A number in `bases` is not one of the scheme.
     Rights,
-    /// There are no Anchors, or they are not verified in a known way.
+    /// The text revision has no `page_anchors`, or their status is not verified, or their
+    /// method or reviewer is not one of the scheme.
     AnchorStatus,
     /// The package has no such file.
     Missing,
-    /// The file is not the one of the manifest.
+    /// The SHA-256 of the file or the size of the PDF is not the one of the manifest.
     Digest,
-    /// The text is empty, is not UTF-8 or has another length.
+    /// The text is not UTF-8, is empty or has another number of scalars.
     Text,
-    /// An Anchor is outside the text or the PDF, or before the end of the one before it.
+    /// There are no Anchors. Or one of them is empty, starts before the end of the one before
+    /// it, ends after the text, has a page that the PDF does not have, counted from 1, or a
+    /// label over 32 scalars.
     Anchor,
 }
 

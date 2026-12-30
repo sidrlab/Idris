@@ -3,8 +3,8 @@
 //! policy, made of its record of rights (contract docs/specs/book-package.md). A package is
 //! a manifest in JSON and the two files that it names, one text revision and one facsimile.
 //!
-//! [`read_package`] is the boundary: a [`Package`] exists only when every check of the
-//! contract has passed, and nothing after it checks the package again.
+//! [`read_package`] is the boundary: a [`Package`] exists only when every check of
+//! [`Refusal`] has passed, and nothing after it checks the package again.
 //!
 //! Every function is pure and answers any input without a panic, as long as the answer fits
 //! into memory: there is no database, no clock and no file system here. The files come from

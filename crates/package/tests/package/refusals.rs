@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-//! The table of refusals of the contract, row by row, and the order of its rows.
-//! The row `Manifest` is in `form`.
+//! The refusals one by one and the order of the checks. `Manifest` is in `form`.
 
 use idris_package::Refusal;
 use serde_json::json;
@@ -288,8 +287,8 @@ fn an_anchor_is_inside_the_text_and_the_file() {
     assert_eq!(refusal(&none), Some(Refusal::Anchor));
 }
 
-/// One break for each row of the table, in its order; the files have two rows, as the
-/// text goes before the PDF. Of two broken rules the first one answers.
+/// One break for each check, in the order of the checks; the files have two, as the text
+/// goes before the PDF. Of two broken rules the first one answers.
 #[test]
 fn the_first_broken_rule_answers() {
     let breaks: [Break<Refusal>; 9] = [

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
-//! The row `Manifest` of the contract: the form of the fields that are read, and nothing
-//! about the others.
+//! The refusal `Manifest`: the form of the fields that are read, and nothing about the
+//! others.
 
 use idris_package::Refusal;
 use serde_json::{Value, json};

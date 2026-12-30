@@ -36,9 +36,11 @@ pub enum PolicyRefusal {
 }
 
 /// The policy issued at `iss` for 30 days that allows what the record of rights of `package`
-/// allows of the operations of P1, to anyone, everywhere, for the personal purpose. An
-/// operation that the record denies or does not know has no rule, and the answer about it
-/// is Unknown.
+/// allows of the operations of P1, to anyone, everywhere, for the personal purpose, without
+/// an end of its own. The rules are numbered from 1 in the order of storage, cache,
+/// acquisition, index, offline and citation; the line of storage decides about cache and
+/// acquisition too. An operation that the record denies or does not know has no rule, and the
+/// answer about it is Unknown.
 ///
 /// The product fulfils `attribution` and `unchanged`: the line of the source is shown with a
 /// quote, and the addresses and the gate keep the text as it is.
