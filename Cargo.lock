@@ -1574,6 +1574,10 @@ dependencies = [
 [[package]]
 name = "idris-search"
 version = "0.0.1"
+dependencies = [
+ "idris-evidence-core",
+ "idris-graphemes",
+]
 
 [[package]]
 name = "idris-signer"

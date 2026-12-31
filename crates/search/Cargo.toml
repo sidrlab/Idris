@@ -10,3 +10,7 @@ repository.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+idris-evidence-core = { path = "../evidence-core" }
+idris-graphemes = { path = "../graphemes" }
