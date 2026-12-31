@@ -18,7 +18,7 @@ fn the_pair_is_read() {
     assert_eq!(package.anchors().len(), 27);
     assert_eq!(
         package.attribution(),
-        "المقدمة الآجرومية، سلسلة متون معهد السنة (٢)، ١٤٤٢، IslamHouse.com"
+        "أبو عبد الله محمد بن محمد الصنهاجي (ابن آجروم)، المقدمة الآجرومية، سلسلة متون معهد السنة (٢)، ١٤٤٢، IslamHouse.com، https://islamhouse.com/ar/books/2832482"
     );
 }
 
