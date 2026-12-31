@@ -43,9 +43,11 @@ fn address(name: &str) -> Digest {
     unit_of(&signed(name)).address
 }
 
-/// Every kind of a display in [`store_with_a_unit`], with its operations in the order of the
-/// contract and what is executed of each.
-fn channels() -> Vec<(Part, Vec<(Op, Vec<Shown>)>)> {
+/// The operations of a display in the order of the contract, and what is executed of each.
+type Operations = Vec<(Op, Vec<Shown>)>;
+
+/// Every kind of a display in [`store_with_a_unit`].
+fn channels() -> Vec<(Part, Operations)> {
     let stretches = vec![Stretch { aoff: 0, len: 3 }, Stretch { aoff: 4, len: 2 }];
     let ranges = vec![
         Shown::Range { off: 0, len: 3 },
