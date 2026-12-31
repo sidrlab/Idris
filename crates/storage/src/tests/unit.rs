@@ -14,13 +14,13 @@ use super::{raw, refused_by};
 use crate::*;
 
 /// A signed unit of the tests: the store does not look into it.
-struct Signed {
+pub(super) struct Signed {
     su: Vec<u8>,
     signature: [u8; 64],
     manifest: Vec<u8>,
 }
 
-fn signed(name: &str) -> Signed {
+pub(super) fn signed(name: &str) -> Signed {
     let long = |what: &str| format!("{what} {name}, longer than one piece of a trace. ").repeat(4);
     Signed {
         su: long("the unit").into_bytes(),
@@ -29,7 +29,7 @@ fn signed(name: &str) -> Signed {
     }
 }
 
-fn save(
+pub(super) fn save(
     store: &mut Store,
     t: u64,
     rqid: Digest,
@@ -48,7 +48,7 @@ fn stored(store: &mut Store, rqid: Digest) -> Result<Option<StoredUnit>, Error> 
     store.begin(|| t).unwrap().stored_unit(rqid)
 }
 
-fn unit_of(signed: &Signed) -> StoredUnit {
+pub(super) fn unit_of(signed: &Signed) -> StoredUnit {
     StoredUnit {
         address: object_address(&signed.su),
         su: signed.su.clone(),

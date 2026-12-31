@@ -7,17 +7,21 @@ use std::path::Path;
 use std::process::{Command, ExitStatus, Stdio};
 
 use super::common::{DELTA, EPS, TempDir, policy, rev, rule, with_rules};
-use crate::{Decision, DecisionId, Error, Execution, Shown, Store, Transition};
+use crate::{
+    AuditEvent, AuditRecord, Decision, DecisionId, Display, Error, Execution, Part, Shown, Store,
+    Transition,
+};
 use idris_codec::{Object, write_policy};
 use idris_core::{Context, Op, PurpId, SubjId, TerrId, Time};
 use idris_evidence_core::Effect;
 
 const CHILD: &str = "IDRIS_STORAGE_TEST_CHILD";
 
-/// Π with iss 100 that allows offline with the revision 7.
+/// Π with iss 100 that allows to display a page of the revision 7.
 fn cur() -> Object {
-    let rule = rule(1, Effect::Allow, Op::Offline, rev(7), 10_000);
-    write_policy(&with_rules(100, DELTA, vec![rule]))
+    let rules = (1..).zip([Op::Offline, Op::Storage]);
+    let rules = rules.map(|(rid, op)| rule(rid, Effect::Allow, op, rev(7), 10_000));
+    write_policy(&with_rules(100, DELTA, rules.collect()))
 }
 
 fn decide(tr: &mut Transition<'_>) -> (DecisionId, Decision) {
@@ -58,6 +62,17 @@ fn child() {
         });
     }
     let mut store = Store::open(db).unwrap();
+    if scenario == "show" {
+        let page = Display::Source {
+            content: (),
+            rev: rev(7),
+            part: Part::Page(3),
+            limit: None,
+        };
+        let read = |_: &Transition<'_>| Ok::<_, Error>(page);
+        let answer = store.show(|| Time(500), read, |(), _| std::process::abort());
+        panic!("nothing is sent: {answer:?}");
+    }
     let mut tr = store.begin(|| Time(500)).unwrap();
     match scenario {
         "publish" => tr.publish_policy(&policy(600, &[], &[]), EPS).unwrap(),
@@ -141,6 +156,15 @@ fn crash_after_commit_keeps_decide_and_exec() {
     let (_dir, store) = after_crash("commit");
     assert_eq!(store.watermark().unwrap(), Some(Time(500)));
     assert_eq!(store.audit_records().unwrap().len(), 3);
+}
+
+#[test]
+fn crash_while_the_content_is_sent_keeps_its_decisions_and_executions() {
+    let (_dir, store) = after_crash("show");
+    assert_eq!(store.watermark().unwrap(), Some(Time(500)));
+    let log = store.audit_records().unwrap();
+    let executed = |r: &&AuditRecord| matches!(r.event, AuditEvent::Exec(_));
+    assert_eq!((log.len(), log.iter().filter(executed).count()), (5, 2));
 }
 
 #[test]

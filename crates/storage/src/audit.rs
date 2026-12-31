@@ -8,7 +8,7 @@ use idris_core::{Context, Digest, Op, PolicyId, PurpId, RevId, SubjId, TerrId, T
 use idris_evidence_core::{PepAnswer, PolicyDecision, UnitRefusal, pep_answer};
 use rusqlite::{Connection, Row, params};
 
-use crate::snapshot::read_policy_of_cur;
+use crate::snapshot::policy_in_force;
 use crate::transition::time_to_sql;
 use crate::{Error, Store, Transition, digest_from_sql, time_from_sql};
 
@@ -179,11 +179,7 @@ impl Transition<'_> {
         obj: RevId,
     ) -> Result<(DecisionId, Decision), Error> {
         self.step(|tx, t| {
-            let pi = read_policy_of_cur(tx)?.ok_or(Error::NoPolicy)?;
-            // Fresh(Π, t): t ∈ [iss, iss + Δ), A1-r5 Def. 5.1.
-            if t.0.checked_sub(pi.iss.0).is_none_or(|age| age >= pi.delta) {
-                return Err(Error::NotFresh);
-            }
+            let pi = policy_in_force(tx, t)?;
             let PepAnswer { outcome, lease } = pep_answer(&pi, ctx, obj, op, t);
             let d = Decision {
                 op,

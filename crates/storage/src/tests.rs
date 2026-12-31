@@ -8,6 +8,7 @@ mod common;
 mod content;
 mod crash;
 mod request;
+mod show;
 mod unit;
 
 use common::{EPS, TempDir};

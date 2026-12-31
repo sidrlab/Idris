@@ -47,6 +47,16 @@ impl Store {
     }
 }
 
+/// Cur, if it is Fresh(Π, t): t ∈ [iss, iss + Δ), A1-r5 Def. 5.1. [`Error::NoPolicy`] if there
+/// is none, [`Error::NotFresh`] if it has ended or has not begun.
+pub(crate) fn policy_in_force(conn: &Connection, t: Time) -> Result<Policy, Error> {
+    let pi = read_policy_of_cur(conn)?.ok_or(Error::NoPolicy)?;
+    if t.0.checked_sub(pi.iss.0).is_none_or(|age| age >= pi.delta) {
+        return Err(Error::NotFresh);
+    }
+    Ok(pi)
+}
+
 /// Cur, read from its bytes. [`Error::Corrupt`] if they are not the policy of its address.
 pub(crate) fn read_policy_of_cur(conn: &Connection) -> Result<Option<Policy>, Error> {
     let row: Option<(Vec<u8>, Vec<u8>)> = conn
