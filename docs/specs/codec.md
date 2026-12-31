@@ -18,7 +18,7 @@
 
 | Где | Что |
 |---|---|
-| [`object.rs`](../../crates/codec/src/object.rs) | Объекты и адреса: `write_*` и `read_*` для Policy, Entry, Anchor и Origin; `write_manifest` (`kid(M)`), `write_unit`, `skeleton_object` и `read_skeleton_object` (`dsk`), `content_address` (FacId, ObjId, дайджест пакета), `text_revision_address` (RevId) |
+| [`object.rs`](../../crates/codec/src/object.rs) | Объекты и адреса: `write_*` и `read_*` для Policy, Entry, Anchor и Origin; `write_manifest` (`kid(M)`), `write_unit`, `skeleton_object` (`dsk`), `content_address` (FacId, ObjId, дайджест пакета), `text_revision_address` (RevId) |
 | [`release.rs`](../../crates/codec/src/release.rs) | Типы [контракта signer](signer.md#типы-и-байты): `QuoteRequest` (ReqAPI с маршрутом `quote`), `Meta`, `SignedUnit` (SU), `Inputs` (dpay, dO, dH, dRv, dX). Полей `ns` и `schema` в них нет: значение у каждого одно, его пишет сам кодек. Функции — в `object.rs`: `write_request` (`dreq`), `write_signed_unit`, `release_key_id` (key_id), `Inputs::none` |
 | [`skeleton.rs`](../../crates/codec/src/skeleton.rs) | `write_skeleton`; `read_skeleton` — параметр `dec_sk` модели и граница «ST в типе нет» из [контракта gate](evidence-core.md#gate_a); пределы |
 | [`lib.rs`](../../crates/codec/src/lib.rs) | `SCHEMA`; `read_text` и `write_text` — строгий переход UTF-8 ↔ скаляры, тот же, что внутри `Text` всех записей. По нему импорт получает скаляры TextRevision |
@@ -29,9 +29,9 @@ read(b) = Some(x)               ⇔  b = obj(m, x∖f) при n = 1  ∧  Enc(x�
 read(b) = Some(v, SHA-256(b))   ⇔  b = obj(m, v) при n = 1    ∧  Enc(v)
 ```
 
-Первая строка — для типов с адресным полем `f`, вторая — для Origin и сохранённого skeleton. Причина отказа не сообщается, исправленного или частичного значения не бывает.
+Первая строка — для типов с адресным полем `f`, вторая — для Origin. Причина отказа не сообщается, исправленного или частичного значения не бывает.
 
-M обратно не читается. V4 проверяет конверт, а не M, и повторный выпуск собирает M заново. M хранится (S3), чтобы решение можно было пересчитать (V2); `read_manifest` появится вместе с таким пересчётом. SU читает только `idris-verifier`, а чтение ReqAPI появится вместе с повторным выпуском ([#79](https://github.com/sidrlab/Idris/issues/79)).
+M обратно не читается. V4 проверяет конверт, а не M, и повторный выпуск собирает M заново. M хранится (S3), чтобы решение можно было пересчитать (V2); `read_manifest` появится вместе с таким пересчётом. SU читает только `idris-verifier`. Объекты skeleton и ReqAPI обратно не читаются: продукт хранит [поля запроса](quote-path.md#хранение) и строит из них байты заново. Функция `read_skeleton_object` в коде ещё есть, но больше не нужна; её удаляет [#79](https://github.com/sidrlab/Idris/issues/79).
 
 ## Закреплено в схеме 1
 
@@ -72,7 +72,7 @@ OriginMethod := 0 package_import, 1 acquisition(n: u64, core: Text, t: u64)
 
 ## Обязательства вызывающей стороны
 
-1. **Хранилище** держит объекты байтами, сверяет адрес прочитанного с тем, по которому запись искали, и отклоняет расхождение (S2). `iss`, `Δ`, `rve` и `rva` оно берёт из `read_policy`, а не от вызывающего кода. Сохранённый skeleton хранится как `skeleton_object`, потому что в самом `sb` номера схемы нет; для повторного выпуска `sb` берётся из `read_skeleton_object`.
+1. **Хранилище** держит объекты байтами, сверяет адрес прочитанного с тем, по которому запись искали, и отклоняет расхождение (S2). `iss`, `Δ`, `rve` и `rva` оно берёт из `read_policy`, а не от вызывающего кода. Байтов skeleton и ReqAPI в нём нет: для повторного выпуска их строят заново из [полей запроса](quote-path.md#хранение).
 2. **В M входят только значения от `read_entry` и `read_anchor`.** Адреса внутри M `write_manifest` не пересчитывает. `assemble` упорядочивает записи и Anchor по кодировке, то есть по адресу, и убирает повторы.
 3. **Ответ `read_skeleton`.** `Decoded` — `assemble`, затем gate; `Malformed` — gate с `sk = None` и пустым M ответит `malformed_unit`; `Translation` — транспортный отказ, gate не вызывается. `dsk` берётся от тех же байтов `sb`. В `gate_a` передаются N_max этого крейта и `Unicode18`.
 4. **`None`** — отказ: байты не исправляются, часть значения не используется, `write_*` без ответа ведёт к транспортному отказу без подписи.

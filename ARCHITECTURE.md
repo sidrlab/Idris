@@ -58,7 +58,7 @@ Discovery/read-through: разрешенный поиск, каталожные 
 | core | Общие доменные идентификаторы, типы ошибок и порты; без HTTP, UI и провайдера | [domain](docs/specs/domain.md) |
 | libraries | Capability-based адаптеры, discovery/read-through, импорт, технические и правовые контракты | [libraries](docs/specs/libraries.md), [ADR-0008](docs/adr/0008-snapshots-rights.md) |
 | alignment | Единственный владелец TextRevision ↔ Facsimile mapping; OCR/HTR и кандидаты; не меняет оригиналы | [domain](docs/specs/domain.md), [исследование](research/foundations/TEXT_ALIGNMENT.md) |
-| search | Лексический baseline BM25, варианты запросов, индексные поля и обратная карта; dense/hybrid после измерений | [retrieval](docs/specs/retrieval.md) |
+| search | Лексический baseline BM25, варианты запросов, индексные поля и обратная карта; dense/hybrid после измерений. В P1 — поиск подстроки без индекса | [retrieval](docs/specs/retrieval.md), P1 — [сквозной путь](docs/specs/quote-path.md#поиск) |
 | evidence-core | Малые детерминированные функции разрешения снимка, политики, среза и допуска; никаких network/LLM/поиска; проверка подписанного конверта (V4) — в `idris-verifier`, границы графем — в `idris-graphemes`, запись в байты и адреса — в `idris-codec` | [evidence-agent](docs/specs/evidence-agent.md), [evidence-core](docs/specs/evidence-core.md), [graphemes](docs/specs/graphemes.md), [codec](docs/specs/codec.md) |
 | verification | Формальные модели, спецификации, proof artifacts, тесты соответствия и аудит; не альтернативный путь публикации | [механизация E0a](verification/evidence-agent/README.md) |
 | intelligence | Недоверенные планировщик, переводчик, генератор, семантические рецензенты; необязательный слой поверх режима без LLM (DECISION §37); предложения, не полномочия | [evidence-agent](docs/specs/evidence-agent.md), [translation](docs/specs/translation.md) |
@@ -66,6 +66,7 @@ Discovery/read-through: разрешенный поиск, каталожные 
 | reader | Отображение исходной страницы/текста, локаторы, метки, RTL/LTR; не вычисляет alignment | [reader](docs/specs/reader.md) |
 | annotations | Приватные слои, журнал, конфликт, экспорт; не мутирует исходник | [annotations](docs/specs/annotations.md) |
 | apps/server | Композиция, сетевые порты, авторизация, журнал; подпись выпуска — только для серверного корпуса ([ADR-0012](docs/adr/0012-open-core-web.md)), подпись пользовательских выпусков — в ядре на устройстве ([ADR-0013](docs/adr/0013-device-signing.md)); доменные правила не в HTTP-обработчиках | [api](docs/specs/api.md), [security](docs/specs/security.md) |
+| app | Ядро приложения на устройстве (`idris-app`): порядок запуска и расписание, путь цитаты, страница, «Поделиться», перевод отказов в ответы; без Tauri и WebView | [сквозной путь](docs/specs/quote-path.md) |
 | apps/client | Утвержденные три режима, валидация формата/подписи, локальный reader, хаваши | [reader](docs/specs/reader.md), [дизайн](docs/design/README.md) |
 
 Зависимости направлены к core и узким интерфейсам evidence-core. Последний не импортирует модули discovery, search, intelligence или UI. Физическая изоляция ключа и предотвращение обхода — свойства развертывания, не следствия Rust visibility. Доказанная модель не доказывает код и UI.
