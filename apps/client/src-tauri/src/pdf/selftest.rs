@@ -75,8 +75,8 @@ impl<R: Runtime> Check<'_, R> {
         self.cases.push(json!({
             "name": name,
             "ok": ok,
-            "ms": took.as_millis() as u64,
-            "limit_ms": limit.as_millis() as u64,
+            "ms": took.as_millis(),
+            "limit_ms": limit.as_millis(),
             "result": format!("{r:?}"),
         }));
         r.ok()

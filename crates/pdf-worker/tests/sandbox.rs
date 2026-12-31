@@ -31,8 +31,11 @@ const FDS: &str = "IDRIS_SANDBOX_PROBE_FDS";
 const SECCOMP: &str = "IDRIS_SANDBOX_PROBE_SECCOMP_ONLY";
 const CLASSES: &str = "IDRIS_SANDBOX_PROBE_CLASSES";
 
-/// Raw calls the probe needs and safe Rust does not offer. Test code only.
-#[allow(unsafe_code)]
+/// Raw calls the probe needs.
+#[expect(
+    unsafe_code,
+    reason = "safe Rust does not offer these calls; test code only"
+)]
 mod raw {
     /// truncate(2) by path.
     pub fn truncate(path: &std::path::Path, len: i64) -> std::io::Result<()> {
@@ -78,9 +81,10 @@ mod raw {
     pub fn shmget() -> std::io::Result<i64> {
         // SAFETY: integer arguments; IPC_RMID takes no buffer.
         unsafe {
-            let id = result(libc::shmget(libc::IPC_PRIVATE, 4096, 0o600) as i64)?;
-            libc::shmctl(id as i32, libc::IPC_RMID, std::ptr::null_mut());
-            Ok(id)
+            let id = libc::shmget(libc::IPC_PRIVATE, 4096, 0o600);
+            let made = result(id.into())?;
+            libc::shmctl(id, libc::IPC_RMID, std::ptr::null_mut());
+            Ok(made)
         }
     }
 
@@ -128,8 +132,11 @@ fn probes(dir: &Path, tcp: &str, victim: i32) -> BTreeMap<&'static str, String> 
     let parent = std::os::unix::process::parent_id();
     let db = dir.join("core.sqlite");
     let victim = Pid::from_raw(victim).unwrap();
-    let len = std::fs::metadata(&db).map_or(0, |m| m.len() as i64);
-    #[allow(unused_mut)]
+    let len = std::fs::metadata(&db).map_or(0, |m| i64::try_from(m.len()).unwrap());
+    #[cfg_attr(
+        not(target_arch = "x86_64"),
+        expect(unused_mut, reason = "a probe is added on x86_64 alone")
+    )]
     let mut p = BTreeMap::from([
         ("read the core database", outcome(std::fs::read(&db))),
         (

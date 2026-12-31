@@ -31,3 +31,15 @@ repository = "https://github.com/sidrlab/Idris"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
+
+# Also for the tests. `unwrap_used` is not here: only the code of the product is checked
+# for it, by a run of clippy without the tests (tools/check.sh, product.yml).
+[workspace.lints.clippy]
+allow_attributes_without_reason = "deny"
+cast_possible_truncation = "deny"
+cast_possible_wrap = "deny"
+cast_sign_loss = "deny"
+dbg_macro = "deny"
+todo = "deny"
+undocumented_unsafe_blocks = "deny"
+unimplemented = "deny"

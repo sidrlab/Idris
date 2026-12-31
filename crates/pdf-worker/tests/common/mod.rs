@@ -2,7 +2,7 @@
 //! Shared by the tests of the pdf process: paths, a process with test
 //! limits, and a writer of small PDFs (DECISION §42: the tests generate their
 //! PDF inputs; nothing generated is kept in git).
-#![allow(dead_code)]
+#![allow(dead_code, reason = "each test program uses a part of it")]
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -130,7 +130,11 @@ impl Rng {
         self.0.wrapping_mul(0x2545_f491_4f6c_dd1d)
     }
 
+    pub fn byte(&mut self) -> u8 {
+        self.next().to_le_bytes()[0]
+    }
+
     pub fn below(&mut self, n: usize) -> usize {
-        (self.next() % n as u64) as usize
+        usize::try_from(self.next() % n as u64).unwrap()
     }
 }

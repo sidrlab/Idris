@@ -4,6 +4,11 @@
 //! signer-selftest F` makes PdfDebug.kt add the path of F to the intent, and the result of
 //! every case is written there as JSON.
 
+#![expect(
+    clippy::unwrap_used,
+    reason = "a check, not the product: a case fails by a panic"
+)]
+
 use std::any::Any;
 use std::fs;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -124,7 +129,7 @@ fn case(name: &str, f: impl FnOnce()) -> Value {
     json!({
         "name": name,
         "ok": result.is_ok(),
-        "ms": begin.elapsed().as_millis() as u64,
+        "ms": begin.elapsed().as_millis(),
         "result": result.err().map(|panic| message(&*panic)),
     })
 }
@@ -150,7 +155,11 @@ fn median(f: impl Fn()) -> f64 {
 
 /// The seed `n` of the check; it does not look like anything else in a file.
 fn seed(n: u8) -> [u8; 32] {
-    std::array::from_fn(|i| (i as u8).wrapping_mul(73).wrapping_add(n) ^ 0xa5)
+    let mut seed = [0; 32];
+    for (byte, i) in seed.iter_mut().zip(0u8..) {
+        *byte = i.wrapping_mul(73).wrapping_add(n) ^ 0xa5;
+    }
+    seed
 }
 
 /// The name `n` of the check, which is the address of no key.

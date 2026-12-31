@@ -128,11 +128,9 @@ fn text_layer_of_the_pair() {
     let (mut exact, mut same_letters, mut total, mut dist, mut shared) = (0, 0, 0, 0, 0);
     let mut rows = Vec::new();
     for span in rev["page_anchors"]["spans"].as_array().unwrap() {
-        let page = span["page"].as_u64().unwrap() as u32;
-        let (a, b) = (
-            span["start"].as_u64().unwrap() as usize,
-            span["end"].as_u64().unwrap() as usize,
-        );
+        let page = u32::try_from(span["page"].as_u64().unwrap()).unwrap();
+        let place = |key| usize::try_from(span[key].as_u64().unwrap()).unwrap();
+        let (a, b) = (place("start"), place("end"));
         let want = letters(&text[a..b].iter().collect::<String>());
         let got = letters(
             &p.text(Input::File(File::open(pair_pdf()).unwrap()), page)

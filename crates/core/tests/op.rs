@@ -24,9 +24,9 @@ fn op_codes_follow_the_order_of_def_5_1() {
         Op::Offline,
         Op::Redistribution,
     ];
-    for (code, op) in order.into_iter().enumerate() {
-        assert_eq!(op.code(), code as u8);
-        assert_eq!(Op::from_code(code as u8), Some(op));
+    for (code, op) in (0..).zip(order) {
+        assert_eq!(op.code(), code);
+        assert_eq!(Op::from_code(code), Some(op));
     }
     assert_eq!(Op::from_code(16), None);
     assert_eq!(Op::from_code(u8::MAX), None);

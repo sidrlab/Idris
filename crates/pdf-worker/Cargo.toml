@@ -15,6 +15,18 @@ repository.workspace = true
 [lints.rust]
 unsafe_code = "deny"
 
+# Those of the workspace: `workspace = true` cannot be combined with a lint of one's own.
+# tools/check-workspace.py keeps the two tables equal.
+[lints.clippy]
+allow_attributes_without_reason = "deny"
+cast_possible_truncation = "deny"
+cast_possible_wrap = "deny"
+cast_sign_loss = "deny"
+dbg_macro = "deny"
+todo = "deny"
+undocumented_unsafe_blocks = "deny"
+unimplemented = "deny"
+
 # The cdylib is the native library of PdfService on Android (ADR-0016).
 [lib]
 crate-type = ["rlib", "cdylib"]

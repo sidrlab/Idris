@@ -69,7 +69,10 @@ fn rlimits(limits: &ProcessLimits) -> rustix::io::Result<()> {
 /// The second exception to the workspace's ban, after `close_range`
 /// (owner's ok in #75, 2026-12-13; ADR-0016). Everything else here is safe
 /// code of the `jni` crate.
-#[allow(unsafe_code)]
+#[expect(
+    unsafe_code,
+    reason = "JNI finds the function by its name; the owner's ok in #75 (ADR-0016)"
+)]
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_org_sidrlab_idris_pdf_PdfWorker_run<'l>(
     mut env: JNIEnv<'l>,

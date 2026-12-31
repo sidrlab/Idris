@@ -118,8 +118,9 @@ fn every_accepted_span_of_a_small_text_has_its_exact_slice() {
                 let y = y.expect("QS2 accepted the span");
                 assert_eq!(y.len() as u64, len);
                 assert_eq!(off + len, end);
+                let start = usize::try_from(off).unwrap();
                 for (i, scalar) in y.iter().enumerate() {
-                    assert_eq!(*scalar, x[off as usize + i], "({off}, {len}) of {n}");
+                    assert_eq!(*scalar, x[start + i], "({off}, {len}) of {n}");
                 }
             }
         }

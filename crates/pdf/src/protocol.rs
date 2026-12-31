@@ -243,8 +243,13 @@ const UNAVAILABLE: u8 = 2;
 pub fn encode_reply(reply: &Reply) -> Vec<u8> {
     let (status, body) = match reply {
         Reply::Info(pages) => {
+            #[expect(
+                clippy::cast_possible_truncation,
+                reason = "decode_reply refuses a count that does not agree with the length"
+            )]
+            let count = pages.len() as u32;
             let mut b = Vec::with_capacity(4 + 8 * pages.len());
-            b.extend((pages.len() as u32).to_le_bytes());
+            b.extend(count.to_le_bytes());
             for p in pages {
                 b.extend(p.width_pt.to_le_bytes());
                 b.extend(p.height_pt.to_le_bytes());

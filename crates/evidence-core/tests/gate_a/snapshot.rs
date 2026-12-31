@@ -61,7 +61,7 @@ fn of(revision: u64, e: Entry) -> Entry {
 
 /// The scalar at the position p of `R` replaced in the window of `e`.
 fn altered(p: usize, mut e: Entry) -> Entry {
-    let i = p - (e.base as usize - e.cl.len());
+    let i = p - (usize::try_from(e.base).unwrap() - e.cl.len());
     let mut window = e.cl.iter_mut().chain(&mut e.txt).chain(&mut e.cr);
     *window.nth(i).expect("a position of the window") = '#';
     e

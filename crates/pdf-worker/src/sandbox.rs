@@ -60,7 +60,10 @@ pub fn close_inherited_descriptors() -> Result<(), SandboxError> {
     Ok(())
 }
 
-#[allow(unsafe_code)]
+#[expect(
+    unsafe_code,
+    reason = "std has no close_range; the owner's ok in #75 (ADR-0016)"
+)]
 fn close_above_stderr() -> bool {
     // SAFETY: called at the start of `main`, when nothing in this process
     // owns a descriptor above 2: std opens none before `main` (it may only
@@ -189,7 +192,10 @@ const FS_IOC_FSSETXATTR_: u64 = 0x401c_5820;
 /// The system calls denied whatever their arguments.
 fn denied() -> Vec<i64> {
     use libc::*;
-    #[cfg_attr(not(target_arch = "x86_64"), allow(unused_mut))]
+    #[cfg_attr(
+        not(target_arch = "x86_64"),
+        expect(unused_mut, reason = "calls are added on x86_64 alone")
+    )]
     let mut calls = vec![
         // Network and IPC: the Secret Service is reached over D-Bus, a UNIX
         // socket; the process has no socket and cannot make one.
@@ -344,8 +350,10 @@ fn rules(own: u32) -> Result<BTreeMap<i64, Vec<SeccompRule>>, SandboxError> {
             .map(cmd)
             .collect::<Result<_, _>>()?,
     );
-    // Ioctl is c_ulong on glibc and c_int on musl.
-    #[allow(clippy::unnecessary_cast)]
+    #[expect(
+        clippy::unnecessary_cast,
+        reason = "Ioctl is c_ulong on glibc, but c_int on musl"
+    )]
     let setflags = FS_IOC_SETFLAGS as u64;
     map.insert(
         SYS_ioctl,

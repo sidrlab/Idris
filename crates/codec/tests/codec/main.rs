@@ -4,6 +4,11 @@
 //! docs/specs/codec-examples.md and docs/specs/signer-examples.md and against the laws
 //! C1 and C2. No expected value is taken from the crate itself.
 
+#![expect(
+    clippy::cast_possible_truncation,
+    reason = "a byte is taken out of a random number, a scalar or a small index"
+)]
+
 mod examples;
 mod laws;
 mod limits;

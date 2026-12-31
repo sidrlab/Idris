@@ -22,6 +22,12 @@ interface() (
 # The tests of the pdf process need PDFium.
 tests() { tools/fetch-pdfium.sh && cargo test --workspace --locked; }
 
+# The tests may use `unwrap`, the code of the product may not: the second run is without them.
+lints() {
+  cargo clippy --workspace --all-targets --locked -- -D warnings &&
+    cargo clippy --workspace --locked -- -D warnings -D clippy::unwrap_used
+}
+
 # start NAME COMMAND...: run in the background, output and result in files.
 start() {
   local name=$1 begin=$SECONDS
@@ -54,7 +60,7 @@ report docs workspace fmt deny interface
 
 # After the interface: Tauri embeds ui/www into the client. One at a time: both
 # build in target/ and need the memory.
-start clippy cargo clippy --workspace --all-targets --locked -- -D warnings
+start clippy lints
 report clippy
 start tests tests
 report tests

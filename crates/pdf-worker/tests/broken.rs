@@ -31,7 +31,7 @@ fn cases() -> Vec<(String, Vec<u8>)> {
         let mut b = good.clone();
         for _ in 0..1 + rng.below(16) {
             let at = rng.below(b.len());
-            b[at] = rng.next() as u8;
+            b[at] = rng.byte();
         }
         cases.push((format!("bytes changed, run {i}"), b));
     }
@@ -136,7 +136,7 @@ fn cases() -> Vec<(String, Vec<u8>)> {
                 page("4 0 R", ""),
                 stream("/Filter /FlateDecode", &{
                     let mut r = Rng::new(7);
-                    (0..4096).map(|_| r.next() as u8).collect::<Vec<u8>>()
+                    (0..4096).map(|_| r.byte()).collect::<Vec<u8>>()
                 }),
             ]),
         ),
