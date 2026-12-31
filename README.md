@@ -29,6 +29,14 @@ npx tauri android build --debug --apk --target aarch64  # Android, только 
 tools/check.sh
 ```
 
+Быстрые из них запускает сам git. В каждом клоне один раз:
+
+```sh
+git config core.hooksPath .githooks
+```
+
+Перед commit — формат, документы и правила workspace; перед push, если в нём есть Rust, — clippy всего workspace. Обходить их (`--no-verify`) — только с причиной в отчёте.
+
 Только документы — `python3 -I tools/check-docs.py` (локальные ссылки и якоря). CI [product](.github/workflows/product.yml) выполняет те же проверки, кроме документов, — по тегу, когда подзадаче он нужен (DECISION §44).
 
 Если менялся процесс pdf на Android — ещё `tools/android-pdf-check.sh` на телефоне arm64 по adb (ADR-0016), если хранилище ключей на Android — `tools/android-signer-check.sh`; в CI их нет.
