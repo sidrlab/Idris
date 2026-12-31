@@ -38,7 +38,10 @@ pub struct Object {
     pub address: Digest,
 }
 
-fn address(b: &[u8]) -> Digest {
+/// The address of the object whose bytes are `b`: their SHA-256. That they are an object is not
+/// checked.
+#[must_use]
+pub fn object_address(b: &[u8]) -> Digest {
     Digest(Sha256::digest(b).into())
 }
 
@@ -52,7 +55,7 @@ fn head(label: &str) -> Vec<u8> {
 
 /// The object whose bytes are complete.
 fn seal(bytes: Vec<u8>) -> Object {
-    let address = address(&bytes);
+    let address = object_address(&bytes);
     Object { bytes, address }
 }
 
@@ -85,7 +88,7 @@ fn write_addressed<T: Addressed>(x: &T) -> Object {
 }
 
 fn read_addressed<T: Addressed>(b: &[u8]) -> Option<T> {
-    read(T::LABEL, b, |r| T::get_rest(address(b), r))
+    read(T::LABEL, b, |r| T::get_rest(object_address(b), r))
 }
 
 /// The object of `pi` without its `pid`, which is not read; the address is the `pid`
@@ -141,7 +144,7 @@ pub fn write_origin(x: &Origin) -> Object {
 /// an origin.
 #[must_use]
 pub fn read_origin(b: &[u8]) -> Option<(Origin, OriginId)> {
-    Some((read(ORIGIN, b, Origin::get)?, OriginId(address(b))))
+    Some((read(ORIGIN, b, Origin::get)?, OriginId(object_address(b))))
 }
 
 /// The object of the manifest `m`; the address is `kid(M)`. `None` when `m.schema` is
@@ -179,7 +182,7 @@ pub fn skeleton_object(sb: &[u8]) -> Object {
 /// `None` if there are none. `sb` itself is for [`read_skeleton`](crate::read_skeleton).
 #[must_use]
 pub fn read_skeleton_object(b: &[u8]) -> Option<(&[u8], Digest)> {
-    Some((read(SKELETON, b, Reader::bytes)?, address(b)))
+    Some((read(SKELETON, b, Reader::bytes)?, object_address(b)))
 }
 
 /// The object of the unit `u`; the address is the digest of the unit. `None` when the
@@ -212,7 +215,7 @@ pub fn write_request(x: &QuoteRequest) -> Object {
 pub fn release_key_id(key: &[u8; 32]) -> Digest {
     let mut out = head(RELEASE_KEY);
     put_bytes(key, &mut out);
-    address(&out)
+    object_address(&out)
 }
 
 impl Inputs {

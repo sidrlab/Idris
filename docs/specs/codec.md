@@ -18,7 +18,7 @@
 
 | Где | Что |
 |---|---|
-| [`object.rs`](../../crates/codec/src/object.rs) | Объекты и адреса: `write_*` и `read_*` для Policy, Entry, Anchor и Origin; `write_manifest` (`kid(M)`), `write_unit`, `skeleton_object` (`dsk`), `content_address` (FacId, ObjId, дайджест пакета), `text_revision_address` (RevId) |
+| [`object.rs`](../../crates/codec/src/object.rs) | Объекты и адреса: `write_*` и `read_*` для Policy, Entry, Anchor и Origin; `write_manifest` (`kid(M)`), `write_unit`, `skeleton_object` (`dsk`), `content_address` (FacId, ObjId, дайджест пакета), `text_revision_address` (RevId), `object_address` (адрес готовых байтов объекта) |
 | [`release.rs`](../../crates/codec/src/release.rs) | Типы [контракта signer](signer.md#типы-и-байты): `QuoteRequest` (ReqAPI с маршрутом `quote`), `Meta`, `SignedUnit` (SU), `Inputs` (dpay, dO, dH, dRv, dX). Полей `ns` и `schema` в них нет: значение у каждого одно, его пишет сам кодек. Функции — в `object.rs`: `write_request` (`dreq`), `write_signed_unit`, `release_key_id` (key_id), `Inputs::none` |
 | [`skeleton.rs`](../../crates/codec/src/skeleton.rs) | `write_skeleton`; `read_skeleton` — параметр `dec_sk` модели и граница «ST в типе нет» из [контракта gate](evidence-core.md#gate_a); пределы |
 | [`lib.rs`](../../crates/codec/src/lib.rs) | `SCHEMA`; `read_text` и `write_text` — строгий переход UTF-8 ↔ скаляры, тот же, что внутри `Text` всех записей. По нему импорт получает скаляры TextRevision |

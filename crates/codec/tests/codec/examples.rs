@@ -188,6 +188,8 @@ fn the_address_of_a_content() {
     let object = [&head[..], &6u64.to_be_bytes(), file].concat();
     assert_eq!(sha256(&object), content_address(file));
     assert_starts(sha256(&of_scheme_2(&object)), "16863337");
+    // Of the bytes of an object it is their SHA-256, with nothing before them.
+    assert_eq!(object_address(&object), content_address(file));
 }
 
 /// The numbers are those of docs/specs/book-package-examples.md too.

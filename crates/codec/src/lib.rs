@@ -52,7 +52,7 @@ mod skeleton;
 mod types;
 
 pub use object::{
-    Object, content_address, read_anchor, read_entry, read_origin, read_policy,
+    Object, content_address, object_address, read_anchor, read_entry, read_origin, read_policy,
     read_skeleton_object, release_key_id, skeleton_object, text_revision_address, write_anchor,
     write_entry, write_manifest, write_origin, write_policy, write_request, write_signed_unit,
     write_unit,
