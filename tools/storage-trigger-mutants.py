@@ -8,7 +8,7 @@ Usage (from the repository root, with a clean build environment):
 MIGRATION is the name of one file, as 0004_quote.sql; without it all are taken.
 For every CREATE TRIGGER in crates/storage/migrations/*.sql the script removes
 that one trigger, runs `cargo test -p idris-storage --locked` and expects a
-failure: about 20 s for each. The migration is restored after each run, also on interrupt. The
+failure: about 8 s for each. The migration is restored after each run, also on interrupt. The
 crate embeds the SQL with include_str!, so the file itself is edited.
 Exit code 0 only if every mutant is caught.
 """
