@@ -19,11 +19,11 @@ use super::{raw, refused_by};
 use crate::entry::read_entry_of;
 use crate::*;
 
-const RUSSIAN: Lang = Lang(1);
+pub(super) const RUSSIAN: Lang = Lang(1);
 const KEY: [u8; 32] = [5; 32];
 
 /// Π from `iss` on with storage of `book` for ever, and acquisition by `eff`, if any.
-fn policy(iss: u64, book: &Package, eff: Option<Effect>) -> Policy {
+pub(super) fn policy(iss: u64, book: &Package, eff: Option<Effect>) -> Policy {
     let mut policy = storage_policy(iss, DELTA, &[(book.rev(), FOREVER)], &[]);
     let acquisition = eff.map(|eff| rule(2, eff, Op::Acquisition, book.rev(), FOREVER));
     policy.rules.extend(acquisition);
@@ -31,7 +31,7 @@ fn policy(iss: u64, book: &Package, eff: Option<Effect>) -> Policy {
 }
 
 /// A database with `book`, imported at 100, and a key.
-fn store_with(dir: &TempDir, book: &Package) -> Store {
+pub(super) fn store_with(dir: &TempDir, book: &Package) -> Store {
     let mut store = Store::open(&dir.db()).unwrap();
     publish(&mut store, 100, &policy(100, book, Some(Effect::Allow)));
     assert_eq!(import(&mut store, 100, book).unwrap(), Import::Imported);
@@ -39,22 +39,22 @@ fn store_with(dir: &TempDir, book: &Package) -> Store {
     store
 }
 
-fn add_key(store: &mut Store, t: u64, public: [u8; 32]) {
+pub(super) fn add_key(store: &mut Store, t: u64, public: [u8; 32]) {
     let mut tr = store.begin(|| Time(t)).unwrap();
     tr.add_release_key(&public).unwrap();
     tr.commit().unwrap();
 }
 
-fn text(text: &str) -> Package {
+pub(super) fn text(text: &str) -> Package {
     package("a", b"pdf", text, &[(0, 1)])
 }
 
-fn place(book: &Package, aoff: u64, len: u64) -> Passage {
+pub(super) fn place(book: &Package, aoff: u64, len: u64) -> Passage {
     let rev = book.rev();
     Passage { rev, aoff, len }
 }
 
-fn rqid(n: u8) -> Digest {
+pub(super) fn rqid(n: u8) -> Digest {
     Digest([n; 32])
 }
 
@@ -64,7 +64,7 @@ fn request(store: &mut Store, t: u64, place: Passage, n: u8) -> Result<Requested
 }
 
 /// The Entry of `place`, made by its first request.
-fn acquired(store: &mut Store, place: Passage, n: u8) -> Entry {
+pub(super) fn acquired(store: &mut Store, place: Passage, n: u8) -> Entry {
     let answer = request(store, 100, place, n).unwrap();
     let entry = read_entry_of(&store.conn, &place).unwrap().unwrap();
     let ev = entry.id;
@@ -72,7 +72,7 @@ fn acquired(store: &mut Store, place: Passage, n: u8) -> Entry {
     entry
 }
 
-fn count(store: &Store, table: &str) -> i64 {
+pub(super) fn count(store: &Store, table: &str) -> i64 {
     let sql = format!("SELECT count(*) FROM {table}");
     store.conn.query_row(&sql, [], |r| r.get(0)).unwrap()
 }
@@ -625,7 +625,7 @@ fn schema_deletes_an_entry_or_a_request_only_for_its_reason() {
     at(&mut store, 101);
     let delete = |store: &Store, table: &str| raw(store, &format!("DELETE FROM {table}"));
     let cleanup = |store: &Store, rev: &[u8]| {
-        raw(store, &super::content::insert_cleanup(rev, 1)).unwrap();
+        raw(store, &super::content::insert_cleanup(5, rev, 1)).unwrap();
     };
     for table in ["quote_request", "entry"] {
         refused_by(delete(&store, table), "idris:content");

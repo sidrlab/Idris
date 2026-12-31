@@ -38,9 +38,9 @@ impl Transition<'_> {
         })
     }
 
-    /// Add the public key `public`, which becomes the current one, and return its
-    /// key_id. The stored requests are of the key before it, so they are deleted. Refused if the key was ever added before. That the bytes are a point of
-    /// the curve is not checked here.
+    /// Add the public key `public`, which becomes the current one, and return its key_id. The
+    /// stored requests and units are of the key before it, so they are deleted. Refused if the
+    /// key was ever added before. That the bytes are a point of the curve is not checked here.
     pub fn add_release_key(&mut self, public: &[u8; 32]) -> Result<Digest, Error> {
         self.step(|tx, t| {
             let key_id = release_key_id(public);
@@ -48,7 +48,9 @@ impl Transition<'_> {
                 "INSERT INTO release_key (key_id, public, t) VALUES (?1, ?2, ?3)",
                 params![&key_id.0[..], &public[..], time_to_sql(t)?],
             )?;
-            tx.execute("DELETE FROM quote_request", [])?;
+            for table in ["release_unit", "quote_request"] {
+                tx.execute(&format!("DELETE FROM {table}"), [])?;
+            }
             Ok(key_id)
         })
     }

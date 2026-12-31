@@ -12,7 +12,7 @@ use crate::content::{
     VERIFIED, has_anchor, read_anchors, read_facsimile, read_manifest, read_text_revision,
 };
 use crate::provenance::{has_provenance, insert_provenance};
-use crate::{Error, Execution, Method, ObjectKind, Provenance, Shown, Store, Transition};
+use crate::{Error, Method, ObjectKind, Provenance, Shown, Store, Transition};
 
 // The limit of Anchors (docs/specs/evidence-core.md «Пределы записей»).
 /// The length of a stretch of the text, in scalars.
@@ -160,18 +160,11 @@ impl Transition<'_> {
         if missing.is_empty() {
             return Ok(Import::Present);
         }
-        let (decision, d) = self.decide(Op::Storage, ctx, records.rev)?;
-        if d.outcome != PolicyDecision::Allow {
-            return Ok(Import::Refused(d.outcome));
+        let decision = self.decide(Op::Storage, ctx, records.rev)?;
+        if decision.1.outcome != PolicyDecision::Allow {
+            return Ok(Import::Refused(decision.1.outcome));
         }
-        self.execute(&Execution {
-            decision,
-            ctx: d.ctx,
-            op: d.op,
-            obj: d.obj,
-            ppid: d.ppid,
-            shown: Shown::Object,
-        })?;
+        self.execute_allowed(&decision, Shown::Object)?;
         self.step(|tx, t| {
             for item in missing {
                 item.insert(tx, t)?;

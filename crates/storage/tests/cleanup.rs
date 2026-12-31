@@ -31,8 +31,8 @@ fn with_packages(dir: &TempDir, policy: &Policy, packages: &[&Package]) -> Store
 }
 
 fn cleanup(store: &mut Store, t: u64) -> Option<u64> {
-    let next = store.cleanup(|| Time(t), &CTX).unwrap();
-    next.map(|next| next.0)
+    let cleaned = store.cleanup(|| Time(t), &CTX).unwrap();
+    cleaned.next.map(|next| next.0)
 }
 
 fn has_text(store: &Store, package: &Package) -> bool {

@@ -63,11 +63,11 @@ fn insert_pdf(fac: &[u8]) -> String {
     format!("INSERT INTO facsimile_revision (fac, body) VALUES ({fac}, x'00')")
 }
 
-/// The record of a cleanup of `rev` at W under Cur with these further columns.
-pub(super) fn insert_cleanup(rev: &[u8], outcome: i64) -> String {
+/// The record at W under Cur of a cleanup of `rev`, 5, or of its units only, 6.
+pub(super) fn insert_cleanup(event: u8, rev: &[u8], outcome: i64) -> String {
     format!(
         "INSERT INTO audit_log (t, event, outcome, ppid, subj, ter, pur, obj) \
-         SELECT t, 5, {outcome}, pid, zeroblob(8), zeroblob(8), zeroblob(8), {} \
+         SELECT t, {event}, {outcome}, pid, zeroblob(8), zeroblob(8), zeroblob(8), {} \
          FROM watermark, current_policy",
         blob(rev)
     )
@@ -224,12 +224,12 @@ fn schema_deletes_a_text_only_with_the_record_of_its_cleanup() {
     let rev = book.rev().0.0;
     let delete = |store: &Store| raw(store, "DELETE FROM text_revision");
     refused_by(delete(&store), "idris:content");
-    raw(&store, &insert_cleanup(&[7; 32], 1)).unwrap();
+    raw(&store, &insert_cleanup(5, &[7; 32], 1)).unwrap();
     refused_by(delete(&store), "idris:content");
-    raw(&store, &insert_cleanup(&rev, 1)).unwrap();
+    raw(&store, &insert_cleanup(5, &rev, 1)).unwrap();
     at(&mut store, 101);
     refused_by(delete(&store), "idris:content");
-    raw(&store, &insert_cleanup(&rev, 1)).unwrap();
+    raw(&store, &insert_cleanup(5, &rev, 1)).unwrap();
     let mut next = policy(&book, &[]);
     next.iss = Time(101);
     publish(&mut store, 101, &next);
@@ -238,16 +238,16 @@ fn schema_deletes_a_text_only_with_the_record_of_its_cleanup() {
     // The PDF goes after its last text, and in a cleanup.
     let delete_pdf = |store: &Store| raw(store, "DELETE FROM facsimile_revision");
     refused_by(delete_pdf(&store), "idris:content");
-    raw(&store, &insert_cleanup(&rev, 1)).unwrap();
+    raw(&store, &insert_cleanup(5, &rev, 1)).unwrap();
     refused_by(delete_pdf(&store), "idris:content");
     assert_eq!(delete(&store).unwrap(), 1);
     at(&mut store, 102);
     refused_by(delete_pdf(&store), "idris:content");
-    raw(&store, &insert_cleanup(&rev, 1)).unwrap();
+    raw(&store, &insert_cleanup(5, &rev, 1)).unwrap();
     next.iss = Time(102);
     publish(&mut store, 102, &next);
     refused_by(delete_pdf(&store), "idris:content");
-    raw(&store, &insert_cleanup(&rev, 1)).unwrap();
+    raw(&store, &insert_cleanup(5, &rev, 1)).unwrap();
     assert_eq!(delete_pdf(&store).unwrap(), 1);
 }
 
@@ -256,51 +256,57 @@ fn schema_checks_the_shape_of_a_cleanup() {
     let dir = TempDir::new("content-shape");
     let book = book();
     let store = store_with(&dir, &book, &policy(&book, &[]));
-    refused_by(
-        raw(&store, &insert_cleanup(&[7; 32], 0)),
-        "idris:audit-shape",
-    );
-    for outcome in 1..=3 {
-        raw(&store, &insert_cleanup(&[7; 32], outcome)).unwrap();
-    }
-    let whole = insert_cleanup(&[7; 32], 1);
-    for (value, null) in [
-        ("5, 1, pid", "5, NULL, pid"),
-        ("1, pid,", "1, NULL,"),
-        ("pid, zeroblob(8)", "pid, NULL"),
-        (
-            "zeroblob(8), zeroblob(8), zeroblob(8)",
-            "zeroblob(8), NULL, zeroblob(8)",
-        ),
-        ("zeroblob(8), x'", "NULL, x'"),
-        (&blob(&[7; 32])[..], "NULL"),
-    ] {
-        assert_eq!(whole.matches(value).count(), 1, "{value}");
-        let sql = whole.replace(value, null);
-        refused_by(raw(&store, &sql), "idris:audit-shape");
-    }
-    for (column, value) in [
-        ("op", "6"),
-        ("unit", "zeroblob(32)"),
-        ("off", "0"),
-        ("len", "1"),
-        ("page", "0"),
-        ("decision", "2"),
-        ("lease", "1000"),
-        ("rqid", "zeroblob(32)"),
-        ("reason", "0"),
-    ] {
-        let sql = whole
-            .replace("(t,", &format!("({column}, t,"))
-            .replace("SELECT t,", &format!("SELECT {value}, t,"));
-        refused_by(raw(&store, &sql), "idris:audit-shape");
+    for event in [5, 6] {
+        refused_by(
+            raw(&store, &insert_cleanup(event, &[7; 32], 0)),
+            "idris:audit-shape",
+        );
+        for outcome in 1..=3 {
+            raw(&store, &insert_cleanup(event, &[7; 32], outcome)).unwrap();
+        }
+        let whole = insert_cleanup(event, &[7; 32], 1);
+        for (value, null) in [
+            (
+                &format!("{event}, 1, pid")[..],
+                &format!("{event}, NULL, pid")[..],
+            ),
+            ("1, pid,", "1, NULL,"),
+            ("pid, zeroblob(8)", "pid, NULL"),
+            (
+                "zeroblob(8), zeroblob(8), zeroblob(8)",
+                "zeroblob(8), NULL, zeroblob(8)",
+            ),
+            ("zeroblob(8), x'", "NULL, x'"),
+            (&blob(&[7; 32])[..], "NULL"),
+        ] {
+            assert_eq!(whole.matches(value).count(), 1, "{value}");
+            let sql = whole.replace(value, null);
+            refused_by(raw(&store, &sql), "idris:audit-shape");
+        }
+        for (column, value) in [
+            ("op", "6"),
+            ("unit", "zeroblob(32)"),
+            ("off", "0"),
+            ("len", "1"),
+            ("page", "0"),
+            ("decision", "2"),
+            ("lease", "1000"),
+            ("rqid", "zeroblob(32)"),
+            ("reason", "0"),
+        ] {
+            let sql = whole
+                .replace("(t,", &format!("({column}, t,"))
+                .replace("SELECT t,", &format!("SELECT {value}, t,"));
+            refused_by(raw(&store, &sql), "idris:audit-shape");
+        }
     }
 }
 
 /// Change a stored value past the triggers and the checks.
 pub(super) fn damage(store: &Store, table: &str, set: &str) {
     for sql in [
-        format!("DROP TRIGGER {table}_no_update"),
+        format!("DROP TRIGGER IF EXISTS {table}_no_update"),
+        format!("DROP TRIGGER IF EXISTS {table}_replaced"),
         "PRAGMA ignore_check_constraints = ON".to_string(),
         "PRAGMA foreign_keys = OFF".to_string(),
     ] {
@@ -421,8 +427,8 @@ fn damaged_source_of_a_text_does_not_stop_the_cleanup() {
         "text_revision",
         &format!("obj = {}", blob(&[9; 32])),
     );
-    let next = store.cleanup(|| Time(150), &CTX).unwrap();
-    assert_eq!(next, Some(Time(200)));
+    let cleaned = store.cleanup(|| Time(150), &CTX).unwrap();
+    assert_eq!(cleaned.next, Some(Time(200)));
     assert!(store.facsimile_revision(book.fac()).unwrap().is_some());
     store.cleanup(|| Time(200), &CTX).unwrap();
     assert_eq!(store.facsimile_revision(book.fac()).unwrap(), None);
@@ -518,8 +524,8 @@ fn stop_inside_an_import_leaves_nothing_of_it() {
 /// The pair in the file of the database itself, not only in the WAL.
 fn settled(dir: &TempDir, pair: &Package) -> Store {
     let mut store = store_with(dir, pair, &policy(pair, &[200]));
-    let next = store.cleanup(|| Time(100), &CTX).unwrap();
-    assert_eq!(next, Some(Time(200)));
+    let cleaned = store.cleanup(|| Time(100), &CTX).unwrap();
+    assert_eq!(cleaned.next, Some(Time(200)));
     store
 }
 
@@ -529,7 +535,7 @@ fn stop_inside_a_cleanup_leaves_the_text() {
     let dir = TempDir::new("content-stop-cleanup");
     let mut store = settled(&dir, &pair);
     let mut tr = store.begin(|| Time(200)).unwrap();
-    assert_eq!(tr.clean(&CTX).unwrap(), None);
+    assert_eq!(tr.clean(&CTX).unwrap().next, None);
     let after = stopped(&dir);
     drop(tr);
 
@@ -559,7 +565,7 @@ fn stop_before_the_checkpoint_is_mended_by_the_next_cleanup() {
     let log = store.audit_records().unwrap();
     let left = |content: &[u8]| leaves_a_trace(&after.db(), content);
     assert!(left(pair.text().as_bytes()) && left(pair.pdf()));
-    assert_eq!(store.cleanup(|| Time(201), &CTX).unwrap(), None);
+    assert_eq!(store.cleanup(|| Time(201), &CTX).unwrap().next, None);
     assert!(!left(pair.text().as_bytes()) && !left(pair.pdf()));
     assert_eq!(store.audit_records().unwrap(), log);
 }
@@ -609,11 +615,15 @@ fn cleanup_is_read_back_with_every_outcome() {
         (2, PolicyDecision::DenyRevoked),
         (3, PolicyDecision::Unknown),
     ] {
-        raw(&store, &insert_cleanup(&book.rev().0.0, number)).unwrap();
-        let last = store.audit_records().unwrap().pop().unwrap();
-        let AuditEvent::Cleanup(cleanup) = last.event else {
-            panic!("{last:?}");
-        };
-        assert_eq!((cleanup.obj, cleanup.outcome), (book.rev(), outcome));
+        for event in [5, 6] {
+            raw(&store, &insert_cleanup(event, &book.rev().0.0, number)).unwrap();
+            let last = store.audit_records().unwrap().pop().unwrap();
+            let cleanup = match last.event {
+                AuditEvent::Cleanup(cleanup) if event == 5 => cleanup,
+                AuditEvent::UnitsCleanup(cleanup) if event == 6 => cleanup,
+                other => panic!("{other:?}"),
+            };
+            assert_eq!((cleanup.obj, cleanup.outcome), (book.rev(), outcome));
+        }
     }
 }

@@ -21,6 +21,7 @@ mod release_key;
 mod request;
 mod snapshot;
 mod transition;
+mod unit;
 
 use std::path::Path;
 use std::time::Duration;
@@ -31,15 +32,17 @@ use rusqlite::{Connection, OptionalExtension};
 pub use audit::{
     AuditEvent, AuditRecord, Cleanup, Decision, DecisionId, Execution, Release, Shown,
 };
+pub use cleanup::Cleaned;
 pub use content::TextRevision;
 pub use error::Error;
 pub use import::Import;
 pub use migrate::LATEST_SCHEMA;
 pub use provenance::{Method, ObjectKind, Provenance, ProvenanceRecord};
 pub use release_key::ReleaseKeyRecord;
-pub use request::{Passage, Requested};
+pub use request::{Passage, Requested, StoredRequest};
 pub use snapshot::Snapshot;
 pub use transition::Transition;
+pub use unit::{NewUnit, StoredUnit};
 
 /// The current policy revision Cur, as the store indexes it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

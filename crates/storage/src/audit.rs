@@ -62,8 +62,8 @@ pub struct Release {
     pub reason: Option<UnitRefusal>,
 }
 
-/// A text deleted by the cleanup: the outcome, not Allow, of storage under Cur `ppid`,
-/// which may have ended.
+/// A text deleted by the cleanup, or only its units: the outcome, not Allow, of storage or of
+/// cache under Cur `ppid`, which may have ended.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Cleanup {
     pub ctx: Context,
@@ -74,11 +74,19 @@ pub struct Cleanup {
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum AuditEvent {
-    PolicyPublished { ppid: PolicyId },
-    Decide { id: DecisionId, decision: Decision },
+    PolicyPublished {
+        ppid: PolicyId,
+    },
+    Decide {
+        id: DecisionId,
+        decision: Decision,
+    },
     Exec(Execution),
     Release(Release),
+    /// The text is deleted with all that was made of it; the outcome is that of storage.
     Cleanup(Cleanup),
+    /// Only the units are deleted; the outcome is that of cache.
+    UnitsCleanup(Cleanup),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -92,7 +100,8 @@ const POLICY_PUBLISHED: i64 = 1;
 const DECIDE: i64 = 2;
 const EXEC: i64 = 3;
 const RELEASE: i64 = 4;
-const CLEANUP: i64 = 5;
+pub(crate) const CLEANUP: i64 = 5;
+pub(crate) const UNITS_CLEANUP: i64 = 6;
 
 pub(crate) fn int(v: u64) -> Result<i64, Error> {
     i64::try_from(v).map_err(|_| Error::OutOfRange)
@@ -118,8 +127,8 @@ fn outcome(number: i64) -> Result<PolicyDecision, Error> {
     })
 }
 
-/// A number of `audit_log` that is never negative.
-fn uint(v: i64) -> Result<u64, Error> {
+/// A stored number that is never negative.
+pub(crate) fn uint(v: i64) -> Result<u64, Error> {
     u64::try_from(v).map_err(|_| Error::Corrupt("integer"))
 }
 
@@ -204,9 +213,25 @@ impl Transition<'_> {
         })
     }
 
-    /// Record Exec and return the number of its record. Refused unless it refers to an Allow decision of the same
-    /// operation, object and context under the same Cur, and t is before the
-    /// lease of that decision (PEP-1).
+    /// Record that `shown` was passed on under `decision`, as [`Transition::execute`].
+    pub(crate) fn execute_allowed(
+        &mut self,
+        (decision, d): &(DecisionId, Decision),
+        shown: Shown,
+    ) -> Result<u64, Error> {
+        self.execute(&Execution {
+            decision: *decision,
+            ctx: d.ctx,
+            op: d.op,
+            obj: d.obj,
+            ppid: d.ppid,
+            shown,
+        })
+    }
+
+    /// Record Exec and return the number of its record. Refused unless it refers to an Allow
+    /// decision of the same operation, object and context under the same Cur, and t is before
+    /// the lease of that decision (PEP-1).
     pub(crate) fn execute(&mut self, e: &Execution) -> Result<u64, Error> {
         self.step(|tx, t| {
             let (unit, off, len, page) = match e.shown {
@@ -260,14 +285,20 @@ impl Transition<'_> {
     }
 }
 
-/// Record why a text is deleted. The schema demands it before the deletion.
-pub(crate) fn record_cleanup(conn: &Connection, t: Time, c: &Cleanup) -> Result<(), Error> {
+/// Record why a text, [`CLEANUP`], or its units, [`UNITS_CLEANUP`], are deleted. The schema
+/// demands it before the deletion.
+pub(crate) fn record_cleanup(
+    conn: &Connection,
+    t: Time,
+    event: i64,
+    c: &Cleanup,
+) -> Result<(), Error> {
     conn.execute(
         "INSERT INTO audit_log (t, event, outcome, ppid, subj, ter, pur, obj) \
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
         params![
             time_to_sql(t)?,
-            CLEANUP,
+            event,
             outcome_number(c.outcome),
             &c.ppid.0.0[..],
             &c.ctx.subj.0.to_be_bytes()[..],
@@ -315,6 +346,14 @@ fn read_record(r: &Row<'_>) -> Result<AuditRecord, Error> {
             .and_then(Op::from_code)
             .ok_or(Error::Corrupt("op"))
     };
+    let cleanup = || -> Result<Cleanup, Error> {
+        Ok(Cleanup {
+            ctx: ctx()?,
+            obj: RevId(digest(9)?),
+            ppid: PolicyId(digest(5)?),
+            outcome: outcome(r.get(4)?)?,
+        })
+    };
     let event = match event {
         POLICY_PUBLISHED => AuditEvent::PolicyPublished {
             ppid: PolicyId(digest(5)?),
@@ -358,12 +397,8 @@ fn read_record(r: &Row<'_>) -> Result<AuditRecord, Error> {
             key_id: digest(17)?,
             reason: r.get::<_, Option<i64>>(18)?.map(reason).transpose()?,
         }),
-        CLEANUP => AuditEvent::Cleanup(Cleanup {
-            ctx: ctx()?,
-            obj: RevId(digest(9)?),
-            ppid: PolicyId(digest(5)?),
-            outcome: outcome(r.get(4)?)?,
-        }),
+        CLEANUP => AuditEvent::Cleanup(cleanup()?),
+        UNITS_CLEANUP => AuditEvent::UnitsCleanup(cleanup()?),
         _ => return Err(Error::Corrupt("audit event")),
     };
     Ok(AuditRecord {

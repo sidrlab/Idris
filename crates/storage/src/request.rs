@@ -4,15 +4,13 @@
 use idris_codec::{Origin, OriginKind, OriginMethod, write_origin};
 use idris_core::{Digest, EvId, Lang, Op, OriginId, RevId, Time};
 use idris_evidence_core::PolicyDecision;
-use rusqlite::{OptionalExtension, params};
+use rusqlite::{OptionalExtension, Row, params};
 
-use crate::audit::int;
+use crate::audit::{int, uint};
 use crate::content::read_text_revision;
 use crate::entry::{cut, insert_entry, read_entry_of};
 use crate::provenance::{CORE_VERSION, insert_provenance};
-use crate::{
-    Error, Execution, Method, ObjectKind, Provenance, Shown, Store, Transition, digest_from_sql,
-};
+use crate::{Error, Method, ObjectKind, Provenance, Shown, Store, Transition, digest_from_sql};
 
 /// A place of a text: `len` scalars of `rev` from `aoff`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -35,6 +33,15 @@ pub enum Requested {
     /// Cur does not allow to acquire the place, the outcome says why. Only the decision is
     /// recorded.
     Refused(PolicyDecision),
+}
+
+/// A stored request, read by its number.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct StoredRequest {
+    pub place: Passage,
+    /// Whether the quote may come without its page.
+    pub fb: bool,
+    pub loc: Lang,
 }
 
 impl Store {
@@ -78,6 +85,19 @@ impl Store {
 }
 
 impl Transition<'_> {
+    /// The request with the number `rqid`; `None` if there is none, or the cleanup or a new
+    /// key has deleted it.
+    pub fn stored_request(&self, rqid: Digest) -> Result<Option<StoredRequest>, Error> {
+        self.tx
+            .query_row(
+                "SELECT rev, aoff, len, fb, loc FROM quote_request WHERE rqid = ?1",
+                [&rqid.0[..]],
+                |r| Ok(request_of_row(r)),
+            )
+            .optional()?
+            .transpose()
+    }
+
     /// Cut and store the Entry of `place`, which has none, or say why not.
     fn acquire(&mut self, place: &Passage) -> Result<Result<EvId, Requested>, Error> {
         let Some(revision) = self.step(|tx, _| read_text_revision(tx, place.rev))? else {
@@ -88,21 +108,15 @@ impl Transition<'_> {
             return Ok(Err(Requested::BadPlace));
         };
         let ctx = self.context()?;
-        let (decision, d) = self.decide(Op::Acquisition, &ctx, place.rev)?;
-        if d.outcome != PolicyDecision::Allow {
-            return Ok(Err(Requested::Refused(d.outcome)));
+        let decision = self.decide(Op::Acquisition, &ctx, place.rev)?;
+        if decision.1.outcome != PolicyDecision::Allow {
+            return Ok(Err(Requested::Refused(decision.1.outcome)));
         }
-        let run = self.execute(&Execution {
-            decision,
-            ctx: d.ctx,
-            op: d.op,
-            obj: d.obj,
-            ppid: d.ppid,
-            shown: Shown::Range {
-                off: place.aoff,
-                len: place.len,
-            },
-        })?;
+        let shown = Shown::Range {
+            off: place.aoff,
+            len: place.len,
+        };
+        let run = self.execute_allowed(&decision, shown)?;
         self.step(|tx, t| {
             let origin = Origin {
                 kind: OriginKind::Entry,
@@ -157,4 +171,16 @@ impl Transition<'_> {
             Ok(rqid)
         })
     }
+}
+
+fn request_of_row(r: &Row<'_>) -> Result<StoredRequest, Error> {
+    Ok(StoredRequest {
+        place: Passage {
+            rev: RevId(digest_from_sql(&r.get::<_, Vec<u8>>(0)?)?),
+            aoff: uint(r.get(1)?)?,
+            len: uint(r.get(2)?)?,
+        },
+        fb: r.get(3)?,
+        loc: Lang(u64::from_be_bytes(r.get(4)?)),
+    })
 }
