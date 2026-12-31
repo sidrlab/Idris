@@ -15,8 +15,8 @@ const LAST: u64 = i64::MAX.unsigned_abs();
 
 impl Store {
     /// Delete every text whose storage Cur does not allow in the context `ctx` at the moment
-    /// of this transition, each with a record in AuditLog, and the PDFs that no text refers to
-    /// any more. The addresses, the Anchors, Provenance and the manifests stay. The answer is
+    /// of this transition, each with its Entries, its requests and a record in AuditLog, and
+    /// the PDFs that no text refers to any more. The addresses, the Anchors, Provenance and the manifests stay. The answer is
     /// the moment of the next cleanup: the first known change of rights ahead of the texts
     /// that are left, `None` if there is none.
     ///
@@ -69,7 +69,11 @@ impl Transition<'_> {
                     outcome,
                 };
                 record_cleanup(tx, t, &reason)?;
-                tx.execute("DELETE FROM text_revision WHERE rev = ?1", [&obj.0.0[..]])?;
+                // What refers to a row goes before it.
+                for table in ["quote_request", "entry", "text_revision"] {
+                    let sql = format!("DELETE FROM {table} WHERE rev = ?1");
+                    tx.execute(&sql, [&obj.0.0[..]])?;
+                }
                 deleted = true;
             }
             // A PDF is left without a text only by a deletion above. If a damaged `obj` hides

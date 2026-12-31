@@ -3,7 +3,7 @@
 //! last one is current. The seed never reaches the database.
 
 use idris_codec::release_key_id;
-use idris_core::Digest;
+use idris_core::{Context, Digest, PurpId, SubjId, TerrId};
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::transition::time_to_sql;
@@ -17,9 +17,29 @@ pub struct ReleaseKeyRecord {
     pub public: [u8; 32],
 }
 
+impl ReleaseKeyRecord {
+    /// The subject of the context c under this key: the first 8 bytes of its key_id
+    /// (docs/specs/signer.md «Типы и байты»).
+    pub fn subject(&self) -> SubjId {
+        let Digest([a, b, c, d, e, f, g, h, ..]) = self.key_id;
+        SubjId(u64::from_be_bytes([a, b, c, d, e, f, g, h]))
+    }
+}
+
 impl Transition<'_> {
+    /// The context c of the user of this device: the subject of the current key, 0 before the
+    /// first one, and the purpose «personal».
+    pub(crate) fn context(&self) -> Result<Context, Error> {
+        let key = self.current_release_key()?;
+        Ok(Context {
+            subj: key.map_or(SubjId(0), |key| key.subject()),
+            ter: TerrId(0),
+            pur: PurpId(0),
+        })
+    }
+
     /// Add the public key `public`, which becomes the current one, and return its
-    /// key_id. Refused if the key was ever added before. That the bytes are a point of
+    /// key_id. The stored requests are of the key before it, so they are deleted. Refused if the key was ever added before. That the bytes are a point of
     /// the curve is not checked here.
     pub fn add_release_key(&mut self, public: &[u8; 32]) -> Result<Digest, Error> {
         self.step(|tx, t| {
@@ -28,6 +48,7 @@ impl Transition<'_> {
                 "INSERT INTO release_key (key_id, public, t) VALUES (?1, ?2, ?3)",
                 params![&key_id.0[..], &public[..], time_to_sql(t)?],
             )?;
+            tx.execute("DELETE FROM quote_request", [])?;
             Ok(key_id)
         })
     }

@@ -7,6 +7,7 @@ mod audit;
 mod common;
 mod content;
 mod crash;
+mod request;
 
 use common::{EPS, TempDir};
 use idris_codec::Object;

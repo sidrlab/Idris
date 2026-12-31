@@ -15,6 +15,7 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0001_initial.sql"),
     include_str!("../migrations/0002_release.sql"),
     include_str!("../migrations/0003_content.sql"),
+    include_str!("../migrations/0004_quote.sql"),
 ];
 
 /// The schema number this build creates and understands.

@@ -94,7 +94,7 @@ const EXEC: i64 = 3;
 const RELEASE: i64 = 4;
 const CLEANUP: i64 = 5;
 
-fn int(v: u64) -> Result<i64, Error> {
+pub(crate) fn int(v: u64) -> Result<i64, Error> {
     i64::try_from(v).map_err(|_| Error::OutOfRange)
 }
 
@@ -204,10 +204,10 @@ impl Transition<'_> {
         })
     }
 
-    /// Record Exec. Refused unless it refers to an Allow decision of the same
+    /// Record Exec and return the number of its record. Refused unless it refers to an Allow decision of the same
     /// operation, object and context under the same Cur, and t is before the
     /// lease of that decision (PEP-1).
-    pub(crate) fn execute(&mut self, e: &Execution) -> Result<(), Error> {
+    pub(crate) fn execute(&mut self, e: &Execution) -> Result<u64, Error> {
         self.step(|tx, t| {
             let (unit, off, len, page) = match e.shown {
                 Shown::Object => (None, None, None, None),
@@ -235,7 +235,7 @@ impl Transition<'_> {
                     int(e.decision.0)?,
                 ],
             )?;
-            Ok(())
+            uint(tx.last_insert_rowid())
         })
     }
 

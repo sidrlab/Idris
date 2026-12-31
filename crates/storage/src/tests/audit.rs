@@ -4,12 +4,10 @@
 //! the same Cur.
 
 use super::common::{DELTA, EPS, TempDir, pid, policy, rev, rule, with_rules};
+use crate::{AuditEvent, AuditRecord, Decision, DecisionId, Error, Execution, Shown, Store};
 use idris_codec::{Object, write_policy};
 use idris_core::{Context, Digest, Op, PurpId, RevId, SubjId, TerrId, Time};
 use idris_evidence_core::{Effect, Policy, PolicyDecision};
-use crate::{
-    AuditEvent, AuditRecord, Decision, DecisionId, Error, Execution, Shown, Store,
-};
 
 const CTX: Context = Context {
     subj: SubjId(0xfedc_ba98_7654_3210),

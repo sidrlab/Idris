@@ -11,7 +11,7 @@ use crate::transition::time_to_sql;
 use crate::{Error, Store, Transition, digest_from_sql, time_from_sql};
 
 /// Version of the core build that observed the provenance.
-const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
+pub(crate) const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// The numbers are those of the table `object_kind`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

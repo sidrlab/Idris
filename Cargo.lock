@@ -1604,6 +1604,7 @@ dependencies = [
  "idris-codec",
  "idris-core",
  "idris-evidence-core",
+ "idris-graphemes",
  "idris-package",
  "rusqlite",
  "serde_json",

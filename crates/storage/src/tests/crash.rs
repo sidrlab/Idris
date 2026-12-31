@@ -7,10 +7,10 @@ use std::path::Path;
 use std::process::{Command, ExitStatus, Stdio};
 
 use super::common::{DELTA, EPS, TempDir, policy, rev, rule, with_rules};
+use crate::{Decision, DecisionId, Error, Execution, Shown, Store, Transition};
 use idris_codec::{Object, write_policy};
 use idris_core::{Context, Op, PurpId, SubjId, TerrId, Time};
 use idris_evidence_core::Effect;
-use crate::{Decision, DecisionId, Error, Execution, Shown, Store, Transition};
 
 const CHILD: &str = "IDRIS_STORAGE_TEST_CHILD";
 
@@ -76,7 +76,12 @@ fn child() {
 
 fn run_child(scenario: &str, db: &Path) -> ExitStatus {
     Command::new(std::env::current_exe().unwrap())
-        .args(["tests::crash::child", "--exact", "--test-threads=1", "--nocapture"])
+        .args([
+            "tests::crash::child",
+            "--exact",
+            "--test-threads=1",
+            "--nocapture",
+        ])
         .env(CHILD, format!("{scenario}:{}", db.display()))
         .stdout(Stdio::null())
         .stderr(Stdio::null())

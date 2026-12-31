@@ -16,18 +16,18 @@ use crate::cleanup::checkpoint;
 use crate::import::{Records, within_limit};
 use crate::*;
 
-fn publish(store: &mut Store, t: u64, policy: &Policy) {
+pub(super) fn publish(store: &mut Store, t: u64, policy: &Policy) {
     let mut tr = store.begin(|| Time(t)).unwrap();
     let rev = idris_codec::write_policy(policy);
     tr.publish_policy(&rev, EPS).unwrap();
     tr.commit().unwrap();
 }
 
-fn import(store: &mut Store, t: u64, package: &Package) -> Result<Import, Error> {
+pub(super) fn import(store: &mut Store, t: u64, package: &Package) -> Result<Import, Error> {
     store.import_package(|| Time(t), &CTX, package)
 }
 
-fn at(store: &mut Store, t: u64) {
+pub(super) fn at(store: &mut Store, t: u64) {
     store.begin(|| Time(t)).unwrap().commit().unwrap();
 }
 
@@ -49,7 +49,7 @@ fn store_with(dir: &TempDir, book: &Package, policy: &Policy) -> Store {
     store
 }
 
-fn blob(b: &[u8]) -> String {
+pub(super) fn blob(b: &[u8]) -> String {
     format!("x'{}'", hex(b))
 }
 
@@ -64,7 +64,7 @@ fn insert_pdf(fac: &[u8]) -> String {
 }
 
 /// The record of a cleanup of `rev` at W under Cur with these further columns.
-fn insert_cleanup(rev: &[u8], outcome: i64) -> String {
+pub(super) fn insert_cleanup(rev: &[u8], outcome: i64) -> String {
     format!(
         "INSERT INTO audit_log (t, event, outcome, ppid, subj, ter, pur, obj) \
          SELECT t, 5, {outcome}, pid, zeroblob(8), zeroblob(8), zeroblob(8), {} \
@@ -298,7 +298,7 @@ fn schema_checks_the_shape_of_a_cleanup() {
 }
 
 /// Change a stored value past the triggers and the checks.
-fn damage(store: &Store, table: &str, set: &str) {
+pub(super) fn damage(store: &Store, table: &str, set: &str) {
     for sql in [
         format!("DROP TRIGGER {table}_no_update"),
         "PRAGMA ignore_check_constraints = ON".to_string(),

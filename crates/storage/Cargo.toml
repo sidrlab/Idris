@@ -17,6 +17,8 @@ idris-core = { path = "../core" }
 idris-codec = { path = "../codec" }
 # The answer of Π to the PEP, WF_Π and the Reason of a withheld unit.
 idris-evidence-core = { path = "../evidence-core" }
+# The boundaries of graphemes: which places may be cut out and what an Entry confirms.
+idris-graphemes = { path = "../graphemes" }
 # A book package that has passed its checks: the import takes nothing else.
 idris-package = { path = "../package" }
 # ADR-0015: SQLite through rusqlite, one pinned SQLite on every platform

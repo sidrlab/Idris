@@ -11,12 +11,14 @@
 mod audit;
 mod cleanup;
 mod content;
+mod entry;
 mod error;
 mod import;
 mod migrate;
 mod policy;
 mod provenance;
 mod release_key;
+mod request;
 mod snapshot;
 mod transition;
 
@@ -35,6 +37,7 @@ pub use import::Import;
 pub use migrate::LATEST_SCHEMA;
 pub use provenance::{Method, ObjectKind, Provenance, ProvenanceRecord};
 pub use release_key::ReleaseKeyRecord;
+pub use request::{Passage, Requested};
 pub use snapshot::Snapshot;
 pub use transition::Transition;
 
