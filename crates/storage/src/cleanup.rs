@@ -46,10 +46,10 @@ impl Store {
         ctx: &Context,
     ) -> Result<Cleaned, Error> {
         let mut tr = self.begin(clock)?;
-        let next = tr.clean(ctx)?;
+        let cleaned = tr.clean(ctx)?;
         tr.commit()?;
         checkpoint(&self.conn)?;
-        Ok(next)
+        Ok(cleaned)
     }
 }
 
