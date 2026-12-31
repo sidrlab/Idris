@@ -128,7 +128,7 @@ impl Store {
     ///
     /// What is already stored is read first: [`Error::Corrupt`] if it is damaged, and it is
     /// not replaced by the bytes of the package. If something is missing, Cur decides:
-    /// [`Error::NoPolicy`] and [`Error::NotFresh`] as in [`Transition::decide`].
+    /// [`Error::NoPolicy`] if there is none, [`Error::NotFresh`] if it is not in force.
     /// [`Error::AnchorLimit`] if the Anchors of the package together with those of the store,
     /// the revoked ones too, stand too close. An Anchor that Cur has revoked is stored like
     /// any other.

@@ -3,13 +3,11 @@
 //! records it; an execution needs an Allow decision of the same operation and object under
 //! the same Cur.
 
-mod common;
-
-use common::{DELTA, EPS, TempDir, pid, policy, rev, rule, with_rules};
+use super::common::{DELTA, EPS, TempDir, pid, policy, rev, rule, with_rules};
 use idris_codec::{Object, write_policy};
 use idris_core::{Context, Digest, Op, PurpId, RevId, SubjId, TerrId, Time};
 use idris_evidence_core::{Effect, Policy, PolicyDecision};
-use idris_storage::{
+use crate::{
     AuditEvent, AuditRecord, Decision, DecisionId, Error, Execution, Shown, Store,
 };
 

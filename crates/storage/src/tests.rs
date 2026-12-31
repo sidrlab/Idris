@@ -2,9 +2,11 @@
 //! Tests that need the private connection: the schema as the second line of
 //! defence (ADR-0015), probed with raw SQL that bypasses the typed API.
 
+mod audit;
 #[path = "../tests/common/mod.rs"]
 mod common;
 mod content;
+mod crash;
 
 use common::{EPS, TempDir};
 use idris_codec::Object;

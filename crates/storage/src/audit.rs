@@ -163,7 +163,7 @@ impl Transition<'_> {
     ///
     /// An operation that has a provider, such as external_model, must not be decided here:
     /// the rules for that provider would not be applied.
-    pub fn decide(
+    pub(crate) fn decide(
         &mut self,
         op: Op,
         ctx: &Context,
@@ -207,7 +207,7 @@ impl Transition<'_> {
     /// Record Exec. Refused unless it refers to an Allow decision of the same
     /// operation, object and context under the same Cur, and t is before the
     /// lease of that decision (PEP-1).
-    pub fn execute(&mut self, e: &Execution) -> Result<(), Error> {
+    pub(crate) fn execute(&mut self, e: &Execution) -> Result<(), Error> {
         self.step(|tx, t| {
             let (unit, off, len, page) = match e.shown {
                 Shown::Object => (None, None, None, None),
