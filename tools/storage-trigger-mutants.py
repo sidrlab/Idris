@@ -3,11 +3,12 @@
 """Mutants of the core database schema (ADR-0015): each trigger is caught by a test.
 
 Usage (from the repository root, with a clean build environment):
-  python3 -I tools/storage-trigger-mutants.py
+  python3 -I tools/storage-trigger-mutants.py [MIGRATION]
 
+MIGRATION is the name of one file, as 0004_quote.sql; without it all are taken.
 For every CREATE TRIGGER in crates/storage/migrations/*.sql the script removes
 that one trigger, runs `cargo test -p idris-storage --locked` and expects a
-failure. The migration is restored after each run, also on interrupt. The
+failure: about 20 s for each. The migration is restored after each run, also on interrupt. The
 crate embeds the SQL with include_str!, so the file itself is edited.
 Exit code 0 only if every mutant is caught.
 """
@@ -33,9 +34,14 @@ def caught(path: Path, original: str, start: int, end: int) -> bool:
     return run.returncode != 0
 
 
-def main() -> int:
+def main(names: list[str]) -> int:
+    chosen = [path for path in MIGRATIONS if not names or path.name in names]
+    if len(names) > 1 or not chosen:
+        print(f"expected at most one of {[path.name for path in MIGRATIONS]}, got {names}",
+              file=sys.stderr)
+        return 2
     survivors, total = [], 0
-    for path in MIGRATIONS:
+    for path in chosen:
         original = path.read_text()
         for m in TRIGGER.finditer(original):
             total += 1
@@ -51,4 +57,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))
