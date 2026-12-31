@@ -12,14 +12,6 @@ use crate::snapshot::read_policy_of_cur;
 use crate::transition::time_to_sql;
 use crate::{Error, Store, Transition, digest_from_sql, time_from_sql};
 
-/// The outcomes by their numbers in `audit_log`.
-const OUTCOMES: [PolicyDecision; 4] = [
-    PolicyDecision::Allow,
-    PolicyDecision::DenyRule,
-    PolicyDecision::DenyRevoked,
-    PolicyDecision::Unknown,
-];
-
 /// Decide of the PEP for a protected operation (A1-r5 §16.4): the request
 /// ⟨c, obj, op⟩, the revision of Π it was evaluated by, the result and its
 /// lease (A1-r5 Def. 5.4), which bounds the executions it covers.
@@ -106,8 +98,29 @@ fn int(v: u64) -> Result<i64, Error> {
     i64::try_from(v).map_err(|_| Error::OutOfRange)
 }
 
-fn outcome_code(o: PolicyDecision) -> i64 {
-    OUTCOMES.iter().position(|x| *x == o).unwrap() as i64
+/// The number of an outcome in `audit_log`.
+fn outcome_number(o: PolicyDecision) -> i64 {
+    match o {
+        PolicyDecision::Allow => 0,
+        PolicyDecision::DenyRule => 1,
+        PolicyDecision::DenyRevoked => 2,
+        PolicyDecision::Unknown => 3,
+    }
+}
+
+fn outcome(number: i64) -> Result<PolicyDecision, Error> {
+    Ok(match number {
+        0 => PolicyDecision::Allow,
+        1 => PolicyDecision::DenyRule,
+        2 => PolicyDecision::DenyRevoked,
+        3 => PolicyDecision::Unknown,
+        _ => return Err(Error::Corrupt("outcome")),
+    })
+}
+
+/// A number of `audit_log` that is never negative.
+fn uint(v: i64) -> Result<u64, Error> {
+    u64::try_from(v).map_err(|_| Error::Corrupt("integer"))
 }
 
 /// The number of Reason (A1-r5 Def. 9.2). The gate does not give 4, invalid_context.
@@ -178,7 +191,7 @@ impl Transition<'_> {
                     time_to_sql(t)?,
                     DECIDE,
                     d.op.code(),
-                    outcome_code(d.outcome),
+                    outcome_number(d.outcome),
                     &d.ppid.0.0[..],
                     &d.ctx.subj.0.to_be_bytes()[..],
                     &d.ctx.ter.0.to_be_bytes()[..],
@@ -187,7 +200,7 @@ impl Transition<'_> {
                     time_to_sql(d.lease)?,
                 ],
             )?;
-            Ok((DecisionId(tx.last_insert_rowid() as u64), d))
+            Ok((DecisionId(uint(tx.last_insert_rowid())?), d))
         })
     }
 
@@ -255,7 +268,7 @@ pub(crate) fn record_cleanup(conn: &Connection, t: Time, c: &Cleanup) -> Result<
         params![
             time_to_sql(t)?,
             CLEANUP,
-            outcome_code(c.outcome),
+            outcome_number(c.outcome),
             &c.ppid.0.0[..],
             &c.ctx.subj.0.to_be_bytes()[..],
             &c.ctx.ter.0.to_be_bytes()[..],
@@ -280,7 +293,7 @@ impl Store {
 }
 
 fn read_record(r: &Row<'_>) -> Result<AuditRecord, Error> {
-    let seq: i64 = r.get(0)?;
+    let seq = uint(r.get(0)?)?;
     let event: i64 = r.get(2)?;
     let digest = |i: usize| -> Result<Digest, Error> { digest_from_sql(&r.get::<_, Vec<u8>>(i)?) };
     let scalar = |i: usize| -> Result<u64, Error> {
@@ -289,19 +302,12 @@ fn read_record(r: &Row<'_>) -> Result<AuditRecord, Error> {
             .map(u64::from_be_bytes)
             .map_err(|_| Error::Corrupt("scalar"))
     };
-    let uint = |i: usize| -> Result<u64, Error> {
-        u64::try_from(r.get::<_, i64>(i)?).map_err(|_| Error::Corrupt("integer"))
-    };
     let ctx = || -> Result<Context, Error> {
         Ok(Context {
             subj: SubjId(scalar(6)?),
             ter: TerrId(scalar(7)?),
             pur: PurpId(scalar(8)?),
         })
-    };
-    let outcome = || -> Result<PolicyDecision, Error> {
-        let code = uint(4)? as usize;
-        OUTCOMES.get(code).copied().ok_or(Error::Corrupt("outcome"))
     };
     let op = || -> Result<Op, Error> {
         u8::try_from(r.get::<_, i64>(3)?)
@@ -314,14 +320,14 @@ fn read_record(r: &Row<'_>) -> Result<AuditRecord, Error> {
             ppid: PolicyId(digest(5)?),
         },
         DECIDE => AuditEvent::Decide {
-            id: DecisionId(seq as u64),
+            id: DecisionId(seq),
             decision: Decision {
                 op: op()?,
                 ctx: ctx()?,
                 obj: RevId(digest(9)?),
                 ppid: PolicyId(digest(5)?),
-                outcome: outcome()?,
-                lease: Time(uint(15)?),
+                outcome: outcome(r.get(4)?)?,
+                lease: Time(uint(r.get(15)?)?),
             },
         },
         EXEC => {
@@ -329,16 +335,16 @@ fn read_record(r: &Row<'_>) -> Result<AuditRecord, Error> {
                 Shown::Unit(digest(10)?)
             } else if r.get::<_, Option<i64>>(11)?.is_some() {
                 Shown::Range {
-                    off: uint(11)?,
-                    len: uint(12)?,
+                    off: uint(r.get(11)?)?,
+                    len: uint(r.get(12)?)?,
                 }
             } else if r.get::<_, Option<i64>>(13)?.is_some() {
-                Shown::Page(uint(13)?)
+                Shown::Page(uint(r.get(13)?)?)
             } else {
                 Shown::Object
             };
             AuditEvent::Exec(Execution {
-                decision: DecisionId(uint(14)?),
+                decision: DecisionId(uint(r.get(14)?)?),
                 ctx: ctx()?,
                 op: op()?,
                 obj: RevId(digest(9)?),
@@ -356,12 +362,12 @@ fn read_record(r: &Row<'_>) -> Result<AuditRecord, Error> {
             ctx: ctx()?,
             obj: RevId(digest(9)?),
             ppid: PolicyId(digest(5)?),
-            outcome: outcome()?,
+            outcome: outcome(r.get(4)?)?,
         }),
         _ => return Err(Error::Corrupt("audit event")),
     };
     Ok(AuditRecord {
-        seq: seq as u64,
+        seq,
         t: time_from_sql(r.get(1)?)?,
         event,
     })

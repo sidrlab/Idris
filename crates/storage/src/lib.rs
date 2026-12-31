@@ -71,7 +71,7 @@ impl Store {
             return Err(Error::Pragma("locking_mode"));
         }
         // Recognise the file before writing anything to it.
-        let found = migrate::identify(&mut conn, migrations.len() as u32)?;
+        let found = migrate::identify(&mut conn, migrate::schema_after(migrations))?;
         let journal: String =
             conn.pragma_update_and_check(None, "journal_mode", "WAL", |r| r.get(0))?;
         if !journal.eq_ignore_ascii_case("wal") {

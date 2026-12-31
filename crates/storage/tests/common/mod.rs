@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 //! Helpers shared by the storage tests.
-#![allow(dead_code)]
+#![allow(dead_code, reason = "each test program uses a part of it")]
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};

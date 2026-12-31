@@ -18,7 +18,16 @@ pub(crate) const MIGRATIONS: &[&str] = &[
 ];
 
 /// The schema number this build creates and understands.
-pub const LATEST_SCHEMA: u32 = MIGRATIONS.len() as u32;
+pub const LATEST_SCHEMA: u32 = schema_after(MIGRATIONS);
+
+/// The schema number of a new database after `migrations`.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "a few migrations, listed in the code; `try_from` is not a const fn"
+)]
+pub(crate) const fn schema_after(migrations: &[&str]) -> u32 {
+    migrations.len() as u32
+}
 
 pub(crate) fn user_version(conn: &Connection) -> Result<u32, Error> {
     let v: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
@@ -51,13 +60,13 @@ pub(crate) fn identify(conn: &mut Connection, known: u32) -> Result<u32, Error> 
 /// Apply the migrations after `found`, each in one transaction together with
 /// its number.
 pub(crate) fn apply(conn: &mut Connection, migrations: &[&str], found: u32) -> Result<(), Error> {
-    for (i, sql) in migrations.iter().enumerate().skip(found as usize) {
+    for (number, sql) in (1u32..).zip(migrations).skip(found as usize) {
         let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
         tx.execute_batch(sql)?;
-        if i == 0 {
+        if number == 1 {
             tx.pragma_update(None, "application_id", APPLICATION_ID)?;
         }
-        tx.pragma_update(None, "user_version", i as u32 + 1)?;
+        tx.pragma_update(None, "user_version", number)?;
         tx.commit()?;
     }
     Ok(())

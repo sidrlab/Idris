@@ -13,19 +13,21 @@ use crate::{Error, Store, Transition, digest_from_sql, time_from_sql};
 /// Version of the core build that observed the provenance.
 const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
 
+/// The numbers are those of the table `object_kind`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum ObjectKind {
-    TextRevision,
-    FacsimileRevision,
-    Anchor,
-    Entry,
+    TextRevision = 1,
+    FacsimileRevision = 2,
+    Anchor = 3,
+    Entry = 4,
 }
 
-/// The operation of the core that produced the object.
+/// The operation of the core that produced the object. The numbers are those of the table
+/// `provenance_method`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Method {
-    PackageImport,
-    Acquisition,
+    PackageImport = 1,
+    Acquisition = 2,
 }
 
 const KINDS: [ObjectKind; 4] = [
@@ -52,17 +54,6 @@ pub struct ProvenanceRecord {
     pub t: Time,
 }
 
-fn code<T: PartialEq>(all: &[T], v: &T) -> i64 {
-    all.iter().position(|x| x == v).unwrap() as i64 + 1
-}
-
-fn decode<T: Copy>(all: &[T], c: i64, what: &'static str) -> Result<T, Error> {
-    usize::try_from(c - 1)
-        .ok()
-        .and_then(|i| all.get(i).copied())
-        .ok_or(Error::Corrupt(what))
-}
-
 impl Transition<'_> {
     /// Record provenance. The same object, method and source again adds no
     /// record; with another kind it is [`Error::ProvenanceConflict`].
@@ -81,12 +72,12 @@ pub(crate) fn has_provenance(conn: &Connection, p: &Provenance) -> Result<bool, 
     let kind: Option<i64> = conn
         .query_row(
             "SELECT kind FROM provenance WHERE obj = ?1 AND method = ?2 AND source = ?3",
-            params![&p.obj.0[..], code(&METHODS, &p.method), &p.source.0[..]],
+            params![&p.obj.0[..], p.method as i64, &p.source.0[..]],
             |r| r.get(0),
         )
         .optional()?;
     match kind {
-        Some(kind) if kind != code(&KINDS, &p.kind) => Err(Error::ProvenanceConflict),
+        Some(kind) if kind != p.kind as i64 => Err(Error::ProvenanceConflict),
         kind => Ok(kind.is_some()),
     }
 }
@@ -98,8 +89,8 @@ pub(crate) fn insert_provenance(conn: &Connection, t: Time, p: &Provenance) -> R
          VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
         params![
             &p.obj.0[..],
-            code(&KINDS, &p.kind),
-            code(&METHODS, &p.method),
+            p.kind as i64,
+            p.method as i64,
             &p.source.0[..],
             CORE_VERSION,
             time_to_sql(t)?,
@@ -129,8 +120,14 @@ impl Store {
             Ok(ProvenanceRecord {
                 provenance: Provenance {
                     obj,
-                    kind: decode(&KINDS, kind, "object kind")?,
-                    method: decode(&METHODS, method, "provenance method")?,
+                    kind: KINDS
+                        .into_iter()
+                        .find(|k| *k as i64 == kind)
+                        .ok_or(Error::Corrupt("object kind"))?,
+                    method: METHODS
+                        .into_iter()
+                        .find(|m| *m as i64 == method)
+                        .ok_or(Error::Corrupt("provenance method"))?,
                     source: digest_from_sql(&source)?,
                 },
                 core_version,

@@ -677,6 +677,23 @@ fn stored_reason_is_the_number_of_the_specification() {
 }
 
 #[test]
+fn stored_audit_record_with_a_negative_number_is_not_read() {
+    // The store never makes one, but the schema has no CHECK for `seq`.
+    let dir = TempDir::new("audit-negative");
+    let (store, p) = store_with_policies(&dir);
+    let cur = hex(&p[1].address.0);
+    raw(
+        &store,
+        &format!("INSERT INTO audit_log (seq, t, event, ppid) VALUES (-1, 200, 1, x'{cur}')"),
+    )
+    .unwrap();
+    assert!(matches!(
+        store.audit_records(),
+        Err(Error::Corrupt("integer"))
+    ));
+}
+
+#[test]
 fn stored_key_with_another_key_id_is_not_read() {
     // The keys of `store_with_keys` are written past the API, with an invented key_id.
     let dir = TempDir::new("key-corrupt");
