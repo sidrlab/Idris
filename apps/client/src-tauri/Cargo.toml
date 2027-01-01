@@ -24,12 +24,8 @@ idris-package = { path = "../../../crates/package" }
 
 [dependencies]
 tauri = { version = "=2.13.0", features = [] }
-# The core of the app and what the client gives to it (docs/specs/quote-path.md, «Запуск»):
-# the package and the policy, the pdf process, the key store.
-idris-app = { path = "../../../crates/app" }
-idris-codec = { path = "../../../crates/codec" }
+# What the client gives to the core: the pdf process, the key store.
 idris-core = { path = "../../../crates/core" }
-idris-package = { path = "../../../crates/package" }
 idris-pdf = { path = "../../../crates/pdf" }
 idris-signer = { path = "../../../crates/signer" }
 idris-storage = { path = "../../../crates/storage" }
@@ -37,6 +33,13 @@ idris-storage = { path = "../../../crates/storage" }
 # bridge. Both are already in the graph (Tauri).
 serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = "=1.0.157"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# The core of the app, the package and the policy that it brings along (docs/specs/quote-path.md,
+# «Запуск»). On Android it does not start yet (#104).
+idris-app = { path = "../../../crates/app" }
+idris-codec = { path = "../../../crates/codec" }
+idris-package = { path = "../../../crates/package" }
 
 [dev-dependencies]
 # A window without WebKit: the tests ask for the commands through the permissions of the app.
