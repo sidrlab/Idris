@@ -1519,10 +1519,14 @@ dependencies = [
 name = "idris-client"
 version = "0.0.1"
 dependencies = [
+ "idris-app",
+ "idris-codec",
  "idris-core",
+ "idris-package",
  "idris-pdf",
  "idris-signer",
  "idris-storage",
+ "idris-verifier",
  "serde",
  "serde_json",
  "tauri",

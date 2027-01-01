@@ -1,0 +1,14 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "The commands of docs/specs/quote-path.md and nothing else.",
+  "windows": ["main"],
+  "permissions": [
+    "allow-search",
+    "allow-quote",
+    "allow-share",
+    "allow-page",
+    "allow-replace-key",
+    "allow-watch"
+  ]
+}
