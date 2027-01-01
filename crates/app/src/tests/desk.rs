@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
 
 use idris_codec::write_policy;
-use idris_core::{Op, RevId, Time};
+use idris_core::{Digest, Op, RevId, Time};
 use idris_evidence_core::{Effect, Policy};
 use idris_package::Package;
 use idris_pdf::Raster;
@@ -13,6 +13,7 @@ use idris_storage::{AuditEvent, AuditRecord, Import, Shown, Store};
 
 use super::Hand;
 use super::common::{CTX, FOREVER, TempDir, rule, with_rules};
+use super::vault::Vault;
 use crate::start::Core;
 use crate::{Answer, Bundle, Closed, Next};
 
@@ -57,6 +58,7 @@ pub(super) struct Desk {
     _dir: Option<TempDir>,
     pub(super) hand: Hand,
     pub(super) core: Arc<Core>,
+    pub(super) vault: Vault,
     clock: Hook,
     drawing: Hook,
 }
@@ -83,7 +85,7 @@ pub(super) fn desk(policy: &Policy, books: &[&Package]) -> Desk {
 
 /// As [`desk`], with the database in `dir`.
 pub(super) fn desk_in(dir: &TempDir, policy: &Policy, books: &[&Package]) -> Desk {
-    let hand = Hand::at(T);
+    let (hand, vault) = (Hand::at(T), Vault::default());
     let (clock, drawing) = (Hook::default(), Hook::default());
     let (at_reading, at_drawing, now) = (clock.clone(), drawing.clone(), hand.clone());
     let core = Core::new(
@@ -95,6 +97,7 @@ pub(super) fn desk_in(dir: &TempDir, policy: &Policy, books: &[&Package]) -> Des
             at_drawing.fire();
             Ok(picture(pdf, page, width))
         }),
+        Box::new(vault.clone()),
         Bundle {
             policy: policy.clone(),
             package: books[0].clone(),
@@ -111,6 +114,7 @@ pub(super) fn desk_in(dir: &TempDir, policy: &Policy, books: &[&Package]) -> Des
         _dir: None,
         hand,
         core: Arc::new(core),
+        vault,
         clock,
         drawing,
     }
@@ -163,6 +167,19 @@ impl Desk {
             .page(rev, page, width, |answer| answers.push(answer));
         assert_eq!(answers.len(), 1, "{answers:?}");
         answers.remove(0)
+    }
+
+    pub(super) fn replace_key(&self) -> Answer {
+        let mut answers = vec![];
+        self.core.replace_key(|answer| answers.push(answer));
+        assert_eq!(answers.len(), 1, "{answers:?}");
+        answers.remove(0)
+    }
+
+    /// The key_id of the current key.
+    pub(super) fn key(&self) -> Option<Digest> {
+        let key = self.store(|store| store.current_release_key().unwrap());
+        key.map(|key| key.key_id)
     }
 
     pub(super) fn log(&self) -> Vec<AuditRecord> {

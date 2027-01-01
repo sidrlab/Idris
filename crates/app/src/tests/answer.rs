@@ -4,6 +4,7 @@ use idris_evidence_core::PolicyDecision;
 use idris_storage::Error;
 
 use crate::{Closed, Unavailable};
+use idris_signer::Refusal;
 
 #[test]
 fn outcome_of_the_pep_is_named_as_it_is() {
@@ -13,6 +14,24 @@ fn outcome_of_the_pep_is_named_as_it_is() {
         (PolicyDecision::Unknown, Unavailable::Unknown),
     ] {
         assert_eq!(Unavailable::from(outcome), why);
+    }
+}
+
+#[test]
+fn refusals_of_the_signer_name_the_clock_and_the_key_and_else_are_failures() {
+    let clock = Unavailable::Closed(Closed::Clock);
+    for (refusal, why) in [
+        (Refusal::Clock, clock),
+        (Refusal::KeyUnavailable, Unavailable::KeyUnavailable),
+        (Refusal::KeyLost, Unavailable::KeyLost),
+        (Refusal::Store(Error::Busy), Unavailable::Failed),
+        (Refusal::NoPolicy, Unavailable::Failed),
+        (Refusal::NoRequest, Unavailable::Failed),
+        (Refusal::Translation, Unavailable::Failed),
+        (Refusal::Changed, Unavailable::Failed),
+        (Refusal::KeyChanged, Unavailable::Failed),
+    ] {
+        assert_eq!(Unavailable::from(refusal), why);
     }
 }
 

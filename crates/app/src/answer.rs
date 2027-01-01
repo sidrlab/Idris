@@ -6,6 +6,7 @@ use std::ops::Range;
 use idris_core::{PageIdx, RevId, Time};
 use idris_evidence_core::PolicyDecision;
 use idris_pdf::Raster;
+use idris_signer::Refusal;
 use idris_storage::{Error, Stretch};
 
 use crate::Closed;
@@ -28,6 +29,8 @@ pub enum Answer {
         picture: Picture,
         until: Option<Time>,
     },
+    /// The key needs no replacement any more.
+    Done,
     Unavailable(Unavailable),
 }
 
@@ -93,6 +96,10 @@ pub enum Unavailable {
     NoPage,
     /// The pdf process did not draw the page.
     Pdf,
+    /// The key store of the OS is closed or does not answer, or there is none.
+    KeyUnavailable,
+    /// The seed of the release key is lost: the user may have the key replaced.
+    KeyLost,
     /// An error of the database or a damaged record.
     Failed,
 }
@@ -103,6 +110,24 @@ impl From<Error> for Unavailable {
             Error::ClockBehindWatermark => Unavailable::Closed(Closed::Clock),
             Error::NotFresh => Unavailable::Stale,
             _ => Unavailable::Failed,
+        }
+    }
+}
+
+/// For a refusal after which the command does not go on.
+impl From<Refusal> for Unavailable {
+    fn from(refusal: Refusal) -> Unavailable {
+        match refusal {
+            Refusal::Clock => Unavailable::Closed(Closed::Clock),
+            Refusal::KeyUnavailable => Unavailable::KeyUnavailable,
+            Refusal::KeyLost => Unavailable::KeyLost,
+            Refusal::Store(e) => e.into(),
+            // Without Cur nothing could have been asked for.
+            Refusal::NoPolicy
+            | Refusal::NoRequest
+            | Refusal::Translation
+            | Refusal::Changed
+            | Refusal::KeyChanged => Unavailable::Failed,
         }
     }
 }

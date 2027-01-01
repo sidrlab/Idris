@@ -10,6 +10,7 @@ use rusqlite::Connection;
 
 use super::common::{CTX, TempDir, package_with_pages, pair, rev};
 use super::desk::{END, SHOW, T, close, desk, desk_in, picture, policy, publish};
+use super::vault::Vault;
 use crate::start::Core;
 use crate::{Answer, Bundle, Closed, Page, Picture, Unavailable};
 
@@ -201,6 +202,7 @@ fn page_that_the_pdf_process_does_not_draw_is_refused_without_a_record() {
     let core = Core::new(
         Box::new(|| Time(T)),
         Box::new(|_, _, _| Err(PdfError::Rejected)),
+        Box::new(Vault::default()),
         Bundle { policy, package },
     );
     let dir = TempDir::new("page-fails");

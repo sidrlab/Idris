@@ -5,9 +5,11 @@ mod answer;
 #[path = "../../storage/tests/common/mod.rs"]
 mod common;
 mod desk;
+mod key;
 mod page;
 mod search;
 mod start;
+mod vault;
 mod view;
 
 use std::sync::atomic::{AtomicU64, Ordering};

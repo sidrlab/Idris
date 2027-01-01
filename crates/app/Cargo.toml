@@ -20,6 +20,8 @@ idris-package = { path = "../package" }
 # The picture of a page and the errors of the process that draws it; the client starts it.
 idris-pdf = { path = "../pdf" }
 idris-search = { path = "../search" }
+# The release key and the signed unit.
+idris-signer = { path = "../signer" }
 idris-storage = { path = "../storage" }
 
 [dev-dependencies]

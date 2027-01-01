@@ -13,6 +13,7 @@ use idris_core::{PageIdx, RevId, Time};
 use idris_evidence_core::Policy;
 use idris_package::Package;
 use idris_pdf::{PdfError, Raster};
+use idris_signer::KeyStore;
 use idris_storage::{Display, Displayed, Error, Store, Transition};
 
 use crate::view::{Closed, Notice, View};
@@ -30,6 +31,9 @@ pub type Clock = Box<dyn Fn() -> Time + Send + Sync>;
 /// The pdf process: draws the page of a PDF with this number, counted from 1, in at most so many
 /// pixels of width.
 pub type Render = Box<dyn Fn(&[u8], u32, u32) -> Result<Raster, PdfError> + Send + Sync>;
+
+/// The key store of the OS. One per process: see `SecretServiceKeys` of `idris-signer`.
+pub type Keys = Box<dyn KeyStore + Send + Sync>;
 
 /// What the app brings along.
 pub struct Bundle {
@@ -50,9 +54,10 @@ impl App {
         path: PathBuf,
         clock: Clock,
         render: Render,
+        keys: Keys,
         bundle: Bundle,
     ) -> std::io::Result<App> {
-        let core = Arc::new(Core::new(clock, render, bundle));
+        let core = Arc::new(Core::new(clock, render, keys, bundle));
         let schedule = core.clone();
         thread::Builder::new()
             .name("idris-schedule".to_owned())
@@ -89,11 +94,20 @@ impl App {
     pub fn page(&self, rev: RevId, page: PageIdx, width: u32, send: impl FnMut(Answer)) {
         self.core.page(rev, page, width, send);
     }
+
+    /// Replace the release key, if its seed is lost. There is one answer: [`Answer::Done`],
+    /// also if there was nothing to replace, or why not: the display is closed, the key store
+    /// does not answer, the clock is behind. With the key the saved quotes go; each is made
+    /// again when it is asked for. The user may have to open the key store meanwhile.
+    pub fn replace_key(&self, send: impl FnMut(Answer)) {
+        self.core.replace_key(send);
+    }
 }
 
 pub(crate) struct Core {
     pub(crate) clock: Clock,
     pub(crate) render: Render,
+    pub(crate) keys: Keys,
     bundle: Bundle,
     /// Locked alone or after `store`, never before it.
     pub(crate) view: Mutex<View>,
@@ -113,10 +127,11 @@ struct Found {
 }
 
 impl Core {
-    pub(crate) fn new(clock: Clock, render: Render, bundle: Bundle) -> Core {
+    pub(crate) fn new(clock: Clock, render: Render, keys: Keys, bundle: Bundle) -> Core {
         Core {
             clock,
             render,
+            keys,
             bundle,
             view: Mutex::new(View::new()),
             store: OnceLock::new(),
@@ -148,7 +163,12 @@ impl Core {
 
     /// The database, which is there whenever the display has ever been open.
     pub(crate) fn store(&self) -> Result<MutexGuard<'_, Store>, Unavailable> {
-        self.store.get().map(lock).ok_or(Unavailable::Failed)
+        self.database().map(lock)
+    }
+
+    /// The same for the signer, which does not hold it while the key store waits for the user.
+    pub(crate) fn database(&self) -> Result<&Mutex<Store>, Unavailable> {
+        self.store.get().ok_or(Unavailable::Failed)
     }
 
     /// [`Store::show`] for a command: first the display must still be open. The error is why

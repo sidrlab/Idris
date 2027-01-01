@@ -16,6 +16,7 @@ use rusqlite::Connection;
 
 use super::common::{CTX, FOREVER, TempDir, ev, package, storage_policy};
 use super::desk::{self, picture};
+use super::vault::Vault;
 use super::{Hand, Told};
 use crate::start::{Core, pause};
 use crate::{Answer, App, Bundle, Clock, Closed, Notice};
@@ -72,7 +73,12 @@ fn draw(pdf: &[u8], page: u32, width: u32) -> Result<Raster, PdfError> {
 /// [`Closed::Starting`].
 fn core(clock: Clock, policy: &Policy, package: &Package) -> (Core, Told) {
     let (policy, package) = (policy.clone(), package.clone());
-    let core = Core::new(clock, Box::new(draw), Bundle { policy, package });
+    let core = Core::new(
+        clock,
+        Box::new(draw),
+        Box::new(Vault::default()),
+        Bundle { policy, package },
+    );
     let told = Told::default();
     core.view.lock().unwrap().watch(told.watcher());
     assert_eq!(told.take(), [Notice::Closed(Closed::Starting)]);
@@ -337,7 +343,8 @@ fn started(
     package: Package,
 ) -> (App, mpsc::Receiver<Notice>) {
     let bundle = Bundle { policy, package };
-    let app = App::start(dir.db(), hand.clock(), Box::new(draw), bundle).unwrap();
+    let keys = Box::new(Vault::default());
+    let app = App::start(dir.db(), hand.clock(), Box::new(draw), keys, bundle).unwrap();
     let (tell, told) = mpsc::channel();
     app.watch(move |notice| tell.send(notice).unwrap());
     (app, told)

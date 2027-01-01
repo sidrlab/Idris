@@ -26,6 +26,7 @@
 
 mod anchors;
 mod answer;
+mod key;
 mod page;
 mod search;
 mod start;
@@ -35,5 +36,5 @@ mod view;
 
 pub use answer::{Answer, Fragment, Page, Picture, Portion, Unavailable};
 pub use search::Next;
-pub use start::{App, Bundle, Clock, Render};
+pub use start::{App, Bundle, Clock, Keys, Render};
 pub use view::{Closed, Notice};
