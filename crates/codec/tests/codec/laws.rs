@@ -41,13 +41,6 @@ pub fn origin(b: &[u8]) -> Option<Vec<u8>> {
     Some(object.bytes)
 }
 
-pub fn stored_skeleton(b: &[u8]) -> Option<Vec<u8>> {
-    let (sb, dsk) = read_skeleton_object(b)?;
-    let object = skeleton_object(sb);
-    assert_eq!(dsk, object.address);
-    Some(object.bytes)
-}
-
 /// `None` for a translation as well: nothing is read then that could be written.
 pub fn skeleton(b: &[u8]) -> Option<Vec<u8>> {
     match read_skeleton(b) {
@@ -84,8 +77,6 @@ fn a_value_written_is_read_as_the_same_value() {
         let v = r.skeleton();
         let sb = write_skeleton(&v).unwrap();
         assert_eq!(read_skeleton(&sb), SkeletonRead::Decoded(v));
-        let Object { bytes, address } = skeleton_object(&sb);
-        assert_eq!(read_skeleton_object(&bytes), Some((&sb[..], address)));
     }
 }
 
@@ -114,15 +105,14 @@ fn changed(r: &mut Random, b: &[u8]) -> Vec<u8> {
 #[test]
 fn a_string_that_is_read_is_the_one_written_for_its_value() {
     let mut r = Random(2);
-    let (mut read, mut refused) = ([0; 6], [0; 6]);
+    let (mut read, mut refused) = ([0; 5], [0; 5]);
     for _ in 0..VALUES {
         let sb = write_skeleton(&r.skeleton()).unwrap();
-        let strings: [(Vec<u8>, Rewrite); 6] = [
+        let strings: [(Vec<u8>, Rewrite); 5] = [
             (write_entry(&r.entry()).bytes, entry),
             (write_anchor(&r.anchor()).bytes, anchor),
             (write_policy(&r.policy()).bytes, policy),
             (write_origin(&r.origin()).bytes, origin),
-            (skeleton_object(&sb).bytes, stored_skeleton),
             (sb, skeleton),
         ];
         for (i, (b, rewrite)) in strings.iter().enumerate() {

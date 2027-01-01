@@ -9,12 +9,11 @@ use crate::laws::{self, Rewrite};
 use crate::reference;
 
 /// The names in `bytes.txt` that begin so, with the reader for them.
-const READERS: [(&[&str], Rewrite); 6] = [
+const READERS: [(&[&str], Rewrite); 5] = [
     (&["entry", "limit-entry"], laws::entry),
     (&["anchor", "limit-anchor"], laws::anchor),
     (&["policy", "limit-policy"], laws::policy),
     (&["origin", "limit-origin"], laws::origin),
-    (&["skeleton-object"], laws::stored_skeleton),
     (
         &["skeleton", "skeleton-empty", "limit-skeleton"],
         laws::skeleton,
@@ -25,7 +24,7 @@ const READERS: [(&[&str], Rewrite); 6] = [
 fn strings(reader: usize) -> Vec<(&'static str, Vec<u8>)> {
     let (starts, _) = READERS[reader];
     let of = |name: &str| match reader {
-        5 => starts.contains(&name),
+        4 => starts.contains(&name),
         _ => starts.iter().any(|start| name.starts_with(start)),
     };
     let lines = reference().into_iter();
@@ -83,13 +82,8 @@ fn another_byte_in_an_origin() {
 }
 
 #[test]
-fn another_byte_in_a_stored_skeleton() {
-    replace_every_byte(4);
-}
-
-#[test]
 fn another_byte_in_a_skeleton() {
-    replace_every_byte(5);
+    replace_every_byte(4);
 }
 
 #[test]
@@ -125,7 +119,7 @@ fn a_reader_refuses_the_strings_of_every_other_type() {
 #[test]
 fn a_part_of_a_label_or_a_longer_one_is_refused() {
     // The skeleton itself, the last reader, has no label.
-    for (reader, (_, rewrite)) in READERS.iter().enumerate().take(5) {
+    for (reader, (_, rewrite)) in READERS.iter().enumerate().take(4) {
         for (name, b) in strings(reader) {
             let (label, rest) = b[8..].split_at(usize::from(b[7]));
             let with = |label: &[u8]| {

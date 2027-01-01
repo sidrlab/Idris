@@ -104,10 +104,6 @@ fn a_stored_skeleton() {
     let sb = skeleton_bytes(&[frame(0, 1, &quote_body())]);
     let object = skeleton_object(&sb);
     assert_object(&object, 130, "13955c86");
-    let read = read_skeleton_object(&object.bytes);
-    assert_eq!(read, Some((&sb[..], object.address)));
-    assert_eq!(read_skeleton_object(&of_scheme_2(&object.bytes)), None);
-    assert_eq!(read_skeleton_object(&sb), None);
 }
 
 #[test]

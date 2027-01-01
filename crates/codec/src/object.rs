@@ -178,13 +178,6 @@ pub fn skeleton_object(sb: &[u8]) -> Object {
     seal(out)
 }
 
-/// The bytes `sb` whose [`skeleton_object`] is `b`, and `dsk`, the address of `b`;
-/// `None` if there are none. `sb` itself is for [`read_skeleton`](crate::read_skeleton).
-#[must_use]
-pub fn read_skeleton_object(b: &[u8]) -> Option<(&[u8], Digest)> {
-    Some((read(SKELETON, b, Reader::bytes)?, object_address(b)))
-}
-
 /// The object of the unit `u`; the address is the digest of the unit. `None` when the
 /// Anchors of a verified page do not ascend strictly; the gate gives no such unit.
 /// Nothing else in `u` is checked.

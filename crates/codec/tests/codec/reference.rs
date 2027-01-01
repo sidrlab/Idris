@@ -183,13 +183,6 @@ fn every_object_is_read_as_its_value_with_its_address() {
         let read = read_origin(&lines[name].bytes);
         assert_eq!(read, Some((v, OriginId(address(name)))), "{name}");
     }
-    for (name, sb) in [
-        ("skeleton-object", &lines["skeleton"].bytes[..]),
-        ("skeleton-object-any", &[1, 200]),
-    ] {
-        let read = read_skeleton_object(&lines[name].bytes);
-        assert_eq!(read, Some((sb, address(name))), "{name}");
-    }
 }
 
 #[test]
