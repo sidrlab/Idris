@@ -166,6 +166,13 @@ impl Desk {
         self.drawing.set(move || event(&core));
     }
 
+    /// Do what was to happen in the middle of a command and has not happened.
+    pub(super) fn catch_up(&self) {
+        for hook in [&self.clock, &self.drawing, &self.vault.asked] {
+            hook.fire();
+        }
+    }
+
     pub(super) fn search(&self, query: &str, next: Option<Next>) -> Vec<Answer> {
         let mut answers = vec![];
         self.core.search(query, next, |answer| answers.push(answer));

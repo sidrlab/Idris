@@ -10,6 +10,7 @@ mod page;
 mod quote;
 mod search;
 mod start;
+mod steps;
 mod vault;
 mod view;
 

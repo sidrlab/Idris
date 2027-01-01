@@ -15,7 +15,7 @@ pub(super) struct Vault {
     seeds: Arc<Mutex<BTreeMap<Digest, [u8; 32]>>>,
     closed: Arc<Mutex<bool>>,
     /// What happens before it looks for the next seed.
-    asked: Hook,
+    pub(super) asked: Hook,
 }
 
 impl Vault {
