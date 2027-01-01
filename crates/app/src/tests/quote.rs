@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
-//! The command `quote` (docs/specs/quote-path.md «Цитата»), with the agreed examples over the
-//! pair 2832482.
+//! The commands `quote` and `share` (docs/specs/quote-path.md «Цитата»), with the agreed
+//! examples over the pair 2832482.
 
 use std::sync::Arc;
 
@@ -583,6 +583,75 @@ fn display_that_closes_before_the_end_shows_nothing() {
     });
     let why = refused(Unavailable::Closed(Closed::Unchecked));
     assert_eq!(answer, why);
+}
+
+// The command `share`.
+
+/// What is shared of the quote `text` of [`book`]: `end` stands after the source.
+fn shared(text: &str, end: &str) -> Answer {
+    Answer::Shared(format!("{text}\n\na{end}"))
+}
+
+#[test]
+fn shared_quote_of_the_pair_is_the_agreed_text() {
+    let pair = pair();
+    let desk = desk(&first_policy(&pair, Time(T)).unwrap(), &[&pair]);
+    let agreed = "فالاسم يعرف: بالخفض، والتنوين.\n\n\
+                  أبو عبد الله محمد بن محمد الصنهاجي (ابن آجروم)، المقدمة الآجرومية، سلسلة متون معهد السنة (٢)، ١٤٤٢، IslamHouse.com، https://islamhouse.com/ar/books/2832482\n\
+                  ص ٢";
+    let answer = desk.share(&place(&pair, 83, 30), false);
+    assert_eq!(answer, Answer::Shared(agreed.to_owned()));
+}
+
+#[test]
+fn shared_quote_has_the_printed_numbers_of_all_its_pages_in_the_order_of_the_text() {
+    let spans = [
+        (3, 0, 1, "6"),
+        (3, 1, 2, "5"),
+        (2, 2, 3, ""),
+        (1, 3, 4, "2"),
+    ];
+    let book = package_with_pages("a", b"pdf", "abcd", &spans);
+    let answer = open(&book).share(&place(&book, 0, 4), false);
+    assert_eq!(answer, shared("abcd", "\nص 6، 5، 2"));
+}
+
+#[test]
+fn shared_quote_without_a_confirmed_page_or_a_printed_number_ends_with_the_source() {
+    let book = book();
+    let answer = open(&book).share(&place(&book, 3, 3), true);
+    assert_eq!(answer, shared("d e", ""));
+
+    let unnumbered = package_with_pages("a", b"pdf", "abcd", &[(1, 0, 4, "")]);
+    let answer = open(&unnumbered).share(&place(&unnumbered, 0, 4), false);
+    assert_eq!(answer, shared("abcd", ""));
+}
+
+#[test]
+fn refusal_to_share_is_that_of_the_quote() {
+    let book = book();
+    let desk = open(&book);
+    let answer = desk.share(&place(&book, 3, 3), false);
+    assert_eq!(answer, withheld(QuoteReason::UnverifiedPage));
+    let answer = desk.share(&place(&book, 0, 0), false);
+    assert_eq!(answer, refused(Unavailable::Place));
+}
+
+/// The quote on the screen gives no right to share it later: the gate and the PEP decide anew.
+#[test]
+fn sharing_is_a_display_of_its_own() {
+    let book = book();
+    let (desk, here) = (open(&book), place(&book, 0, 4));
+    desk.quote(&here, false);
+    let before = desk.log().len();
+    desk.quote(&here, false);
+    let displayed = desk.executed(before);
+    let before = desk.log().len();
+    assert_eq!(desk.share(&here, false), shared("abcd", "\nص i"));
+    assert_eq!(desk.executed(before), displayed);
+    assert_eq!(desk.releases(), 1);
+    desk.hand.set(END);
+    assert_eq!(desk.share(&here, false), STALE);
 }
 
 // The ends of the repetitions.

@@ -395,10 +395,11 @@ fn commands_have_the_database_while_the_schedule_waits() {
         let (aoff, len) = (0, 1);
         let place = Passage { rev, aoff, len };
         app.quote(place, true, |answer| tell.send(answer).unwrap());
+        app.share(place, true, |answer| tell.send(answer).unwrap());
         app.replace_key(|answer| tell.send(answer).unwrap());
     });
     let answer = |_| answered.recv_timeout(Duration::from_secs(10)).unwrap();
-    let answers: Vec<_> = (0..5).map(answer).collect();
+    let answers: Vec<_> = (0..6).map(answer).collect();
     let until = Some(Time(T + DAY));
     assert!(
         matches!(
@@ -408,6 +409,7 @@ fn commands_have_the_database_while_the_schedule_waits() {
                 Answer::SearchEnd { revisions: 1 },
                 Answer::Page { until: b, .. },
                 Answer::Quote { until: c, .. },
+                Answer::Shared(_),
                 Answer::Done,
             ] if [a, b, c] == [&until; 3]
         ),

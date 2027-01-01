@@ -107,6 +107,17 @@ impl App {
         self.core.quote(place, fb, send);
     }
 
+    /// Give the quote of `place` as text to send: its text, an empty line, the source and, on a
+    /// line of its own, `ص` with the printed numbers of its pages, if the gate has confirmed them
+    /// and they have any. Nothing in it tells that the quote was checked.
+    ///
+    /// This is [`App::quote`] once more, with its conditions at this moment, and not a copy of
+    /// what is on the screen. There is one answer: [`Answer::Shared`], or that of a quote that is
+    /// refused.
+    pub fn share(&self, place: Passage, fb: bool, send: impl FnMut(Answer)) {
+        self.core.share(place, fb, send);
+    }
+
     /// Replace the release key, if its seed is lost. There is one answer: [`Answer::Done`],
     /// also if there was nothing to replace, or why not: the display is closed, the key store
     /// does not answer, the clock is behind. With the key the saved quotes go; each is made

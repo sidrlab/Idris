@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-//! The command `quote` (docs/specs/quote-path.md «Цитата»).
+//! The commands `quote` and `share` (docs/specs/quote-path.md «Цитата»).
 
 use idris_codec::{write_request, write_skeleton};
 use idris_core::{Digest, EvId, FacId, Lang, ObjId, PropId, Time, UnitId};
@@ -164,6 +164,16 @@ impl Core {
         }
     }
 
+    /// See [`crate::App::share`].
+    pub(crate) fn share(&self, place: Passage, fb: bool, mut send: impl FnMut(Answer)) {
+        self.quote(place, fb, |answer| {
+            send(match answer {
+                Answer::Quote { quote, .. } => Answer::Shared(with_source(&quote)),
+                refusal => refusal,
+            });
+        });
+    }
+
     fn ask(&self, place: Passage, fb: bool) -> Result<Asked, Unavailable> {
         self.opened()?;
         ensure_key(self.database()?, &*self.keys, &self.clock)?;
@@ -315,6 +325,19 @@ fn checked(
         // The core asks for one quote in each unit.
         Some(Content::Unsupported { .. }) | None => Err(Unavailable::Failed.into()),
     }
+}
+
+/// The text of `quote`, an empty line, the source and, if its pages have printed numbers, a line
+/// with these in the order of the text.
+fn with_source(quote: &Quote) -> String {
+    let labels = quote.pages.iter().flat_map(|page| &page.labels);
+    let labels: Vec<&str> = labels.map(String::as_str).collect();
+    let mut shared = format!("{}\n\n{}", quote.text, quote.source);
+    if !labels.is_empty() {
+        shared.push_str("\nص ");
+        shared.push_str(&labels.join("، "));
+    }
+    shared
 }
 
 /// The pages that the gate has confirmed, with the labels of those of `anchors` that it used.

@@ -192,6 +192,12 @@ impl Desk {
         one(answers)
     }
 
+    pub(super) fn share(&self, place: &Passage, fb: bool) -> Answer {
+        let mut answers = vec![];
+        self.core.share(*place, fb, |answer| answers.push(answer));
+        one(answers)
+    }
+
     /// The quote of `place` with its page, where `meanwhile` is done before each step.
     pub(super) fn quote_while(&self, place: &Passage, meanwhile: impl FnMut(&Step)) -> Answer {
         self.go_on(Citing::new(*place, false), meanwhile)

@@ -12,8 +12,8 @@ use idris_verifier::{QuoteReason, UnitReason};
 
 use crate::Closed;
 
-/// An answer to a command. Content of a source comes with the moment from which on it must not
-/// be seen.
+/// An answer to a command. What is shown of a source comes with the moment from which on it must
+/// not be seen.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Answer {
     /// What a search has found in one text.
@@ -34,6 +34,9 @@ pub enum Answer {
         quote: Quote,
         until: Option<Time>,
     },
+    /// A quote with its source as plain text, for the user to send. It leaves the app, so there is
+    /// no moment from which on it must not be seen.
+    Shared(String),
     /// The gate has withheld the quote, for the reason in the signed unit.
     Withheld(Reason),
     /// The key needs no replacement any more.

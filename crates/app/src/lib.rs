@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 //! The path from a search to a quote and a page (contract docs/specs/quote-path.md): what the
-//! client asks the core for, and when the core shows nothing. So far the start, the schedule of
-//! the cleanup, the state of the display, the search, the quote, the page and the replacement of
-//! the release key.
+//! client asks the core for, and when the core shows nothing. The start, the schedule of the
+//! cleanup, the state of the display, and the commands: the search, the quote, the same to send,
+//! the page and the replacement of the release key.
 //!
 //! It knows nothing of Tauri: the client gives the file of the database, the clock, the
 //! process that draws the pages and what the app brings along.
