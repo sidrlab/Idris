@@ -15,7 +15,7 @@ use super::common::{
     CTX, DELTA, FOREVER, TempDir, leaves_a_trace, package, pair, rule, storage_policy,
 };
 use super::content::{at, blob, damage, import, publish};
-use super::{raw, refused_by};
+use super::{raw, refused_by, refuses_values};
 use crate::entry::read_entry_of;
 use crate::*;
 
@@ -332,6 +332,27 @@ fn context_is_left_out_where_it_would_make_a_long_run_of_flags() {
     assert!(entry.att.is_empty());
 }
 
+/// docs/specs/evidence-core.md «Пределы записей»: flags are the scalars U+1F1E6 to U+1F1FF.
+#[test]
+fn nine_flags_in_a_row_are_too_many_and_nine_of_their_neighbours_are_not() {
+    let flags = format!("{}\u{1F1E6}", "\u{1F1E6}\u{1F1FF}".repeat(4));
+    for (row, fits) in [
+        (flags, false),
+        ("\u{1F1E5}".repeat(9), true),
+        ("\u{1F200}".repeat(9), true),
+    ] {
+        let dir = TempDir::new("request-nine");
+        let book = text(&row);
+        let mut store = store_with(&dir, &book);
+        let answer = request(&mut store, 100, place(&book, 0, 9), 1).unwrap();
+        if fits {
+            assert!(matches!(answer, Requested::Stored { .. }), "{row}");
+        } else {
+            assert_eq!(answer, Requested::BadPlace, "{row}");
+        }
+    }
+}
+
 fn window(e: &Entry) -> (Vec<char>, bool, bool) {
     let win = [&e.cl[..], &e.txt, &e.cr].concat();
     let sot = e.base == e.cl.len() as u64;
@@ -466,6 +487,19 @@ fn damaged_entry_is_not_taken_for_the_one_of_its_place() {
             "{case}: {answer:?}"
         );
     }
+}
+
+#[test]
+fn place_of_a_damaged_text_is_an_error_and_not_a_missing_one() {
+    let dir = TempDir::new("request-damaged-text");
+    let book = text("one two");
+    let mut store = store_with(&dir, &book);
+    damage(&store, "text_revision", "body = x'ff'");
+    let answer = request(&mut store, 100, place(&book, 0, 3), 1);
+    assert!(
+        matches!(answer, Err(Error::Corrupt("text revision"))),
+        "{answer:?}"
+    );
 }
 
 #[test]
@@ -614,6 +648,66 @@ fn schema_takes_an_entry_only_with_the_execution_of_its_acquisition() {
     refused_by(insert(&store, 4, 3), "idris:content");
     execute(&mut store, &book, 101, Op::Acquisition);
     insert(&store, 4, 3).unwrap();
+}
+
+#[test]
+fn schema_takes_no_entry_for_the_acquisition_of_another_text() {
+    let dir = TempDir::new("request-another-text");
+    let [book, other] = ["one two", "six ten"].map(text);
+    let mut store = store_with(&dir, &book);
+    let mut both = policy(101, &book, Some(Effect::Allow));
+    both.rules.push(rule(
+        3,
+        Effect::Allow,
+        Op::Acquisition,
+        other.rev(),
+        FOREVER,
+    ));
+    publish(&mut store, 101, &both);
+    let insert = insert_entry("INSERT", &book, &[7; 32], 4, 3);
+    execute(&mut store, &other, 101, Op::Acquisition);
+    refused_by(raw(&store, &insert), "idris:content");
+    execute(&mut store, &book, 101, Op::Acquisition);
+    assert_eq!(raw(&store, &insert).unwrap(), 1);
+}
+
+/// The place of an Entry is that of the execution, which has limits of its own.
+#[test]
+fn schema_holds_only_whole_values_of_an_entry_and_a_request() {
+    let dir = TempDir::new("request-width");
+    let book = text("one two");
+    let mut store = store_with(&dir, &book);
+    acquired(&mut store, place(&book, 0, 3), 1);
+    execute(&mut store, &book, 100, Op::Acquisition);
+    let entry = insert_entry("INSERT", &book, &[7; 32], 4, 3);
+    let request = insert_request("INSERT", &book, 2, 1);
+    for (whole, n) in [(&entry, 7), (&request, 2)] {
+        let [short, address, long] = [31, 32, 33].map(|width| blob(&vec![n; width]));
+        refuses_values(&store, whole, &address, &[&short, &long]);
+    }
+    refuses_values(&store, &request, "3, 1,", &["3, 2,", "3, NULL,"]);
+    let widths = ["zeroblob(7)", "zeroblob(9)", "NULL"];
+    refuses_values(&store, &request, "zeroblob(8)", &widths);
+    for whole in [entry, request] {
+        assert_eq!(raw(&store, &whole).unwrap(), 1);
+    }
+}
+
+#[test]
+fn schema_keeps_an_entry_with_its_text() {
+    let dir = TempDir::new("request-reference");
+    let book = text("one two");
+    let mut store = store_with(&dir, &book);
+    acquired(&mut store, place(&book, 0, 3), 1);
+    let cleanup = super::content::insert_cleanup(5, &book.rev().0.0, 1);
+    raw(&store, &cleanup).unwrap();
+    let delete = "DELETE FROM text_revision";
+    let e = raw(&store, delete).unwrap_err().to_string();
+    assert!(e.contains("FOREIGN KEY constraint failed"), "{e}");
+    for table in ["quote_request", "entry"] {
+        assert_eq!(raw(&store, &format!("DELETE FROM {table}")).unwrap(), 1);
+    }
+    assert_eq!(raw(&store, delete).unwrap(), 1);
 }
 
 #[test]

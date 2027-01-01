@@ -9,8 +9,8 @@ use idris_core::{Digest, Op, Time};
 use idris_evidence_core::{Effect, Policy, PolicyDecision};
 use idris_package::Package;
 
-use super::common::{DELTA, EPS, FOREVER, TempDir, rule, with_rules};
-use super::content::publish;
+use super::common::{CTX, DELTA, EPS, FOREVER, TempDir, rule, with_rules};
+use super::content::{damage, publish};
 use super::request::{acquired, place, rqid, store_with, text};
 use super::unit::{save, signed, unit_of};
 use crate::*;
@@ -395,6 +395,42 @@ fn nothing_is_sent_if_the_commit_fails() {
     }
     let (answer, _) = show(&mut store, 102, source(&book, Part::Page(1), None));
     assert_eq!(answer.unwrap(), Displayed::Sent);
+}
+
+/// Without the unit the display would do without the decision about cache.
+#[test]
+fn quote_is_not_displayed_while_the_saved_unit_of_its_request_is_damaged() {
+    let dir = TempDir::new("show-damaged");
+    let book = text("one two");
+    let mut store = store_with_a_unit(&dir, &book);
+    damage(&store, "release_unit", "su = x'00'");
+    let log = store.audit_records().unwrap();
+    let quote = Part::Quote {
+        rqid: rqid(1),
+        unit: address("one"),
+    };
+    let (answer, sent) = show(&mut store, 102, source(&book, quote, None));
+    assert!(matches!(answer, Err(Error::Corrupt("unit"))), "{answer:?}");
+    assert_eq!(sent, None);
+    assert_eq!(store.watermark().unwrap(), Some(Time(101)));
+    assert_eq!(store.audit_records().unwrap(), log);
+}
+
+#[test]
+fn display_before_the_first_key_is_decided_for_the_subject_0() {
+    let dir = TempDir::new("show-no-key");
+    let book = text("one two");
+    let mut store = Store::open(&dir.db()).unwrap();
+    publish(&mut store, 100, &policy(100, &book, |_| ALLOW));
+    assert_eq!(store.current_release_key().unwrap(), None);
+    let (answer, _) = show(&mut store, 100, source(&book, Part::Page(1), None));
+    assert_eq!(answer.unwrap(), Displayed::Sent);
+    let log = store.audit_records().unwrap();
+    let asked = log.iter().filter_map(|record| match record.event {
+        AuditEvent::Decide { decision, .. } => Some(decision.ctx),
+        _ => None,
+    });
+    assert_eq!(asked.collect::<Vec<_>>(), [CTX, CTX]);
 }
 
 /// Д5: whoever publishes Π waits until the content is handed over.

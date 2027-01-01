@@ -7,10 +7,10 @@ use idris_core::{Digest, Lang, Op, Time};
 use idris_evidence_core::{Effect, Policy, PolicyDecision};
 use idris_package::Package;
 
-use super::common::{CTX, FOREVER, TempDir, leaves_a_trace, rule};
+use super::common::{CTX, DELTA, FOREVER, TempDir, leaves_a_trace, rule, with_rules};
 use super::content::{at, blob, damage, import, insert_cleanup, publish};
 use super::request::{RUSSIAN, acquired, add_key, count, place, rqid, store_with, text};
-use super::{raw, refused_by};
+use super::{raw, refused_by, refuses_values};
 use crate::*;
 
 /// A signed unit of the tests: the store does not look into it.
@@ -196,6 +196,19 @@ fn unit_is_not_saved_unless_cur_allows_cache() {
 }
 
 #[test]
+fn former_unit_stays_if_cur_does_not_allow_cache_of_the_next_one() {
+    let dir = TempDir::new("unit-former");
+    let book = text("one two");
+    let mut store = store_with_requests(&dir, &book);
+    let [one, next] = ["one", "next"].map(signed);
+    save(&mut store, 102, rqid(1), &one).unwrap();
+    publish(&mut store, 103, &policy(103, &book, Effect::Deny, FOREVER));
+    let answer = save(&mut store, 103, rqid(1), &next).unwrap();
+    assert_eq!(answer, Some(PolicyDecision::DenyRule));
+    assert_eq!(stored(&mut store, rqid(1)).unwrap(), Some(unit_of(&one)));
+}
+
+#[test]
 fn unit_is_not_saved_and_nothing_is_recorded_without_its_request_or_a_moment_of_cur() {
     let dir = TempDir::new("unit-nothing");
     let mut store = store_with_requests(&dir, &text("one two"));
@@ -358,6 +371,125 @@ fn cleanup_deletes_only_the_units_if_storage_is_allowed_and_cache_is_not() {
     assert_eq!(store.audit_records().unwrap(), records);
 }
 
+/// The units go with the text, so the refusal of cache has no record of its own.
+#[test]
+fn text_deleted_with_its_units_has_the_one_record_of_its_cleanup() {
+    let dir = TempDir::new("unit-cleanup-record");
+    let book = text("one two");
+    let mut store = store_with_requests(&dir, &book);
+    save(&mut store, 102, rqid(1), &signed("one")).unwrap();
+    let mut revoked = policy(103, &book, Effect::Allow, FOREVER);
+    revoked.rvo = vec![(book.rev(), Time(103))];
+    publish(&mut store, 103, &revoked);
+    let before = store.audit_records().unwrap().len();
+    store.cleanup(|| Time(103), &CTX).unwrap();
+    assert_eq!(count(&store, "release_unit"), 0);
+    let ppid = store.current_policy().unwrap().unwrap().pid;
+    let cleanup = Cleanup {
+        ctx: CTX,
+        obj: book.rev(),
+        ppid,
+        outcome: PolicyDecision::DenyRevoked,
+    };
+    let log = store.audit_records().unwrap();
+    let events: Vec<_> = log[before..].iter().map(|record| record.event).collect();
+    assert_eq!(events, [AuditEvent::Cleanup(cleanup)]);
+}
+
+/// docs/specs/book-package.md «Очистка»: the end of a policy by itself deletes nothing.
+#[test]
+fn policy_that_has_ended_deletes_units_only_by_its_changes() {
+    let dir = TempDir::new("unit-cleanup-ended");
+    let book = text("one two");
+    let mut store = store_with_requests(&dir, &book);
+    let until = 102 + 2 * DELTA;
+    publish(&mut store, 102, &policy(102, &book, Effect::Allow, until));
+    save(&mut store, 102, rqid(1), &signed("one")).unwrap();
+    for (t, next, deleted) in [(102 + DELTA, Some(Time(until)), false), (until, None, true)] {
+        let cleaned = store.cleanup(|| Time(t), &CTX).unwrap();
+        assert_eq!(cleaned, (Cleaned { next, deleted }), "{t}");
+        assert_eq!(count(&store, "release_unit"), i64::from(!deleted));
+    }
+}
+
+/// The PDF looks like one without a text, but no text was deleted.
+#[test]
+fn damaged_source_of_a_text_does_not_stop_the_cleanup_of_its_units() {
+    let dir = TempDir::new("unit-damaged-source");
+    let book = text("one two");
+    let mut store = store_with_requests(&dir, &book);
+    save(&mut store, 102, rqid(1), &signed("one")).unwrap();
+    publish(&mut store, 103, &policy(103, &book, Effect::Deny, FOREVER));
+    let other = format!("obj = {}", blob(&[9; 32]));
+    damage(&store, "text_revision", &other);
+    assert!(store.cleanup(|| Time(103), &CTX).unwrap().deleted);
+    assert_eq!(count(&store, "release_unit"), 0);
+    assert!(store.facsimile_revision(book.fac()).unwrap().is_some());
+}
+
+/// Π from `iss` on that allows storage and acquisition of both `books`, and cache of `cached`.
+fn policy_of_two(iss: u64, books: &[Package; 2], cached: &[&Package]) -> Policy {
+    let kept = books
+        .iter()
+        .flat_map(|book| [Op::Storage, Op::Acquisition].map(|op| (op, book)));
+    let allowed = kept.chain(cached.iter().map(|book| (Op::Cache, *book)));
+    let rules = (1..).zip(allowed);
+    let rules = rules.map(|(rid, (op, book))| rule(rid, Effect::Allow, op, book.rev(), FOREVER));
+    with_rules(iss, DELTA, rules.collect())
+}
+
+/// A database with both `books`, cache of both allowed, the requests 1 of the first and 2 of
+/// the second.
+fn store_with_two(dir: &TempDir, books: &[Package; 2]) -> Store {
+    let mut store = store_with(dir, &books[0]);
+    let policy = policy_of_two(101, books, &[&books[0], &books[1]]);
+    publish(&mut store, 101, &policy);
+    import(&mut store, 101, &books[1]).unwrap();
+    for (n, book) in (1..).zip(books) {
+        let answer = store.request(|| Time(101), &place(book, 0, 3), false, RUSSIAN, rqid(n));
+        assert!(matches!(answer, Ok(Requested::Stored { .. })));
+    }
+    store
+}
+
+#[test]
+fn text_without_units_has_no_cleanup_of_them_though_another_text_has_some() {
+    let dir = TempDir::new("unit-cleanup-other");
+    let books = ["one two", "six ten"].map(text);
+    let mut store = store_with_two(&dir, &books);
+    save(&mut store, 102, rqid(2), &signed("two")).unwrap();
+    publish(&mut store, 103, &policy_of_two(103, &books, &[&books[1]]));
+    let log = store.audit_records().unwrap();
+    let cleaned = store.cleanup(|| Time(103), &CTX).unwrap();
+    assert!(!cleaned.deleted);
+    assert_eq!(store.audit_records().unwrap(), log);
+    assert_eq!(count(&store, "release_unit"), 1);
+}
+
+#[test]
+fn one_cleanup_deletes_the_units_of_every_text_whose_cache_is_refused() {
+    let dir = TempDir::new("unit-cleanup-every");
+    let books = ["one two", "six ten"].map(text);
+    let mut store = store_with_two(&dir, &books);
+    for (n, name) in [(1, "one"), (2, "two")] {
+        save(&mut store, 102, rqid(n), &signed(name)).unwrap();
+    }
+    publish(&mut store, 103, &policy_of_two(103, &books, &[]));
+    let before = store.audit_records().unwrap().len();
+    assert!(store.cleanup(|| Time(103), &CTX).unwrap().deleted);
+    assert_eq!(count(&store, "release_unit"), 0);
+    let log = store.audit_records().unwrap();
+    let recorded = log[before..].iter().map(|record| match record.event {
+        AuditEvent::UnitsCleanup(cleanup) => cleanup.obj,
+        other => panic!("{other:?}"),
+    });
+    let mut recorded: Vec<_> = recorded.collect();
+    let mut expected = books.each_ref().map(Package::rev);
+    recorded.sort();
+    expected.sort();
+    assert_eq!(recorded, expected);
+}
+
 /// A unit may be saved between two cleanups, so the end of a right that has not begun counts.
 #[test]
 fn next_cleanup_knows_the_changes_of_cache_before_there_are_units() {
@@ -499,6 +631,23 @@ fn schema_keeps_a_unit_with_its_request() {
         e.to_string().contains("FOREIGN KEY constraint failed"),
         "{e}"
     );
+}
+
+/// The address of a unit is that of the execution, which has a width of its own.
+#[test]
+fn schema_holds_only_whole_values_of_a_unit() {
+    let dir = TempDir::new("unit-width");
+    let book = text("one two");
+    let mut store = store_with_requests(&dir, &book);
+    execute(&mut store, &book, 102, Op::Cache, 7);
+    let whole = insert_unit("INSERT", 1, 7);
+    for (value, wrong) in [
+        ("zeroblob(64)", ["zeroblob(63)", "zeroblob(65)", "NULL"]),
+        ("zeroblob(32)", ["zeroblob(31)", "zeroblob(33)", "NULL"]),
+    ] {
+        refuses_values(&store, &whole, value, &wrong);
+    }
+    assert_eq!(raw(&store, &whole).unwrap(), 1);
 }
 
 /// The checks of a unit look for a record of this moment in a log that only grows.

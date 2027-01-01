@@ -111,6 +111,20 @@ fn refused_by(result: Result<usize, rusqlite::Error>, message: &str) {
     assert_eq!(Error::from(e).to_string(), reason);
 }
 
+/// The table refuses the insert `whole` with any of `wrong` in the place of `value`.
+fn refuses_values(store: &Store, whole: &str, value: &str, wrong: &[&str]) {
+    assert_eq!(whole.matches(value).count(), 1, "{value}");
+    for wrong in wrong {
+        let e = raw(store, &whole.replace(value, wrong)).unwrap_err();
+        let e = e.to_string();
+        let by_the_table = ["CHECK", "NOT NULL"].map(|c| format!("{c} constraint failed"));
+        assert!(
+            by_the_table.iter().any(|c| e.contains(c)),
+            "{value} -> {wrong}: {e}"
+        );
+    }
+}
+
 #[test]
 fn schema_keeps_the_watermark_from_going_back() {
     let dir = TempDir::new("wm-schema");
