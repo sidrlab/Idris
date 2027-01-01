@@ -1,19 +1,22 @@
 // SPDX-License-Identifier: MPL-2.0
 //! The start and the schedule (docs/specs/quote-path.md «Запуск», docs/specs/book-package.md
-//! «Обязательства вызывающей стороны», 1 and 2).
+//! «Обязательства вызывающей стороны», 1 and 2), and how the commands share the database with
+//! the schedule.
 
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::thread;
 use std::time::Duration;
 
 use idris_codec::write_policy;
-use idris_core::Time;
+use idris_core::{PageIdx, RevId, Time};
 use idris_evidence_core::Policy;
 use idris_package::Package;
-use idris_storage::{Error, Store};
+use idris_pdf::{PdfError, Raster};
+use idris_storage::{Display, Displayed, Error, Store, Transition};
 
 use crate::view::{Closed, Notice, View};
+use crate::{Answer, Next, Unavailable};
 
 // Ticks are milliseconds.
 const MINUTE: u64 = 60 * 1000;
@@ -23,6 +26,10 @@ const EPS: u64 = DAY;
 
 /// The clock of the device, in milliseconds since 1970.
 pub type Clock = Box<dyn Fn() -> Time + Send + Sync>;
+
+/// The pdf process: draws the page of a PDF with this number, counted from 1, in at most so many
+/// pixels of width.
+pub type Render = Box<dyn Fn(&[u8], u32, u32) -> Result<Raster, PdfError> + Send + Sync>;
 
 /// What the app brings along.
 pub struct Bundle {
@@ -39,8 +46,13 @@ impl App {
     /// Start the core with the database at `path`. The display is closed until the thread of the
     /// schedule has opened the database and gone through the steps of the start;
     /// [`App::watch`] tells when. Fails only if that thread cannot be made.
-    pub fn start(path: PathBuf, clock: Clock, bundle: Bundle) -> std::io::Result<App> {
-        let core = Arc::new(Core::new(clock, bundle));
+    pub fn start(
+        path: PathBuf,
+        clock: Clock,
+        render: Render,
+        bundle: Bundle,
+    ) -> std::io::Result<App> {
+        let core = Arc::new(Core::new(clock, render, bundle));
         let schedule = core.clone();
         thread::Builder::new()
             .name("idris-schedule".to_owned())
@@ -56,12 +68,36 @@ impl App {
     pub fn watch(&self, watcher: impl FnMut(Notice) + Send + 'static) {
         lock(&self.core.view).watch(Box::new(watcher));
     }
+
+    /// Look for `query` in every stored text, or go on in one of them from `next`. Each text
+    /// has an answer of its own, by the order of their addresses: at most 50 fragments, as
+    /// [`idris_search::search`] orders them, or why there are none. The last answer is
+    /// [`Answer::SearchEnd`]. Only if the display is closed or the query is refused, in this
+    /// order, there is but one answer, [`Answer::Unavailable`].
+    ///
+    /// This and the other commands answer into `send`. The database waits while it runs, so it
+    /// has to return soon and not to call the core.
+    pub fn search(&self, query: &str, next: Option<Next>, send: impl FnMut(Answer)) {
+        self.core.search(query, next, send);
+    }
+
+    /// Draw the page `page` of the PDF of `rev`, `width` pixels wide at most. There is one
+    /// answer: [`Answer::Page`], or the first reason why not. The display is closed, the text is
+    /// not stored, the clock is behind, no Anchor in force names the page: these are found
+    /// before it is drawn, and again after that, before Cur decides.
+    pub fn page(&self, rev: RevId, page: PageIdx, width: u32, send: impl FnMut(Answer)) {
+        self.core.page(rev, page, width, send);
+    }
 }
 
 pub(crate) struct Core {
-    clock: Clock,
+    pub(crate) clock: Clock,
+    pub(crate) render: Render,
     bundle: Bundle,
+    /// Locked alone or after `store`, never before it.
     pub(crate) view: Mutex<View>,
+    /// The database, once it is open.
+    pub(crate) store: OnceLock<Mutex<Store>>,
 }
 
 /// What a pass has found out besides the state of the display.
@@ -76,21 +112,58 @@ struct Found {
 }
 
 impl Core {
-    pub(crate) fn new(clock: Clock, bundle: Bundle) -> Core {
+    pub(crate) fn new(clock: Clock, render: Render, bundle: Bundle) -> Core {
         Core {
             clock,
+            render,
             bundle,
             view: Mutex::new(View::new()),
+            store: OnceLock::new(),
         }
     }
 
     /// The thread of the schedule. It ends when no change ahead is known.
     fn run(&self, path: &Path) {
-        let Some(mut store) = self.open(path) else {
+        let Some(store) = self.open(path) else {
             return;
         };
-        while let Some(wake) = self.pass(&mut store) {
+        let store = self.store.get_or_init(|| Mutex::new(store));
+        loop {
+            // The whole pass has the database, so a display that has begun sees the state
+            // before it or after it. The commands have the database while the schedule waits.
+            let next = self.pass(&mut lock(store));
+            let Some(wake) = next else {
+                return;
+            };
             self.wait(wake);
+        }
+    }
+
+    /// Why no command may give content, if the display is closed.
+    pub(crate) fn opened(&self) -> Result<(), Unavailable> {
+        let closed = lock(&self.view).closed();
+        closed.map_or(Ok(()), |why| Err(Unavailable::Closed(why)))
+    }
+
+    /// The database, which is there whenever the display has ever been open.
+    pub(crate) fn store(&self) -> Result<MutexGuard<'_, Store>, Unavailable> {
+        self.store.get().map(lock).ok_or(Unavailable::Failed)
+    }
+
+    /// [`Store::show`] for a command: first the display must still be open. The error is why
+    /// nothing was sent.
+    pub(crate) fn display<T>(
+        &self,
+        read: impl FnOnce(&Transition<'_>) -> Result<Display<T>, Unavailable>,
+        send: impl FnOnce(T, Option<Time>),
+    ) -> Result<(), Unavailable> {
+        let read = |tr: &Transition<'_>| {
+            self.opened()?;
+            read(tr)
+        };
+        match self.store()?.show(&self.clock, read, send)? {
+            Displayed::Sent => Ok(()),
+            Displayed::Refused(outcome) => Err(outcome.into()),
         }
     }
 
@@ -218,7 +291,8 @@ pub(crate) fn pause(now: Time, wake: Time) -> Duration {
     Duration::from_millis(wake.0.saturating_sub(now.0).min(MINUTE))
 }
 
-/// A thread that panicked with the state of the display has left it whole.
-fn lock(view: &Mutex<View>) -> MutexGuard<'_, View> {
-    view.lock().unwrap_or_else(PoisonError::into_inner)
+/// A thread that panicked has left whole what it had locked: the state of the display is set in
+/// one step, and a transition of the database that was not committed is rolled back.
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }

@@ -32,7 +32,7 @@ pub enum Part {
     Fragments(Vec<Stretch>),
     /// The quote of the request `rqid` in the unit with the address `unit`.
     Quote { rqid: Digest, unit: Digest },
-    /// A page by its number.
+    /// A page by its number in the PDF, counted from 0 as in an Anchor.
     Page(u64),
 }
 

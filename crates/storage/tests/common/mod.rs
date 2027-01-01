@@ -176,7 +176,8 @@ fn pair_file(path: &str) -> Option<Vec<u8>> {
 }
 
 /// A package with an Anchor on the first page for each range [start, end) of `spans`; `name`
-/// is only in the manifest, so it gives another version of the same package.
+/// is only in the manifest, as the line of the source, so it gives another version of the same
+/// package.
 pub fn package(name: &str, pdf: &[u8], text: &str, spans: &[(u64, u64)]) -> Package {
     package_with_label(name, pdf, text, spans, "1")
 }
@@ -189,6 +190,18 @@ pub fn package_with_label(
     spans: &[(u64, u64)],
     label: &str,
 ) -> Package {
+    let spans: Vec<_> = spans.iter().map(|&(s, e)| (1, s, e, label)).collect();
+    package_with_pages(name, pdf, text, &spans)
+}
+
+/// As [`package`]; each of `spans` is a page, counted from 1, its range and its label.
+pub fn package_with_pages(
+    name: &str,
+    pdf: &[u8],
+    text: &str,
+    spans: &[(u64, u64, u64, &str)],
+) -> Package {
+    let pages = spans.iter().map(|(page, ..)| *page).max();
     let sha256 = |b: &[u8]| -> String {
         let digest = Sha256::digest(b);
         digest.iter().map(|b| format!("{b:02x}")).collect()
@@ -212,13 +225,14 @@ pub fn package_with_label(
         .collect();
     let spans: Vec<Value> = spans
         .iter()
-        .map(|(start, end)| json!({ "page": 1, "start": start, "end": end, "label": label }))
+        .map(|(page, start, end, label)| {
+            json!({ "page": page, "start": start, "end": end, "label": label })
+        })
         .collect();
     let manifest = json!({
-        "name": name,
-        "package": { "format": 1, "text_revision": "text", "attribution": "test" },
+        "package": { "format": 1, "text_revision": "text", "attribution": name },
         "facsimile_revision": {
-            "path": "book.pdf", "bytes": pdf.len(), "sha256": sha256(pdf), "pages": 1,
+            "path": "book.pdf", "bytes": pdf.len(), "sha256": sha256(pdf), "pages": pages,
         },
         "bases": { "B1": 1 },
         "rights": rights,

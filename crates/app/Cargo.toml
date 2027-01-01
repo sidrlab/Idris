@@ -17,6 +17,9 @@ idris-evidence-core = { path = "../evidence-core" }
 # The object of the policy of the app, which the store publishes.
 idris-codec = { path = "../codec" }
 idris-package = { path = "../package" }
+# The picture of a page and the errors of the process that draws it; the client starts it.
+idris-pdf = { path = "../pdf" }
+idris-search = { path = "../search" }
 idris-storage = { path = "../storage" }
 
 [dev-dependencies]

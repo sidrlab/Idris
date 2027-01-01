@@ -1504,6 +1504,8 @@ dependencies = [
  "idris-core",
  "idris-evidence-core",
  "idris-package",
+ "idris-pdf",
+ "idris-search",
  "idris-storage",
  "rusqlite",
  "serde_json",

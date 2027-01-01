@@ -7,16 +7,18 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 use idris_codec::write_policy;
-use idris_core::Time;
+use idris_core::{PageIdx, Time};
 use idris_evidence_core::Policy;
 use idris_package::Package;
+use idris_pdf::{PdfError, Raster};
 use idris_storage::{LATEST_SCHEMA, Store};
 use rusqlite::Connection;
 
 use super::common::{CTX, FOREVER, TempDir, ev, package, storage_policy};
+use super::desk::{self, picture};
 use super::{Hand, Told};
 use crate::start::{Core, pause};
-use crate::{App, Bundle, Clock, Closed, Notice};
+use crate::{Answer, App, Bundle, Clock, Closed, Notice};
 
 const MINUTE: u64 = 60_000;
 const DAY: u64 = 24 * 60 * MINUTE;
@@ -62,11 +64,15 @@ fn alter(db: &Path, sql: &str) {
     Connection::open(db).unwrap().execute_batch(sql).unwrap();
 }
 
+fn draw(pdf: &[u8], page: u32, width: u32) -> Result<Raster, PdfError> {
+    Ok(picture(pdf, page, width))
+}
+
 /// The core of an app that brings `policy` and `package`, and what its watcher is told after
 /// [`Closed::Starting`].
 fn core(clock: Clock, policy: &Policy, package: &Package) -> (Core, Told) {
     let (policy, package) = (policy.clone(), package.clone());
-    let core = Core::new(clock, Bundle { policy, package });
+    let core = Core::new(clock, Box::new(draw), Bundle { policy, package });
     let told = Told::default();
     core.view.lock().unwrap().watch(told.watcher());
     assert_eq!(told.take(), [Notice::Closed(Closed::Starting)]);
@@ -324,12 +330,17 @@ fn schedule_waits_until_the_clock_has_come_to_the_moment() {
 }
 
 /// An app with a watcher, whose notices come out of the receiver.
-fn started(dir: &TempDir, hand: &Hand, policy: Policy, package: Package) -> mpsc::Receiver<Notice> {
+fn started(
+    dir: &TempDir,
+    hand: &Hand,
+    policy: Policy,
+    package: Package,
+) -> (App, mpsc::Receiver<Notice>) {
     let bundle = Bundle { policy, package };
-    let app = App::start(dir.db(), hand.clock(), bundle).unwrap();
+    let app = App::start(dir.db(), hand.clock(), Box::new(draw), bundle).unwrap();
     let (tell, told) = mpsc::channel();
     app.watch(move |notice| tell.send(notice).unwrap());
-    told
+    (app, told)
 }
 
 /// The next notice after those that the display is starting.
@@ -346,7 +357,7 @@ fn next(told: &mpsc::Receiver<Notice>) -> Notice {
 fn started_app_opens_the_display_and_cleans_on_time_by_itself() {
     let (dir, book, hand) = (TempDir::new("app"), book("book"), Hand::at(T));
     let bundled = policy(T, &[(&book, T + 200)]);
-    let told = started(&dir, &hand, bundled, book);
+    let (_app, told) = started(&dir, &hand, bundled, book);
     assert_eq!(next(&told), Notice::Open);
     hand.set(T + 200);
     assert_eq!(next(&told), Notice::Changed);
@@ -356,6 +367,33 @@ fn started_app_opens_the_display_and_cleans_on_time_by_itself() {
 fn started_app_without_its_database_says_why() {
     let (dir, book) = (TempDir::new("app-busy"), book("book"));
     let _other = Store::open(&dir.db()).unwrap();
-    let told = started(&dir, &Hand::at(T), policy(T, &[]), book);
+    let (_app, told) = started(&dir, &Hand::at(T), policy(T, &[]), book);
     assert_eq!(next(&told), Notice::Closed(Closed::Busy));
+}
+
+#[test]
+fn commands_have_the_database_while_the_schedule_waits() {
+    let (dir, book, hand) = (TempDir::new("app-commands"), book("book"), Hand::at(T));
+    let mut bundled = desk::policy(T, &[&book], &desk::SHOW);
+    for rule in &mut bundled.rules {
+        rule.until = Time(T + DAY);
+    }
+    let rev = book.rev();
+    let (app, told) = started(&dir, &hand, bundled, book);
+    assert_eq!(next(&told), Notice::Open);
+    let mut answers = vec![];
+    app.search("oo", None, |answer| answers.push(answer));
+    app.page(rev, PageIdx(0), 10, |answer| answers.push(answer));
+    let until = Some(Time(T + DAY));
+    assert!(
+        matches!(
+            &answers[..],
+            [
+                Answer::Fragments { until: a, .. },
+                Answer::SearchEnd { revisions: 1 },
+                Answer::Page { until: b, .. },
+            ] if *a == until && *b == until
+        ),
+        "{answers:?}"
+    );
 }

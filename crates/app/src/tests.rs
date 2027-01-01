@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 //! Tests of the parts that the crate does not export.
 
+mod answer;
 #[path = "../../storage/tests/common/mod.rs"]
 mod common;
+mod desk;
+mod page;
+mod search;
 mod start;
 mod view;
 

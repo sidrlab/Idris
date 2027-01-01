@@ -1,0 +1,179 @@
+// SPDX-License-Identifier: MPL-2.0
+//! A core whose display is open, for the tests of the commands.
+
+use std::sync::{Arc, Mutex};
+
+use idris_codec::write_policy;
+use idris_core::{Op, RevId, Time};
+use idris_evidence_core::{Effect, Policy};
+use idris_package::Package;
+use idris_pdf::Raster;
+use idris_storage::{AuditEvent, AuditRecord, Import, Shown, Store};
+
+use super::Hand;
+use super::common::{CTX, FOREVER, TempDir, rule, with_rules};
+use crate::start::Core;
+use crate::{Answer, Bundle, Closed, Next};
+
+pub(super) const DAY: u64 = 24 * 60 * 60_000;
+/// The moment of most tests.
+pub(super) const T: u64 = 100 * DAY;
+/// The end of a policy issued at [`T`].
+pub(super) const END: u64 = T + 30 * DAY;
+/// The operations of a search and of a page.
+pub(super) const SHOW: [Op; 3] = [Op::Offline, Op::Storage, Op::Index];
+
+/// Π from `iss` for 30 days that allows `ops` with each of `books`.
+pub(super) fn policy(iss: u64, books: &[&Package], ops: &[Op]) -> Policy {
+    let pairs = books
+        .iter()
+        .flat_map(|b| ops.iter().map(|op| (b.rev(), *op)));
+    let rules = (1..).zip(pairs);
+    let allow = |(rid, (rev, op))| rule(rid, Effect::Allow, op, rev, FOREVER);
+    with_rules(iss, 30 * DAY, rules.map(allow).collect())
+}
+
+type Event = Box<dyn FnOnce() + Send>;
+
+/// Something that happens once, in the middle of a command.
+#[derive(Clone, Default)]
+struct Hook(Arc<Mutex<Option<Event>>>);
+
+impl Hook {
+    fn set(&self, event: impl FnOnce() + Send + 'static) {
+        *self.0.lock().unwrap() = Some(Box::new(event));
+    }
+
+    fn fire(&self) {
+        let event = self.0.lock().unwrap().take();
+        if let Some(event) = event {
+            event();
+        }
+    }
+}
+
+pub(super) struct Desk {
+    _dir: Option<TempDir>,
+    pub(super) hand: Hand,
+    pub(super) core: Arc<Core>,
+    clock: Hook,
+    drawing: Hook,
+}
+
+/// What the pdf process of a [`Desk`] draws: the picture shows what was asked for.
+pub(super) fn picture(pdf: &[u8], page: u32, width: u32) -> Raster {
+    Raster {
+        width,
+        height: page,
+        rgba: pdf.to_vec(),
+    }
+}
+
+/// A core at [`T`] whose app has brought `policy` and the first of `books`; the others are
+/// stored too.
+pub(super) fn desk(policy: &Policy, books: &[&Package]) -> Desk {
+    let dir = TempDir::new("desk");
+    let desk = desk_in(&dir, policy, books);
+    Desk {
+        _dir: Some(dir),
+        ..desk
+    }
+}
+
+/// As [`desk`], with the database in `dir`.
+pub(super) fn desk_in(dir: &TempDir, policy: &Policy, books: &[&Package]) -> Desk {
+    let hand = Hand::at(T);
+    let (clock, drawing) = (Hook::default(), Hook::default());
+    let (at_reading, at_drawing, now) = (clock.clone(), drawing.clone(), hand.clone());
+    let core = Core::new(
+        Box::new(move || {
+            at_reading.fire();
+            now.now()
+        }),
+        Box::new(move |pdf, page, width| {
+            at_drawing.fire();
+            Ok(picture(pdf, page, width))
+        }),
+        Bundle {
+            policy: policy.clone(),
+            package: books[0].clone(),
+        },
+    );
+    let mut store = core.open(&dir.db()).unwrap();
+    core.pass(&mut store);
+    for book in &books[1..] {
+        let answer = store.import_package(|| Time(T), &CTX, book).unwrap();
+        assert_eq!(answer, Import::Imported);
+    }
+    assert!(core.store.set(Mutex::new(store)).is_ok());
+    Desk {
+        _dir: None,
+        hand,
+        core: Arc::new(core),
+        clock,
+        drawing,
+    }
+}
+
+impl Desk {
+    pub(super) fn store<R>(&self, f: impl FnOnce(&mut Store) -> R) -> R {
+        f(&mut self.core.store.get().unwrap().lock().unwrap())
+    }
+
+    pub(super) fn close(&self, why: Closed) {
+        close(&self.core, why);
+    }
+
+    /// Do `event` when the clock is read for the next time. In a display that is after the
+    /// start of its transition.
+    pub(super) fn at_the_next_reading(&self, event: impl FnOnce(&Core) + Send + 'static) {
+        let core = self.core.clone();
+        self.clock.set(move || event(&core));
+    }
+
+    /// Do `event` while the next page is drawn.
+    pub(super) fn while_drawing(&self, event: impl FnOnce(&Core) + Send + 'static) {
+        let core = self.core.clone();
+        self.drawing.set(move || event(&core));
+    }
+
+    pub(super) fn search(&self, query: &str, next: Option<Next>) -> Vec<Answer> {
+        let mut answers = vec![];
+        self.core.search(query, next, |answer| answers.push(answer));
+        answers
+    }
+
+    pub(super) fn page(&self, rev: RevId, page: u64, width: u32) -> Answer {
+        let mut answers = vec![];
+        let page = idris_core::PageIdx(page);
+        self.core
+            .page(rev, page, width, |answer| answers.push(answer));
+        assert_eq!(answers.len(), 1, "{answers:?}");
+        answers.remove(0)
+    }
+
+    pub(super) fn log(&self) -> Vec<AuditRecord> {
+        self.store(|store| store.audit_records().unwrap())
+    }
+
+    /// What was executed after the record number `from` of the log.
+    pub(super) fn executed(&self, from: usize) -> Vec<(Op, RevId, Shown)> {
+        let executed = self.log().into_iter().skip(from).filter_map(|record| {
+            let AuditEvent::Exec(e) = record.event else {
+                return None;
+            };
+            Some((e.op, e.obj, e.shown))
+        });
+        executed.collect()
+    }
+}
+
+pub(super) fn close(core: &Core, why: Closed) {
+    core.view.lock().unwrap().set(Some(why), false);
+}
+
+pub(super) fn publish(store: &mut Store, t: u64, policy: &Policy) {
+    let mut tr = store.begin(|| Time(t)).unwrap();
+    tr.publish_policy(&write_policy(policy), 0).unwrap();
+    tr.commit().unwrap();
+}

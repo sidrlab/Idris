@@ -45,6 +45,11 @@ impl View {
         }
     }
 
+    /// Why the display is closed, `None` if it is open.
+    pub(crate) fn closed(&self) -> Option<Closed> {
+        self.closed
+    }
+
     /// See [`crate::App::watch`].
     pub(crate) fn watch(&mut self, mut watcher: Watcher) {
         watcher(self.state());

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 //! The path from a search to a quote and a page (contract docs/specs/quote-path.md): what the
-//! client asks the core for, and when the core shows nothing. So far only the start, the
-//! schedule of the cleanup and the state of the display.
+//! client asks the core for, and when the core shows nothing. So far the start, the schedule of
+//! the cleanup, the state of the display, the search and the page.
 //!
-//! It knows nothing of Tauri: the client gives the file of the database, the clock and what
-//! the app brings along.
+//! It knows nothing of Tauri: the client gives the file of the database, the clock, the
+//! process that draws the pages and what the app brings along.
 
 // The lints of `idris-search`, except for the tests.
 #![cfg_attr(
@@ -24,10 +24,16 @@
     )
 )]
 
+mod anchors;
+mod answer;
+mod page;
+mod search;
 mod start;
 #[cfg(test)]
 mod tests;
 mod view;
 
-pub use start::{App, Bundle, Clock};
+pub use answer::{Answer, Fragment, Page, Picture, Portion, Unavailable};
+pub use search::Next;
+pub use start::{App, Bundle, Clock, Render};
 pub use view::{Closed, Notice};
