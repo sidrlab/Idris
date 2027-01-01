@@ -381,9 +381,13 @@ fn commands_have_the_database_while_the_schedule_waits() {
     let rev = book.rev();
     let (app, told) = started(&dir, &hand, bundled, book);
     assert_eq!(next(&told), Notice::Open);
-    let mut answers = vec![];
-    app.search("oo", None, |answer| answers.push(answer));
-    app.page(rev, PageIdx(0), 10, |answer| answers.push(answer));
+    let (tell, answered) = mpsc::channel();
+    std::thread::spawn(move || {
+        app.search("oo", None, |answer| tell.send(answer).unwrap());
+        app.page(rev, PageIdx(0), 10, |answer| tell.send(answer).unwrap());
+    });
+    let answer = |_| answered.recv_timeout(Duration::from_secs(10)).unwrap();
+    let answers: Vec<_> = (0..3).map(answer).collect();
     let until = Some(Time(T + DAY));
     assert!(
         matches!(
