@@ -137,11 +137,11 @@ SIGNER_DIRECT = {(ED25519, None), ("dbus-secret-service", None), ("jni", None), 
                               "idris-graphemes", "idris-storage", "idris-verifier")}
 # from_slice and as_bytes are those of Seed, for an implementation of KeyStore; new is that of
 # AndroidKeys.
-SIGNER_FUNCTIONS = ["as_bytes", "from_slice", "new", "prepare", "replace_key", "sign"]
+SIGNER_FUNCTIONS = ["as_bytes", "ensure_key", "from_slice", "new", "prepare", "replace_key", "sign"]
 SIGNER_IMPLS = ["Default for SecretServiceKeys", "From<Error> for Refusal", "From<Unavailable> for Refusal",
                 "KeyStore for AndroidKeys", "KeyStore for SecretServiceKeys", "fmt::Debug for Seed"]
-SIGNER_EXPORTS = ["AndroidKeys", "KeyStore", "Prepared", "Request", "SecretServiceKeys", "Seed", "Signed", "Unavailable",
-                  "prepare", "replace_key", "sign"]
+SIGNER_EXPORTS = ["AndroidKeys", "KeyStore", "Prepared", "SecretServiceKeys", "Seed", "Signed", "Unavailable",
+                  "ensure_key", "prepare", "replace_key", "sign"]
 SIGNER_ITEMS = ["enum Refusal"]
 KEY_STORE = ["fn put", "fn get", "fn delete"]
 PDF_PROCESS = "idris-pdf-worker"

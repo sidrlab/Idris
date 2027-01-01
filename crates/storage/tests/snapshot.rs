@@ -5,11 +5,12 @@
 mod common;
 
 use common::{
-    CTX, DELTA, EPS, FOREVER, TempDir, anchor, ev, package, pid, policy, rev, storage_policy,
+    CTX, DELTA, EPS, FOREVER, TempDir, anchor, ev, package, pid, policy, rule, storage_policy,
 };
 use idris_codec::{Object, read_policy, write_policy};
-use idris_core::Time;
-use idris_storage::{Error, ReleaseKeyRecord, Store};
+use idris_core::{Digest, Lang, Op, Time};
+use idris_evidence_core::Effect;
+use idris_storage::{Error, Passage, ReleaseKeyRecord, Requested, Store, StoredRequest};
 
 fn publish(store: &mut Store, t: u64, rev: &Object) {
     let mut tr = store.begin(|| Time(t)).unwrap();
@@ -24,19 +25,23 @@ fn add_key(store: &mut Store, t: u64, public: [u8; 32]) -> ReleaseKeyRecord {
     ReleaseKeyRecord { key_id, public }
 }
 
+fn rqid(n: u8) -> Digest {
+    Digest([n; 32])
+}
+
 #[test]
 fn snapshot_of_a_new_database_has_only_its_moment() {
     let dir = TempDir::new("snapshot-new");
     let mut store = Store::open(&dir.db()).unwrap();
-    let snapshot = store.snapshot(|| Time(5), rev(1)).unwrap();
+    let snapshot = store.snapshot(|| Time(5), rqid(1)).unwrap();
     assert_eq!(snapshot.t, Time(5));
     assert_eq!(snapshot.policy, None);
     assert_eq!(snapshot.key, None);
-    assert_eq!(snapshot.anchors, []);
+    assert_eq!(snapshot.request, None);
 }
 
 #[test]
-fn snapshot_has_the_anchors_of_the_revision_asked_for() {
+fn snapshot_has_the_request_asked_for_with_its_entry_and_the_anchors_of_its_revision() {
     let books = [
         package("a", b"pdf", "one text", &[(0, 3), (3, 8)]),
         package("b", b"pdf", "two text", &[(0, 8)]),
@@ -44,17 +49,52 @@ fn snapshot_has_the_anchors_of_the_revision_asked_for() {
     let texts = [&books[0], &books[1]].map(|book| (book.rev(), FOREVER));
     let dir = TempDir::new("snapshot-anchors");
     let mut store = Store::open(&dir.db()).unwrap();
-    let storage = write_policy(&storage_policy(100, DELTA, &texts, &[]));
-    publish(&mut store, 100, &storage);
+    let mut policy = storage_policy(100, DELTA, &texts, &[]);
+    let rules = (8..).zip(&books);
+    policy.rules.extend(
+        rules.map(|(rid, book)| rule(rid, Effect::Allow, Op::Acquisition, book.rev(), FOREVER)),
+    );
+    publish(&mut store, 100, &write_policy(&policy));
     for book in &books {
         store.import_package(|| Time(100), &CTX, book).unwrap();
     }
-    for book in &books {
-        let mut expected = book.anchors().to_vec();
-        expected.sort_by_key(|a| a.aid);
-        let snapshot = store.snapshot(|| Time(100), book.rev()).unwrap();
-        assert_eq!(snapshot.anchors, expected);
+    // The last two ask for one place, and so for one Entry.
+    let asked = [(0, 4, 4, true, 7), (1, 0, 3, false, 7), (1, 0, 3, true, 8)];
+    let asked = asked.map(|(book, aoff, len, fb, loc)| {
+        let book = &books[book];
+        let rev = book.rev();
+        let place = Passage { rev, aoff, len };
+        let loc = Lang(loc);
+        (book, StoredRequest { place, fb, loc })
+    });
+    let mut entries = vec![];
+    for (n, (_, request)) in (1..).zip(&asked) {
+        let StoredRequest { place, fb, loc } = request;
+        let answer = store.request(|| Time(100), place, *fb, *loc, rqid(n));
+        let Ok(Requested::Stored { rqid: number, ev }) = answer else {
+            panic!("{answer:?}");
+        };
+        assert_eq!(number, rqid(n));
+        entries.push(ev);
     }
+    assert_eq!(entries[1], entries[2]);
+
+    for (n, ((book, request), ev)) in (1..).zip(asked.iter().zip(entries)) {
+        let found = store.snapshot(|| Time(100), rqid(n)).unwrap().request;
+        let found = found.unwrap();
+        assert_eq!(found.request, *request);
+        assert_eq!(found.entry.id, ev);
+        assert_eq!(
+            (found.entry.rev, found.entry.base),
+            (book.rev(), request.place.aoff)
+        );
+        let mut anchors = book.anchors().to_vec();
+        anchors.sort_by_key(|a| a.aid);
+        assert_eq!(found.anchors, anchors);
+    }
+    let other = store.snapshot(|| Time(100), rqid(4)).unwrap();
+    assert_eq!(other.request, None);
+    assert!(other.policy.is_some());
 }
 
 #[test]
@@ -67,7 +107,7 @@ fn snapshot_has_the_current_policy_and_the_current_key() {
     publish(&mut store, 200, &current);
     let key = add_key(&mut store, 200, [2; 32]);
 
-    let snapshot = store.snapshot(|| Time(300), rev(1)).unwrap();
+    let snapshot = store.snapshot(|| Time(300), rqid(1)).unwrap();
     assert_eq!(snapshot.policy, read_policy(&current.bytes));
     assert_eq!(snapshot.policy.unwrap().pid, pid(&current));
     assert_eq!(snapshot.key, Some(key));
@@ -78,10 +118,11 @@ fn snapshot_before_the_watermark_is_refused_and_moves_nothing() {
     let dir = TempDir::new("snapshot-clock");
     let mut store = Store::open(&dir.db()).unwrap();
     publish(&mut store, 100, &policy(100, &[], &[]));
-    let behind = store.snapshot(|| Time(99), rev(1));
+    let behind = store.snapshot(|| Time(99), rqid(1));
     assert!(matches!(behind, Err(Error::ClockBehindWatermark)));
-    assert_eq!(store.snapshot(|| Time(100), rev(1)).unwrap().t, Time(100));
-    assert_eq!(store.snapshot(|| Time(500), rev(1)).unwrap().t, Time(500));
+    for t in [Time(100), Time(500)] {
+        assert_eq!(store.snapshot(|| t, rqid(1)).unwrap().t, t);
+    }
     assert_eq!(store.watermark().unwrap(), Some(Time(100)));
 }
 

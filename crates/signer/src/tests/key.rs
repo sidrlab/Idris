@@ -5,7 +5,7 @@ use idris_core::*;
 use idris_storage::Error;
 
 use super::device::{Device, Fault};
-use super::{hex, policy, record, refused, seed};
+use super::{digest, hex, policy, record, refused, seed};
 use crate::{Refusal, Seed};
 
 /// Adding the key number `n` fails at COMMIT.
@@ -14,70 +14,75 @@ fn with_failing_key(n: u32) -> Device {
     Device::with_failing_commit("release_key", &when)
 }
 
-/// The current key is the one of the seed that is in the key store under its key_id.
+/// The current key is the one of the seed that is in the key store under its key_id, and it
+/// signs the answer to a request.
 #[track_caller]
 fn assert_key_works(device: &Device, t: u64) {
     let key = device.store().current_release_key().unwrap().unwrap();
     let kept = Seed::from_slice(&device.seeds.borrow()[&key.key_id]).unwrap();
     assert_eq!(kept.public(), key.public);
-    let prepared = device.prepare(t).unwrap();
-    device.sign(t, prepared).unwrap();
+    let rqid = device.ask(t, 9, true);
+    let prepared = device.prepare_request(t, rqid, &device.skeleton(true));
+    device.sign(t, prepared.unwrap()).unwrap();
+}
+
+/// A device with the policy of the examples and without a key.
+fn without_a_key() -> Device {
+    let device = Device::empty();
+    device.publish(500, &policy(5000));
+    device
 }
 
 #[test]
-fn the_first_release_creates_the_key() {
-    let device = Device::empty();
-    device.publish(500, &policy(5000));
-    let prepared = device.prepare(1000).unwrap();
+fn the_first_key_is_created() {
+    let device = without_a_key();
+    device.ensure_key(1000).unwrap();
     assert_eq!(device.kept(), [device.key().unwrap()]);
     // The creation is a transition with its own moment.
     assert_eq!(device.watermark(), Some(Time(1000)));
-    device.sign(1000, prepared).unwrap();
     assert_key_works(&device, 1000);
 }
 
-/// The key store waits for the user twice: for `put` and for `get`.
+/// The key store waits for the user at every call: `put` and `get`, and before a replacement
+/// another `get`.
 #[test]
-fn the_unit_is_of_a_moment_after_the_creation_of_the_key() {
-    let device = Device::empty();
-    device.publish(500, &policy(5000));
+fn a_key_is_of_a_moment_after_the_wait_for_the_key_store() {
+    let device = without_a_key();
     device.wait.set(100);
-    let prepared = device.prepare(1000).unwrap();
-    assert_eq!(prepared.t_s, Time(1200));
+    device.ensure_key(1000).unwrap();
     assert_eq!(device.watermark(), Some(Time(1200)));
+    device.replace_lost_key(2000);
+    assert_eq!(device.watermark(), Some(Time(2300)));
 }
 
+/// Nor is the key store asked for its seed: a lost key is replaced only on command.
 #[test]
-fn the_next_release_takes_the_same_key() {
-    let device = Device::empty();
-    device.publish(500, &policy(5000));
-    device.prepare(1000).unwrap();
+fn a_key_that_is_there_stays_and_needs_no_key_store() {
+    let device = Device::ready();
     let key = device.key();
-    device.prepare(1001).unwrap();
-    assert_eq!(device.key(), key);
-    assert_eq!(device.kept().len(), 1);
-}
-
-#[test]
-fn without_a_policy_no_key_is_created() {
-    let device = Device::empty();
-    refused!(device.prepare(1000), Refusal::NoPolicy);
-    assert_eq!(device.key(), None);
-    assert_eq!(device.kept(), []);
+    for lost in [false, true] {
+        if lost {
+            device.seeds.borrow_mut().clear();
+        }
+        let kept = device.kept();
+        device.fault.set(Fault::Closed);
+        device.ensure_key(1000).unwrap();
+        assert_eq!((device.key(), device.kept()), (key, kept));
+        assert_eq!(device.watermark(), Some(Time(500)));
+    }
 }
 
 #[test]
 fn the_first_key_waits_for_an_open_key_store() {
-    let device = Device::empty();
-    device.publish(500, &policy(5000));
+    let device = without_a_key();
     device.fault.set(Fault::Closed);
     for t in [1000, 1001] {
-        refused!(device.prepare(t), Refusal::KeyUnavailable);
+        refused!(device.ensure_key(t), Refusal::KeyUnavailable);
         assert_eq!(device.key(), None);
         assert_eq!(device.watermark(), Some(Time(500)));
     }
     device.fault.set(Fault::None);
-    device.prepare(1002).unwrap();
+    device.ensure_key(1002).unwrap();
     assert_key_works(&device, 1002);
 }
 
@@ -85,34 +90,30 @@ fn the_first_key_waits_for_an_open_key_store() {
 #[test]
 fn a_seed_that_is_not_read_back_makes_no_key() {
     for fault in [Fault::Forgets, Fault::Changes] {
-        let device = Device::empty();
-        device.publish(500, &policy(5000));
+        let device = without_a_key();
         device.fault.set(fault);
-        refused!(device.prepare(1000), Refusal::KeyUnavailable);
+        refused!(device.ensure_key(1000), Refusal::KeyUnavailable);
         assert_eq!(device.key(), None, "{fault:?}");
 
         let device = Device::ready();
         let key = device.key();
+        device.seeds.borrow_mut().clear();
         device.fault.set(fault);
         refused!(device.replace_key(1000), Refusal::KeyUnavailable);
         assert_eq!(device.key(), key, "{fault:?}");
-        device.fault.set(Fault::None);
-        assert_key_works(&device, 1000);
     }
 }
 
-/// Two threads release for the first time together.
+/// Two threads ask for a quote for the first time together.
 #[test]
 fn a_key_that_another_thread_has_created_first_is_taken() {
-    let device = Device::empty();
-    device.publish(500, &policy(5000));
+    let device = without_a_key();
     *device.meanwhile.borrow_mut() = Some(Box::new(|device| {
         device.add_key(1000, 0);
     }));
-    let prepared = device.prepare(1000).unwrap();
+    device.ensure_key(1000).unwrap();
     let key = record(0).key_id;
     assert_eq!(device.key(), Some(key));
-    assert_eq!(prepared.release.key_id, key);
     // The seed that is of no use is not left behind.
     assert_eq!(device.kept(), [key]);
     assert_key_works(&device, 1000);
@@ -123,84 +124,105 @@ fn a_key_that_another_thread_has_created_first_is_taken() {
 fn the_seed_stays_when_the_database_has_failed() {
     let device = with_failing_key(1);
     device.publish(500, &policy(5000));
-    refused!(device.prepare(1000), Refusal::Store(Error::Sqlite(_)));
+    refused!(device.ensure_key(1000), Refusal::Store(Error::Sqlite(_)));
     assert_eq!(device.key(), None);
     assert_eq!(device.kept().len(), 1);
 }
 
+/// It is missing, or the one under its name is of another key.
 #[test]
-fn a_replaced_key_is_followed_by_the_removal_of_its_seed() {
+fn a_lost_key_is_replaced_on_command() {
+    for other in [None, Some(*seed(1).as_bytes())] {
+        let device = Device::ready();
+        let old = device.key().unwrap();
+        device.seeds.borrow_mut().clear();
+        device.seeds.borrow_mut().extend(other.map(|b| (old, b)));
+        let prepared = device.prepare(1000).unwrap();
+        refused!(device.sign(1000, prepared), Refusal::KeyLost);
+        assert_eq!(device.key(), Some(old));
+
+        device.replace_key(1000).unwrap();
+        let new = device.key().unwrap();
+        assert_ne!(new, old);
+        // What was under the name of the old key is removed too.
+        assert_eq!(device.kept(), [new]);
+        assert_eq!(device.watermark(), Some(Time(1000)));
+        // The request was of the old key.
+        refused!(device.prepare(1000), Refusal::NoRequest);
+        assert_key_works(&device, 1000);
+    }
+}
+
+/// A call from the WebView past the interface would otherwise delete all the saved quotes.
+#[test]
+fn a_key_that_works_is_not_replaced() {
+    let device = Device::ready();
+    let (key, kept) = (device.key(), device.kept());
+    device.replace_key(1000).unwrap();
+    assert_eq!((device.key(), device.kept()), (key, kept));
+    assert_eq!(device.watermark(), Some(Time(500)));
+    let prepared = device.prepare(1000).unwrap();
+    device.sign(1000, prepared).unwrap();
+}
+
+#[test]
+fn without_a_key_there_is_nothing_to_replace() {
+    let device = without_a_key();
+    device.replace_key(1000).unwrap();
+    assert_eq!((device.key(), device.kept()), (None, vec![]));
+}
+
+/// V4 does not trust the old key any more, whether something is under its name or not.
+#[test]
+fn a_key_is_replaced_even_if_the_rest_of_the_old_seed_cannot_be_removed() {
     let device = Device::ready();
     let old = device.key().unwrap();
-    device.replace_key(1000).unwrap();
-    let new = device.key().unwrap();
-    assert_ne!(new, old);
-    assert_eq!(device.kept(), [new]);
-    assert_eq!(device.watermark(), Some(Time(1000)));
-    assert_key_works(&device, 1000);
-}
-
-#[test]
-fn a_lost_key_is_replaced_only_on_command() {
-    let device = Device::ready();
-    device.seeds.borrow_mut().clear();
-    let old = device.key();
-    let prepared = device.prepare(1000).unwrap();
-    refused!(device.sign(1000, prepared), Refusal::KeyLost);
-    assert_eq!((device.key(), device.kept()), (old, vec![]));
-    device.replace_key(1000).unwrap();
-    assert_key_works(&device, 1000);
-}
-
-/// V4 does not trust the old key any more, whether its seed is there or not.
-#[test]
-fn a_key_is_replaced_even_if_the_old_seed_cannot_be_removed() {
-    let device = Device::ready();
-    let old = device.key();
+    device.seeds.borrow_mut().insert(old, [0; 32]);
     device.fault.set(Fault::KeepsAll);
     device.replace_key(1000).unwrap();
-    assert_ne!(device.key(), old);
+    assert_ne!(device.key(), Some(old));
     assert_eq!(device.kept().len(), 2);
     assert_key_works(&device, 1000);
 }
 
-/// The key 1 has replaced the key 0 while the key store took the new seed.
+/// The user has the key replaced twice at once. The requests made since the first
+/// replacement stay.
 #[test]
-fn the_removed_seed_is_that_of_the_key_that_was_current_in_the_transition() {
+fn a_key_that_another_call_has_replaced_is_not_replaced_again() {
     let device = Device::ready();
-    let first = device.key().unwrap();
+    device.seeds.borrow_mut().clear();
     *device.meanwhile.borrow_mut() = Some(Box::new(|device| {
         device.add_key(1000, 1);
+        device.ask(1000, 8, true);
     }));
     device.replace_key(1000).unwrap();
-    let mut expected = [first, device.key().unwrap()];
-    expected.sort();
-    assert_eq!(device.kept(), expected);
+    let key = record(1).key_id;
+    assert_eq!((device.key(), device.kept()), (Some(key), vec![key]));
+    let skeleton = device.skeleton(true);
+    let prepared = device.prepare_request(1000, digest(8), &skeleton);
+    device.sign(1000, prepared.unwrap()).unwrap();
 }
 
 #[test]
-fn a_key_that_was_not_replaced_keeps_its_seed() {
-    // The key store is closed.
+fn a_lost_key_that_could_not_be_replaced_stays() {
+    // Whether it is lost is not known: the key store is closed.
     let device = Device::ready();
     let key = device.key();
+    device.seeds.borrow_mut().clear();
     device.fault.set(Fault::Closed);
     refused!(device.replace_key(1000), Refusal::KeyUnavailable);
     device.fault.set(Fault::None);
+    // The clock is behind the watermark, 500.
+    refused!(device.replace_key(499), Refusal::Clock);
     assert_eq!(device.key(), key);
-    assert_key_works(&device, 1000);
-
-    // The clock is behind the watermark, 1000 now.
-    refused!(device.replace_key(999), Refusal::Clock);
-    assert_eq!(device.key(), key);
-    assert_key_works(&device, 1000);
 
     // The database fails.
     let device = with_failing_key(2);
-    device.accept_policy_and_key();
-    let key = device.key();
+    device.get_ready();
+    device.seeds.borrow_mut().clear();
     refused!(device.replace_key(1000), Refusal::Store(Error::Sqlite(_)));
     assert_eq!(device.key(), key);
-    assert_key_works(&device, 1000);
+    device.prepare(1000).unwrap();
 }
 
 /// The database cannot tell that these bytes are no key, the crate does.
@@ -213,6 +235,7 @@ fn a_stored_key_that_cannot_be_trusted_is_refused() {
         let device = Device::empty();
         device.publish(500, &policy(5000));
         device.add_public_key(500, &public);
+        device.ask(500, 7, true);
         let prepared = device.prepare(1000);
         refused!(prepared, Refusal::Store(Error::Corrupt("release key")));
     }
@@ -223,7 +246,7 @@ fn a_stored_key_that_cannot_be_trusted_is_refused() {
 #[test]
 fn the_seed_is_in_no_file() {
     let device = Device::ready();
-    device.replace_key(1000).unwrap();
+    device.replace_lost_key(1000);
     assert_key_works(&device, 1000);
     let mut secrets = vec![hex(super::SEEDS[0])];
     secrets.extend(device.seeds.borrow().values().map(|seed| seed.to_vec()));

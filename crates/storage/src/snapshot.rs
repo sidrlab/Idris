@@ -2,13 +2,15 @@
 //! What a release is computed from (docs/specs/signer.md «Выпуск», step 1).
 
 use idris_codec::read_policy;
-use idris_core::{RevId, Time};
-use idris_evidence_core::{Anchor, Policy};
+use idris_core::{Digest, Time};
+use idris_evidence_core::{Anchor, Entry, Policy};
 use rusqlite::{Connection, OptionalExtension};
 
 use crate::content::read_anchors;
+use crate::entry::read_entry_of;
 use crate::release_key::read_current_release_key;
-use crate::{Error, ReleaseKeyRecord, Store, digest_from_sql, read_watermark};
+use crate::request::read_request;
+use crate::{Error, ReleaseKeyRecord, Store, StoredRequest, digest_from_sql, read_watermark};
 
 /// The state of the store at the moment `t`.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -18,20 +20,30 @@ pub struct Snapshot {
     pub policy: Option<Policy>,
     /// The current release key, as [`Store::current_release_key`] gives it.
     pub key: Option<ReleaseKeyRecord>,
-    /// The Anchors of the revision asked for, as [`Store::anchors`] gives them.
+    /// The request asked for; `None` if it is not stored.
+    pub request: Option<RequestRecords>,
+}
+
+/// A stored request and the records that its quote is made of.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct RequestRecords {
+    pub request: StoredRequest,
+    /// The Entry of its place.
+    pub entry: Entry,
+    /// The Anchors of its revision, as [`Store::anchors`] gives them.
     pub anchors: Vec<Anchor>,
 }
 
 impl Store {
-    /// The snapshot at the moment that `clock` gives, with the Anchors of `rev`, in one read
+    /// The snapshot at the moment that `clock` gives, with the request `rqid`, in one read
     /// transaction. It is not a transition: the watermark stays where it is, but a moment
     /// before it is refused with [`Error::ClockBehindWatermark`]. [`Error::Corrupt`] if the
-    /// bytes of Cur are not the policy of its address, or as in
-    /// [`Store::current_release_key`] and [`Store::anchors`].
+    /// bytes of Cur are not the policy of its address, the stored Entry is not the one of the
+    /// place of the request, or as in [`Store::current_release_key`] and [`Store::anchors`].
     pub fn snapshot(
         &mut self,
         clock: impl FnOnce() -> Time,
-        rev: RevId,
+        rqid: Digest,
     ) -> Result<Snapshot, Error> {
         let tx = self.conn.transaction()?;
         let t = clock();
@@ -42,9 +54,20 @@ impl Store {
             t,
             policy: read_policy_of_cur(&tx)?,
             key: read_current_release_key(&tx)?,
-            anchors: read_anchors(&tx, rev)?,
+            request: read_request_records(&tx, rqid)?,
         })
     }
+}
+
+fn read_request_records(conn: &Connection, rqid: Digest) -> Result<Option<RequestRecords>, Error> {
+    let Some(request) = read_request(conn, rqid)? else {
+        return Ok(None);
+    };
+    Ok(Some(RequestRecords {
+        request,
+        entry: read_entry_of(conn, &request.place)?.ok_or(Error::Corrupt("request"))?,
+        anchors: read_anchors(conn, request.place.rev)?,
+    }))
 }
 
 /// Cur, if it is Fresh(Π, t): t ∈ [iss, iss + Δ), A1-r5 Def. 5.1. [`Error::NoPolicy`] if there

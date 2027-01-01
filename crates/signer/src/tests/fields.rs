@@ -8,10 +8,10 @@ use idris_evidence_core::*;
 use idris_graphemes::Unicode18;
 use idris_verifier as v4;
 
-use super::device::{Device, request};
-use super::{addressed, addressed_anchor, anchor, digest, next_policy, seed, skeleton, word};
+use super::device::Device;
+use super::{RUSSIAN, addressed, addressed_anchor, anchor, digest, next_policy, seed, word};
+use crate::Signed;
 use crate::assemble::assemble;
-use crate::{Request, Signed};
 
 /// The unit that V4 has to read, field by field.
 fn read_back(unit: &ReleaseUnit) -> v4::Unit<'static> {
@@ -83,28 +83,32 @@ fn read_back_quote(quote: &QuoteOut) -> v4::Quote<'static> {
     }
 }
 
-/// The context that the contract gives to a unit under the key `key_id`.
-fn context(key_id: Digest, rq: &Request<'_>) -> RequestContext {
+/// The context that the contract gives to a unit under the current key.
+fn context(device: &Device) -> RequestContext {
+    let key_id = device.key().unwrap();
     RequestContext {
         subj: SubjId(u64::from_be_bytes(key_id.0[..8].try_into().unwrap())),
         ter: TerrId(0),
         pur: PurpId(0),
-        loc: rq.loc,
-        sel: Some(rq.rev),
+        loc: RUSSIAN,
+        sel: Some(device.entry.rev),
     }
 }
 
-/// What the core expects of the answer to `rq` now. The address of the request is made of
-/// the same context as the one that Meta has to have.
-fn expected(device: &Device, rq: &Request<'_>) -> v4::Expected {
-    let c = context(device.key().unwrap(), rq);
+/// What the core expects now of the answer to the request `n` with `fb`. The address of the
+/// request is made of the same context as the one that Meta has to have.
+fn expected(device: &Device, n: u8, fb: bool) -> v4::Expected {
+    let (c, entry) = (context(device), &device.entry);
     let request = write_request(&QuoteRequest {
-        rqid: rq.rqid,
+        rqid: digest(n),
         c,
-        rev: rq.rev,
-        aoff: rq.aoff,
-        len: rq.len,
-        preq: rq.preq,
+        rev: entry.rev,
+        aoff: entry.base,
+        len: entry.txt.len() as u64,
+        preq: Some(PageRequest {
+            fac: FacId(entry.obj.0),
+            fallback: fb,
+        }),
     });
     v4::Expected {
         context: v4::Context {
@@ -114,7 +118,7 @@ fn expected(device: &Device, rq: &Request<'_>) -> v4::Expected {
             loc: c.loc.0,
             sel: c.sel.map(|rev| rev.0.0),
         },
-        rqid: rq.rqid.0,
+        rqid: digest(n).0,
         dreq: request.address.0,
         ppid: device.store().current_policy().unwrap().unwrap().pid.0.0,
     }
@@ -150,16 +154,18 @@ fn two_words() -> Entry {
 /// A unit with every kind of item and every kind of page.
 #[test]
 fn v4_gives_every_field_of_the_answer_of_the_gate() {
-    let entries = [two_words()];
-    let anchors = [(5, 6, 3), (11, 9, 4)].map(|(off, len, page)| {
+    let entry = two_words();
+    let mut anchors = [(5, 6, 3), (11, 9, 4)].map(|(off, len, page)| {
         let page = PageIdx(page);
         addressed_anchor(Anchor {
             page,
-            ..anchor(2, 6, off, len)
+            ..anchor(2, 4, off, len)
         })
     });
+    anchors.sort_by_key(|a| a.aid);
     // The third one is of another revision at the same place.
-    let device = Device::with_anchors(&[&anchors[..], &[anchor(3, 6, 5, 6)]].concat());
+    let stored = [&anchors[..], &[anchor(3, 4, 5, 6)]].concat();
+    let device = Device::ready_with(std::slice::from_ref(&entry), &stored);
     let quote = |pid, ev, off, len, page: Option<(u8, bool)>| {
         SkeletonItem::Quote(QuoteItem {
             pid: PropId(pid),
@@ -172,12 +178,12 @@ fn v4_gives_every_field_of_the_answer_of_the_gate() {
             }),
         })
     };
-    let ev = entries[0].id;
+    let ev = entry.id;
     let sk = Skeleton {
         uid: UnitId(1),
         items: vec![
             quote(11, ev, 0, 3, None),
-            quote(12, ev, 4, 4, Some((6, false))),
+            quote(12, ev, 4, 4, Some((4, false))),
             quote(13, ev, 4, 4, Some((7, true))),
             quote(14, ev, 4, 4, Some((7, false))),
             quote(15, ev, 4, 5, None),
@@ -190,27 +196,18 @@ fn v4_gives_every_field_of_the_answer_of_the_gate() {
         ],
     };
     let bytes = write_skeleton(&sk).unwrap();
-    let rq = Request {
-        aoff: 5,
-        len: 8,
-        preq: Some(PageRequest {
-            fac: FacId(digest(6)),
-            fallback: true,
-        }),
-        ..request(7, &bytes, &entries)
-    };
-    let prepared = device.prepare_request(1000, &rq).unwrap();
+    let prepared = device.prepare_skeleton(1000, &bytes).unwrap();
     let signed = device.sign(1500, prepared).unwrap();
 
-    let m = assemble(&sk, &entries, &anchors);
+    let m = assemble(&sk, &entry, &anchors);
     let manifest = write_manifest(&m).unwrap();
     assert_eq!(signed.manifest, manifest);
     let policy = device
         .store()
-        .snapshot(|| Time(1500), rq.rev)
+        .snapshot(|| Time(1500), digest(7))
         .unwrap()
         .policy;
-    let c = context(device.key().unwrap(), &rq);
+    let c = context(&device);
     let kid = manifest.address;
     let unit = gate_a(
         &Unicode18,
@@ -222,7 +219,7 @@ fn v4_gives_every_field_of_the_answer_of_the_gate() {
         Time(1000),
         Some(&sk),
     );
-    let expected = expected(&device, &rq);
+    let expected = expected(&device, 7, true);
     let answer = verify(&signed, &device, &expected, 1500);
     assert_eq!(answer.as_ref(), Ok(&read_back(&unit)));
 
@@ -236,12 +233,10 @@ fn v4_gives_every_field_of_the_answer_of_the_gate() {
     assert_eq!((quote(0).text, quote(0).aoff), ("قلم", 5));
     assert_eq!(quote(0).page, v4::Page::NoClaim);
     assert_eq!((quote(1).text, quote(1).off, quote(1).aoff), ("كتاب", 4, 9));
-    let mut aids = anchors.map(|a| a.aid.0.0);
-    aids.sort();
     let page = v4::Page::Verified {
-        fac: digest(6).0,
+        fac: digest(4).0,
         pages: vec![3, 4],
-        anchors: aids.to_vec(),
+        anchors: anchors.map(|a| a.aid.0.0).to_vec(),
     };
     assert_eq!(quote(1).page, page);
     assert_eq!(quote(2).page, v4::Page::TextOnly { fac: digest(7).0 });
@@ -256,22 +251,26 @@ fn v4_gives_every_field_of_the_answer_of_the_gate() {
     }
 }
 
-/// Obligation 4 of docs/specs/signer.md broken: the quote of another revision is withheld, and
-/// that of the selected one keeps its page, whatever the order of the entries.
+/// Obligation 4 of docs/specs/signer.md broken: a quote of another entry, stored too, is
+/// withheld, and that of the place asked for keeps its page.
 #[test]
-fn a_quote_of_another_revision_takes_nothing_from_the_selected_one() {
-    let anchors = [anchor(2, 6, 0, 3), anchor(3, 6, 0, 3)];
-    let device = Device::with_anchors(&anchors);
-    let foreign = |orig| {
+fn a_quote_of_another_entry_takes_nothing_from_the_one_asked_for() {
+    let entry = |rev, base| {
         addressed(Entry {
-            rev: RevId(digest(3)),
-            orig: OriginId(digest(orig)),
+            rev: RevId(digest(rev)),
+            rlen: Some(20),
+            base,
+            cr: vec![' '],
             ..word()
         })
     };
-    let entries = [foreign(5), word(), foreign(6)];
+    let [foreign, own, next] = [entry(3, 0), entry(2, 0), entry(2, 4)];
+    let entries = [foreign.clone(), own.clone(), next.clone()];
+    // Each of the three has an Anchor of its own.
+    let anchors = [anchor(3, 4, 0, 3), anchor(2, 4, 0, 3), anchor(2, 4, 4, 3)];
+    let device = Device::ready_with(&[own.clone(), foreign, next], &anchors);
     let page = PageRequest {
-        fac: FacId(digest(6)),
+        fac: FacId(digest(4)),
         fallback: false,
     };
     let items = (1..).zip(&entries).map(|(pid, e)| {
@@ -289,32 +288,28 @@ fn a_quote_of_another_revision_takes_nothing_from_the_selected_one() {
         items: items.collect(),
     };
     let bytes = write_skeleton(&sk).unwrap();
-    let rq = Request {
-        preq: Some(page),
-        ..request(7, &bytes, &entries)
-    };
-    let prepared = device.prepare_request(1000, &rq).unwrap();
+    let prepared = device.prepare_skeleton(1000, &bytes).unwrap();
     let signed = device.sign(1000, prepared).unwrap();
-    let m = assemble(&sk, &entries, &anchors[..1]);
-    assert_eq!(m.anchors, anchors[..1]);
+    let m = Manifest {
+        schema: SCHEMA,
+        entries: vec![own],
+        anchors: vec![anchors[1].clone()],
+    };
     assert_eq!(signed.manifest, write_manifest(&m).unwrap());
 
-    let expected = expected(&device, &rq);
+    let expected = expected(&device, 7, true);
     let Ok(v4::Unit::Released(items)) = verify(&signed, &device, &expected, 1000) else {
         panic!("not released");
     };
-    let mismatch = v4::Content::Withheld(v4::QuoteReason::ContextMismatch);
-    assert_eq!(
-        (&items[0].content, &items[2].content),
-        (&mismatch, &mismatch)
-    );
+    let missing = v4::Content::Withheld(v4::QuoteReason::MissingEntry);
+    assert_eq!((&items[0].content, &items[2].content), (&missing, &missing));
     let v4::Content::Quote(quote) = &items[1].content else {
         panic!("{:?}", items[1].content);
     };
     let page = v4::Page::Verified {
-        fac: digest(6).0,
+        fac: digest(4).0,
         pages: vec![0],
-        anchors: vec![anchors[0].aid.0.0],
+        anchors: vec![anchors[1].aid.0.0],
     };
     assert_eq!(quote.page, page);
 }
@@ -323,10 +318,9 @@ fn a_quote_of_another_revision_takes_nothing_from_the_selected_one() {
 #[test]
 fn v4_gives_every_reason_as_it_was_written() {
     let device = Device::ready();
-    let rq = request(7, b"", &[]);
-    let expected = expected(&device, &rq);
+    let expected = expected(&device, 7, true);
     let key_id = device.key().unwrap();
-    let c = context(key_id, &rq);
+    let c = context(&device);
     let (kid, ppid, at) = (digest(8), PolicyId(Digest(expected.ppid)), Time(1000));
     let reasons = [
         QuoteRefusal::MissingEntry,
@@ -367,7 +361,7 @@ fn v4_gives_every_reason_as_it_was_written() {
     for unit in units {
         let object = write_signed_unit(&SignedUnit {
             meta: Meta {
-                rqid: rq.rqid,
+                rqid: digest(7),
                 c,
                 t_s: at,
                 ppid,
@@ -389,24 +383,23 @@ fn v4_gives_every_reason_as_it_was_written() {
 #[test]
 fn a_repeated_release_answers_the_same_request_until_the_key_is_replaced() {
     let device = Device::ready();
-    let (bytes, entries) = (skeleton(vec![]), [word()]);
-    let release = |t, rq| {
-        let prepared = device.prepare_request(t, rq).unwrap();
+    let release = |t, n| {
+        let skeleton = device.skeleton(true);
+        let prepared = device.prepare_request(t, digest(n), &skeleton).unwrap();
         device.sign(t, prepared).unwrap()
     };
-    let rq = request(7, &bytes, &entries);
-    let first_expected = expected(&device, &rq);
-    let first = release(1000, &rq);
-    let second = release(1200, &rq);
+    let first_expected = expected(&device, 7, true);
+    let first = release(1000, 7);
+    let second = release(1200, 7);
     assert_ne!(first.su, second.su);
     for signed in [&first, &second] {
         assert!(verify(signed, &device, &first_expected, 1200).is_ok());
     }
 
-    device.replace_key(1300).unwrap();
-    let rq = request(8, &bytes, &entries);
-    let new_expected = expected(&device, &rq);
-    let third = release(1500, &rq);
+    device.replace_lost_key(1300);
+    assert_eq!(device.ask(1300, 8, true), digest(8));
+    let new_expected = expected(&device, 8, true);
+    let third = release(1500, 8);
     assert!(verify(&third, &device, &new_expected, 1500).is_ok());
     let old = verify(&second, &device, &first_expected, 1500);
     assert_eq!(old, Err(v4::Refusal::Signature));
@@ -424,15 +417,31 @@ fn a_repeated_release_answers_the_same_request_until_the_key_is_replaced() {
 #[test]
 fn a_unit_of_an_older_policy_is_issued_again() {
     let device = Device::ready();
-    let (bytes, entries) = (skeleton(vec![]), [word()]);
-    let rq = request(7, &bytes, &entries);
-    let prepared = device.prepare_request(1000, &rq).unwrap();
+    let prepared = device.prepare(1000).unwrap();
     let signed = device.sign(1000, prepared).unwrap();
     device.publish(1100, &next_policy());
-    let expected = expected(&device, &rq);
+    let expected = expected(&device, 7, true);
     let old = verify(&signed, &device, &expected, 1100);
     assert_eq!(old, Err(v4::Refusal::Policy));
-    let prepared = device.prepare_request(1100, &rq).unwrap();
+    let prepared = device.prepare(1100).unwrap();
     let signed = device.sign(1100, prepared).unwrap();
     assert!(verify(&signed, &device, &expected, 1100).is_ok());
+}
+
+/// Two requests of one place differ in the demand of the page, and so do their addresses.
+#[test]
+fn the_request_says_whether_the_page_is_demanded() {
+    let device = Device::ready();
+    assert_eq!(device.ask(500, 8, false), digest(8));
+    let skeleton = device.skeleton(false);
+    let prepared = device.prepare_request(1000, digest(8), &skeleton).unwrap();
+    let signed = device.sign(1000, prepared).unwrap();
+    let answer = verify(&signed, &device, &expected(&device, 8, false), 1000);
+    let Ok(v4::Unit::Released(items)) = answer else {
+        panic!("{answer:?}");
+    };
+    let withheld = v4::Content::Withheld(v4::QuoteReason::UnverifiedPage);
+    assert_eq!(items[0].content, withheld);
+    let other = verify(&signed, &device, &expected(&device, 8, true), 1000);
+    assert_eq!(other, Err(v4::Refusal::Request));
 }

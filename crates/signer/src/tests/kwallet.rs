@@ -12,11 +12,11 @@ use dbus_secret_service::{EncryptionType, Error, SecretService};
 use idris_codec::release_key_id;
 use idris_core::*;
 
-use super::device::{Device, request};
-use super::{policy, refused, seed, skeleton, word};
+use super::device::Device;
+use super::{policy, refused, seed};
 use crate::key::hex;
 use crate::secret_service::{CALL, SecretServiceKeys, find};
-use crate::{KeyStore, Refusal, Unavailable, prepare, replace_key, sign};
+use crate::{KeyStore, Refusal, Unavailable, ensure_key, prepare, replace_key, sign};
 
 /// Longer than any call here takes.
 const LONG: Duration = Duration::from_secs(20);
@@ -222,7 +222,7 @@ fn a_desktop_without_a_key_store_is_unavailable() {
     assert_eq!(keys.delete(&key_id(0)), Err(Unavailable));
 }
 
-/// From the first release to the replacement of the key.
+/// From the first key to its replacement.
 #[test]
 #[ignore = "tools/kwallet_runner.py"]
 fn a_unit_is_signed_with_a_seed_from_the_wallet() {
@@ -230,24 +230,26 @@ fn a_unit_is_signed_with_a_seed_from_the_wallet() {
     let device = Device::empty();
     device.publish(500, &policy(5000));
     let store: &Mutex<_> = &device.store;
-    let (skeleton, entries) = (skeleton(vec![]), [word()]);
-    let rq = request(7, &skeleton, &entries);
     let clock = || Time(1000);
+    let prepared = || {
+        let rqid = device.ask(1000, 7, true);
+        prepare(store, clock, rqid, &device.skeleton(true)).unwrap()
+    };
 
-    let prepared = prepare(store, &keys, clock, &rq).unwrap();
+    ensure_key(store, &keys, clock).unwrap();
     let old = device.key().unwrap();
-    sign(store, &keys, clock, prepared).unwrap();
-
-    let before = prepare(store, &keys, clock, &rq).unwrap();
+    sign(store, &keys, clock, prepared()).unwrap();
+    // A key that works stays.
     replace_key(store, &keys, clock).unwrap();
-    assert_ne!(device.key(), Some(old));
-    assert!(keys.get(&old).unwrap().is_none());
-    refused!(sign(store, &keys, clock, before), Refusal::KeyChanged);
-    let prepared = prepare(store, &keys, clock, &rq).unwrap();
-    sign(store, &keys, clock, prepared).unwrap();
+    assert_eq!(device.key(), Some(old));
+    sign(store, &keys, clock, prepared()).unwrap();
 
     // The user has removed the seed by hand.
-    let prepared = prepare(store, &keys, clock, &rq).unwrap();
-    keys.delete(&device.key().unwrap()).unwrap();
-    refused!(sign(store, &keys, clock, prepared), Refusal::KeyLost);
+    keys.delete(&old).unwrap();
+    refused!(sign(store, &keys, clock, prepared()), Refusal::KeyLost);
+    let before = prepared();
+    replace_key(store, &keys, clock).unwrap();
+    assert_ne!(device.key(), Some(old));
+    refused!(sign(store, &keys, clock, before), Refusal::KeyChanged);
+    sign(store, &keys, clock, prepared()).unwrap();
 }

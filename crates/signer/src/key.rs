@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-//! The release key: where its seed is kept, how it is created and replaced
+//! The release key: where its seed is kept, how the key is created and replaced
 //! (docs/specs/signer.md, «Ключ»).
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -36,53 +36,90 @@ impl From<Unavailable> for Refusal {
     }
 }
 
-/// Make a new key the current one at the moment that `clock` gives, then remove the seed
-/// of the previous one. Only for a command of the user: V4 refuses every unit signed
-/// before, and each has to be released anew as a new request.
+/// Create the first key at the moment that `clock` gives. If there is a key already, nothing
+/// is done and the key store is not asked: that the seed of the key is lost, [`sign`] tells.
 ///
-/// After a refusal the previous key is still current and has its seed, except that after
-/// [`Refusal::Store`] the new key may be the current one, if the outcome of the COMMIT is
-/// not known. That the old seed could not be removed is not told: no one trusts its key any
-/// more.
+/// After a success there is a current key, of this call or of another thread. After a refusal
+/// there is none, except that after [`Refusal::Store`] there may be one, if the outcome of the
+/// COMMIT is not known.
+///
+/// [`sign`]: crate::sign
+pub fn ensure_key(
+    store: &Mutex<Store>,
+    keys: &dyn KeyStore,
+    clock: impl FnOnce() -> Time,
+) -> Result<(), Refusal> {
+    if lock(store).current_release_key()?.is_some() {
+        return Ok(());
+    }
+    create_key(store, keys, clock, None)
+}
+
+/// Replace the current key if its seed is lost: make a new key the current one at the moment
+/// that `clock` gives, then remove what is left of the old seed. With the key the stored
+/// requests and units are deleted: V4 would refuse them.
+///
+/// A success means that there is nothing to replace any more: also if the seed is in its place,
+/// there is no key, or another call has replaced the key since its seed was looked for. Then
+/// nothing is changed. After a refusal the key is still current, except that after
+/// [`Refusal::Store`] the new one may be, if the outcome of the COMMIT is not known. That the
+/// rest of the old seed could not be removed is not told: no one trusts its key any more.
 pub fn replace_key(
     store: &Mutex<Store>,
     keys: &dyn KeyStore,
     clock: impl FnOnce() -> Time,
 ) -> Result<(), Refusal> {
-    create_key(store, keys, clock, true)
+    let Some(key) = lock(store).current_release_key()? else {
+        return Ok(());
+    };
+    if seed_of(keys, &key.key_id, &key.public)?.is_some() {
+        return Ok(());
+    }
+    create_key(store, keys, clock, Some(key.key_id))
 }
 
-/// Create a key and make it the current one, if there is none or if it may `replace` that
-/// one. After a success there is a current key, of this call or of another thread.
+/// The seed of the public key `public`, whose key_id is `key_id`; `None` if it is lost: there
+/// is none under this key_id, or it is of another key.
+pub(crate) fn seed_of(
+    keys: &dyn KeyStore,
+    key_id: &Digest,
+    public: &[u8; 32],
+) -> Result<Option<Seed>, Unavailable> {
+    let seed = keys.get(key_id)?;
+    Ok(seed.filter(|seed| seed.public() == *public))
+}
+
+/// Create a key and make it the current one in place of `replaced`, the key_id of the key that
+/// was current, or `None` if there was no key. If in the transition another key is current, the
+/// new one is of no use and its seed is removed.
 ///
 /// The public key reaches the database after its seed was read back. This does not prove that
 /// the seed is on the disk: KWallet writes its file some seconds later, and if it ends before
 /// that, the key is lost. A seed without its key may be left behind, and no one uses it: after
 /// an error of the database it is not removed, for the COMMIT may have succeeded.
-pub(crate) fn create_key(
+fn create_key(
     store: &Mutex<Store>,
     keys: &dyn KeyStore,
     clock: impl FnOnce() -> Time,
-    replace: bool,
+    replaced: Option<Digest>,
 ) -> Result<(), Refusal> {
     let seed = Seed::random().ok_or(Refusal::KeyUnavailable)?;
     let public = seed.public();
     let key_id = release_key_id(&public);
     keys.put(&key_id, &seed)?;
-    let kept = keys.get(&key_id)?;
-    if kept.is_none_or(|kept| kept.public() != public) {
+    if seed_of(keys, &key_id, &public)?.is_none() {
         return Err(Refusal::KeyUnavailable);
     }
     let unused = {
         let mut store = lock(store);
         let mut transition = store.begin(clock)?;
-        match transition.current_release_key()? {
-            Some(_) if !replace => Some(key_id),
-            previous => {
-                transition.add_release_key(&public)?;
-                transition.commit()?;
-                previous.map(|key| key.key_id)
-            }
+        let current = transition.current_release_key()?;
+        if current.map(|key| key.key_id) == replaced {
+            transition.add_release_key(&public)?;
+            transition.commit()?;
+            replaced
+        } else {
+            Some(key_id)
         }
     };
     if let Some(key_id) = unused {

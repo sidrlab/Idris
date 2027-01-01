@@ -7,40 +7,17 @@ use idris_codec::{
     Inputs, Meta, N_MAX, Object, QuoteRequest, SCHEMA, SignedUnit, SkeletonRead, read_skeleton,
     skeleton_object, write_manifest, write_request, write_signed_unit,
 };
-use idris_core::{Digest, Lang, PurpId, RevId, SubjId, TerrId, Time};
+use idris_core::{Digest, FacId, PurpId, TerrId, Time};
 use idris_evidence_core::{
     Anchor, Entry, Manifest, PageRequest, Policy, ReleaseItem, ReleaseUnit, RequestContext, gate_a,
 };
 use idris_graphemes::Unicode18;
-use idris_storage::{Error, Release, ReleaseKeyRecord, Snapshot, Store};
+use idris_storage::{Error, Release, ReleaseKeyRecord, RequestRecords, Store};
 use idris_verifier::ReleaseKey;
 
 use crate::Refusal;
 use crate::assemble::assemble;
-use crate::key::{KeyStore, create_key, lock};
-
-/// What the user asked for, and what the core has for the answer. The moment, the policy,
-/// the key, the subject and the Anchors are not here: the crate takes them from the store
-/// itself (threat У10 of docs/specs/security.md).
-#[derive(Clone, Copy)]
-pub struct Request<'a> {
-    /// 32 random bytes of the OS. One rqid is of one request: the same place, page, `loc`
-    /// and key.
-    pub rqid: Digest,
-    /// The language of the interface.
-    pub loc: Lang,
-    /// The place the user selected: `len` scalars of `rev` from `aoff`.
-    pub rev: RevId,
-    pub aoff: u64,
-    pub len: u64,
-    /// `None` if no page was asked for.
-    pub preq: Option<PageRequest>,
-    /// The bytes of the skeleton made for this place. That its quotes lie inside it and ask
-    /// for the same page is for the caller.
-    pub skeleton: &'a [u8],
-    /// The entries that the quotes name, each as `read_entry` of the codec gives it.
-    pub entries: &'a [Entry],
-}
+use crate::key::{KeyStore, lock, seed_of};
 
 /// An answer of the gate, ready to be signed. Only this crate makes one, and nothing else
 /// can be signed.
@@ -71,37 +48,60 @@ pub struct Signed {
     pub manifest: Object,
 }
 
-/// Steps 1 and 2 of the release: the answer of the gate to `rq` on a snapshot of the
-/// database at the moment that `clock` gives. If there is no key yet, it is created first;
-/// nothing else is changed.
+/// Steps 1 and 2 of the release: the answer of the gate to the stored request `rqid` on a
+/// snapshot of the database at the moment that `clock` gives. Nothing is changed.
 ///
-/// The checks are in this order: the clock, the policy, the key, the translation.
+/// `skeleton` is the bytes of the skeleton made for this request. That its quotes lie inside
+/// the place and ask for the same page is for the caller. Of the records of the source only the
+/// Entry of the place and the Anchors of its revision are looked at: a quote of another Entry
+/// is refused as `missing_entry`. The moment, the policy, the key, the request and these
+/// records are of one snapshot and not of the caller (threat У10 of docs/specs/security.md):
+/// read apart, they could miss an import in between, and with it a dispute about the page.
+///
+/// The checks are in this order: the clock, the policy, the key and the request, the
+/// translation.
 pub fn prepare(
     store: &Mutex<Store>,
-    keys: &dyn KeyStore,
-    clock: impl Fn() -> Time,
-    rq: &Request<'_>,
+    clock: impl FnOnce() -> Time,
+    rqid: Digest,
+    skeleton: &[u8],
 ) -> Result<Prepared, Refusal> {
-    loop {
-        // The Anchors are of one moment with Cur: read apart from it, they could miss an
-        // import in between, and with it a dispute about the page. The other revisions are not
-        // needed: a quote of theirs is refused before its page.
-        let Snapshot {
-            t,
-            policy,
-            key,
-            anchors,
-        } = lock(store).snapshot(&clock, rq.rev)?;
-        let policy = policy.ok_or(Refusal::NoPolicy)?;
-        if let Some(key) = key {
-            // V4 has to trust this key, and the rule is written there.
-            if ReleaseKey::from_bytes(&key.public).is_none() {
-                return Err(Refusal::Store(Error::Corrupt("release key")));
-            }
-            return compute(t, &policy, &key, &anchors, rq);
-        }
-        // Then there is a key, and the snapshot is taken anew.
-        create_key(store, keys, &clock, false)?;
+    let snapshot = lock(store).snapshot(clock, rqid)?;
+    let policy = snapshot.policy.ok_or(Refusal::NoPolicy)?;
+    let (Some(key), Some(records)) = (snapshot.key, snapshot.request) else {
+        return Err(Refusal::NoRequest);
+    };
+    // V4 has to trust this key, and the rule is written there.
+    if ReleaseKey::from_bytes(&key.public).is_none() {
+        return Err(Refusal::Store(Error::Corrupt("release key")));
+    }
+    let rq = quote_request(rqid, &key, &records);
+    let (entry, anchors) = (&records.entry, &records.anchors);
+    compute(snapshot.t, &policy, &key, &rq, entry, anchors, skeleton)
+}
+
+/// ReqAPI of the stored request `rqid` under the current key (docs/specs/signer.md, «Типы и
+/// байты»): the territory is 0, the purpose 0, personal, and the page asked for is of the PDF
+/// of the revision.
+fn quote_request(rqid: Digest, key: &ReleaseKeyRecord, records: &RequestRecords) -> QuoteRequest {
+    let RequestRecords { request, entry, .. } = records;
+    let place = request.place;
+    QuoteRequest {
+        rqid,
+        c: RequestContext {
+            subj: key.subject(),
+            ter: TerrId(0),
+            pur: PurpId(0),
+            loc: request.loc,
+            sel: Some(place.rev),
+        },
+        rev: place.rev,
+        aoff: place.aoff,
+        len: place.len,
+        preq: Some(PageRequest {
+            fac: FacId(entry.obj.0),
+            fallback: request.fb,
+        }),
     }
 }
 
@@ -126,8 +126,7 @@ pub fn sign(
 ) -> Result<Signed, Refusal> {
     let key_id = prepared.release.key_id;
     // Before the transition: the key store may wait for the user.
-    let seed = keys.get(&key_id)?;
-    let Some(seed) = seed.filter(|seed| seed.public() == prepared.public) else {
+    let Some(seed) = seed_of(keys, &key_id, &prepared.public)? else {
         // The seed of a key that was replaced is removed: this is no lost key.
         let current = lock(store).current_release_key()?;
         return Err(match current {
@@ -164,8 +163,9 @@ pub fn sign(
 }
 
 /// Step 2 of the release: the unit that answers `rq` at `t_s` under `policy`, the current
-/// one, with everything that is signed beside it. `anchors` are those of `rq.rev`. The unit
-/// depends on the arguments alone.
+/// one, with everything that is signed beside it. `entry` is the one of the place of `rq`, and
+/// `anchors` are those of its revision, in the order of [`Store::anchors`]. The unit depends on
+/// the arguments alone.
 ///
 /// A skeleton that cannot be read is answered too, by `malformed_unit` with the empty
 /// manifest. The one refusal is [`Refusal::Translation`].
@@ -173,16 +173,18 @@ pub(crate) fn compute(
     t_s: Time,
     policy: &Policy,
     key: &ReleaseKeyRecord,
+    rq: &QuoteRequest,
+    entry: &Entry,
     anchors: &[Anchor],
-    rq: &Request<'_>,
+    skeleton: &[u8],
 ) -> Result<Prepared, Refusal> {
-    let sk = match read_skeleton(rq.skeleton) {
+    let sk = match read_skeleton(skeleton) {
         SkeletonRead::Translation => return Err(Refusal::Translation),
         SkeletonRead::Malformed => None,
         SkeletonRead::Decoded(sk) => Some(sk),
     };
     let m = match &sk {
-        Some(sk) => assemble(sk, rq.entries, anchors),
+        Some(sk) => assemble(sk, entry, anchors),
         None => Manifest {
             schema: SCHEMA,
             entries: vec![],
@@ -191,37 +193,28 @@ pub(crate) fn compute(
     };
     #[expect(
         clippy::expect_used,
-        reason = "`assemble` gives the scheme 1 and lists that ascend by address"
+        reason = "`assemble` gives the scheme 1, one entry and Anchors that ascend by address"
     )]
     let manifest = write_manifest(&m).expect("a manifest of ascending records");
     let kid = manifest.address;
 
-    let c = context(key.key_id, rq);
-    let unit = gate_a(&Unicode18, N_MAX, kid, &m, policy, &c, t_s, sk.as_ref());
+    let unit = gate_a(&Unicode18, N_MAX, kid, &m, policy, &rq.c, t_s, sk.as_ref());
     let reason = match &unit {
         ReleaseUnit::Withheld(reason) => Some(*reason),
         ReleaseUnit::Released { .. } => None,
     };
-    let request = write_request(&QuoteRequest {
-        rqid: rq.rqid,
-        c,
-        rev: rq.rev,
-        aoff: rq.aoff,
-        len: rq.len,
-        preq: rq.preq,
-    });
     let deadline = deadline(policy, &unit);
     let signed_unit = write_signed_unit(&SignedUnit {
         meta: Meta {
             rqid: rq.rqid,
-            c,
+            c: rq.c,
             t_s,
             ppid: policy.pid,
             kid,
         },
         unit,
-        dsk: skeleton_object(rq.skeleton).address,
-        dreq: request.address,
+        dsk: skeleton_object(skeleton).address,
+        dreq: write_request(rq).address,
         inputs: Inputs::none(),
         key_id: key.key_id,
     });
@@ -243,19 +236,6 @@ pub(crate) fn compute(
         },
         deadline,
     })
-}
-
-/// The context c of Meta and of the request (docs/specs/signer.md, «Типы и байты»): the
-/// subject is the first 8 bytes of the key_id, the territory 0, the purpose 0, personal.
-fn context(key_id: Digest, rq: &Request<'_>) -> RequestContext {
-    let Digest([a, b, c, d, e, f, g, h, ..]) = key_id;
-    RequestContext {
-        subj: SubjId(u64::from_be_bytes([a, b, c, d, e, f, g, h])),
-        ter: TerrId(0),
-        pur: PurpId(0),
-        loc: rq.loc,
-        sel: Some(rq.rev),
-    }
 }
 
 /// See [`Prepared::deadline`]. The terms are compared with the end of Π too, for a unit may

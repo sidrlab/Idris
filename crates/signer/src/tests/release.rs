@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 //! `prepare` and `sign` (docs/specs/signer.md, «Выпуск»). On the device the policy ends the
-//! term of the quote at 2000, and the key 0 is current.
+//! term of the quote at 2000, the key 0 is current, and the request 7 is stored.
 
 use idris_core::*;
 use idris_evidence_core::*;
@@ -65,6 +65,7 @@ fn a_released_unit_is_signed_while_the_policy_is_fresh() {
     let device = Device::empty();
     device.publish(500, &policy(1000));
     device.add_key(500, 0);
+    device.ask(500, 7, true);
     let prepared = device.prepare(1000).unwrap();
     refused!(device.sign(1500, prepared), Refusal::Changed);
     assert_nothing_signed(&device, 500);
@@ -111,12 +112,24 @@ fn a_translation_is_refused() {
     let refused = device.prepare_skeleton(1000, &bytes);
     refused!(refused, Refusal::Translation);
 
-    // The first key is asked for before the skeleton is read.
+    // The request is looked for before the skeleton is read.
+    let refused = device.prepare_request(1000, digest(8), &bytes);
+    refused!(refused, Refusal::NoRequest);
+}
+
+/// The first key deletes the requests made before it, as every new one does.
+#[test]
+fn only_a_stored_request_is_answered_and_only_by_a_key() {
     let device = Device::empty();
+    device.ask(500, 7, true);
+    refused!(device.prepare(1000), Refusal::NoPolicy);
     device.publish(500, &policy(5000));
-    device.fault.set(Fault::Closed);
-    let refused = device.prepare_skeleton(1000, &bytes);
-    refused!(refused, Refusal::KeyUnavailable);
+    refused!(device.prepare(1000), Refusal::NoRequest);
+    assert_eq!(device.key(), None);
+    device.add_key(500, 0);
+    refused!(device.prepare(1000), Refusal::NoRequest);
+    device.ask(500, 7, true);
+    device.prepare(1000).unwrap();
 }
 
 #[test]
@@ -172,7 +185,7 @@ fn a_replaced_key_is_told_from_a_lost_one() {
     // The seed of the old key is removed.
     let device = Device::ready();
     let prepared = device.prepare(1000).unwrap();
-    device.replace_key(1000).unwrap();
+    device.replace_lost_key(1000);
     refused!(device.sign(1000, prepared), Refusal::KeyChanged);
     assert_nothing_signed(&device, 1000);
 
@@ -235,7 +248,7 @@ fn a_closed_key_store_changes_nothing() {
 #[test]
 fn without_a_commit_there_is_no_signature() {
     let device = Device::with_failing_commit("audit_log", "NEW.event = 4");
-    device.accept_policy_and_key();
+    device.get_ready();
     let prepared = device.prepare(1000).unwrap();
     let signed = device.sign(1000, prepared);
     refused!(signed, Refusal::Store(Error::Sqlite(_)));
@@ -258,5 +271,6 @@ fn a_panic_of_another_thread_does_not_close_the_release() {
     assert!(device.store.is_poisoned());
     let prepared = device.prepare(1000).unwrap();
     device.sign(1000, prepared).unwrap();
-    device.replace_key(1000).unwrap();
+    device.replace_lost_key(1000);
+    device.ensure_key(1000).unwrap();
 }

@@ -42,7 +42,7 @@ pub use provenance::{Method, ObjectKind, Provenance, ProvenanceRecord};
 pub use release_key::ReleaseKeyRecord;
 pub use request::{Passage, Requested, StoredRequest};
 pub use show::{Display, Displayed, Part, Stretch};
-pub use snapshot::Snapshot;
+pub use snapshot::{RequestRecords, Snapshot};
 pub use transition::Transition;
 pub use unit::{NewUnit, StoredUnit};
 

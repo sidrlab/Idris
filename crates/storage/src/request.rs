@@ -4,7 +4,7 @@
 use idris_codec::{Origin, OriginKind, OriginMethod, write_origin};
 use idris_core::{Digest, EvId, Lang, Op, OriginId, RevId, Time};
 use idris_evidence_core::PolicyDecision;
-use rusqlite::{OptionalExtension, Row, params};
+use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use crate::audit::{int, uint};
 use crate::content::read_text_revision;
@@ -88,14 +88,7 @@ impl Transition<'_> {
     /// The request with the number `rqid`; `None` if there is none, or the cleanup or a new
     /// key has deleted it.
     pub fn stored_request(&self, rqid: Digest) -> Result<Option<StoredRequest>, Error> {
-        self.tx
-            .query_row(
-                "SELECT rev, aoff, len, fb, loc FROM quote_request WHERE rqid = ?1",
-                [&rqid.0[..]],
-                |r| Ok(request_of_row(r)),
-            )
-            .optional()?
-            .transpose()
+        read_request(&self.tx, rqid)
     }
 
     /// Cut and store the Entry of `place`, which has none, or say why not.
@@ -171,6 +164,19 @@ impl Transition<'_> {
             Ok(rqid)
         })
     }
+}
+
+pub(crate) fn read_request(
+    conn: &Connection,
+    rqid: Digest,
+) -> Result<Option<StoredRequest>, Error> {
+    conn.query_row(
+        "SELECT rev, aoff, len, fb, loc FROM quote_request WHERE rqid = ?1",
+        [&rqid.0[..]],
+        |r| Ok(request_of_row(r)),
+    )
+    .optional()?
+    .transpose()
 }
 
 fn request_of_row(r: &Row<'_>) -> Result<StoredRequest, Error> {

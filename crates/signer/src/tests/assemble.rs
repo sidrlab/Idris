@@ -33,9 +33,12 @@ fn quote(pid: u64, ev: EvId, off: u64, len: u64, fac: Option<u8>) -> SkeletonIte
     })
 }
 
-fn manifest(items: Vec<SkeletonItem>, entries: &[Entry], anchors: &[Anchor]) -> Manifest {
+/// The Anchors are given in the order of the store.
+fn manifest(items: Vec<SkeletonItem>, entry: &Entry, anchors: &[Anchor]) -> Manifest {
+    let mut anchors = anchors.to_vec();
+    anchors.sort_by_key(|a| a.aid);
     let uid = UnitId(1);
-    let m = assemble(&Skeleton { uid, items }, entries, anchors);
+    let m = assemble(&Skeleton { uid, items }, entry, &anchors);
     // Whatever is assembled has an address.
     assert!(write_manifest(&m).is_some());
     m
@@ -48,52 +51,36 @@ fn assert_taken(base: u64, (q_off, q_len): (u64, u64), (off, len): (u64, u64), t
     let e = entry(2, base);
     let a = anchor(2, 6, off, len);
     let items = vec![quote(1, e.id, q_off, q_len, Some(6))];
-    let m = manifest(items, &[e], std::slice::from_ref(&a));
+    let m = manifest(items, &e, std::slice::from_ref(&a));
     let expected = if taken { vec![a] } else { vec![] };
     assert_eq!(m.anchors, expected);
 }
 
 #[test]
-fn entries_are_those_that_a_quote_names() {
-    let [x, y, z] = [entry(1, 0), entry(2, 0), entry(3, 0)];
-    let items = vec![
-        quote(1, z.id, 0, 1, None),
-        quote(2, EvId(digest(99)), 0, 1, Some(6)),
-        quote(3, x.id, 0, 1, None),
-        quote(4, z.id, 5, 1, None),
-        SkeletonItem::Unknown {
-            pid: PropId(5),
-            tag: 9,
-            body: y.id.0.0.to_vec(),
-        },
-    ];
-    let m = manifest(items, &[x.clone(), y, z.clone()], &[]);
-    let mut expected = vec![x, z];
-    expected.sort_by_key(|e| e.id);
-    assert_eq!(m.schema, 1);
-    assert_eq!(m.entries, expected);
+fn the_entry_is_taken_when_a_quote_names_it() {
+    let e = entry(2, 0);
+    let unknown = SkeletonItem::Unknown {
+        pid: PropId(5),
+        tag: 9,
+        body: e.id.0.0.to_vec(),
+    };
+    let other = quote(1, EvId(digest(99)), 0, 10, Some(6));
+    let anchors = [anchor(2, 6, 0, 10)];
+    let m = manifest(vec![other.clone(), unknown], &e, &anchors);
+    assert_eq!((m.schema, m.entries, m.anchors), (1, vec![], vec![]));
+    let m = manifest(vec![other, quote(2, e.id, 0, 1, None)], &e, &anchors);
+    assert_eq!((m.schema, m.entries, m.anchors), (1, vec![e], vec![]));
 }
 
-/// The store gives every record twice and in both orders.
+/// Two quotes meet the same Anchors.
 #[test]
-fn records_ascend_by_address_without_repetition() {
-    let mut entries: Vec<Entry> = (0..8).map(|base| entry(2, base)).collect();
+fn records_are_taken_once_and_ascend_by_address() {
+    let e = entry(2, 0);
     let mut anchors: Vec<Anchor> = (1..9).map(|len| anchor(2, 6, 0, len)).collect();
-    let items = || {
-        let quotes = (1..).zip(0..8);
-        let quotes = quotes.map(|(pid, base)| quote(pid, entry(2, base).id, 0, 10, Some(6)));
-        quotes.collect()
-    };
-    // The quote at the base 0 meets all the Anchors.
-    let given = manifest(items(), &entries, &anchors);
-    entries.extend_from_within(..);
-    anchors.extend_from_within(..);
-    entries.reverse();
-    anchors.reverse();
-    assert_eq!(manifest(items(), &entries, &anchors), given);
-    assert_eq!((given.entries.len(), given.anchors.len()), (8, 8));
-    assert!(given.entries.is_sorted_by_key(|e| e.id));
-    assert!(given.anchors.is_sorted_by_key(|a| a.aid));
+    let quotes = [1, 2].map(|pid| quote(pid, e.id, 0, 10, Some(6)));
+    let m = manifest(quotes.to_vec(), &e, &anchors);
+    anchors.sort_by_key(|a| a.aid);
+    assert_eq!((m.entries, m.anchors), (vec![e], anchors));
 }
 
 /// The quote is [15, 19) of the revision.
@@ -149,7 +136,7 @@ fn an_anchor_is_taken_only_verified_and_of_the_revision_and_facsimile() {
     ];
     let taken = |fac| {
         let items = vec![quote(1, e.id, 0, 10, fac)];
-        manifest(items, std::slice::from_ref(&e), &anchors).anchors
+        manifest(items, &e, &anchors).anchors
     };
     assert_eq!(taken(Some(6)), [good]);
     assert_eq!(taken(None), []);
@@ -157,24 +144,18 @@ fn an_anchor_is_taken_only_verified_and_of_the_revision_and_facsimile() {
 
 #[test]
 fn every_quote_brings_its_own_anchors() {
-    let [x, y] = [entry(2, 0), entry(2, 100)];
-    let items = vec![
-        quote(1, x.id, 0, 10, Some(6)),
-        quote(2, y.id, 0, 10, Some(6)),
-    ];
-    let mut anchors = vec![anchor(2, 6, 0, 10), anchor(2, 6, 100, 10)];
+    let e = entry(2, 0);
+    let items = vec![quote(1, e.id, 0, 5, Some(6)), quote(2, e.id, 5, 5, Some(6))];
+    let mut anchors = vec![anchor(2, 6, 0, 5), anchor(2, 6, 5, 5)];
     anchors.sort_by_key(|a| a.aid);
-    assert_eq!(manifest(items, &[x, y], &anchors).anchors, anchors);
+    assert_eq!(manifest(items, &e, &anchors).anchors, anchors);
 }
 
-/// The revision of one quote and the facsimile of another do not make a request.
+/// The place of one quote and the facsimile of another do not make a request.
 #[test]
 fn an_anchor_answers_one_quote_as_a_whole() {
-    let [x, y] = [entry(2, 0), entry(3, 0)];
-    let items = vec![
-        quote(1, x.id, 0, 10, Some(6)),
-        quote(2, y.id, 0, 10, Some(7)),
-    ];
-    let anchors = [anchor(2, 7, 0, 10), anchor(3, 6, 0, 10)];
-    assert_eq!(manifest(items, &[x, y], &anchors).anchors, []);
+    let e = entry(2, 0);
+    let items = vec![quote(1, e.id, 0, 5, Some(6)), quote(2, e.id, 5, 5, Some(7))];
+    let anchors = [anchor(2, 7, 0, 5), anchor(2, 6, 5, 5)];
+    assert_eq!(manifest(items, &e, &anchors).anchors, []);
 }

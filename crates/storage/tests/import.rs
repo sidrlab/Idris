@@ -300,8 +300,10 @@ impl Graphemes for EveryPlace {
 /// The page of a quote of the whole page 12 of the pair, counted from 0, as the gate answers
 /// at `t` by Cur and the Anchors of the store.
 fn page_of_the_quote(store: &mut Store, t: u64, pair: &Package) -> Result<PageIdx, QuoteRefusal> {
-    let snapshot = store.snapshot(|| Time(t), pair.rev()).unwrap();
+    // No request has this number: the quote here is not cut by the store.
+    let snapshot = store.snapshot(|| Time(t), Digest([0; 32])).unwrap();
     let policy = snapshot.policy.unwrap();
+    let anchors = store.anchors(pair.rev()).unwrap();
     let right = &pair.anchors()[9];
     assert_eq!((right.off, right.len, right.page), (4521, 590, PageIdx(11)));
     let text = pair.text().chars();
@@ -330,7 +332,7 @@ fn page_of_the_quote(store: &mut Store, t: u64, pair: &Package) -> Result<PageId
     let m = Manifest {
         schema: SCHEMA,
         entries: vec![entry],
-        anchors: snapshot.anchors,
+        anchors,
     };
     let c = RequestContext {
         subj: CTX.subj,

@@ -504,6 +504,31 @@ fn damaged_entry_is_not_taken_for_the_one_of_its_place() {
             matches!(answer, Err(Error::Corrupt("entry"))),
             "{case}: {answer:?}"
         );
+        let snapshot = store.snapshot(|| Time(100), rqid(1));
+        assert!(
+            matches!(snapshot, Err(Error::Corrupt("entry"))),
+            "{case}: {snapshot:?}"
+        );
+    }
+}
+
+/// The schema keeps no request without the Entry of its place.
+#[test]
+fn snapshot_has_neither_a_damaged_anchor_nor_a_request_without_its_entry() {
+    let book = text("one two");
+    for (table, set, what) in [
+        ("anchor", "body = x'00'", "anchor"),
+        ("quote_request", "aoff = 1", "request"),
+    ] {
+        let dir = TempDir::new("request-damaged-snapshot");
+        let mut store = store_with(&dir, &book);
+        acquired(&mut store, place(&book, 0, 3), 1);
+        damage(&store, table, set);
+        let snapshot = store.snapshot(|| Time(100), rqid(1));
+        assert!(
+            matches!(snapshot, Err(Error::Corrupt(w)) if w == what),
+            "{table}: {snapshot:?}"
+        );
     }
 }
 

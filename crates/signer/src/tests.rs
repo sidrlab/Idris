@@ -38,6 +38,9 @@ const SEEDS: [&str; 2] = [
     "4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb",
 ];
 
+/// The language of the interface, rus.
+const RUSSIAN: Lang = Lang(0x72_7573);
+
 fn hex(s: &str) -> Vec<u8> {
     (0..s.len())
         .step_by(2)

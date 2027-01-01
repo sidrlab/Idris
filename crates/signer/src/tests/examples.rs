@@ -3,15 +3,33 @@
 //! signed units are those that the tests of `idris-verifier` read: neither the bytes nor
 //! the signatures there are of the product.
 
-use idris_codec::{Object, write_skeleton};
+use idris_codec::{Object, QuoteRequest, write_skeleton};
 use idris_core::*;
 use idris_evidence_core::*;
 
-use super::{addressed, digest, hex, policy, record, seed, skeleton, translation, word};
+use super::{RUSSIAN, anchor, digest, hex, policy, record, seed, skeleton, translation, word};
+use crate::Refusal;
 use crate::release::{Prepared, compute};
-use crate::{Refusal, Request};
 
 /// The user selected the word and asked for no page.
+fn request(key: usize, rqid: u8) -> QuoteRequest {
+    let rev = RevId(digest(2));
+    QuoteRequest {
+        rqid: digest(rqid),
+        c: RequestContext {
+            subj: record(key).subject(),
+            ter: TerrId(0),
+            pur: PurpId(0),
+            loc: RUSSIAN,
+            sel: Some(rev),
+        },
+        rev,
+        aoff: 0,
+        len: 3,
+        preq: None,
+    }
+}
+
 fn answer(
     key: usize,
     rqid: u8,
@@ -19,18 +37,8 @@ fn answer(
     policy: &Policy,
     skeleton: &[u8],
 ) -> Result<Prepared, Refusal> {
-    let request = Request {
-        rqid: digest(rqid),
-        // rus
-        loc: Lang(0x72_7573),
-        rev: RevId(digest(2)),
-        aoff: 0,
-        len: 3,
-        preq: None,
-        skeleton,
-        entries: &[word()],
-    };
-    compute(Time(t), policy, &record(key), &[], &request)
+    let rq = request(key, rqid);
+    compute(Time(t), policy, &record(key), &rq, &word(), &[], skeleton)
 }
 
 fn assert_signed(prepared: &Prepared, key: usize, name: &str) {
@@ -67,56 +75,49 @@ fn a_policy_that_is_not_fresh() {
     assert_signed(&prepared, 0, "stale-policy");
 }
 
-/// The deadline of the unit that answers two quotes of the same word, `first` and `second`,
-/// from the entries `entries`.
-fn deadline(policy: &Policy, entries: &[Entry; 2], [first, second]: [usize; 2]) -> Option<Time> {
-    let quote = |pid, i: usize| {
+/// The deadline of the unit with two quotes of the word, each with its page demanded or without
+/// a page.
+fn deadline(policy: &Policy, page: &Anchor, paged: [bool; 2]) -> Option<Time> {
+    let page_request = PageRequest {
+        fac: page.fac,
+        fallback: false,
+    };
+    let quotes = (1..).map(PropId).zip(paged).map(|(pid, paged)| {
         SkeletonItem::Quote(QuoteItem {
-            pid: PropId(pid),
-            ev: entries[i].id,
+            pid,
+            ev: word().id,
             off: 0,
             len: 3,
-            preq: None,
+            preq: paged.then_some(page_request),
         })
-    };
-    let items = vec![quote(1, first), quote(2, second)];
+    });
     let uid = UnitId(1);
-    let request = Request {
-        rqid: digest(7),
-        loc: Lang(0),
-        rev: RevId(digest(2)),
-        aoff: 0,
-        len: 3,
-        preq: None,
-        skeleton: &write_skeleton(&Skeleton { uid, items }).unwrap(),
-        entries,
-    };
-    let prepared = compute(Time(1000), policy, &record(0), &[], &request).unwrap();
-    prepared.deadline
+    let items = quotes.collect();
+    let skeleton = write_skeleton(&Skeleton { uid, items }).unwrap();
+    let (key, rq) = (record(0), request(0, 7));
+    let anchors = std::slice::from_ref(page);
+    let prepared = compute(Time(1000), policy, &key, &rq, &word(), anchors, &skeleton);
+    prepared.unwrap().deadline
 }
 
-/// The rule ends at 2000, the second entry is revoked at 1500.
+/// The rule ends at 2000, the Anchor of the page is revoked at 1500.
 #[test]
 fn a_released_unit_may_be_signed_until_the_first_of_its_terms() {
-    let other = addressed(Entry {
-        orig: OriginId(digest(6)),
-        ..word()
-    });
-    let entries = [word(), other];
+    let page = anchor(2, 6, 0, 3);
     let policy = |delta, revoked| Policy {
-        rve: vec![(entries[1].id, Time(revoked))],
+        rva: vec![(page.aid, Time(revoked))],
         ..policy(delta)
     };
     let both = policy(5000, 1500);
-    assert_eq!(deadline(&both, &entries, [0, 0]), Some(Time(2000)));
-    assert_eq!(deadline(&both, &entries, [0, 1]), Some(Time(1500)));
-    assert_eq!(deadline(&both, &entries, [1, 0]), Some(Time(1500)));
+    assert_eq!(deadline(&both, &page, [false, false]), Some(Time(2000)));
+    assert_eq!(deadline(&both, &page, [false, true]), Some(Time(1500)));
+    assert_eq!(deadline(&both, &page, [true, false]), Some(Time(1500)));
     // Π ends first, at 1400.
     let short = policy(900, 1500);
-    assert_eq!(deadline(&short, &entries, [0, 1]), Some(Time(1400)));
+    assert_eq!(deadline(&short, &page, [false, true]), Some(Time(1400)));
     // No quote is released, but the reasons hold only while Π is fresh.
     let revoked = policy(5000, 1000);
-    assert_eq!(deadline(&revoked, &entries, [1, 1]), Some(Time(5500)));
+    assert_eq!(deadline(&revoked, &page, [true, true]), Some(Time(5500)));
 }
 
 #[test]

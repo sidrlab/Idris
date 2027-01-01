@@ -7,13 +7,13 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Mutex, MutexGuard, TryLockError};
 
-use idris_codec::{write_anchor, write_policy};
+use idris_codec::{write_anchor, write_entry, write_policy, write_skeleton};
 use idris_core::*;
 use idris_evidence_core::*;
-use idris_storage::{AuditEvent, Release, Store};
+use idris_storage::{AuditEvent, Passage, Release, Requested, Store};
 
-use super::{digest, policy, seed, skeleton, word};
-use crate::{KeyStore, Prepared, Refusal, Request, Seed, Signed, Unavailable};
+use super::{RUSSIAN, digest, policy, seed, word};
+use crate::{KeyStore, Prepared, Refusal, Seed, Signed, Unavailable};
 
 /// What the key store does wrong.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -39,6 +39,8 @@ fn blob(b: &[u8]) -> String {
 pub(super) struct Device {
     pub(super) dir: PathBuf,
     pub(super) store: Mutex<Store>,
+    /// The Entry of the place that the user asks for.
+    pub(super) entry: Entry,
     pub(super) seeds: RefCell<BTreeMap<Digest, [u8; 32]>>,
     pub(super) fault: Cell<Fault>,
     /// What another thread does while the key store takes the next seed.
@@ -50,13 +52,19 @@ pub(super) struct Device {
 }
 
 impl Device {
-    /// A device without a policy and without a key.
+    /// A device without a policy, a key and a request. Its store has the word of the examples.
     pub(super) fn empty() -> Device {
         Device::with_schema("")
     }
 
     /// The same, where `sql` has been run in the database.
     pub(super) fn with_schema(sql: &str) -> Device {
+        Device::with_records(&[word()], &[], sql)
+    }
+
+    /// The same with these records, put there past the import and the acquisition. The user
+    /// asks for the place of the first entry.
+    fn with_records(entries: &[Entry], anchors: &[Anchor], sql: &str) -> Device {
         static N: AtomicU32 = AtomicU32::new(0);
         let n = N.fetch_add(1, Ordering::Relaxed);
         let dir = std::env::temp_dir().join(format!("idris-signer-{}-{n}", std::process::id()));
@@ -65,10 +73,16 @@ impl Device {
         let db = dir.join("core.sqlite");
         drop(Store::open(&db).unwrap());
         let conn = rusqlite::Connection::open(&db).unwrap();
-        conn.execute_batch(sql).unwrap();
+        let prepare = "PRAGMA foreign_keys = OFF; DROP TRIGGER entry_allowed;";
+        let entries_sql: String = entries.iter().map(insert_entry).collect();
+        let anchors_sql: String = anchors.iter().map(insert_anchor).collect();
+        for sql in [prepare, &entries_sql, &anchors_sql, sql] {
+            conn.execute_batch(sql).unwrap();
+        }
         drop(conn);
         Device {
             store: Mutex::new(Store::open(&db).unwrap()),
+            entry: entries[0].clone(),
             dir,
             seeds: RefCell::default(),
             fault: Cell::new(Fault::None),
@@ -78,18 +92,10 @@ impl Device {
         }
     }
 
-    /// A device whose store has `anchors`, with the policy of the examples and the key 0.
-    pub(super) fn with_anchors(anchors: &[Anchor]) -> Device {
-        let insert = |a: &Anchor| {
-            let object = write_anchor(a);
-            let [aid, rev, fac] = [object.address, a.rev.0, a.fac.0].map(|d| blob(&d.0));
-            let body = blob(&object.bytes);
-            format!(
-                "INSERT INTO anchor (aid, rev, fac, st, body) VALUES ({aid}, {rev}, {fac}, 0, {body});"
-            )
-        };
-        let device = Device::with_schema(&anchors.iter().map(insert).collect::<String>());
-        device.accept_policy_and_key();
+    /// A device that is ready to answer about the first of `entries`.
+    pub(super) fn ready_with(entries: &[Entry], anchors: &[Anchor]) -> Device {
+        let device = Device::with_records(entries, anchors, "");
+        device.get_ready();
         device
     }
 
@@ -105,16 +111,49 @@ impl Device {
         ))
     }
 
-    /// The policy of the examples and the key 0 are accepted at 500.
+    /// The policy of the examples, the key 0 and the request 7 are accepted at 500.
     pub(super) fn ready() -> Device {
         let device = Device::empty();
-        device.accept_policy_and_key();
+        device.get_ready();
         device
     }
 
-    pub(super) fn accept_policy_and_key(&self) {
+    pub(super) fn get_ready(&self) {
         self.publish(500, &policy(5000));
         self.add_key(500, 0);
+        assert_eq!(self.ask(500, 7, true), digest(7));
+    }
+
+    /// The user asks for the place, without its page too if `fb`. The number of the stored
+    /// request: `n`, if it is new.
+    pub(super) fn ask(&self, t: u64, n: u8, fb: bool) -> Digest {
+        let place = Passage {
+            rev: self.entry.rev,
+            aoff: self.entry.base,
+            len: self.entry.txt.len() as u64,
+        };
+        let mut store = self.store();
+        let answer = store.request(|| Time(t), &place, fb, RUSSIAN, digest(n));
+        match answer.unwrap() {
+            Requested::Stored { rqid, ev } if ev == self.entry.id => rqid,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    /// The skeleton of the request with `fb`: the whole place and its page.
+    pub(super) fn skeleton(&self, fb: bool) -> Vec<u8> {
+        let quote = SkeletonItem::Quote(QuoteItem {
+            pid: PropId(0),
+            ev: self.entry.id,
+            off: 0,
+            len: self.entry.txt.len() as u64,
+            preq: Some(PageRequest {
+                fac: FacId(self.entry.obj.0),
+                fallback: fb,
+            }),
+        });
+        let (uid, items) = (UnitId(0), vec![quote]);
+        write_skeleton(&Skeleton { uid, items }).unwrap()
     }
 
     pub(super) fn store(&self) -> MutexGuard<'_, Store> {
@@ -183,42 +222,57 @@ impl Device {
         }
     }
 
-    /// The unit for the word of the examples, computed at the moment `t`.
+    /// The unit for the request 7, computed at the moment `t`.
     pub(super) fn prepare(&self, t: u64) -> Result<Prepared, Refusal> {
-        self.prepare_skeleton(t, &skeleton(vec![]))
+        self.prepare_skeleton(t, &self.skeleton(true))
     }
 
     pub(super) fn prepare_skeleton(&self, t: u64, skeleton: &[u8]) -> Result<Prepared, Refusal> {
-        let entries = [word()];
-        self.prepare_request(t, &request(7, skeleton, &entries))
+        self.prepare_request(t, digest(7), skeleton)
     }
 
-    pub(super) fn prepare_request(&self, t: u64, rq: &Request<'_>) -> Result<Prepared, Refusal> {
-        crate::prepare(&self.store, self, self.clock(t), rq)
+    pub(super) fn prepare_request(
+        &self,
+        t: u64,
+        rqid: Digest,
+        skeleton: &[u8],
+    ) -> Result<Prepared, Refusal> {
+        crate::prepare(&self.store, self.clock(t), rqid, skeleton)
     }
 
     pub(super) fn sign(&self, t: u64, prepared: Prepared) -> Result<Signed, Refusal> {
         crate::sign(&self.store, self, self.clock(t), prepared)
     }
 
+    pub(super) fn ensure_key(&self, t: u64) -> Result<(), Refusal> {
+        crate::ensure_key(&self.store, self, self.clock(t))
+    }
+
     pub(super) fn replace_key(&self, t: u64) -> Result<(), Refusal> {
         crate::replace_key(&self.store, self, self.clock(t))
     }
+
+    /// The seeds are lost, and the user has the key replaced.
+    pub(super) fn replace_lost_key(&self, t: u64) {
+        self.seeds.borrow_mut().clear();
+        self.replace_key(t).unwrap();
+    }
 }
 
-/// The user selected the word of the examples and asked for no page.
-pub(super) fn request<'a>(rqid: u8, skeleton: &'a [u8], entries: &'a [Entry]) -> Request<'a> {
-    Request {
-        rqid: digest(rqid),
-        // rus
-        loc: Lang(0x72_7573),
-        rev: RevId(digest(2)),
-        aoff: 0,
-        len: 3,
-        preq: None,
-        skeleton,
-        entries,
-    }
+fn insert_entry(e: &Entry) -> String {
+    let object = write_entry(e);
+    let [ev, rev] = [object.address, e.rev.0].map(|d| blob(&d.0));
+    let (aoff, len, body) = (e.base, e.txt.len(), blob(&object.bytes));
+    format!(
+        "INSERT INTO entry (ev, rev, aoff, len, body) VALUES ({ev}, {rev}, {aoff}, {len}, {body});"
+    )
+}
+
+fn insert_anchor(a: &Anchor) -> String {
+    let object = write_anchor(a);
+    let [aid, rev, fac] = [object.address, a.rev.0, a.fac.0].map(|d| blob(&d.0));
+    let body = blob(&object.bytes);
+    format!("INSERT INTO anchor (aid, rev, fac, st, body) VALUES ({aid}, {rev}, {fac}, 0, {body});")
 }
 
 impl Device {

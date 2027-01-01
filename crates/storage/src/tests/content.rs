@@ -359,10 +359,6 @@ fn damaged_records_are_not_read() {
             matches!(read, Err(Error::Corrupt(w)) if w == what),
             "{table}: {set}: {read:?}"
         );
-        if table == "anchor" && !set.starts_with("rev") {
-            let snapshot = store.snapshot(|| Time(100), book.rev());
-            assert!(matches!(snapshot, Err(Error::Corrupt("anchor"))), "{set}");
-        }
         for t in [101, 100 + DELTA] {
             let answer = import(&mut store, t, &book);
             assert!(

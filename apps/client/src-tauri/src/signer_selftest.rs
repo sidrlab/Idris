@@ -18,7 +18,7 @@ use std::thread;
 use std::time::Instant;
 
 use idris_core::{Digest, Time};
-use idris_signer::{AndroidKeys, KeyStore, Seed, Unavailable, replace_key};
+use idris_signer::{AndroidKeys, KeyStore, Seed, Unavailable, ensure_key, replace_key};
 use idris_storage::Store;
 use serde_json::{Value, json};
 use tauri::{App, Manager, Runtime};
@@ -41,7 +41,10 @@ const CASES: [Case; 12] = [
     ),
     ("a seed is in no file of the app", in_no_file),
     ("calls of several threads do not mix", several_threads),
-    ("the key is created and replaced", created_and_replaced),
+    (
+        "the key is created, and replaced when it is lost",
+        created_and_replaced,
+    ),
 ];
 
 /// The key that stays for the next start of the app; PdfDebug.kt describes it.
@@ -358,14 +361,19 @@ fn created_and_replaced(c: &Check) {
     };
     let kept = |key_id| c.keys.get(&key_id).unwrap().map(|seed| *seed.as_bytes());
 
-    replace_key(&store, &c.keys, || Time(1)).unwrap();
+    ensure_key(&store, &c.keys, || Time(1)).unwrap();
     let old = current();
     let old_seed = kept(old).unwrap();
+    // A key that works stays.
     replace_key(&store, &c.keys, || Time(2)).unwrap();
+    assert_eq!(current(), old);
+    // Of the lost seed only a damaged file is left, and it goes too.
+    fs::write(c.file(&old), [0; SEALED]).unwrap();
+    replace_key(&store, &c.keys, || Time(3)).unwrap();
     let new = current();
     let new_seed = kept(new).unwrap();
     assert_ne!(old, new);
-    assert_eq!(kept(old), None);
+    assert!(!c.file(&old).exists());
 
     assert!(!c.files_with(&new.0).is_empty());
     for seed in [old_seed, new_seed] {

@@ -38,15 +38,16 @@ use idris_storage::Error;
 
 #[cfg(target_os = "android")]
 pub use android_keystore::AndroidKeys;
-pub use key::{KeyStore, Unavailable, replace_key};
-pub use release::{Prepared, Request, Signed, prepare, sign};
+pub use key::{KeyStore, Unavailable, ensure_key, replace_key};
+pub use release::{Prepared, Signed, prepare, sign};
 #[cfg(target_os = "linux")]
 pub use secret_service::SecretServiceKeys;
 pub use seed::Seed;
 
 /// Why no signature was given. This is no answer of the gate: there is no Reason, and AuditLog
-/// has no record of it, except perhaps after [`Refusal::Store`] of [`sign`]. The caller may begin anew once after [`Refusal::Changed`], and once
-/// with a new rqid after [`Refusal::KeyChanged`].
+/// has no record of it, except perhaps after [`Refusal::Store`] of [`sign`]. The caller may
+/// call [`prepare`] again once after [`Refusal::Changed`], and begin with [`ensure_key`] and a
+/// new request once after [`Refusal::NoRequest`] or [`Refusal::KeyChanged`].
 #[derive(Debug)]
 pub enum Refusal {
     /// No policy was ever accepted.
@@ -54,6 +55,9 @@ pub enum Refusal {
     /// The clock is behind the watermark, or behind the snapshot that the unit was computed
     /// from.
     Clock,
+    /// There is no request of this number that a key could answer: the cleanup or a new key has
+    /// deleted it, or there is no key yet.
+    NoRequest,
     /// The skeleton asks for a translation, which this version does not have.
     Translation,
     /// Since the snapshot another policy was accepted, or the policy or a quote of a
