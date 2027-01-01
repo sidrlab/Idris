@@ -167,6 +167,52 @@ fn a_clock_behind_the_snapshot_is_named_before_a_changed_key_or_policy() {
     refused!(device.sign(999, prepared), Refusal::Clock);
 }
 
+/// The key was replaced, the policy is another one, and the clock has gone back.
+#[test]
+fn a_closed_key_store_is_named_before_all_the_rest() {
+    let device = Device::ready();
+    let prepared = device.prepare(1000).unwrap();
+    device.add_key(1000, 1);
+    device.publish(1000, &next_policy());
+    device.fault.set(Fault::Closed);
+    refused!(device.sign(999, prepared), Refusal::KeyUnavailable);
+    assert_nothing_signed(&device, 1000);
+}
+
+#[test]
+fn a_lost_key_is_named_before_the_clock_and_a_changed_policy() {
+    let device = Device::ready();
+    let prepared = device.prepare(1000).unwrap();
+    device.publish(1000, &next_policy());
+    device.seeds.borrow_mut().clear();
+    refused!(device.sign(999, prepared), Refusal::KeyLost);
+    assert_nothing_signed(&device, 1000);
+}
+
+/// The user types the password meanwhile.
+#[test]
+fn what_another_thread_changes_during_the_wait_for_the_key_store_is_seen() {
+    let device = Device::ready();
+    let prepared = device.prepare(1000).unwrap();
+    *device.before_get.borrow_mut() = Some(Box::new(|device| {
+        device.publish(1000, &next_policy());
+    }));
+    refused!(device.sign(1000, prepared), Refusal::Changed);
+
+    // The seed of the old key is removed, or it is still there.
+    for removed in [true, false] {
+        let device = Device::ready();
+        let prepared = device.prepare(1000).unwrap();
+        *device.before_get.borrow_mut() = Some(Box::new(move |device| {
+            if removed {
+                device.seeds.borrow_mut().clear();
+            }
+            device.add_key(1000, 1);
+        }));
+        refused!(device.sign(1000, prepared), Refusal::KeyChanged);
+    }
+}
+
 #[test]
 fn a_new_policy_leaves_the_old_units_unsigned() {
     for t in [1000, 5500] {
@@ -193,7 +239,7 @@ fn a_replaced_key_is_told_from_a_lost_one() {
     let device = Device::ready();
     let prepared = device.prepare(1000).unwrap();
     device.add_key(1000, 1);
-    refused!(device.sign(1000, prepared), Refusal::KeyChanged);
+    refused!(device.sign(1001, prepared), Refusal::KeyChanged);
     assert_nothing_signed(&device, 1000);
 }
 
@@ -220,7 +266,8 @@ fn a_seed_that_is_missing_or_of_another_key_is_a_lost_key() {
     assert_nothing_signed(&device, 500);
 }
 
-/// Not `KeyChanged`, after which the caller tries again.
+/// Not `KeyChanged` or `NoRequest`, after which the caller tries again, nor a success, after
+/// which it takes the key for created or replaced.
 #[test]
 fn a_database_that_cannot_name_the_current_key_has_failed() {
     let prepared = Device::ready().prepare(1000).unwrap();
@@ -229,18 +276,25 @@ fn a_database_that_cannot_name_the_current_key_has_failed() {
         "DROP TRIGGER release_key_time;
          INSERT INTO release_key (key_id, public, t) VALUES (zeroblob(32), zeroblob(32), 0);",
     );
-    let refused = device.sign(1000, prepared);
-    refused!(refused, Refusal::Store(Error::Corrupt("key_id")));
+    device.publish(500, &policy(5000));
+    for refused in [
+        device.sign(1000, prepared).map(|_| ()),
+        device.prepare(1000).map(|_| ()),
+        device.ensure_key(1000),
+        device.replace_key(1000),
+    ] {
+        refused!(refused, Refusal::Store(Error::Corrupt("key_id")));
+    }
 }
 
+/// Nor is it asked twice: the second window with the password would open.
 #[test]
 fn a_closed_key_store_changes_nothing() {
     let device = Device::ready();
     let prepared = device.prepare(1000).unwrap();
-    device.fault.set(Fault::Closed);
+    device.fault.set(Fault::ClosedOnce);
     refused!(device.sign(1000, prepared), Refusal::KeyUnavailable);
     assert_nothing_signed(&device, 500);
-    device.fault.set(Fault::None);
     let prepared = device.prepare(1000).unwrap();
     device.sign(1000, prepared).unwrap();
 }

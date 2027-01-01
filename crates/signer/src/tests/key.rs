@@ -66,7 +66,9 @@ fn a_key_that_is_there_stays_and_needs_no_key_store() {
         }
         let kept = device.kept();
         device.fault.set(Fault::Closed);
+        device.wait.set(1);
         device.ensure_key(1000).unwrap();
+        assert_eq!(device.waited.get(), 0, "the key store was asked");
         assert_eq!((device.key(), device.kept()), (key, kept));
         assert_eq!(device.watermark(), Some(Time(500)));
     }
@@ -89,18 +91,20 @@ fn the_first_key_waits_for_an_open_key_store() {
 /// The public key reaches the database only after its seed was read back.
 #[test]
 fn a_seed_that_is_not_read_back_makes_no_key() {
-    for fault in [Fault::Forgets, Fault::Changes] {
+    for fault in [Fault::Forgets, Fault::Changes, Fault::ClosesAfterPut] {
         let device = without_a_key();
         device.fault.set(fault);
         refused!(device.ensure_key(1000), Refusal::KeyUnavailable);
-        assert_eq!(device.key(), None, "{fault:?}");
+        let left = (device.key(), device.watermark());
+        assert_eq!(left, (None, Some(Time(500))), "{fault:?}");
 
         let device = Device::ready();
         let key = device.key();
         device.seeds.borrow_mut().clear();
         device.fault.set(fault);
         refused!(device.replace_key(1000), Refusal::KeyUnavailable);
-        assert_eq!(device.key(), key, "{fault:?}");
+        let left = (device.key(), device.watermark());
+        assert_eq!(left, (key, Some(Time(500))), "{fault:?}");
     }
 }
 
@@ -196,42 +200,57 @@ fn a_key_is_replaced_even_if_the_rest_of_the_old_seed_cannot_be_removed() {
 }
 
 /// The user has the key replaced twice at once. The requests made since the first
-/// replacement stay.
+/// replacement stay, and the second call changes nothing.
 #[test]
 fn a_key_that_another_call_has_replaced_is_not_replaced_again() {
-    let device = Device::ready();
-    device.seeds.borrow_mut().clear();
-    *device.meanwhile.borrow_mut() = Some(Box::new(|device| {
-        device.add_key(1000, 1);
-        device.ask(1000, 8, true);
-    }));
-    device.replace_key(1000).unwrap();
-    let key = record(1).key_id;
-    assert_eq!((device.key(), device.kept()), (Some(key), vec![key]));
-    let skeleton = device.skeleton(true);
-    let prepared = device.prepare_request(1000, digest(8), &skeleton);
-    device.sign(1000, prepared.unwrap()).unwrap();
+    // The first one ends while the second looks for the old seed, or while it keeps a new one.
+    for looking in [true, false] {
+        let device = Device::ready();
+        device.seeds.borrow_mut().clear();
+        let during = if looking {
+            &device.before_get
+        } else {
+            &device.meanwhile
+        };
+        *during.borrow_mut() = Some(Box::new(|device| {
+            device.add_key(1000, 1);
+            device.ask(1000, 8, true);
+        }));
+        device.replace_key(1100).unwrap();
+        let key = record(1).key_id;
+        assert_eq!((device.key(), device.kept()), (Some(key), vec![key]));
+        assert_eq!(device.watermark(), Some(Time(1000)));
+        let skeleton = device.skeleton(true);
+        let prepared = device.prepare_request(1000, digest(8), &skeleton);
+        device.sign(1000, prepared.unwrap()).unwrap();
+    }
 }
 
+/// So does what is under its name in the key store.
 #[test]
 fn a_lost_key_that_could_not_be_replaced_stays() {
+    let other = *seed(1).as_bytes();
+    let rest = |device: &Device, key| device.seeds.borrow().get(&key).copied();
+
     // Whether it is lost is not known: the key store is closed.
     let device = Device::ready();
-    let key = device.key();
-    device.seeds.borrow_mut().clear();
+    let key = device.key().unwrap();
+    device.seeds.borrow_mut().insert(key, other);
     device.fault.set(Fault::Closed);
     refused!(device.replace_key(1000), Refusal::KeyUnavailable);
     device.fault.set(Fault::None);
     // The clock is behind the watermark, 500.
     refused!(device.replace_key(499), Refusal::Clock);
-    assert_eq!(device.key(), key);
+    assert_eq!(device.key(), Some(key));
+    assert_eq!(rest(&device, key), Some(other));
 
     // The database fails.
     let device = with_failing_key(2);
     device.get_ready();
-    device.seeds.borrow_mut().clear();
+    device.seeds.borrow_mut().insert(key, other);
     refused!(device.replace_key(1000), Refusal::Store(Error::Sqlite(_)));
-    assert_eq!(device.key(), key);
+    assert_eq!(device.key(), Some(key));
+    assert_eq!(rest(&device, key), Some(other));
     device.prepare(1000).unwrap();
 }
 
@@ -250,6 +269,16 @@ fn a_stored_key_that_cannot_be_trusted_is_refused() {
         let prepared = device.prepare_skeleton(1000, &translation());
         refused!(prepared, Refusal::Store(Error::Corrupt("release key")));
     }
+}
+
+/// Under another name the seeds of an installed app would not be found.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+#[test]
+fn a_seed_is_named_by_the_digits_of_its_key_id() {
+    let mut key_id = digest(0xaf);
+    key_id.0[0] = 1;
+    let name = format!("01{}af", "0".repeat(60));
+    assert_eq!(crate::key::hex(&key_id), name);
 }
 
 /// Neither its bytes nor their hexadecimal digits: in the database, its WAL and whatever

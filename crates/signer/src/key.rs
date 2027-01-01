@@ -40,8 +40,8 @@ impl From<Unavailable> for Refusal {
 /// is done and the key store is not asked: that the seed of the key is lost, [`sign`] tells.
 ///
 /// After a success there is a current key, of this call or of another thread. After a refusal
-/// there is none, except that after [`Refusal::Store`] there may be one, if the outcome of the
-/// COMMIT is not known.
+/// this call has made none, except that after [`Refusal::Store`] it may have, if the outcome of
+/// the COMMIT is not known.
 ///
 /// [`sign`]: crate::sign
 pub fn ensure_key(
@@ -61,9 +61,9 @@ pub fn ensure_key(
 ///
 /// A success means that there is nothing to replace any more: also if the seed is in its place,
 /// there is no key, or another call has replaced the key since its seed was looked for. Then
-/// nothing is changed. After a refusal the key is still current, except that after
-/// [`Refusal::Store`] the new one may be, if the outcome of the COMMIT is not known. That the
-/// rest of the old seed could not be removed is not told: no one trusts its key any more.
+/// nothing is changed. After a refusal this call has replaced nothing, except that after
+/// [`Refusal::Store`] it may have, if the outcome of the COMMIT is not known. That the rest of
+/// the old seed could not be removed is not told: no one trusts its key any more.
 pub fn replace_key(
     store: &Mutex<Store>,
     keys: &dyn KeyStore,

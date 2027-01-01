@@ -25,6 +25,8 @@ pub(super) enum Fault {
     ClosedOnce,
     /// It answers `put` and `get`, but not `delete`.
     KeepsAll,
+    /// It takes a seed and is closed after that.
+    ClosesAfterPut,
     /// It takes a seed and does not keep it.
     Forgets,
     /// It keeps another seed than the one it was given.
@@ -47,10 +49,12 @@ pub(super) struct Device {
     pub(super) fault: Cell<Fault>,
     /// What another thread does while the key store takes the next seed.
     pub(super) meanwhile: RefCell<Option<Act>>,
+    /// What another thread does before the key store looks for the next seed.
+    pub(super) before_get: RefCell<Option<Act>>,
     /// How long each call of the key store waits for the user.
     pub(super) wait: Cell<u64>,
     /// How long it has waited since the clock was set.
-    waited: Cell<u64>,
+    pub(super) waited: Cell<u64>,
 }
 
 impl Device {
@@ -89,6 +93,7 @@ impl Device {
             seeds: RefCell::default(),
             fault: Cell::new(Fault::None),
             meanwhile: RefCell::default(),
+            before_get: RefCell::default(),
             wait: Cell::default(),
             waited: Cell::default(),
         }
@@ -129,13 +134,18 @@ impl Device {
     /// The user asks for the place, without its page too if `fb`. The number of the stored
     /// request: `n`, if it is new.
     pub(super) fn ask(&self, t: u64, n: u8, fb: bool) -> Digest {
+        self.ask_in(RUSSIAN, t, n, fb)
+    }
+
+    /// The same where the language of the interface is `loc`.
+    pub(super) fn ask_in(&self, loc: Lang, t: u64, n: u8, fb: bool) -> Digest {
         let place = Passage {
             rev: self.entry.rev,
             aoff: self.entry.base,
             len: self.entry.txt.len() as u64,
         };
         let mut store = self.store();
-        let answer = store.request(|| Time(t), &place, fb, RUSSIAN, digest(n));
+        let answer = store.request(|| Time(t), &place, fb, loc, digest(n));
         match answer.unwrap() {
             Requested::Stored { rqid, ev } if ev == self.entry.id => rqid,
             other => panic!("{other:?}"),
@@ -305,6 +315,9 @@ impl KeyStore for Device {
         if self.fault.get() != Fault::Forgets {
             self.seeds.borrow_mut().insert(*key_id, kept);
         }
+        if self.fault.get() == Fault::ClosesAfterPut {
+            self.fault.set(Fault::Closed);
+        }
         let act = self.meanwhile.take();
         if let Some(act) = act {
             act(self);
@@ -314,6 +327,10 @@ impl KeyStore for Device {
 
     fn get(&self, key_id: &Digest) -> Result<Option<Seed>, Unavailable> {
         self.answers()?;
+        let act = self.before_get.take();
+        if let Some(act) = act {
+            act(self);
+        }
         let seeds = self.seeds.borrow();
         Ok(seeds.get(key_id).and_then(|seed| Seed::from_slice(seed)))
     }

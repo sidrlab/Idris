@@ -98,7 +98,13 @@ fn context(device: &Device) -> RequestContext {
 /// What the core expects now of the answer to the request `n` with `fb`. The address of the
 /// request is made of the same context as the one that Meta has to have.
 fn expected(device: &Device, n: u8, fb: bool) -> v4::Expected {
-    let (c, entry) = (context(device), &device.entry);
+    expected_in(RUSSIAN, device, n, fb)
+}
+
+/// The same for a request made in the language `loc`.
+fn expected_in(loc: Lang, device: &Device, n: u8, fb: bool) -> v4::Expected {
+    let (context, entry) = (context(device), &device.entry);
+    let c = RequestContext { loc, ..context };
     let request = write_request(&QuoteRequest {
         rqid: digest(n),
         c,
@@ -426,6 +432,18 @@ fn a_unit_of_an_older_policy_is_issued_again() {
     let prepared = device.prepare(1100).unwrap();
     let signed = device.sign(1100, prepared).unwrap();
     assert!(verify(&signed, &device, &expected, 1100).is_ok());
+}
+
+#[test]
+fn the_unit_has_the_language_of_its_request() {
+    let device = Device::ready();
+    // ara
+    let loc = Lang(0x61_7261);
+    assert_eq!(device.ask_in(loc, 500, 8, true), digest(8));
+    let prepared = device.prepare_request(1000, digest(8), &device.skeleton(true));
+    let signed = device.sign(1000, prepared.unwrap()).unwrap();
+    let expected = expected_in(loc, &device, 8, true);
+    assert!(verify(&signed, &device, &expected, 1000).is_ok());
 }
 
 /// Two requests of one place differ in the demand of the page, and so do their addresses.

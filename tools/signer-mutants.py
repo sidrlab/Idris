@@ -39,6 +39,7 @@ SEED = "    let Some(seed) = seed_of(keys, &key_id, &prepared.public)? else {\n"
 SNAPSHOT = "    let snapshot = lock(store).snapshot(clock, rqid)?;\n"
 # The clock is read too early: its moment, `now`, is past when it is used.
 EARLY = "    let now = clock();\n    let clock = || now;\n"
+BEFORE = "    let before = lock(store).current_release_key()?;\n"
 LOST = """\
             Some(key) if key.key_id == key_id => Refusal::KeyLost,
             _ => Refusal::KeyChanged,
@@ -131,6 +132,21 @@ MUTANTS = [
       "    drop(guard);\n    let Some(seed) = seed else {\n")),
     ("sign: a failed database is a replaced key", RELEASE,
      ("let current = lock(store).current_release_key()?;", "let current = lock(store).current_release_key().ok().flatten();")),
+    ("sign: a closed key store is asked again", RELEASE,
+     ("seed_of(keys, &key_id, &prepared.public)?",
+      "seed_of(keys, &key_id, &prepared.public).or_else(|_| seed_of(keys, &key_id, &prepared.public))?")),
+    ("sign: another policy before the lost key", RELEASE,
+     (SEED, "    if lock(store).current_policy()?.is_none_or(|policy| policy.pid != prepared.release.ppid) {\n"
+      "        return Err(Refusal::Changed);\n    }\n" + SEED)),
+    ("sign: the key that was current before the key store", RELEASE,
+     (SEED, BEFORE + SEED), ("let key = transition.current_release_key()?;", "let key = before;")),
+    ("sign: lost is the key that was current before the key store", RELEASE,
+     (SEED, BEFORE + SEED), ("let current = lock(store).current_release_key()?;", "let current = before;")),
+    ("sign: the policy that was current before the key store", RELEASE,
+     (SEED, "    let before = lock(store).current_policy()?;\n" + SEED),
+     ("let policy = transition.current_policy()?;", "let policy = before;")),
+    ("sign: the watermark moves without a release", RELEASE,
+     (CURRENT_KEY, CURRENT_KEY.replace("        return", "        transition.commit()?;\n        return"))),
     # The moment of a transition and of the snapshot.
     ("sign: the clock before the key store", RELEASE, (SEED, EARLY + SEED)),
     ("sign: the clock before the wait for the database", RELEASE,
@@ -158,6 +174,7 @@ MUTANTS = [
     ("prepare: without the Anchors", RELEASE, ("(&records.entry, &records.anchors)", "(&records.entry, &vec![])")),
     # `quote_request` and `compute`: every field from another source.
     ("gate: a limit of one item", RELEASE, (GATE, GATE.replace("N_MAX", "1"))),
+    ("gate: a limit of 99 items", RELEASE, (GATE, GATE.replace("N_MAX", "N_MAX - 1"))),
     ("gate: another address of M", RELEASE, (GATE, GATE.replace("kid", "rq.rqid"))),
     ("gate: any revision", RELEASE, (GATE, GATE.replace("&rq.c", "&RequestContext { sel: None, ..rq.c }"))),
     ("gate: another moment", RELEASE, (GATE, GATE.replace("t_s", "policy.iss"))),
@@ -183,6 +200,7 @@ MUTANTS = [
     source("c.ter", "TerrId(0)", "TerrId(1)"),
     source("c.pur", "PurpId(0)", "PurpId(1)"),
     source("c.loc", "loc: request.loc", "loc: idris_core::Lang(0)"),
+    source("c.loc, always Russian", "loc: request.loc", "loc: idris_core::Lang(0x72_7573)"),
     source("c.sel", "sel: Some(place.rev)", "sel: None"),
     source("AuditLog.rqid", RECORD, RECORD.replace("rq.rqid", "key.key_id")),
     source("AuditLog.reason", RECORD, RECORD.replace("reason,", "reason: None,")),
@@ -196,6 +214,7 @@ MUTANTS = [
     ("deadline: without the end of the policy", RELEASE,
      ("Some(terms.fold(end, Time::min))", "let _ = end;\n    terms.min()")),
     ("deadline: the last term", RELEASE, ("terms.fold(end, Time::min)", "terms.max().map_or(end, |t| t.min(end))")),
+    ("deadline: of the quotes before a withheld one", RELEASE, ("items.iter().filter_map(", "items.iter().map_while(")),
     # `assemble`. That revoked Anchors are left out cannot be written: it has no policy.
     ("assemble: any status", ASSEMBLE, ("matches!(a.st, AnchorStatus::Verified)\n        && ", "")),
     ("assemble: a candidate too", ASSEMBLE,
@@ -223,6 +242,17 @@ MUTANTS = [
     ("ensure: a lost key is replaced too", KEY,
      ("    if lock(store).current_release_key()?.is_some() {\n        return Ok(());\n    }\n",
       "    if lock(store).current_release_key()?.is_some() {\n        return replace_key(store, keys, clock);\n    }\n")),
+    ("ensure: the key store is asked", KEY,
+     ("    if lock(store).current_release_key()?.is_some() {\n",
+      "    let _ = keys.get(&Digest([0; 32]));\n    if lock(store).current_release_key()?.is_some() {\n")),
+    ("ensure: a key that cannot be read is there", KEY,
+     ("if lock(store).current_release_key()?.is_some() {", "if !matches!(lock(store).current_release_key(), Ok(None)) {")),
+    ("replace: a key that cannot be read is none", KEY,
+     ("lock(store).current_release_key()? else {", "lock(store).current_release_key().ok().flatten() else {")),
+    ("replace: the key that is current after the wait", KEY,
+     ("    create_key(store, keys, clock, Some(key.key_id))\n",
+      "    let key = lock(store).current_release_key()?;\n"
+      "    create_key(store, keys, clock, key.map(|key| key.key_id))\n")),
     ("replace: a key that works", KEY, (WORKS, "")),
     ("replace: a seed of another key is taken for its own", KEY,
      ("seed_of(keys, &key.key_id, &key.public)?.is_some()", "keys.get(&key.key_id)?.is_some()")),
@@ -238,6 +268,16 @@ MUTANTS = [
     ("key: without the reading back", KEY, (READ_BACK, "")),
     ("key: any seed is read back", KEY,
      ("seed_of(keys, &key_id, &public)?.is_none()", "keys.get(&key_id)?.is_none()")),
+    ("key: a key store closed before the reading back", KEY,
+     ("seed_of(keys, &key_id, &public)?.is_none()", "seed_of(keys, &key_id, &public).is_ok_and(|seed| seed.is_none())")),
+    ("key: the watermark moves without a key", KEY,
+     ("            Some(key_id)\n", "            transition.commit()?;\n            Some(key_id)\n")),
+    ("key: the rest of the old seed is removed before the key", KEY,
+     (PUT, "    if let Some(old) = replaced {\n        let _ = keys.delete(&old);\n    }\n" + PUT)),
+    ("key: the rest of the old seed is removed after a failed COMMIT", KEY,
+     (COMMIT, "            if let Err(e) = transition.commit() {\n                drop(store);\n"
+      "                let _ = replaced.map(|old| keys.delete(&old));\n"
+      "                return Err(e.into());\n            }\n")),
     ("key: the database before the key store", KEY,
      (PUT + READ_BACK, ""), (UNUSED, PUT + READ_BACK + UNUSED)),
     ("key: the database waits for the key store", KEY,

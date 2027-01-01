@@ -716,9 +716,13 @@ fn stored_audit_record_with_a_negative_number_is_not_read() {
 fn stored_key_with_another_key_id_is_not_read() {
     // The keys of `store_with_keys` are written past the API, with an invented key_id.
     let dir = TempDir::new("key-corrupt");
-    let (store, _) = store_with_keys(&dir);
+    let (mut store, _) = store_with_keys(&dir);
     assert!(matches!(
         store.current_release_key(),
+        Err(Error::Corrupt("key_id"))
+    ));
+    assert!(matches!(
+        store.snapshot(|| Time(300), idris_core::Digest([1; 32])),
         Err(Error::Corrupt("key_id"))
     ));
 }

@@ -119,6 +119,22 @@ fn a_released_unit_may_be_signed_until_the_first_of_its_terms() {
     // No quote is released, but the reasons hold only while Π is fresh.
     let revoked = policy(5000, 1000);
     assert_eq!(deadline(&revoked, &page, [true, true]), Some(Time(5500)));
+    // A quote released beside a withheld one has its term.
+    assert_eq!(deadline(&revoked, &page, [true, false]), Some(Time(2000)));
+    assert_eq!(deadline(&revoked, &page, [false, true]), Some(Time(2000)));
+}
+
+/// As many as a skeleton may have.
+#[test]
+fn a_unit_of_100_items_is_released() {
+    let more = (2..=100).map(PropId).map(|pid| SkeletonItem::Unknown {
+        pid,
+        tag: 9,
+        body: vec![],
+    });
+    let skeleton = skeleton(more.collect());
+    let prepared = answer(0, 7, 1000, &policy(5000), &skeleton).unwrap();
+    assert_eq!(prepared.release.reason, None);
 }
 
 #[test]
