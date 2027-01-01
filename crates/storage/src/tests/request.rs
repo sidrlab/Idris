@@ -313,7 +313,7 @@ fn context_is_left_out_where_the_window_would_be_too_long() {
     assert_eq!(answer, Requested::BadPlace);
 }
 
-/// At most 8 scalars of flags in a row, also over the joints of the window.
+/// At most 8 scalars of flags in a row.
 #[test]
 fn context_is_left_out_where_it_would_make_a_long_run_of_flags() {
     let dir = TempDir::new("request-flags");
@@ -330,6 +330,24 @@ fn context_is_left_out_where_it_would_make_a_long_run_of_flags() {
     let entry = acquired(&mut store, place(&book, 38, 8), 2);
     assert_eq!((entry.cl.len(), entry.cr.len()), (16, 2));
     assert!(entry.att.is_empty());
+}
+
+/// The row goes on over the joints of the window, each of which is the only long place here.
+#[test]
+fn flags_of_the_context_and_of_the_quote_are_one_row() {
+    for (last, aoff, att) in [
+        ("🇪🇬", 2, [2, 4, 6, 8, 10]),
+        ("🇪🇬", 4, [4, 6, 8, 10, 12]),
+        // Half a flag after the quote makes nine.
+        ("\u{1F1EA}", 2, [2, 4, 6, 8, 10]),
+    ] {
+        let dir = TempDir::new("request-joints");
+        let book = text(&format!("ab{}{last}cd", "🇪🇬".repeat(4)));
+        let mut store = store_with(&dir, &book);
+        let entry = acquired(&mut store, place(&book, aoff, 8), 1);
+        assert_eq!((entry.cl.len(), entry.cr.len()), (0, 0), "{last} {aoff}");
+        assert_eq!(entry.att, att);
+    }
 }
 
 /// docs/specs/evidence-core.md «Пределы записей»: flags are the scalars U+1F1E6 to U+1F1FF.

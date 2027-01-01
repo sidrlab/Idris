@@ -37,7 +37,8 @@ impl Store {
     /// cleanup or a new key has deleted it. Nothing is written either if Cur is not in force,
     /// [`Error::NotFresh`].
     ///
-    /// That the unit answers this request and has a quote is for the caller.
+    /// It is for the caller that the unit answers this request and has a quote, that the
+    /// signature is of its bytes, and that the manifest is the one that the unit names.
     pub fn save_unit(
         &mut self,
         clock: impl FnOnce() -> Time,

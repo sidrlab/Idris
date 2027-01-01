@@ -4,7 +4,7 @@
 
 use idris_codec::object_address;
 use idris_core::{Digest, Lang, Op, Time};
-use idris_evidence_core::{Effect, Policy, PolicyDecision};
+use idris_evidence_core::{Effect, Pat, Policy, PolicyDecision};
 use idris_package::Package;
 
 use super::common::{CTX, DELTA, FOREVER, TempDir, leaves_a_trace, rule, with_rules};
@@ -369,6 +369,39 @@ fn cleanup_deletes_only_the_units_if_storage_is_allowed_and_cache_is_not() {
         })
     );
     assert_eq!(store.audit_records().unwrap(), records);
+}
+
+/// After the first key the user has a subject, and a rule may be about it alone.
+#[test]
+fn cleanup_decides_and_records_in_the_context_of_the_user() {
+    let dir = TempDir::new("unit-cleanup-context");
+    let book = text("one two");
+    let mut store = store_with_requests(&dir, &book);
+    save(&mut store, 102, rqid(1), &signed("one")).unwrap();
+    let ctx = store.begin(|| Time(102)).unwrap().context().unwrap();
+    assert_ne!(ctx, CTX);
+    for (t, op) in [(103, Op::Cache), (104, Op::Storage)] {
+        let mut denied = policy(t, &book, Effect::Allow, FOREVER);
+        let mut deny = rule(20, Effect::Deny, op, book.rev(), FOREVER);
+        deny.subj = Pat::OneOf(vec![ctx.subj]);
+        denied.rules.push(deny);
+        publish(&mut store, t, &denied);
+        assert!(!store.cleanup(|| Time(t), &CTX).unwrap().deleted);
+        assert!(store.cleanup(|| Time(t), &ctx).unwrap().deleted);
+        let cleanup = Cleanup {
+            ctx,
+            obj: book.rev(),
+            ppid: store.current_policy().unwrap().unwrap().pid,
+            outcome: PolicyDecision::DenyRule,
+        };
+        let expected = if op == Op::Cache {
+            AuditEvent::UnitsCleanup(cleanup)
+        } else {
+            AuditEvent::Cleanup(cleanup)
+        };
+        let last = store.audit_records().unwrap().pop().unwrap();
+        assert_eq!(last.event, expected);
+    }
 }
 
 /// The units go with the text, so the refusal of cache has no record of its own.

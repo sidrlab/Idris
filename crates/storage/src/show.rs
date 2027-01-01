@@ -71,8 +71,9 @@ impl Store {
     /// A refusal of the gate has no text of a source: nothing is decided or recorded about it,
     /// and it has no end. But it needs a Cur in force, unless the whole unit is withheld.
     ///
-    /// That the content is of this revision and this part of it, that V4 has passed a unit, and
-    /// that the content goes nowhere else is for the caller.
+    /// It is for the caller that the content is of this revision and this part of it, that
+    /// `read` refuses if the revision or the request is not stored any more, that V4 has passed
+    /// a unit, and that the content goes nowhere else.
     pub fn show<T, E: From<Error>>(
         &mut self,
         clock: impl FnOnce() -> Time,
