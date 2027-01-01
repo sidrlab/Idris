@@ -2,11 +2,11 @@
 //! The command `search` (docs/specs/quote-path.md «Поиск», «Показ»).
 
 use idris_core::{FacId, RevId};
-use idris_package::attribution;
 use idris_search::{Query, search};
 use idris_storage::{Display, Part, Stretch};
 
 use crate::anchors::{in_force, page_of};
+use crate::source::source_of;
 use crate::start::Core;
 use crate::{Answer, Fragment, Page, Portion, Unavailable};
 
@@ -71,8 +71,7 @@ impl Core {
         self.display(
             |tr| {
                 let anchors = in_force(tr, rev, FacId(revision.obj.0))?;
-                let manifest = tr.last_manifest(rev)?.ok_or(Unavailable::Failed)?;
-                let source = attribution(&manifest).map_err(|_| Unavailable::Failed)?;
+                let source = source_of(tr, rev)?;
                 let (mut fragments, mut limits) = (Vec::new(), Vec::new());
                 for found in &found {
                     let first = found.occurrences.first();

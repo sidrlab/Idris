@@ -23,6 +23,10 @@ idris-search = { path = "../search" }
 # The release key and the signed unit.
 idris-signer = { path = "../signer" }
 idris-storage = { path = "../storage" }
+# V4, before a quote is shown.
+idris-verifier = { path = "../verifier" }
+# The number of a request: 32 random bytes of the OS. The version of idris-signer.
+getrandom = "=0.4.4"
 
 [dev-dependencies]
 # The packages of the tests: their manifests and checksums.

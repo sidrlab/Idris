@@ -14,7 +14,7 @@ use idris_evidence_core::Policy;
 use idris_package::Package;
 use idris_pdf::{PdfError, Raster};
 use idris_signer::KeyStore;
-use idris_storage::{Display, Displayed, Error, Store, Transition};
+use idris_storage::{Display, Displayed, Error, Passage, Store, Transition};
 
 use crate::view::{Closed, Notice, View};
 use crate::{Answer, Next, Unavailable};
@@ -95,6 +95,15 @@ impl App {
         self.core.page(rev, page, width, send);
     }
 
+    /// Quote `place` with its page, or without it if `fb` allows that and the page is not
+    /// confirmed. There is one answer: [`Answer::Quote`], [`Answer::Withheld`] with the reason
+    /// of the gate, or why there is neither. The saved unit is shown if V4 passes it; else the
+    /// gate answers anew, and its answer is signed. For a new place the user may have to open
+    /// the key store meanwhile.
+    pub fn quote(&self, place: Passage, fb: bool, send: impl FnMut(Answer)) {
+        self.core.quote(place, fb, send);
+    }
+
     /// Replace the release key, if its seed is lost. There is one answer: [`Answer::Done`],
     /// also if there was nothing to replace, or why not: the display is closed, the key store
     /// does not answer, the clock is behind. With the key the saved quotes go; each is made
@@ -173,18 +182,18 @@ impl Core {
 
     /// [`Store::show`] for a command: first the display must still be open. The error is why
     /// nothing was sent.
-    pub(crate) fn display<T>(
+    pub(crate) fn display<T, E: From<Error> + From<Unavailable>>(
         &self,
-        read: impl FnOnce(&Transition<'_>) -> Result<Display<T>, Unavailable>,
+        read: impl FnOnce(&Transition<'_>) -> Result<Display<T>, E>,
         send: impl FnOnce(T, Option<Time>),
-    ) -> Result<(), Unavailable> {
+    ) -> Result<(), E> {
         let read = |tr: &Transition<'_>| {
             self.opened()?;
             read(tr)
         };
         match self.store()?.show(&self.clock, read, send)? {
             Displayed::Sent => Ok(()),
-            Displayed::Refused(outcome) => Err(outcome.into()),
+            Displayed::Refused(outcome) => Err(Unavailable::from(outcome).into()),
         }
     }
 

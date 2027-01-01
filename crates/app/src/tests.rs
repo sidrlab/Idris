@@ -7,6 +7,7 @@ mod common;
 mod desk;
 mod key;
 mod page;
+mod quote;
 mod search;
 mod start;
 mod vault;

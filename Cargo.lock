@@ -1500,6 +1500,7 @@ dependencies = [
 name = "idris-app"
 version = "0.0.1"
 dependencies = [
+ "getrandom 0.4.4",
  "idris-codec",
  "idris-core",
  "idris-evidence-core",
@@ -1508,6 +1509,7 @@ dependencies = [
  "idris-search",
  "idris-signer",
  "idris-storage",
+ "idris-verifier",
  "rusqlite",
  "serde_json",
  "sha2",

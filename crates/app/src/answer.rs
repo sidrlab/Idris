@@ -7,7 +7,8 @@ use idris_core::{PageIdx, RevId, Time};
 use idris_evidence_core::PolicyDecision;
 use idris_pdf::Raster;
 use idris_signer::Refusal;
-use idris_storage::{Error, Stretch};
+use idris_storage::{Error, Passage, Stretch};
+use idris_verifier::{QuoteReason, UnitReason};
 
 use crate::Closed;
 
@@ -29,6 +30,12 @@ pub enum Answer {
         picture: Picture,
         until: Option<Time>,
     },
+    Quote {
+        quote: Quote,
+        until: Option<Time>,
+    },
+    /// The gate has withheld the quote, for the reason in the signed unit.
+    Withheld(Reason),
     /// The key needs no replacement any more.
     Done,
     Unavailable(Unavailable),
@@ -76,6 +83,25 @@ pub struct Picture {
     pub next: Option<PageIdx>,
 }
 
+/// A quote that the gate has released and V4 has passed.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Quote {
+    pub place: Passage,
+    pub text: String,
+    /// The line that names the source.
+    pub source: String,
+    /// The pages that the gate has confirmed, in the order of the text; none if it has
+    /// confirmed only the text. The labels are those of the Anchors that the gate has used.
+    pub pages: Vec<Page>,
+}
+
+/// The reason of the gate, Reason of A1-r5 Def. 9.2: for the whole unit or for its quote.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Reason {
+    Unit(UnitReason),
+    Quote(QuoteReason),
+}
+
 /// Why there is no content. It is an answer of the core and not of the gate.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Unavailable {
@@ -92,6 +118,8 @@ pub enum Unavailable {
     Missing,
     /// The query is empty or too long.
     Query,
+    /// The place is empty, not in the text, cuts a grapheme or is too long.
+    Place,
     /// The page has no Anchor in force.
     NoPage,
     /// The pdf process did not draw the page.

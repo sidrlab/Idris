@@ -7,11 +7,15 @@ use std::sync::{Arc, Mutex};
 use idris_core::Digest;
 use idris_signer::{KeyStore, Seed, Unavailable};
 
+use super::desk::Hook;
+
 /// A key store that is open.
 #[derive(Clone, Default)]
 pub(super) struct Vault {
     seeds: Arc<Mutex<BTreeMap<Digest, [u8; 32]>>>,
     closed: Arc<Mutex<bool>>,
+    /// What happens before it looks for the next seed.
+    asked: Hook,
 }
 
 impl Vault {
@@ -29,6 +33,12 @@ impl Vault {
         self.seeds.lock().unwrap().keys().copied().collect()
     }
 
+    /// Do `event` when a seed is looked for the next time: to sign, that is after the snapshot
+    /// and before the signature.
+    pub(super) fn at_the_next_look(&self, event: impl FnOnce() + Send + 'static) {
+        self.asked.set(event);
+    }
+
     fn opened(&self) -> Result<(), Unavailable> {
         let closed = *self.closed.lock().unwrap();
         if closed { Err(Unavailable) } else { Ok(()) }
@@ -43,6 +53,7 @@ impl KeyStore for Vault {
     }
 
     fn get(&self, key_id: &Digest) -> Result<Option<Seed>, Unavailable> {
+        self.asked.fire();
         self.opened()?;
         let seed = self.seeds.lock().unwrap().get(key_id).copied();
         Ok(seed.and_then(|seed| Seed::from_slice(&seed)))

@@ -5,15 +5,16 @@ use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
 
 use idris_codec::write_policy;
-use idris_core::{Digest, Op, RevId, Time};
+use idris_core::{Digest, EvId, Lang, Op, RevId, Time};
 use idris_evidence_core::{Effect, Policy};
 use idris_package::Package;
 use idris_pdf::Raster;
-use idris_storage::{AuditEvent, AuditRecord, Import, Shown, Store};
+use idris_storage::{AuditEvent, AuditRecord, Import, Passage, Requested, Shown, Store};
 
 use super::Hand;
 use super::common::{CTX, FOREVER, TempDir, rule, with_rules};
 use super::vault::Vault;
+use crate::quote::{Citing, Step};
 use crate::start::Core;
 use crate::{Answer, Bundle, Closed, Next};
 
@@ -22,6 +23,8 @@ pub(super) const DAY: u64 = 24 * 60 * 60_000;
 pub(super) const T: u64 = 100 * DAY;
 /// The end of a policy issued at [`T`].
 pub(super) const END: u64 = T + 30 * DAY;
+/// `rus` of docs/specs/codec.md, in which the interface is.
+const RUSSIAN: Lang = Lang(u64::from_be_bytes(*b"\0\0\0\0\0rus"));
 /// The operations of a search and of a page.
 pub(super) const SHOW: [Op; 3] = [Op::Offline, Op::Storage, Op::Index];
 
@@ -39,14 +42,14 @@ type Event = Box<dyn FnOnce() + Send>;
 
 /// Something that happens once, in the middle of a command.
 #[derive(Clone, Default)]
-struct Hook(Arc<Mutex<Option<Event>>>);
+pub(super) struct Hook(Arc<Mutex<Option<Event>>>);
 
 impl Hook {
-    fn set(&self, event: impl FnOnce() + Send + 'static) {
+    pub(super) fn set(&self, event: impl FnOnce() + Send + 'static) {
         *self.0.lock().unwrap() = Some(Box::new(event));
     }
 
-    fn fire(&self) {
+    pub(super) fn fire(&self) {
         let event = self.0.lock().unwrap().take();
         if let Some(event) = event {
             event();
@@ -165,15 +168,74 @@ impl Desk {
         let page = idris_core::PageIdx(page);
         self.core
             .page(rev, page, width, |answer| answers.push(answer));
-        assert_eq!(answers.len(), 1, "{answers:?}");
-        answers.remove(0)
+        one(answers)
     }
 
     pub(super) fn replace_key(&self) -> Answer {
         let mut answers = vec![];
         self.core.replace_key(|answer| answers.push(answer));
-        assert_eq!(answers.len(), 1, "{answers:?}");
-        answers.remove(0)
+        one(answers)
+    }
+
+    pub(super) fn quote(&self, place: &Passage, fb: bool) -> Answer {
+        let mut answers = vec![];
+        self.core.quote(*place, fb, |answer| answers.push(answer));
+        one(answers)
+    }
+
+    /// The quote of `place` with its page, where `meanwhile` is done before each step.
+    pub(super) fn quote_while(&self, place: &Passage, meanwhile: impl FnMut(&Step)) -> Answer {
+        self.go_on(Citing::new(*place, false), meanwhile)
+    }
+
+    /// The answer to which `citing` comes, where `meanwhile` is done before each step.
+    pub(super) fn go_on(&self, citing: Citing, mut meanwhile: impl FnMut(&Step)) -> Answer {
+        let (mut answers, mut next) = (vec![], Some(citing));
+        while let Some(citing) = next {
+            meanwhile(&citing.step);
+            next = citing.go(&self.core, &mut |answer| answers.push(answer));
+        }
+        one(answers)
+    }
+
+    /// The request of `place` that is stored, or that is stored now: its number and the Entry.
+    pub(super) fn request(&self, place: &Passage, fb: bool) -> (Digest, EvId) {
+        let (now, new) = (self.hand.now(), Digest([9; 32]));
+        let answer = self.store(|store| store.request(|| now, place, fb, RUSSIAN, new));
+        match answer.unwrap() {
+            Requested::Stored { rqid, ev, .. } => (rqid, ev),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    /// Cur is `policy` from now on.
+    pub(super) fn publish(&self, policy: &Policy) {
+        self.store(|store| publish(store, self.hand.now().0, policy));
+    }
+
+    /// As [`Desk::publish`], and the cleanup after it.
+    pub(super) fn clean_up(&self, policy: &Policy) {
+        self.publish(policy);
+        self.store(|store| {
+            let ctx = store.context().unwrap();
+            store.cleanup(|| self.hand.now(), &ctx).unwrap()
+        });
+    }
+
+    /// How many units were signed.
+    pub(super) fn releases(&self) -> usize {
+        let log = self.log();
+        let release = |record: &&AuditRecord| matches!(record.event, AuditEvent::Release(_));
+        log.iter().filter(release).count()
+    }
+
+    /// How many Entries were cut out of a text.
+    pub(super) fn acquired(&self) -> usize {
+        let executed = self.executed(0);
+        executed
+            .iter()
+            .filter(|(op, ..)| *op == Op::Acquisition)
+            .count()
     }
 
     /// The key_id of the current key.
@@ -196,6 +258,11 @@ impl Desk {
         });
         executed.collect()
     }
+}
+
+fn one(mut answers: Vec<Answer>) -> Answer {
+    assert_eq!(answers.len(), 1, "{answers:?}");
+    answers.remove(0)
 }
 
 pub(super) fn close(core: &Core, why: Closed) {

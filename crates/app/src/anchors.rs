@@ -56,13 +56,19 @@ pub(crate) fn page_of<'a>(anchors: impl Iterator<Item = &'a Held>) -> Option<(Pa
     if anchors.iter().any(|held| held.anchor.page != page) {
         return None;
     }
+    let labels = labels(anchors.iter().map(|held| &held.anchor));
+    let until = anchors.iter().filter_map(|held| held.until).min();
+    Some((Page { page, labels }, until))
+}
+
+/// The labels of `anchors` in their order, each once; there may be none.
+pub(crate) fn labels<'a>(anchors: impl Iterator<Item = &'a Anchor>) -> Vec<String> {
     let mut labels = Vec::new();
-    for held in &anchors {
-        let label: String = held.anchor.label.iter().collect();
+    for anchor in anchors {
+        let label: String = anchor.label.iter().collect();
         if !label.is_empty() && !labels.contains(&label) {
             labels.push(label);
         }
     }
-    let until = anchors.iter().filter_map(|held| held.until).min();
-    Some((Page { page, labels }, until))
+    labels
 }

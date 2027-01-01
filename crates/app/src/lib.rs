@@ -28,13 +28,15 @@ mod anchors;
 mod answer;
 mod key;
 mod page;
+mod quote;
 mod search;
+mod source;
 mod start;
 #[cfg(test)]
 mod tests;
 mod view;
 
-pub use answer::{Answer, Fragment, Page, Picture, Portion, Unavailable};
+pub use answer::{Answer, Fragment, Page, Picture, Portion, Quote, Reason, Unavailable};
 pub use search::Next;
 pub use start::{App, Bundle, Clock, Keys, Render};
 pub use view::{Closed, Notice};
