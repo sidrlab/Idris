@@ -27,6 +27,15 @@ pub(super) const END: u64 = T + 30 * DAY;
 const RUSSIAN: Lang = Lang(u64::from_be_bytes(*b"\0\0\0\0\0rus"));
 /// The operations of a search and of a page.
 pub(super) const SHOW: [Op; 3] = [Op::Offline, Op::Storage, Op::Index];
+/// The operations of a search and of a quote.
+pub(super) const CITE: [Op; 6] = [
+    Op::Acquisition,
+    Op::Storage,
+    Op::Cache,
+    Op::Index,
+    Op::Offline,
+    Op::Citation,
+];
 
 /// Π from `iss` for 30 days that allows `ops` with each of `books`.
 pub(super) fn policy(iss: u64, books: &[&Package], ops: &[Op]) -> Policy {
@@ -190,8 +199,10 @@ impl Desk {
 
     /// The answer to which `citing` comes, where `meanwhile` is done before each step.
     pub(super) fn go_on(&self, citing: Citing, mut meanwhile: impl FnMut(&Step)) -> Answer {
-        let (mut answers, mut next) = (vec![], Some(citing));
+        let (mut answers, mut next, mut steps) = (vec![], Some(citing), 0);
         while let Some(citing) = next {
+            steps += 1;
+            assert!(steps < 100, "the command does not end");
             meanwhile(&citing.step);
             next = citing.go(&self.core, &mut |answer| answers.push(answer));
         }

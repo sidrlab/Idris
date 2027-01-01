@@ -14,22 +14,13 @@ use rusqlite::Connection;
 
 use super::Hand;
 use super::common::{TempDir, package_with_pages, pair, pair_with_a_wrong_page, rev};
-use super::desk::{Desk, END, T, desk, desk_in, policy, publish};
+use super::desk::{CITE, Desk, END, T, desk, desk_in, policy, publish};
 use super::vault::Vault;
 use crate::quote::{Asked, Citing, Step};
 use crate::start::Core;
 use crate::{Answer, Closed, Page, Quote, Reason, Unavailable};
 
 const HOUR: u64 = 60 * 60_000;
-/// The operations of a search and of a quote.
-const CITE: [Op; 6] = [
-    Op::Acquisition,
-    Op::Storage,
-    Op::Cache,
-    Op::Index,
-    Op::Offline,
-    Op::Citation,
-];
 /// The basis of citation alone in [`apart`].
 const CITING: BasisId = BasisId(2);
 

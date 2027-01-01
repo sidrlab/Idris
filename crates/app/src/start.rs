@@ -97,9 +97,12 @@ impl App {
 
     /// Quote `place` with its page, or without it if `fb` allows that and the page is not
     /// confirmed. There is one answer: [`Answer::Quote`], [`Answer::Withheld`] with the reason
-    /// of the gate, or why there is neither. The saved unit is shown if V4 passes it; else the
-    /// gate answers anew, and its answer is signed. For a new place the user may have to open
-    /// the key store meanwhile.
+    /// of the gate, or why there is neither.
+    ///
+    /// The unit that is saved for the place is shown after V4. If there is none, Cur has changed
+    /// or the term of the quote has ended, the gate answers anew, and its answer is signed: twice
+    /// in one command at most, then [`Unavailable::Failed`]. A damaged unit is neither shown nor
+    /// replaced, with the same answer. To sign, the user may have to open the key store.
     pub fn quote(&self, place: Passage, fb: bool, send: impl FnMut(Answer)) {
         self.core.quote(place, fb, send);
     }

@@ -11,7 +11,7 @@ use idris_core::{PageIdx, Time};
 use idris_evidence_core::Policy;
 use idris_package::Package;
 use idris_pdf::{PdfError, Raster};
-use idris_storage::{LATEST_SCHEMA, Store};
+use idris_storage::{LATEST_SCHEMA, Passage, Store};
 use rusqlite::Connection;
 
 use super::common::{CTX, FOREVER, TempDir, ev, package, storage_policy};
@@ -381,7 +381,7 @@ fn started_app_without_its_database_says_why() {
 #[test]
 fn commands_have_the_database_while_the_schedule_waits() {
     let (dir, book, hand) = (TempDir::new("app-commands"), book("book"), Hand::at(T));
-    let mut bundled = desk::policy(T, &[&book], &desk::SHOW);
+    let mut bundled = desk::policy(T, &[&book], &desk::CITE);
     for rule in &mut bundled.rules {
         rule.until = Time(T + DAY);
     }
@@ -392,9 +392,13 @@ fn commands_have_the_database_while_the_schedule_waits() {
     std::thread::spawn(move || {
         app.search("oo", None, |answer| tell.send(answer).unwrap());
         app.page(rev, PageIdx(0), 10, |answer| tell.send(answer).unwrap());
+        let (aoff, len) = (0, 1);
+        let place = Passage { rev, aoff, len };
+        app.quote(place, true, |answer| tell.send(answer).unwrap());
+        app.replace_key(|answer| tell.send(answer).unwrap());
     });
     let answer = |_| answered.recv_timeout(Duration::from_secs(10)).unwrap();
-    let answers: Vec<_> = (0..3).map(answer).collect();
+    let answers: Vec<_> = (0..5).map(answer).collect();
     let until = Some(Time(T + DAY));
     assert!(
         matches!(
@@ -403,7 +407,9 @@ fn commands_have_the_database_while_the_schedule_waits() {
                 Answer::Fragments { until: a, .. },
                 Answer::SearchEnd { revisions: 1 },
                 Answer::Page { until: b, .. },
-            ] if *a == until && *b == until
+                Answer::Quote { until: c, .. },
+                Answer::Done,
+            ] if [a, b, c] == [&until; 3]
         ),
         "{answers:?}"
     );
