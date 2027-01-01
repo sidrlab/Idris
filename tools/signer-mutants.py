@@ -35,19 +35,8 @@ CURRENT_POLICY = """\
         return Err(Refusal::Changed);
     }
 """
-SEED = "    let seed = keys.get(&key_id)?;\n"
-SNAPSHOT = """\
-    loop {
-        // The Anchors are of one moment with Cur: read apart from it, they could miss an
-        // import in between, and with it a dispute about the page. The other revisions are not
-        // needed: a quote of theirs is refused before its page.
-        let Snapshot {
-            t,
-            policy,
-            key,
-            anchors,
-        } = lock(store).snapshot(&clock, rq.rev)?;
-"""
+SEED = "    let Some(seed) = seed_of(keys, &key_id, &prepared.public)? else {\n"
+SNAPSHOT = "    let snapshot = lock(store).snapshot(clock, rqid)?;\n"
 # The clock is read too early: its moment, `now`, is past when it is used.
 EARLY = "    let now = clock();\n    let clock = || now;\n"
 LOST = """\
@@ -55,16 +44,43 @@ LOST = """\
             _ => Refusal::KeyChanged,
 """
 
+# ---------- The checks of `prepare`, as they stand in release.rs ----------
+POLICY = "    let policy = snapshot.policy.ok_or(Refusal::NoPolicy)?;\n"
+STORED = """\
+    let (Some(key), Some(records)) = (snapshot.key, snapshot.request) else {
+        return Err(Refusal::NoRequest);
+    };
+"""
+TRANSLATION = """\
+    if matches!(read_skeleton(skeleton), SkeletonRead::Translation) {
+        return Err(Refusal::Translation);
+    }
+"""
+
+# ---------- The steps of `ensure_key` and `replace_key`, as they stand in key.rs ----------
+CREATE = "    create_key(store, keys, clock, None)\n"
+WORKS = """\
+    if seed_of(keys, &key.key_id, &key.public)?.is_some() {
+        return Ok(());
+    }
+"""
+NO_KEY = """\
+    let Some(key) = lock(store).current_release_key()? else {
+        return Ok(());
+    };
+"""
+
 # ---------- The steps of `create_key`, as they stand in key.rs ----------
 PUT = "    keys.put(&key_id, &seed)?;\n"
 READ_BACK = """\
-    let kept = keys.get(&key_id)?;
-    if kept.is_none_or(|kept| kept.public() != public) {
+    if seed_of(keys, &key_id, &public)?.is_none() {
         return Err(Refusal::KeyUnavailable);
     }
 """
+DATABASE = "        let mut store = lock(store);\n"
+STILL = "if current.map(|key| key.key_id) == replaced {"
 UNUSED = "    if let Some(key_id) = unused {\n"
-COMMIT = "                transition.commit()?;\n"
+COMMIT = "            transition.commit()?;\n"
 
 
 def source(name: str, old: str, new: str) -> tuple:
@@ -74,18 +90,10 @@ def source(name: str, old: str, new: str) -> tuple:
 
 META = """\
             rqid: rq.rqid,
-            c,
+            c: rq.c,
             t_s,
             ppid: policy.pid,
             kid,
-"""
-REQUEST = """\
-        rqid: rq.rqid,
-        c,
-        rev: rq.rev,
-        aoff: rq.aoff,
-        len: rq.len,
-        preq: rq.preq,
 """
 RECORD = """\
             ppid: policy.pid,
@@ -93,6 +101,7 @@ RECORD = """\
             key_id: key.key_id,
             reason,
 """
+GATE = "gate_a(&Unicode18, N_MAX, kid, &m, policy, &rq.c, t_s, sk.as_ref())"
 
 MUTANTS = [
     # `sign`: a check left out, two in the other order, the bounds of time.
@@ -112,22 +121,25 @@ MUTANTS = [
     ("sign: at the moment of the deadline", RELEASE, ("t_sig >= deadline", "t_sig > deadline")),
     # `sign`: the key.
     ("sign: any seed under the key_id", RELEASE,
-     ("seed.filter(|seed| seed.public() == prepared.public)", "seed")),
+     ("seed_of(keys, &key_id, &prepared.public)?", "keys.get(&key_id)?")),
     ("sign: every missing seed is a lost key", RELEASE, (LOST, "            _ => Refusal::KeyLost,\n")),
     ("sign: no seed is a lost key", RELEASE, (LOST, "            _ => Refusal::KeyChanged,\n")),
+    ("sign: a closed key store is a lost key", RELEASE,
+     ("seed_of(keys, &key_id, &prepared.public)?", "seed_of(keys, &key_id, &prepared.public).ok().flatten()")),
     ("sign: the database waits for the key store", RELEASE,
-     (SEED, "    let guard = lock(store);\n" + SEED + "    drop(guard);\n")),
+     (SEED, "    let guard = lock(store);\n    let seed = seed_of(keys, &key_id, &prepared.public)?;\n"
+      "    drop(guard);\n    let Some(seed) = seed else {\n")),
     ("sign: a failed database is a replaced key", RELEASE,
      ("let current = lock(store).current_release_key()?;", "let current = lock(store).current_release_key().ok().flatten();")),
-    # The moment of a transition.
+    # The moment of a transition and of the snapshot.
     ("sign: the clock before the key store", RELEASE, (SEED, EARLY + SEED)),
     ("sign: the clock before the wait for the database", RELEASE,
      ("    let mut store = lock(store);\n", EARLY + "    let mut store = lock(store);\n")),
+    ("prepare: the clock before the wait for the database", RELEASE, (SNAPSHOT, EARLY + SNAPSHOT)),
+    ("ensure: the clock before the key store", KEY, (CREATE, EARLY + CREATE)),
+    ("replace: the clock before the key store", KEY, (WORKS, EARLY + WORKS)),
     ("key: the clock before the key store", KEY, (PUT, EARLY + PUT)),
-    ("prepare: the key is of the moment of the snapshot", RELEASE,
-     ("create_key(store, keys, &clock, false)?;", "create_key(store, keys, || t, false)?;")),
-    ("prepare: the unit is of the moment before the creation of the key", RELEASE,
-     (SNAPSHOT, "    let first = lock(store).snapshot(&clock, rq.rev)?.t;\n" + SNAPSHOT + "        let t = t.min(first);\n")),
+    ("key: the clock before the wait for the database", KEY, (DATABASE, EARLY + DATABASE)),
     # `sign`: what is signed, recorded and given.
     ("sign: the manifest is signed", RELEASE,
      ("seed.sign(&prepared.su)", "seed.sign(&prepared.manifest.bytes)")),
@@ -136,46 +148,48 @@ MUTANTS = [
      ("    transition.commit()?;\n", "    let _ = transition.commit();\n")),
     # `prepare`.
     ("prepare: any stored key", RELEASE, ("ReleaseKey::from_bytes(&key.public).is_none()", "false")),
-    ("prepare: the key before the policy", RELEASE,
-     ("        let policy = policy.ok_or(Refusal::NoPolicy)?;\n        if let Some(key) = key {\n",
-      "        if let Some(key) = key {\n            let policy = policy.ok_or(Refusal::NoPolicy)?;\n")),
-    ("prepare: the translation before the key", RELEASE,
-     ("    loop {\n", "    if matches!(read_skeleton(rq.skeleton), SkeletonRead::Translation) {\n"
-      "        return Err(Refusal::Translation);\n    }\n    loop {\n")),
+    ("prepare: the request before the policy", RELEASE, (POLICY + STORED, STORED + POLICY)),
+    ("prepare: the translation before the clock", RELEASE, (SNAPSHOT, TRANSLATION + SNAPSHOT)),
+    ("prepare: the translation before the policy", RELEASE, (POLICY, TRANSLATION + POLICY)),
+    ("prepare: the translation before the request", RELEASE, (STORED, TRANSLATION + STORED)),
+    ("prepare: the translation before the trust in the key", RELEASE, (STORED, STORED + TRANSLATION)),
     ("prepare: a clock behind the watermark is an error of the database", LIB,
      ("            Error::ClockBehindWatermark => Refusal::Clock,\n", "")),
-    ("prepare: without the Anchors", RELEASE, ("&key, &anchors, rq)", "&key, &[], rq)")),
-    ("prepare: the Anchors of no revision", RELEASE, ("snapshot(&clock, rq.rev)", "snapshot(&clock, RevId(rq.rqid))")),
-    ("prepare: the Anchors of the revision of the first entry", RELEASE,
-     ("snapshot(&clock, rq.rev)", "snapshot(&clock, rq.entries.first().map_or(rq.rev, |e| e.rev))")),
-    ("prepare: the Anchors of the revision of the last entry", RELEASE,
-     ("snapshot(&clock, rq.rev)", "snapshot(&clock, rq.entries.last().map_or(rq.rev, |e| e.rev))")),
-    # `compute`: every field from another source.
-    ("gate: a limit of one item", RELEASE, ("gate_a(&Unicode18, N_MAX,", "gate_a(&Unicode18, 1,")),
+    ("prepare: without the Anchors", RELEASE, ("(&records.entry, &records.anchors)", "(&records.entry, &vec![])")),
+    # `quote_request` and `compute`: every field from another source.
+    ("gate: a limit of one item", RELEASE, (GATE, GATE.replace("N_MAX", "1"))),
+    ("gate: another address of M", RELEASE, (GATE, GATE.replace("kid", "rq.rqid"))),
+    ("gate: any revision", RELEASE, (GATE, GATE.replace("&rq.c", "&RequestContext { sel: None, ..rq.c }"))),
+    ("gate: another moment", RELEASE, (GATE, GATE.replace("t_s", "policy.iss"))),
     source("Meta.rqid", META, META.replace("rq.rqid", "key.key_id")),
-    source("Meta.c", META, META.replace("c,", "c: RequestContext { sel: None, ..c },", 1)),
+    source("Meta.c", META, META.replace("rq.c,", "RequestContext { sel: None, ..rq.c },")),
     source("Meta.t_s", META, META.replace("t_s,", "t_s: policy.iss,")),
     source("Meta.ppid", META, META.replace("policy.pid", "idris_core::PolicyId(kid)")),
-    source("Meta.kid", META, META.replace("kid,", "kid: request.address,")),
-    source("ReqAPI.rqid", REQUEST, REQUEST.replace("rq.rqid", "key.key_id")),
-    source("ReqAPI.c", REQUEST, REQUEST.replace("c,", "c: RequestContext { loc: Lang(0), ..c },", 1)),
-    source("ReqAPI.rev", REQUEST, REQUEST.replace("rq.rev", "RevId(rq.rqid)")),
-    source("ReqAPI.aoff", REQUEST, REQUEST.replace("rq.aoff", "0")),
-    source("ReqAPI.len", REQUEST, REQUEST.replace("rq.len", "rq.aoff")),
-    source("ReqAPI.preq", REQUEST, REQUEST.replace("rq.preq", "None")),
-    source("dsk", "skeleton_object(rq.skeleton).address", "kid"),
-    source("dsk of an empty skeleton", "skeleton_object(rq.skeleton)", "skeleton_object(&[])"),
-    source("dreq", "dreq: request.address", "dreq: kid"),
+    source("Meta.kid", META, META.replace("kid,", "kid: rq.rqid,")),
+    source("ReqAPI.rqid", "        rqid,\n        c: RequestContext {", "        rqid: key.key_id,\n        c: RequestContext {"),
+    source("ReqAPI.c", "write_request(rq)",
+           "write_request(&QuoteRequest { c: RequestContext { loc: idris_core::Lang(0), ..rq.c }, ..*rq })"),
+    source("ReqAPI.rev", "        rev: place.rev,\n", "        rev: idris_core::RevId(entry.obj.0),\n"),
+    source("ReqAPI.aoff", "aoff: place.aoff", "aoff: 0"),
+    source("ReqAPI.len", "len: place.len", "len: place.aoff"),
+    source("ReqAPI.preq.fac", "fac: FacId(entry.obj.0)", "fac: FacId(place.rev.0)"),
+    source("ReqAPI.preq.fb, always", "fallback: request.fb", "fallback: true"),
+    source("ReqAPI.preq.fb, never", "fallback: request.fb", "fallback: false"),
+    source("dsk", "skeleton_object(skeleton).address", "kid"),
+    source("dsk of an empty skeleton", "skeleton_object(skeleton)", "skeleton_object(&[])"),
+    source("dreq", "dreq: write_request(rq).address", "dreq: kid"),
     source("key_id", "        key_id: key.key_id,\n    });", "        key_id: rq.rqid,\n    });"),
-    source("c.subj, the last bytes",
-           "let Digest([a, b, c, d, e, f, g, h, ..]) = key_id;", "let Digest([.., a, b, c, d, e, f, g, h]) = key_id;"),
-    source("c.subj, the order of the bytes", "from_be_bytes", "from_le_bytes"),
+    source("c.subj", "key.subject()", "idris_core::SubjId(0)"),
     source("c.ter", "TerrId(0)", "TerrId(1)"),
     source("c.pur", "PurpId(0)", "PurpId(1)"),
-    source("c.loc", "loc: rq.loc", "loc: Lang(0)"),
-    source("c.sel", "sel: Some(rq.rev)", "sel: None"),
+    source("c.loc", "loc: request.loc", "loc: idris_core::Lang(0)"),
+    source("c.sel", "sel: Some(place.rev)", "sel: None"),
     source("AuditLog.rqid", RECORD, RECORD.replace("rq.rqid", "key.key_id")),
     source("AuditLog.reason", RECORD, RECORD.replace("reason,", "reason: None,")),
+    ("compute: M of an unreadable skeleton has the Entry", RELEASE,
+     ("entries: vec![],", "entries: vec![entry.clone()],")),
+    ("compute: M of an unreadable skeleton has the Anchors", RELEASE,
+     ("anchors: vec![],", "anchors: anchors.to_vec(),")),
     # The deadline.
     ("deadline: of a withheld unit too", RELEASE,
      ("        return None;\n    };\n", "        return Some(Time(policy.iss.0.saturating_add(policy.delta)));\n    };\n")),
@@ -193,42 +207,60 @@ MUTANTS = [
     ("assemble: the end wraps", ASSEMBLE,
      ("at.saturating_add(u128::from(n))", "u128::from((at as u64).wrapping_add(n))")),
     ("assemble: the base is left out", ASSEMBLE, ("after(u128::from(e.base), q.off)", "u128::from(q.off)")),
-    ("assemble: only the first quote", ASSEMBLE, ("for item in &sk.items {", "for item in sk.items.iter().take(1) {")),
-    ("assemble: the Anchors of the first quote alone", ASSEMBLE,
-     ("if let Some(p) = &q.preq {", "if let Some(p) = q.preq.as_ref().filter(|_| used_anchors.is_empty()) {")),
+    ("assemble: the Entry for a quote of any other", ASSEMBLE, ("Quote(q) if q.ev == entry.id =>", "Quote(q) =>")),
+    ("assemble: the Entry without a quote of it", ASSEMBLE, ("if quotes.is_empty() {", "if sk.items.is_empty() {")),
+    ("assemble: the Entry only with an Anchor", ASSEMBLE,
+     ("if quotes.is_empty() {", "if quotes.iter().all(|q| q.preq.is_none()) {")),
+    ("assemble: the Anchors of the first quote alone", ASSEMBLE, (".iter()\n            .any(", ".iter().take(1)\n            .any(")),
     ("assemble: the Anchors of the last quote alone", ASSEMBLE,
-     ("            used_anchors.extend(", "            used_anchors.clear();\n            used_anchors.extend(")),
-    # `create_key` and `replace_key`.
+     (".iter()\n            .any(", ".iter().rev().take(1)\n            .any(")),
+    ("assemble: the place of one quote, the page of another", ASSEMBLE,
+     ("q.preq.is_some_and(|p| meets(a, entry, q, &p))",
+      "quotes.iter().any(|r| r.preq.is_some_and(|p| meets(a, entry, q, &p)))")),
+    # `ensure_key` and `replace_key`.
+    ("ensure: a key that is there is not looked for", KEY,
+     ("    if lock(store).current_release_key()?.is_some() {\n        return Ok(());\n    }\n", "")),
+    ("ensure: a lost key is replaced too", KEY,
+     ("    if lock(store).current_release_key()?.is_some() {\n        return Ok(());\n    }\n",
+      "    if lock(store).current_release_key()?.is_some() {\n        return replace_key(store, keys, clock);\n    }\n")),
+    ("replace: a key that works", KEY, (WORKS, "")),
+    ("replace: a seed of another key is taken for its own", KEY,
+     ("seed_of(keys, &key.key_id, &key.public)?.is_some()", "keys.get(&key.key_id)?.is_some()")),
+    ("replace: a closed key store is a lost key", KEY,
+     ("seed_of(keys, &key.key_id, &key.public)?.is_some()",
+      "seed_of(keys, &key.key_id, &key.public).is_ok_and(|seed| seed.is_some())")),
+    ("replace: the first key is created", KEY,
+     (NO_KEY, NO_KEY.replace("return Ok(());", "return create_key(store, keys, clock, None);"))),
+    ("replace: the database waits for the key store", KEY,
+     (WORKS, "    let guard = lock(store);\n    let kept = seed_of(keys, &key.key_id, &key.public)?;\n"
+      "    drop(guard);\n    if kept.is_some() {\n        return Ok(());\n    }\n")),
+    # `create_key`.
     ("key: without the reading back", KEY, (READ_BACK, "")),
-    ("key: any seed is read back", KEY, ("kept.is_none_or(|kept| kept.public() != public)", "kept.is_none()")),
+    ("key: any seed is read back", KEY,
+     ("seed_of(keys, &key_id, &public)?.is_none()", "keys.get(&key_id)?.is_none()")),
     ("key: the database before the key store", KEY,
      (PUT + READ_BACK, ""), (UNUSED, PUT + READ_BACK + UNUSED)),
     ("key: the database waits for the key store", KEY,
      (PUT, "    let guard = lock(store);\n" + PUT + "    drop(guard);\n")),
-    ("key: the unused seed is left", KEY, ("Some(_) if !replace => Some(key_id),", "Some(_) if !replace => None,")),
-    ("key: the replaced seed is left", KEY,
-     ("                previous.map(|key| key.key_id)\n", "                let _ = previous;\n                None\n")),
-    ("key: the seed of the key before the transition is removed", KEY,
-     (PUT, "    let before = lock(store).current_release_key()?;\n" + PUT),
-     ("previous.map(|key| key.key_id)", "previous.and(before).map(|key| key.key_id)")),
+    ("key: the first key of another thread is replaced", KEY, (STILL, STILL.replace(" {", " || replaced.is_none() {"))),
+    ("key: the new key of another call is replaced", KEY, (STILL, STILL.replace(" {", " || replaced.is_some() {"))),
+    ("key: the unused seed is left", KEY, ("            Some(key_id)\n", "            None\n")),
+    ("key: the replaced seed is left", KEY, ("            replaced\n", "            None\n")),
     ("key: the old seed is removed first", KEY,
-     (PUT, "    let before = lock(store).current_release_key()?;\n"
-      "    if let Some(before) = before.filter(|_| replace) {\n"
-      "        keys.delete(&before.key_id)?;\n    }\n" + PUT)),
+     (PUT, "    if let Some(old) = replaced {\n        keys.delete(&old)?;\n    }\n" + PUT)),
     ("key: a seed that is not removed is an error", KEY,
      ("let _ = keys.delete(&key_id);", "keys.delete(&key_id)?;")),
-    # At the first start it would try without an end.
     ("key: replaced without the COMMIT", KEY,
-     (COMMIT, "                let done = transition.commit();\n"
-      "                if !replace {\n                    done?;\n                }\n")),
+     (COMMIT, "            let done = transition.commit();\n"
+      "            if replaced.is_none() {\n                done?;\n            }\n")),
     ("key: its own seed is removed after a failed COMMIT", KEY,
-     (COMMIT, "                if let Err(e) = transition.commit() {\n                    drop(store);\n"
-      "                    let _ = keys.delete(&key_id);\n"
-      "                    return Err(e.into());\n                }\n")),
+     (COMMIT, "            if let Err(e) = transition.commit() {\n                drop(store);\n"
+      "                let _ = keys.delete(&key_id);\n"
+      "                return Err(e.into());\n            }\n")),
     ("lock: closed by a panic", KEY, ("unwrap_or_else(PoisonError::into_inner)", "expect(\"a mutant\")")),
 ]
 
 
 if __name__ == "__main__":
-    sys.exit(main("signer", MUTANTS, set(),
+    sys.exit(main("signer", MUTANTS, set(), opt=0,
                   needs=[f"crates/{c}" for c in ("core", "evidence-core", "codec", "package", "graphemes", "storage", "verifier")]))

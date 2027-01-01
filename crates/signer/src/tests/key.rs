@@ -5,7 +5,7 @@ use idris_core::*;
 use idris_storage::Error;
 
 use super::device::{Device, Fault};
-use super::{digest, hex, policy, record, refused, seed};
+use super::{digest, hex, policy, record, refused, seed, translation};
 use crate::{Refusal, Seed};
 
 /// Adding the key number `n` fails at COMMIT.
@@ -165,6 +165,16 @@ fn a_key_that_works_is_not_replaced() {
     device.sign(1000, prepared).unwrap();
 }
 
+/// The user closes the first window with the password and would answer the second one.
+#[test]
+fn a_key_store_that_was_closed_when_asked_for_the_seed_has_not_lost_it() {
+    let device = Device::ready();
+    let (key, kept) = (device.key(), device.kept());
+    device.fault.set(Fault::ClosedOnce);
+    refused!(device.replace_key(1000), Refusal::KeyUnavailable);
+    assert_eq!((device.key(), device.kept()), (key, kept));
+}
+
 #[test]
 fn without_a_key_there_is_nothing_to_replace() {
     let device = without_a_key();
@@ -236,7 +246,8 @@ fn a_stored_key_that_cannot_be_trusted_is_refused() {
         device.publish(500, &policy(5000));
         device.add_public_key(500, &public);
         device.ask(500, 7, true);
-        let prepared = device.prepare(1000);
+        // The skeleton is not read before that.
+        let prepared = device.prepare_skeleton(1000, &translation());
         refused!(prepared, Refusal::Store(Error::Corrupt("release key")));
     }
 }

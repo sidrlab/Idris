@@ -9,7 +9,8 @@ stands there exactly once. The crates that the tests need are copied from the wo
 folder, uncommitted changes included, into a temporary folder, and the tests of the crate
 run there on every mutant, WORKERS at a time. The working folder is not touched. Each copy
 builds in a folder of its own: in a common CARGO_TARGET_DIR the copies run the binaries of
-each other, and every mutant looks refused.
+each other, and every mutant looks refused. The dependencies are built once: the other copies
+are made of the first one when it is built.
 
 When the code changes, a mutant may not find its text: this is a failure too, and the
 mutant is to be written anew, not dropped. Mutants made by an operator, as those of
@@ -51,10 +52,9 @@ def workspace(parent: Path, number: int, crates: list[str], other: list[str]) ->
     return w
 
 
-def outcome(w: Path, package: str) -> tuple[str, str]:
+def outcome(w: Path, package: str, opt: int) -> tuple[str, str]:
     """How the tests of `package` end in the copy `w`, and the tests that failed."""
-    # Optimized, the tests take a second instead of fourteen.
-    env = dict(os.environ, CARGO_TARGET_DIR=str(w / "target"), CARGO_PROFILE_DEV_OPT_LEVEL="1",
+    env = dict(os.environ, CARGO_TARGET_DIR=str(w / "target"), CARGO_PROFILE_DEV_OPT_LEVEL=str(opt),
                CARGO_PROFILE_DEV_DEBUG="0", CARGO_TERM_COLOR="never")
     try:
         run = subprocess.run(["cargo", "test", "-q", "--offline", "-p", package, "--tests"],
@@ -76,9 +76,11 @@ def outcome(w: Path, package: str) -> tuple[str, str]:
 
 
 def main(crate: str, mutants: list[tuple], equivalent: set[str], needs: list[str] = (),
-         other: list[str] = ()) -> int:
+         other: list[str] = (), opt: int = 1) -> int:
     """Runs the mutants of `crates/<crate>`, whose package is `idris-<crate>`. `needs` are
-    the other crates that it depends on, `other` the files that its tests read."""
+    the other crates that it depends on, `other` the files that its tests read. `opt` is the
+    level of optimization: with 1 the tests of idris-codec take a second instead of fourteen,
+    with 0 a crate with short tests is built faster."""
     part = sys.argv[1] if len(sys.argv) > 1 else ""
     chosen = [m for m in mutants if part in m[0]]
     names = [m[0] for m in mutants]
@@ -103,21 +105,24 @@ def main(crate: str, mutants: list[tuple], equivalent: set[str], needs: list[str
                     return name, "NOT APPLIED", f"{file} has {text.count(old)} times: {old!r}"
                 text = text.replace(old, new)
             path.write_text(text, encoding="utf-8")
-            return name, *outcome(w, package)
+            return name, *outcome(w, package, opt)
         finally:
             path.write_text(original, encoding="utf-8")
             free.put(w)
 
     with tempfile.TemporaryDirectory(prefix=f"{package}-mutants.") as parent:
-        with ThreadPoolExecutor(WORKERS) as pool:
-            for w in pool.map(lambda i: workspace(Path(parent), i, crates, other), range(WORKERS)):
-                free.put(w)
-            w = free.get()
-            unchanged = outcome(w, package)
-            free.put(w)
+        first = workspace(Path(parent), 0, crates, other)
+        for number in range(WORKERS):
+            w = Path(parent) / f"copy-{number}"
+            if w != first:
+                shutil.copytree(first, w, symlinks=True)
+            # In a copy that does not work every mutant would look refused.
+            unchanged = outcome(w, package, opt)
             if unchanged[0] != "SURVIVED":
                 print(f"the tests fail on the unchanged code: {unchanged}", file=sys.stderr)
                 return 1
+            free.put(w)
+        with ThreadPoolExecutor(WORKERS) as pool:
             wrong = 0
             for name, result, why in pool.map(judge, chosen):
                 expected = "SURVIVED" if name in equivalent else "refused"

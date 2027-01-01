@@ -21,6 +21,8 @@ pub(super) enum Fault {
     None,
     /// It is closed.
     Closed,
+    /// It is closed at the next call, and then open.
+    ClosedOnce,
     /// It answers `put` and `get`, but not `delete`.
     KeepsAll,
     /// It takes a seed and does not keep it.
@@ -282,10 +284,14 @@ impl Device {
         let free = !matches!(self.store.try_lock(), Err(TryLockError::WouldBlock));
         assert!(free, "the database waits for the key store");
         self.waited.set(self.waited.get() + self.wait.get());
-        if self.fault.get() == Fault::Closed {
-            return Err(Unavailable);
+        match self.fault.get() {
+            Fault::Closed => Err(Unavailable),
+            Fault::ClosedOnce => {
+                self.fault.set(Fault::None);
+                Err(Unavailable)
+            }
+            _ => Ok(()),
         }
-        Ok(())
     }
 }
 

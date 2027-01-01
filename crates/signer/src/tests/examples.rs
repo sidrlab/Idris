@@ -30,6 +30,7 @@ fn request(key: usize, rqid: u8) -> QuoteRequest {
     }
 }
 
+/// The store has an Anchor of the word too, and no quote of the examples asks for it.
 fn answer(
     key: usize,
     rqid: u8,
@@ -37,8 +38,8 @@ fn answer(
     policy: &Policy,
     skeleton: &[u8],
 ) -> Result<Prepared, Refusal> {
-    let rq = request(key, rqid);
-    compute(Time(t), policy, &record(key), &rq, &word(), &[], skeleton)
+    let (rq, page) = (&request(key, rqid), &[anchor(2, 6, 0, 3)]);
+    compute(Time(t), policy, &record(key), rq, &word(), page, skeleton)
 }
 
 fn assert_signed(prepared: &Prepared, key: usize, name: &str) {
