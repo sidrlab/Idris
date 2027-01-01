@@ -105,6 +105,30 @@ pub enum Reason {
     Quote(QuoteReason),
 }
 
+impl Reason {
+    /// The name in Def. 9.2. No two reasons share one, so the level of the reason needs no name.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Reason::Unit(UnitReason::MalformedUnit) => "malformed_unit",
+            Reason::Unit(UnitReason::InvalidSnapshot) => "invalid_snapshot",
+            Reason::Unit(UnitReason::InvalidPolicy) => "invalid_policy",
+            Reason::Unit(UnitReason::StalePolicy) => "stale_policy",
+            Reason::Unit(UnitReason::InvalidContext) => "invalid_context",
+            Reason::Unit(UnitReason::InvalidUnit) => "invalid_unit",
+            Reason::Quote(QuoteReason::MissingEntry) => "missing_entry",
+            Reason::Quote(QuoteReason::EvidenceRevoked) => "evidence_revoked",
+            Reason::Quote(QuoteReason::BadSpan) => "bad_span",
+            Reason::Quote(QuoteReason::UnverifiedBoundary) => "unverified_boundary",
+            Reason::Quote(QuoteReason::ContextMismatch) => "context_mismatch",
+            Reason::Quote(QuoteReason::PermissionDenied) => "permission_denied",
+            Reason::Quote(QuoteReason::PermissionUnknown) => "permission_unknown",
+            Reason::Quote(QuoteReason::PermissionRevoked) => "permission_revoked",
+            Reason::Quote(QuoteReason::UnverifiedPage) => "unverified_page",
+        }
+    }
+}
+
 /// Why there is no content. It is an answer of the core and not of the gate.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Unavailable {
@@ -133,6 +157,29 @@ pub enum Unavailable {
     KeyLost,
     /// An error of the database, a damaged record or a quote that has used up its repetitions.
     Failed,
+}
+
+impl Unavailable {
+    /// The name for the interface (docs/specs/quote-path.md «Ответы»). None of them is the name
+    /// of a [`Reason`].
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Unavailable::Closed(why) => why.name(),
+            Unavailable::Stale => "stale",
+            Unavailable::Denied => "denied",
+            Unavailable::Revoked => "revoked",
+            Unavailable::Unknown => "unknown",
+            Unavailable::Missing => "missing",
+            Unavailable::Query => "query",
+            Unavailable::Place => "place",
+            Unavailable::NoPage => "no_page",
+            Unavailable::Pdf => "pdf",
+            Unavailable::KeyUnavailable => "key_unavailable",
+            Unavailable::KeyLost => "key_lost",
+            Unavailable::Failed => "failed",
+        }
+    }
 }
 
 impl From<Error> for Unavailable {

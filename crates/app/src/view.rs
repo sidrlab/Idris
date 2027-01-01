@@ -17,6 +17,20 @@ pub enum Closed {
     Unchecked,
 }
 
+impl Closed {
+    /// The name for the interface, as [`crate::Unavailable::name`].
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Closed::Starting => "starting",
+            Closed::Clock => "clock",
+            Closed::Busy => "busy",
+            Closed::Database => "database",
+            Closed::Unchecked => "closed",
+        }
+    }
+}
+
 /// What a watcher is told. There is never content in it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Notice {
