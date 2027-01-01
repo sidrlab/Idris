@@ -116,7 +116,7 @@ fn spellings_of_one_letter_are_equal_in_the_normalised_key() {
     }
 }
 
-/// The list of the contract, each range by its ends and by its neighbours.
+/// Each range by its ends and by its neighbours.
 #[test]
 fn the_normalised_key_has_no_marks_tatweel_or_invisible_scalars() {
     let removed = [

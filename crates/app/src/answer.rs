@@ -131,7 +131,7 @@ pub enum Unavailable {
     KeyUnavailable,
     /// The seed of the release key is lost: the user may have the key replaced.
     KeyLost,
-    /// An error of the database or a damaged record.
+    /// An error of the database, a damaged record or a quote that has used up its repetitions.
     Failed,
 }
 

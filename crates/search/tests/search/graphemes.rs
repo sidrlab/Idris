@@ -23,8 +23,8 @@ fn a_sentence_that_ends_with_a_joining_sign_takes_the_space_after_it() {
 }
 
 /// All texts of up to five scalars in which the rules of UAX #29 look at more than two:
-/// a mark, a flag, a joiner with emoji, an Indic linker with a consonant. The question
-/// is asked over the whole text, as the contract says it.
+/// a mark, a flag, a joiner with emoji, an Indic linker with a consonant. Here the question
+/// is asked over the whole text, and not from the last boundary on as in the crate.
 #[test]
 fn an_occurrence_is_widened_to_the_graphemes_of_the_whole_text() {
     const ALPHABET: [char; 7] = [

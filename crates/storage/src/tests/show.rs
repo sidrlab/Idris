@@ -43,7 +43,8 @@ fn address(name: &str) -> Digest {
     unit_of(&signed(name)).address
 }
 
-/// The operations of a display in the order of the contract, and what is executed of each.
+/// The operations of a display in the order that [`Store::show`] names, and what is executed
+/// of each.
 type Operations = Vec<(Op, Vec<Shown>)>;
 
 /// Every kind of a display in [`store_with_a_unit`].

@@ -101,8 +101,10 @@ impl App {
     ///
     /// The unit that is saved for the place is shown after V4. If there is none, Cur has changed
     /// or the term of the quote has ended, the gate answers anew, and its answer is signed: twice
-    /// in one command at most, then [`Unavailable::Failed`]. A damaged unit is neither shown nor
-    /// replaced, with the same answer. To sign, the user may have to open the key store.
+    /// in one command at most. If the cleanup or a new key deletes the request meanwhile, the
+    /// command begins anew, once at most. After that the answer is [`Unavailable::Failed`], as
+    /// for a damaged unit, which is neither shown nor replaced. To sign, the user may have to
+    /// open the key store.
     pub fn quote(&self, place: Passage, fb: bool, send: impl FnMut(Answer)) {
         self.core.quote(place, fb, send);
     }

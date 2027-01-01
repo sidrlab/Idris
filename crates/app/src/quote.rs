@@ -58,7 +58,8 @@ pub(crate) struct Asked {
 enum Stop {
     /// There is no unit that may be shown now, but another release may give one.
     Release,
-    /// The request is not stored any more: the cleanup or a new key has deleted it.
+    /// The request is not stored any more: the cleanup or a new key has deleted it. Its number
+    /// is not used again: with another key it would stand for another ReqAPI.
     Anew,
     Unavailable(Unavailable),
 }

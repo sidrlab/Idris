@@ -224,8 +224,8 @@ fn context_stops_at_the_ends_of_the_text() {
     }
 }
 
-/// The refusals come in the order of the contract, and none of these leaves a trace: neither
-/// a record nor a new watermark.
+/// The refusals come in the order that [`Store::request`] names, and none of these leaves a
+/// trace: neither a record nor a new watermark.
 #[test]
 fn place_that_cannot_be_quoted_is_refused_without_a_record() {
     let dir = TempDir::new("request-refused");

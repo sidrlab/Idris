@@ -28,7 +28,8 @@ pub enum Display<T> {
 /// What of the revision is displayed.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Part {
-    /// A portion of the found fragments; none, if nothing is found.
+    /// A portion of the found fragments; none, if nothing is found. Cur decides about that
+    /// too: otherwise a text that may not be shown would answer that nothing is found in it.
     Fragments(Vec<Stretch>),
     /// The quote of the request `rqid` in the unit with the address `unit`.
     Quote { rqid: Digest, unit: Digest },
@@ -132,8 +133,8 @@ impl Transition<'_> {
         Ok(Ok(decided.iter().map(|((_, d), _)| d.lease).collect()))
     }
 
-    /// The operations of a display of `part` in the order of the contract, each with what is
-    /// executed of it.
+    /// The operations of a display of `part` in the order that [`Store::show`] names, each
+    /// with what is executed of it.
     fn operations(&self, part: Part) -> Result<Vec<(Op, Vec<Shown>)>, Error> {
         let storage = (Op::Storage, vec![Shown::Object]);
         Ok(match part {

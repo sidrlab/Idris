@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-//! The search against its contract (docs/specs/quote-path.md, "Поиск"). Expected places
+//! The search against the rules in the comments of the crate. Expected places
 //! are written out by hand, taken from the agreed examples or found by the definition
 //! over the whole text; never by the function under test.
 
