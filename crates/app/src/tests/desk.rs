@@ -160,10 +160,14 @@ impl Desk {
         self.clock.set(move || event(&core));
     }
 
-    /// Do `event` while the next page is drawn.
+    /// Do `event` while the next page is drawn. The database has to be free then.
     pub(super) fn while_drawing(&self, event: impl FnOnce(&Core) + Send + 'static) {
         let core = self.core.clone();
-        self.drawing.set(move || event(&core));
+        self.drawing.set(move || {
+            let free = core.store.get().unwrap().try_lock().is_ok();
+            assert!(free, "the database waits for the drawing");
+            event(&core);
+        });
     }
 
     /// Do what was to happen in the middle of a command and has not happened.

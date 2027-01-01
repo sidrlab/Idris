@@ -934,7 +934,37 @@ fn panic_in_one_command_leaves_the_database_to_the_others() {
     assert_eq!(desk.quote(&here, false), abcd(&book, END));
 }
 
+#[test]
+fn unit_is_saved_with_the_manifest_that_it_names() {
+    let (dir, book) = (TempDir::new("manifest"), book());
+    let desk = desk_in(&dir, &rights(T, &book), &[&book]);
+    desk.quote(&place(&book, 0, 4), false);
+    drop(desk);
+    let conn = Connection::open(dir.db()).unwrap();
+    let sql = "SELECT su, manifest FROM release_unit";
+    let saved = conn.query_row(sql, [], |r| Ok((r.get(0)?, r.get(1)?)));
+    let (su, manifest): (Vec<u8>, Vec<u8>) = saved.unwrap();
+    let address = object_address(&manifest).0;
+    assert!(su.windows(32).any(|bytes| bytes == address));
+}
+
 // A database that was changed past the core.
+
+#[test]
+fn quote_is_not_shown_if_the_database_fails_to_save_it() {
+    let (dir, book) = (TempDir::new("unsaved"), book());
+    drop(desk_in(&dir, &rights(T, &book), &[&book]));
+    let broken = "CREATE TRIGGER broken BEFORE INSERT ON release_unit \
+                  BEGIN SELECT RAISE(ABORT, 'broken'); END";
+    let conn = Connection::open(dir.db()).unwrap();
+    conn.execute_batch(broken).unwrap();
+    drop(conn);
+    let desk = desk_in(&dir, &rights(T, &book), &[&book]);
+    let answer = desk.quote(&place(&book, 0, 4), false);
+    assert_eq!(answer, refused(Unavailable::Failed));
+    let shown = desk.executed(0).iter().any(|(op, ..)| *op == Op::Offline);
+    assert!(!shown, "the display was recorded");
+}
 
 const BARE: &str = "PRAGMA foreign_keys = OFF; \
     DROP TRIGGER release_unit_replaced; DROP TRIGGER quote_request_no_update; \

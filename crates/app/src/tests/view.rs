@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
+use std::panic::{AssertUnwindSafe, catch_unwind};
+
 use super::Told;
 use crate::view::View;
 use crate::{Closed, Notice};
@@ -35,6 +37,16 @@ fn deletion_is_told_only_if_the_display_was_open_and_stays_so() {
     assert_eq!(told.take(), [Notice::Changed]);
     view.set(Some(Closed::Unchecked), true);
     assert_eq!(told.take(), [Notice::Closed(Closed::Unchecked)]);
+}
+
+#[test]
+fn display_is_closed_even_if_the_watcher_panics() {
+    let mut view = View::new();
+    view.set(None, false);
+    view.watch(Box::new(|notice| assert_eq!(notice, Notice::Open)));
+    let close = || view.set(Some(Closed::Unchecked), false);
+    assert!(catch_unwind(AssertUnwindSafe(close)).is_err());
+    assert_eq!(view.closed(), Some(Closed::Unchecked));
 }
 
 #[test]

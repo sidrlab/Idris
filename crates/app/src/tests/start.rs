@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use idris_codec::write_policy;
 use idris_core::{PageIdx, Time};
-use idris_evidence_core::Policy;
+use idris_evidence_core::{Pat, Policy};
 use idris_package::Package;
 use idris_pdf::{PdfError, Raster};
 use idris_storage::{LATEST_SCHEMA, Passage, Store};
@@ -209,6 +209,36 @@ fn next_pass_is_at_the_first_of_the_moments_of_the_cleanup_and_the_retry() {
     assert_eq!(core.pass(&mut store), Some(Time(T + 5)));
     hand.set(T + 5);
     assert_eq!(core.pass(&mut store), Some(Time(T + 10)));
+}
+
+#[test]
+fn clock_that_falls_behind_after_a_cleanup_does_not_put_off_the_next_one() {
+    let (dir, ending, new) = (TempDir::new("ahead"), book("ending"), book("new"));
+    let books = [(&ending, T + 5), (&new, FOREVER)];
+    left_behind(&dir, T - 10, &policy(T - 10, &books), &[&ending]);
+    // The publication and the cleanup are at T, the import finds the clock behind.
+    let clock = Hand::at(T - 1).clock_after(&[T; 2]);
+    let (core, told) = core(clock, &policy(T, &books), &new);
+    let mut store = core.open(&dir.db()).unwrap();
+    assert_eq!(core.pass(&mut store), Some(Time(T + 5)));
+    assert_eq!(told.take(), [CLOCK]);
+}
+
+#[test]
+fn rights_of_the_user_of_this_device_keep_a_text_and_let_the_package_in() {
+    let (dir, old, new) = (TempDir::new("user"), book("old"), book("new"));
+    left_behind(&dir, T - 10, &policy(T - 10, &[(&old, FOREVER)]), &[&old]);
+    let mut store = Store::open(&dir.db()).unwrap();
+    let mut tr = store.begin(|| Time(T - 10)).unwrap();
+    tr.add_release_key(&[1; 32]).unwrap();
+    tr.commit().unwrap();
+    let mut bundled = policy(T, &[(&old, FOREVER), (&new, FOREVER)]);
+    for rule in &mut bundled.rules {
+        rule.subj = Pat::OneOf(vec![store.context().unwrap().subj]);
+    }
+    let (core, _) = core(Hand::at(T).clock(), &bundled, &new);
+    core.pass(&mut store);
+    assert_eq!([&old, &new].map(|b| has(&store, b)), [true, true]);
 }
 
 /// The text goes even if the process is stopped during the import.

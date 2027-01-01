@@ -233,15 +233,16 @@ fn next_portion_of_a_text_that_is_not_stored_is_missing() {
 
 #[test]
 fn ended_policy_and_a_clock_behind_refuse_each_text() {
-    let book = package("a", b"pdf", "one two", &[(0, 3)]);
-    let desk = desk(&policy(T, &[&book], &SHOW), &[&book]);
+    let [one, two] = ["one a", "one b"].map(|text| package(text, b"pdf", text, &[(0, 3)]));
+    let desk = desk(&policy(T, &[&one, &two], &SHOW), &[&one, &two]);
     let log = desk.log();
     for (t, why) in [
         (END, Unavailable::Stale),
         (T - 1, Unavailable::Closed(Closed::Clock)),
     ] {
         desk.hand.set(t);
-        assert_eq!(desk.search("one", None), [refused(why), ONE_TEXT]);
+        let end = Answer::SearchEnd { revisions: 2 };
+        assert_eq!(desk.search("one", None), [refused(why), refused(why), end]);
     }
     assert_eq!(desk.log(), log);
 }
