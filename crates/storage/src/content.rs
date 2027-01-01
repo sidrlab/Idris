@@ -9,9 +9,9 @@
 use idris_codec::{content_address, read_anchor, text_revision_address};
 use idris_core::{Digest, FacId, ObjId, RevId};
 use idris_evidence_core::{Anchor, AnchorStatus};
-use rusqlite::{Connection, OptionalExtension, Row};
+use rusqlite::{Connection, OptionalExtension, Row, params};
 
-use crate::{Error, Store, digest_from_sql};
+use crate::{Error, Method, Store, Transition, digest_from_sql};
 
 /// The number of the status in `anchor`: the only one that the schema takes.
 pub(crate) const VERIFIED: i64 = 0;
@@ -24,6 +24,11 @@ pub struct TextRevision {
 }
 
 impl Store {
+    /// The revisions whose text is stored, in the ascending order of their addresses.
+    pub fn text_revisions(&self) -> Result<Vec<RevId>, Error> {
+        stored_texts(&self.conn)
+    }
+
     /// `None` if the revision was never stored or the cleanup has deleted it.
     pub fn text_revision(&self, rev: RevId) -> Result<Option<TextRevision>, Error> {
         read_text_revision(&self.conn, rev)
@@ -46,6 +51,45 @@ impl Store {
     pub fn package_manifest(&self, digest: Digest) -> Result<Option<Vec<u8>>, Error> {
         read_manifest(&self.conn, digest)
     }
+}
+
+/// What a display reads of its source at the moment of its transition.
+impl Transition<'_> {
+    /// Whether the text of the revision is stored. It is not read: [`Store::text_revision`]
+    /// gives the same one each time.
+    pub fn has_text_revision(&self, rev: RevId) -> Result<bool, Error> {
+        let sql = "SELECT EXISTS (SELECT 1 FROM text_revision WHERE rev = ?1)";
+        Ok(self.tx.query_row(sql, [&rev.0.0[..]], |r| r.get(0))?)
+    }
+
+    /// As [`Store::anchors`].
+    pub fn anchors(&self, rev: RevId) -> Result<Vec<Anchor>, Error> {
+        read_anchors(&self.tx, rev)
+    }
+
+    /// The manifest of the package that was the last, by Provenance, to bring the revision;
+    /// `None` if it was never stored. A package that brought nothing new does not count.
+    pub fn last_manifest(&self, rev: RevId) -> Result<Option<Vec<u8>>, Error> {
+        let source: Option<Vec<u8>> = self
+            .tx
+            .query_row(
+                "SELECT source FROM provenance WHERE obj = ?1 AND method = ?2 \
+                 ORDER BY seq DESC LIMIT 1",
+                params![&rev.0.0[..], Method::PackageImport as i64],
+                |r| r.get(0),
+            )
+            .optional()?;
+        match source {
+            Some(source) => read_manifest(&self.tx, digest_from_sql(&source)?),
+            None => Ok(None),
+        }
+    }
+}
+
+pub(crate) fn stored_texts(conn: &Connection) -> Result<Vec<RevId>, Error> {
+    let mut st = conn.prepare("SELECT rev FROM text_revision ORDER BY rev")?;
+    let rows = st.query_map([], |r| r.get::<_, Vec<u8>>(0))?;
+    rows.map(|rev| Ok(RevId(digest_from_sql(&rev?)?))).collect()
 }
 
 pub(crate) fn read_text_revision(

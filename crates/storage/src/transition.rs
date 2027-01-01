@@ -5,8 +5,10 @@
 //! Dropping a transition without [`Transition::commit`] rolls it back.
 
 use idris_core::Time;
+use idris_evidence_core::Policy;
 use rusqlite::{Transaction, TransactionBehavior};
 
+use crate::snapshot::read_policy_of_cur;
 use crate::{Error, PolicyHead, Store, read_current_policy, read_watermark};
 
 pub struct Transition<'a> {
@@ -49,6 +51,12 @@ impl Transition<'_> {
     /// As [`Store::current_policy`], in this transition: with a revision published in it.
     pub fn current_policy(&self) -> Result<Option<PolicyHead>, Error> {
         read_current_policy(&self.tx)
+    }
+
+    /// Cur as a whole, read from its bytes, as [`Transition::current_policy`] names it.
+    /// Whether it is in force is not checked.
+    pub fn policy(&self) -> Result<Option<Policy>, Error> {
+        read_policy_of_cur(&self.tx)
     }
 
     /// Make the transition durable (synchronous=FULL: after the WAL is synced).

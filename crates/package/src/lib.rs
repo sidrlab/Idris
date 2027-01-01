@@ -30,5 +30,5 @@ mod json;
 mod package;
 mod policy;
 
-pub use package::{Package, Refusal, read_package};
+pub use package::{Package, Refusal, attribution, read_package};
 pub use policy::{PolicyRefusal, first_policy};

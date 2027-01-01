@@ -226,6 +226,13 @@ pub fn read_package(
     })
 }
 
+/// [`Package::attribution`] of a package of which only the manifest is at hand, read as by
+/// [`read_package`]. The one refusal is [`Refusal::Manifest`], and the manifest of a package
+/// that was read before never has it.
+pub fn attribution(manifest: &[u8]) -> Result<String, Refusal> {
+    Ok(Form::read(&Json::read(manifest)?)?.attribution.to_owned())
+}
+
 fn is_path(path: &str) -> bool {
     let sign = |c: u8| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'_' | b'-' | b'/');
     !path.is_empty() && !path.starts_with('/') && !path.contains("..") && path.bytes().all(sign)

@@ -2,7 +2,7 @@
 //! The refusal `Manifest`: the form of the fields that are read, and nothing about the
 //! others.
 
-use idris_package::Refusal;
+use idris_package::{Refusal, attribution};
 use serde_json::{Value, json};
 
 use crate::{ANCHORS, Book, PDF, TEXT, edited, pair, refusal};
@@ -195,6 +195,19 @@ fn the_package_is_of_format_1_with_an_attribution_of_500_scalars_at_most() {
         let book = edited(|b| b.at("/package")["attribution"] = "م".repeat(len).into());
         assert_eq!(refusal(&book), expected, "{len}");
     }
+}
+
+#[test]
+fn attribution_is_read_from_the_manifest_alone() {
+    let mut book = pair();
+    let line = book.at("/package")["attribution"].clone();
+    assert_eq!(
+        attribution(book.json().as_bytes()),
+        Ok(line.as_str().unwrap().to_owned())
+    );
+    book.at("/package")["attribution"] = "".into();
+    assert_eq!(attribution(book.json().as_bytes()), Err(Refusal::Manifest));
+    assert_eq!(attribution(b"{"), Err(Refusal::Manifest));
 }
 
 #[test]

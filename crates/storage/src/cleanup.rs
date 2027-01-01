@@ -3,14 +3,15 @@
 //! longer allows to store are deleted, and their traces in the files of the database too. So
 //! are the saved units alone, if Cur allows the text but not to keep them.
 
-use idris_core::{Context, Op, RevId, Time};
+use idris_core::{Context, Op, Time};
 use idris_evidence_core::{PolicyDecision, pep_answer};
 use rusqlite::Connection;
 
 use crate::audit::{CLEANUP, Cleanup, UNITS_CLEANUP, record_cleanup};
+use crate::content::stored_texts;
 use crate::snapshot::read_policy_of_cur;
 use crate::unit::{delete_units, has_units};
-use crate::{Error, Store, Transition, digest_from_sql};
+use crate::{Error, Store, Transition};
 
 /// The answer to [`Store::cleanup`].
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -115,12 +116,6 @@ impl Transition<'_> {
             })
         })
     }
-}
-
-fn stored_texts(conn: &Connection) -> Result<Vec<RevId>, Error> {
-    let mut st = conn.prepare("SELECT rev FROM text_revision ORDER BY rev")?;
-    let rows = st.query_map([], |r| r.get::<_, Vec<u8>>(0))?;
-    rows.map(|rev| Ok(RevId(digest_from_sql(&rev?)?))).collect()
 }
 
 /// Write the WAL back into the database and cut it to nothing. [`Error::Checkpoint`] if
