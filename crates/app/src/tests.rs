@@ -31,19 +31,14 @@ impl Hand {
     }
 
     fn clock(&self) -> Clock {
-        self.clock_after(0, 0)
+        self.clock_after(&[])
     }
 
-    /// A clock that shows `t` the first `readings` times, and then this hand.
-    fn clock_after(&self, readings: u64, t: u64) -> Clock {
-        let (hand, read) = (self.clone(), AtomicU64::new(0));
-        Box::new(move || {
-            if read.fetch_add(1, Ordering::SeqCst) < readings {
-                Time(t)
-            } else {
-                hand.now()
-            }
-        })
+    /// A clock that first shows the moments `first`, one at each reading, and then this hand.
+    fn clock_after(&self, first: &[u64]) -> Clock {
+        let first: Vec<_> = first.iter().rev().map(|t| Time(*t)).collect();
+        let (hand, first) = (self.clone(), Mutex::new(first));
+        Box::new(move || first.lock().unwrap().pop().unwrap_or_else(|| hand.now()))
     }
 }
 

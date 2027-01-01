@@ -36,9 +36,9 @@ pub struct App {
 }
 
 impl App {
-    /// Start the core with the database at `path`. The display is closed until a thread, which
-    /// this starts and which stays, has opened the database and gone through the steps of the
-    /// start; [`App::watch`] tells when. Fails only if there can be no such thread.
+    /// Start the core with the database at `path`. The display is closed until the thread of the
+    /// schedule has opened the database and gone through the steps of the start;
+    /// [`App::watch`] tells when. Fails only if that thread cannot be made.
     pub fn start(path: PathBuf, clock: Clock, bundle: Bundle) -> std::io::Result<App> {
         let core = Arc::new(Core::new(clock, bundle));
         let schedule = core.clone();
@@ -186,7 +186,8 @@ impl Core {
             Err(Error::ClockBehindWatermark) => return Err(Closed::Clock),
             Err(Error::NotFresh) => {
                 let cur = store.current_policy().ok().flatten();
-                // Otherwise Cur has ended, and time does not help.
+                // Otherwise Cur has ended, and time does not help. A mutant with `>=` survives:
+                // at its iss a policy is in force, for WF_Π demands Δ > 0.
                 found.retry = cur.map(|cur| cur.iss).filter(|iss| *iss > t);
             }
             _ => {}
@@ -199,7 +200,7 @@ impl Core {
         Time((self.clock)().0.saturating_add(ticks))
     }
 
-    fn wait(&self, wake: Time) {
+    pub(crate) fn wait(&self, wake: Time) {
         loop {
             let now = (self.clock)();
             if now >= wake {

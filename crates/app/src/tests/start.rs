@@ -113,24 +113,31 @@ fn database_that_does_not_open_is_named_so() {
 #[test]
 fn clock_behind_the_watermark_at_any_step_closes_the_display_until_it_has_caught_up() {
     let book = book("book");
-    for steps in 0..=4 {
+    for step in 0..=4 {
         let dir = TempDir::new("clock");
         let mut store = Store::open(&dir.db()).unwrap();
         store.begin(|| Time(T)).unwrap().commit().unwrap();
-        let hand = Hand::at(T - 1);
-        let clock = hand.clock_after(steps, T);
+        // Only this step finds the clock behind: the others would not notice.
+        let mut moments = vec![T; step];
+        moments.push(T - 1);
+        let hand = Hand::at(T);
+        let clock = hand.clock_after(&moments);
         let (core, told) = core(clock, &policy(T, &[(&book, FOREVER)]), &book);
         let again = core.pass(&mut store);
-        if steps == 4 {
+        if step == 4 {
+            // There are four steps, so no reading was behind.
             assert_eq!((again, told.take()), (None, vec![Notice::Open]));
             continue;
         }
-        assert_eq!(again, Some(Time(T - 1 + MINUTE)), "{steps}");
-        assert_eq!(told.take(), [CLOCK], "{steps}");
+        assert_eq!(again, Some(Time(T + MINUTE)), "{step}");
+        assert_eq!(told.take(), [CLOCK], "{step}");
+        hand.set(T - 1);
+        assert_eq!(core.pass(&mut store), Some(Time(T - 1 + MINUTE)), "{step}");
+        assert_eq!(told.take(), [], "{step}");
         hand.set(T);
-        assert_eq!(core.pass(&mut store), None, "{steps}");
-        assert_eq!(told.take(), [Notice::Open], "{steps}");
-        assert!(has(&store, &book), "{steps}");
+        assert_eq!(core.pass(&mut store), None, "{step}");
+        assert_eq!(told.take(), [Notice::Open], "{step}");
+        assert!(has(&store, &book), "{step}");
     }
 }
 
@@ -235,7 +242,7 @@ fn failed_cleanup_after_the_import_closes_the_display_too() {
     left_behind(&dir, T - 10, &policy(T - 10, &[(&old, FOREVER)]), &[&old]);
     alter(&dir.db(), DELETION_FAILS);
     // The right to the old text ends after the import: publication, cleanup, import.
-    let clock = Hand::at(end).clock_after(3, T);
+    let clock = Hand::at(end).clock_after(&[T; 3]);
     let bundled = policy(T, &[(&old, end), (&new, FOREVER)]);
     let (core, told) = core(clock, &bundled, &new);
     let mut store = core.open(&dir.db()).unwrap();
@@ -255,7 +262,7 @@ fn failed_import_leaves_the_display_open_and_the_cleanup_after_it_is_done() {
         "CREATE TRIGGER broken BEFORE INSERT ON text_revision \
          BEGIN SELECT RAISE(ABORT, 'broken'); END",
     );
-    let clock = Hand::at(T + 2).clock_after(3, T);
+    let clock = Hand::at(T + 2).clock_after(&[T; 3]);
     let bundled = policy(T, &[(&old, stays), (&ends, T + 2), (&new, FOREVER)]);
     let (core, told) = core(clock, &bundled, &new);
     let mut store = core.open(&dir.db()).unwrap();
@@ -303,6 +310,19 @@ fn clock_is_looked_at_once_a_minute_at_least() {
     assert_eq!(pause(Time(T), Time(T + MINUTE + 1)), ms(MINUTE));
 }
 
+#[test]
+fn schedule_waits_until_the_clock_has_come_to_the_moment() {
+    let (hand, wake) = (Hand::at(T), T + 20);
+    let (core, _) = core(hand.clock(), &policy(T, &[]), &book("book"));
+    let later = hand.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(50));
+        later.set(wake);
+    });
+    core.wait(Time(wake));
+    assert_eq!(hand.now(), Time(wake));
+}
+
 /// An app with a watcher, whose notices come out of the receiver.
 fn started(dir: &TempDir, hand: &Hand, policy: Policy, package: Package) -> mpsc::Receiver<Notice> {
     let bundle = Bundle { policy, package };
@@ -314,9 +334,12 @@ fn started(dir: &TempDir, hand: &Hand, policy: Policy, package: Package) -> mpsc
 
 /// The next notice after those that the display is starting.
 fn next(told: &mpsc::Receiver<Notice>) -> Notice {
-    let starting = Notice::Closed(Closed::Starting);
-    let mut notices = told.iter().filter(|notice| *notice != starting);
-    notices.next().unwrap()
+    loop {
+        let notice = told.recv_timeout(Duration::from_secs(10)).unwrap();
+        if notice != Notice::Closed(Closed::Starting) {
+            return notice;
+        }
+    }
 }
 
 #[test]
