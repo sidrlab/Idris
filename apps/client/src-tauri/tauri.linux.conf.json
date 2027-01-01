@@ -6,6 +6,7 @@
   "bundle": {
     "linux": {
       "deb": {
+        "depends": ["libdbus-1-3"],
         "files": {
           "/usr/lib/Idris/idris-pdf-worker": "../../../target/release/idris-pdf-worker",
           "/usr/lib/Idris/libpdfium.so": "../../../target/pdfium/linux-x64/lib/libpdfium.so",

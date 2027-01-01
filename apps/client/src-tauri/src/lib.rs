@@ -19,7 +19,8 @@ mod pdf;
 mod signer_selftest;
 #[cfg(target_os = "linux")]
 mod start;
-#[cfg(all(test, target_os = "linux"))]
+#[cfg(test)]
+#[cfg(target_os = "linux")]
 mod tests;
 #[cfg(target_os = "linux")]
 mod wire;
