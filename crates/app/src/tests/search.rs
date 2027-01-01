@@ -124,11 +124,10 @@ fn search_that_does_not_begin_has_one_answer_and_no_end() {
     }
     for why in [Closed::Starting, Closed::Clock, Closed::Unchecked] {
         desk.close(why);
-        // A pass may have the database for long, and a closed display does not wait for it.
-        let _pass = desk.core.store.get().unwrap().lock().unwrap();
         for query in ["one", "  "] {
             let closed = refused(Unavailable::Closed(why));
-            assert_eq!(desk.search(query, None), [closed]);
+            let answers = desk.during_a_pass(|| desk.search(query, None));
+            assert_eq!(answers, [closed]);
         }
     }
     assert_eq!(desk.log(), log);

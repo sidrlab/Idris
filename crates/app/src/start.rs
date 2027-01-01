@@ -72,8 +72,9 @@ impl App {
     /// Look for `query` in every stored text, or go on in one of them from `next`. Each text
     /// has an answer of its own, by the order of their addresses: at most 50 fragments, as
     /// [`idris_search::search`] orders them, or why there are none. The last answer is
-    /// [`Answer::SearchEnd`]. Only if the display is closed or the query is refused, in this
-    /// order, there is but one answer, [`Answer::Unavailable`].
+    /// [`Answer::SearchEnd`]. A search that does not begin has but one answer,
+    /// [`Answer::Unavailable`]: the display is closed, the query is refused or the list of the
+    /// texts is not read, in this order.
     ///
     /// This and the other commands answer into `send`. The database waits while it runs, so it
     /// has to return soon and not to call the core.

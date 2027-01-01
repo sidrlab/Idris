@@ -188,10 +188,9 @@ fn closed_display_an_ended_policy_and_a_clock_behind_refuse_the_page() {
     let clock = refused(Unavailable::Closed(Closed::Clock));
     assert_eq!(desk.page(book.rev(), 0, 10), clock);
     desk.close(Closed::Starting);
-    let pass = desk.core.store.get().unwrap().lock().unwrap();
     let starting = refused(Unavailable::Closed(Closed::Starting));
-    assert_eq!(desk.page(book.rev(), 0, 10), starting);
-    drop(pass);
+    let answer = desk.during_a_pass(|| desk.page(book.rev(), 0, 10));
+    assert_eq!(answer, starting);
     assert_eq!(desk.log(), log);
 }
 

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 //! A core whose display is open, for the tests of the commands.
 
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, mpsc};
+use std::time::Duration;
 
 use idris_codec::write_policy;
 use idris_core::{Op, RevId, Time};
@@ -122,6 +123,18 @@ impl Desk {
 
     pub(super) fn close(&self, why: Closed) {
         close(&self.core, why);
+    }
+
+    /// What `command` answers while a pass has the database: a closed display does not wait.
+    pub(super) fn during_a_pass<R: Send>(&self, command: impl FnOnce() -> R + Send) -> R {
+        let pass = self.core.store.get().unwrap().lock().unwrap();
+        std::thread::scope(|s| {
+            let (tell, told) = mpsc::channel();
+            s.spawn(move || tell.send(command()));
+            let answer = told.recv_timeout(Duration::from_secs(10));
+            drop(pass);
+            answer.expect("the command waits for the database")
+        })
     }
 
     /// Do `event` when the clock is read for the next time. In a display that is after the
