@@ -3,7 +3,7 @@
 //! (docs/specs/book-package.md «Обязательства вызывающей стороны», 1 and 2).
 
 use std::path::Path;
-use std::sync::mpsc;
+use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
 use idris_codec::write_policy;
@@ -15,7 +15,7 @@ use idris_storage::{LATEST_SCHEMA, Passage, Store};
 use rusqlite::Connection;
 
 use super::common::{CTX, FOREVER, TempDir, ev, package, storage_policy};
-use super::desk::{self, picture};
+use super::desk::{self, picture, taken};
 use super::vault::Vault;
 use super::{Hand, Told};
 use crate::start::{Core, pause};
@@ -396,6 +396,24 @@ fn schedule_waits_until_the_clock_has_come_to_the_moment() {
     assert_eq!(hand.now(), Time(wake));
 }
 
+/// So a command that has waited for the pass does not find the state of before it.
+#[test]
+fn display_opens_before_the_pass_gives_the_database_back() {
+    let (dir, book) = (TempDir::new("held"), book("book"));
+    let (core, told) = core(Hand::at(T).clock(), &policy(T, &[(&book, FOREVER)]), &book);
+    let core = Arc::new(core);
+    let (watched, mut tell) = (Arc::downgrade(&core), told.watcher());
+    core.view.lock().unwrap().watch(Box::new(move |notice| {
+        if notice == Notice::Open {
+            assert!(taken(&watched.upgrade().unwrap()));
+        }
+        tell(notice);
+    }));
+    core.run(&dir.db());
+    let starting = Notice::Closed(Closed::Starting);
+    assert_eq!(told.take(), [starting, Notice::Open]);
+}
+
 /// An app with a watcher, whose notices come out of the receiver.
 fn started(
     dir: &TempDir,
@@ -429,6 +447,16 @@ fn started_app_opens_the_display_and_cleans_on_time_by_itself() {
     assert_eq!(next(&told), Notice::Open);
     hand.set(T + 200);
     assert_eq!(next(&told), Notice::Changed);
+}
+
+#[test]
+fn started_app_goes_on_with_the_schedule_while_the_display_is_closed() {
+    let (dir, book, hand) = (TempDir::new("app-closed"), book("book"), Hand::at(T));
+    let bundled = policy(T + 1 + EPS, &[(&book, FOREVER)]);
+    let (_app, told) = started(&dir, &hand, bundled, book);
+    assert_eq!(next(&told), CLOSED);
+    hand.set(T + 1);
+    assert_eq!(next(&told), Notice::Open);
 }
 
 #[test]

@@ -5,7 +5,7 @@
 //! the page and the replacement of the release key.
 //!
 //! It knows nothing of Tauri: the client gives the file of the database, the clock, the
-//! process that draws the pages and what the app brings along.
+//! process that draws the pages, the key store and what the app brings along.
 
 // The lints of `idris-search`, except for the tests.
 #![cfg_attr(

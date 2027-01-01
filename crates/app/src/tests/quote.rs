@@ -427,6 +427,33 @@ fn quote_has_its_pages_with_their_labels() {
 }
 
 #[test]
+fn quote_has_the_source_of_its_own_text() {
+    let other = package_with_pages("b", b"pdf b", "ijkl", &[(1, 0, 4, "1")]);
+    let books = [&book(), &other];
+    let (desk, here) = (desk(&policy(T, &books, &CITE), &books), place(&other, 0, 4));
+    let Answer::Quote { quote, .. } = desk.quote(&here, false) else {
+        panic!();
+    };
+    assert_eq!((&*quote.text, &*quote.source), ("ijkl", "b"));
+    let shared = Answer::Shared("ijkl\n\nb\nص 1".to_owned());
+    assert_eq!(desk.share(&here, false), shared);
+}
+
+/// A wrong Anchor is revoked, and a corrected package brings another one for the same place.
+#[test]
+fn quote_has_no_label_of_a_revoked_anchor() {
+    let [wrong, book] =
+        ["ii", "i"].map(|label| package_with_pages("a", b"pdf", "abcd", &[(1, 0, 4, label)]));
+    let desk = desk(&rights(T, &book), &[&wrong, &book]);
+    desk.hand.set(T + 1);
+    desk.publish(&Policy {
+        rva: vec![(wrong.anchors()[0].aid, Time(T + 1))],
+        ..rights(T + 1, &book)
+    });
+    assert_eq!(desk.quote(&place(&book, 0, 4), false), abcd(&book, END + 1));
+}
+
+#[test]
 fn quote_is_shown_until_the_first_revocation_of_its_anchors() {
     let book = book();
     let [one, two] = [0, 1].map(|i| book.anchors()[i].aid);
@@ -602,6 +629,20 @@ fn two_commands_for_one_place_at_once_share_its_request_and_its_unit() {
     shown.retain(|(op, ..)| *op == Op::Offline);
     assert_eq!(shown.len(), 2);
     assert_eq!(shown[0], shown[1]);
+}
+
+#[test]
+fn quote_that_another_command_has_saved_meanwhile_is_shown_without_a_release() {
+    let book = book();
+    let (desk, here) = (open(&book), place(&book, 0, 4));
+    let answer = desk.quote_while(&here, |step| {
+        if !matches!(step, Step::Ask) && desk.releases() == 0 {
+            assert_eq!(desk.quote(&here, false), abcd(&book, END));
+            desk.vault.set_closed(true);
+        }
+    });
+    assert_eq!(answer, abcd(&book, END));
+    assert_eq!(desk.releases(), 1);
 }
 
 #[test]
@@ -1027,6 +1068,15 @@ fn damaged_unit_is_neither_shown_nor_replaced() {
         conn.execute(&set, [flipped(conn, &signature)]).unwrap();
     };
     assert_eq!(altered(change_signature, &here, false), failed);
+}
+
+#[test]
+fn quote_without_its_source_is_not_shown() {
+    let damage = "DROP TRIGGER package_manifest_no_update; \
+                  UPDATE package_manifest SET body = x'7b'";
+    let change = |conn: &Connection| conn.execute_batch(damage).unwrap();
+    let answer = altered(change, &place(&book(), 0, 4), false);
+    assert_eq!(answer, refused(Unavailable::Failed));
 }
 
 #[test]

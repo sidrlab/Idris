@@ -162,7 +162,7 @@ impl Core {
     }
 
     /// The thread of the schedule. It ends when no change ahead is known.
-    fn run(&self, path: &Path) {
+    pub(crate) fn run(&self, path: &Path) {
         let Some(store) = self.open(path) else {
             return;
         };

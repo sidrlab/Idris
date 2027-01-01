@@ -249,12 +249,13 @@ fn ended_policy_and_a_clock_behind_refuse_each_text() {
 
 #[test]
 fn display_that_closes_after_the_search_has_begun_shows_nothing() {
-    let book = package("a", b"pdf", "one two", &[(0, 3)]);
-    let desk = desk(&policy(T, &[&book], &SHOW), &[&book]);
+    let [one, two] = ["one a", "one b"].map(|text| package(text, b"pdf", text, &[(0, 3)]));
+    let desk = desk(&policy(T, &[&one, &two], &SHOW), &[&one, &two]);
     let log = desk.log();
     desk.at_the_next_reading(|core| close(core, Closed::Unchecked));
     let why = refused(Unavailable::Closed(Closed::Unchecked));
-    assert_eq!(desk.search("one", None), [why, ONE_TEXT]);
+    let end = Answer::SearchEnd { revisions: 2 };
+    assert_eq!(desk.search("one", None), [why.clone(), why, end]);
     assert_eq!(desk.log(), log);
 }
 

@@ -67,8 +67,9 @@ impl Transition<'_> {
         read_anchors(&self.tx, rev)
     }
 
-    /// The manifest of the package that was the last, by Provenance, to bring the revision;
-    /// `None` if it was never stored. A package that brought nothing new does not count.
+    /// The manifest of the last package, by Provenance, that brought the revision; `None` if it
+    /// was never stored. Provenance names a package once, when it is first imported: one that
+    /// comes again does not become the last, even if the text was deleted in between.
     pub fn last_manifest(&self, rev: RevId) -> Result<Option<Vec<u8>>, Error> {
         let source: Option<Vec<u8>> = self
             .tx

@@ -219,6 +219,32 @@ fn what_has_changed_while_the_page_was_drawn_counts() {
 }
 
 #[test]
+fn page_that_has_lost_its_anchor_is_named_before_a_policy_that_has_ended() {
+    let book = book();
+    let desk = desk(&policy(T, &[&book], &SHOW), &[&book]);
+    let (hand, mut next) = (desk.hand.clone(), policy(T + 1, &[&book], &SHOW));
+    next.rva = vec![(book.anchors()[0].aid, Time(T + 1))];
+    desk.while_drawing(move |core| {
+        publish(&mut core.store.get().unwrap().lock().unwrap(), T + 1, &next);
+        hand.set(END + 1);
+    });
+    assert_eq!(desk.page(book.rev(), 0, 10), refused(Unavailable::NoPage));
+}
+
+/// The pdf process refuses a width that it does not take.
+#[test]
+fn width_goes_to_the_pdf_process_as_it_is() {
+    let book = book();
+    let desk = desk(&policy(T, &[&book], &SHOW), &[&book]);
+    for width in [0, u32::MAX] {
+        let Answer::Page { picture, .. } = desk.page(book.rev(), 0, width) else {
+            panic!("{width}");
+        };
+        assert_eq!(picture.raster.width, width);
+    }
+}
+
+#[test]
 fn labels_and_neighbours_are_those_of_the_moment_after_the_drawing() {
     let spans = [
         (1, 0, 1, "i"),

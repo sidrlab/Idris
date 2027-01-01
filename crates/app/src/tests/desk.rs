@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 //! A core whose display is open, for the tests of the commands.
 
-use std::sync::{Arc, Mutex, mpsc};
+use std::sync::{Arc, Mutex, OnceLock, TryLockError, Weak, mpsc};
 use std::time::Duration;
 
 use idris_codec::write_policy;
@@ -100,8 +100,16 @@ pub(super) fn desk_in(dir: &TempDir, policy: &Policy, books: &[&Package]) -> Des
     let (hand, vault) = (Hand::at(T), Vault::default());
     let (clock, drawing) = (Hook::default(), Hook::default());
     let (at_reading, at_drawing, now) = (clock.clone(), drawing.clone(), hand.clone());
+    let commands = Arc::new(OnceLock::<Weak<Core>>::new());
+    let asked = commands.clone();
     let core = Core::new(
         Box::new(move || {
+            // Otherwise the moment would be of before the wait for the database.
+            let core = asked.get().and_then(Weak::upgrade);
+            assert!(
+                core.is_none_or(|core| taken(&core)),
+                "the clock is read too early"
+            );
             at_reading.fire();
             now.now()
         }),
@@ -122,10 +130,12 @@ pub(super) fn desk_in(dir: &TempDir, policy: &Policy, books: &[&Package]) -> Des
         assert_eq!(answer, Import::Imported);
     }
     assert!(core.store.set(Mutex::new(store)).is_ok());
+    let core = Arc::new(core);
+    commands.set(Arc::downgrade(&core)).unwrap();
     Desk {
         _dir: None,
         hand,
-        core: Arc::new(core),
+        core,
         vault,
         clock,
         drawing,
@@ -164,8 +174,7 @@ impl Desk {
     pub(super) fn while_drawing(&self, event: impl FnOnce(&Core) + Send + 'static) {
         let core = self.core.clone();
         self.drawing.set(move || {
-            let free = core.store.get().unwrap().try_lock().is_ok();
-            assert!(free, "the database waits for the drawing");
+            assert!(!taken(&core), "the database waits for the drawing");
             event(&core);
         });
     }
@@ -177,17 +186,28 @@ impl Desk {
         }
     }
 
+    /// Put the answers into `answers`. Content has to come while the database is taken: no new
+    /// policy comes before it then (docs/specs/security.md, Д5).
+    fn into<'a>(&'a self, answers: &'a mut Vec<Answer>) -> impl FnMut(Answer) + 'a {
+        |answer| {
+            use Answer::{Fragments, Page, Quote, Shared};
+            if let Fragments { .. } | Page { .. } | Quote { .. } | Shared(_) = answer {
+                assert!(taken(&self.core), "{answer:?}");
+            }
+            answers.push(answer);
+        }
+    }
+
     pub(super) fn search(&self, query: &str, next: Option<Next>) -> Vec<Answer> {
         let mut answers = vec![];
-        self.core.search(query, next, |answer| answers.push(answer));
+        self.core.search(query, next, self.into(&mut answers));
         answers
     }
 
     pub(super) fn page(&self, rev: RevId, page: u64, width: u32) -> Answer {
         let mut answers = vec![];
         let page = idris_core::PageIdx(page);
-        self.core
-            .page(rev, page, width, |answer| answers.push(answer));
+        self.core.page(rev, page, width, self.into(&mut answers));
         one(answers)
     }
 
@@ -199,13 +219,13 @@ impl Desk {
 
     pub(super) fn quote(&self, place: &Passage, fb: bool) -> Answer {
         let mut answers = vec![];
-        self.core.quote(*place, fb, |answer| answers.push(answer));
+        self.core.quote(*place, fb, self.into(&mut answers));
         one(answers)
     }
 
     pub(super) fn share(&self, place: &Passage, fb: bool) -> Answer {
         let mut answers = vec![];
-        self.core.share(*place, fb, |answer| answers.push(answer));
+        self.core.share(*place, fb, self.into(&mut answers));
         one(answers)
     }
 
@@ -221,7 +241,7 @@ impl Desk {
             steps += 1;
             assert!(steps < 100, "the command does not end");
             meanwhile(&citing.step);
-            next = citing.go(&self.core, &mut |answer| answers.push(answer));
+            next = citing.go(&self.core, &mut self.into(&mut answers));
         }
         one(answers)
     }
@@ -296,6 +316,12 @@ impl Desk {
 fn one(mut answers: Vec<Answer>) -> Answer {
     assert_eq!(answers.len(), 1, "{answers:?}");
     answers.remove(0)
+}
+
+/// Whether the database is taken at this moment.
+pub(super) fn taken(core: &Core) -> bool {
+    let store = core.store.get().unwrap().try_lock();
+    matches!(store, Err(TryLockError::WouldBlock))
 }
 
 pub(super) fn close(core: &Core, why: Closed) {
