@@ -106,6 +106,7 @@ MEMBERS = {
     "idris-signer": "crates/signer",
     "idris-storage": "crates/storage",
     "idris-search": "crates/search",
+    "idris-app": "crates/app",
     "idris-pdf": "crates/pdf",
     "idris-pdf-worker": "crates/pdf-worker",
     "idris-client": "apps/client/src-tauri",

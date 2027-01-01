@@ -27,15 +27,9 @@ impl ReleaseKeyRecord {
 }
 
 impl Transition<'_> {
-    /// The context c of the user of this device: the subject of the current key, 0 before the
-    /// first one, and the purpose «personal».
+    /// As [`Store::context`], in this transition.
     pub(crate) fn context(&self) -> Result<Context, Error> {
-        let key = self.current_release_key()?;
-        Ok(Context {
-            subj: key.map_or(SubjId(0), |key| key.subject()),
-            ter: TerrId(0),
-            pur: PurpId(0),
-        })
+        read_context(&self.tx)
     }
 
     /// Add the public key `public`, which becomes the current one, and return its key_id. The
@@ -68,6 +62,21 @@ impl Store {
     pub fn current_release_key(&self) -> Result<Option<ReleaseKeyRecord>, Error> {
         read_current_release_key(&self.conn)
     }
+
+    /// The context c of the user of this device: the subject of the current key, 0 before the
+    /// first one, and the purpose «personal».
+    pub fn context(&self) -> Result<Context, Error> {
+        read_context(&self.conn)
+    }
+}
+
+fn read_context(conn: &Connection) -> Result<Context, Error> {
+    let key = read_current_release_key(conn)?;
+    Ok(Context {
+        subj: key.map_or(SubjId(0), |key| key.subject()),
+        ter: TerrId(0),
+        pur: PurpId(0),
+    })
 }
 
 pub(crate) fn read_current_release_key(

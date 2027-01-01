@@ -4,8 +4,8 @@
 
 mod common;
 
-use common::{EPS, TempDir, pid, policy};
-use idris_core::{Digest, PolicyId, Time};
+use common::{CTX, EPS, TempDir, pid, policy};
+use idris_core::{Context, Digest, PolicyId, SubjId, Time};
 use idris_evidence_core::UnitRefusal;
 use idris_storage::{AuditEvent, AuditRecord, Error, Release, ReleaseKeyRecord, Store};
 
@@ -56,6 +56,19 @@ fn last_added_release_key_is_the_current_one() {
             Some(ReleaseKeyRecord { key_id, public })
         );
         assert_eq!(store.watermark().unwrap(), Some(Time(t)));
+    }
+}
+
+#[test]
+fn context_of_the_user_has_the_subject_of_the_current_key() {
+    let dir = TempDir::new("user-context");
+    let mut store = Store::open(&dir.db()).unwrap();
+    assert_eq!(store.context().unwrap(), CTX);
+    for n in [1, 2] {
+        let Digest(key_id) = add_key(&mut store, 100, &[n; 32]).unwrap();
+        let subj = u64::from_be_bytes(key_id[..8].try_into().unwrap());
+        let subj = SubjId(subj);
+        assert_eq!(store.context().unwrap(), Context { subj, ..CTX });
     }
 }
 

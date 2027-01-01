@@ -1,0 +1,338 @@
+// SPDX-License-Identifier: MPL-2.0
+//! The steps of the start and what is done when one of them does not go through
+//! (docs/specs/book-package.md «Обязательства вызывающей стороны», 1 and 2).
+
+use std::path::Path;
+use std::sync::mpsc;
+use std::time::Duration;
+
+use idris_codec::write_policy;
+use idris_core::Time;
+use idris_evidence_core::Policy;
+use idris_package::Package;
+use idris_storage::{LATEST_SCHEMA, Store};
+use rusqlite::Connection;
+
+use super::common::{CTX, FOREVER, TempDir, ev, package, storage_policy};
+use super::{Hand, Told};
+use crate::start::{Core, pause};
+use crate::{App, Bundle, Clock, Closed, Notice};
+
+const MINUTE: u64 = 60_000;
+const DAY: u64 = 24 * 60 * MINUTE;
+/// ε of P1 (docs/specs/security.md, question 3).
+const EPS: u64 = DAY;
+/// The moment of most tests.
+const T: u64 = 100 * DAY;
+
+const CLOSED: Notice = Notice::Closed(Closed::Unchecked);
+const CLOCK: Notice = Notice::Closed(Closed::Clock);
+
+fn book(name: &str) -> Package {
+    package(name, name.as_bytes(), name, &[(0, 1)])
+}
+
+/// Π from `iss` for 30 days that allows to store these books until the moments beside them.
+fn policy(iss: u64, books: &[(&Package, u64)]) -> Policy {
+    let texts: Vec<_> = books.iter().map(|(b, until)| (b.rev(), *until)).collect();
+    storage_policy(iss, 30 * DAY, &texts, &[])
+}
+
+fn publish(store: &mut Store, t: u64, policy: &Policy) {
+    let mut tr = store.begin(|| Time(t)).unwrap();
+    tr.publish_policy(&write_policy(policy), 0).unwrap();
+    tr.commit().unwrap();
+}
+
+/// The database that an earlier run has left: under `cur` the books `books` are stored.
+fn left_behind(dir: &TempDir, t: u64, cur: &Policy, books: &[&Package]) {
+    let mut store = Store::open(&dir.db()).unwrap();
+    publish(&mut store, t, cur);
+    for book in books {
+        store.import_package(|| Time(t), &CTX, book).unwrap();
+    }
+}
+
+fn has(store: &Store, book: &Package) -> bool {
+    store.text_revision(book.rev()).unwrap().is_some()
+}
+
+/// Change the schema of the closed database.
+fn alter(db: &Path, sql: &str) {
+    Connection::open(db).unwrap().execute_batch(sql).unwrap();
+}
+
+/// The core of an app that brings `policy` and `package`, and what its watcher is told after
+/// [`Closed::Starting`].
+fn core(clock: Clock, policy: &Policy, package: &Package) -> (Core, Told) {
+    let (policy, package) = (policy.clone(), package.clone());
+    let core = Core::new(clock, Bundle { policy, package });
+    let told = Told::default();
+    core.view.lock().unwrap().watch(told.watcher());
+    assert_eq!(told.take(), [Notice::Closed(Closed::Starting)]);
+    (core, told)
+}
+
+#[test]
+fn first_start_publishes_the_policy_then_imports_the_package_and_opens_the_display() {
+    let (dir, book) = (TempDir::new("first"), book("book"));
+    let (core, told) = core(Hand::at(T).clock(), &policy(T, &[(&book, FOREVER)]), &book);
+    let mut store = core.open(&dir.db()).unwrap();
+    assert_eq!(told.take(), []);
+    assert_eq!(core.pass(&mut store), None);
+    assert_eq!(told.take(), [Notice::Open]);
+    assert_eq!(store.current_policy().unwrap().unwrap().iss, Time(T));
+    assert!(has(&store, &book));
+}
+
+#[test]
+fn open_database_of_another_process_is_busy() {
+    let (dir, book) = (TempDir::new("busy"), book("book"));
+    let _other = Store::open(&dir.db()).unwrap();
+    let (core, told) = core(Hand::at(T).clock(), &policy(T, &[]), &book);
+    assert!(core.open(&dir.db()).is_none());
+    assert_eq!(told.take(), [Notice::Closed(Closed::Busy)]);
+}
+
+#[test]
+fn database_that_does_not_open_is_named_so() {
+    let book = book("book");
+    let newer = format!("PRAGMA user_version = {}", LATEST_SCHEMA + 1);
+    for (name, sql) in [("foreign", "CREATE TABLE a (b)"), ("newer", &newer)] {
+        let dir = TempDir::new(name);
+        if name == "newer" {
+            drop(Store::open(&dir.db()).unwrap());
+        }
+        alter(&dir.db(), sql);
+        let (core, told) = core(Hand::at(T).clock(), &policy(T, &[]), &book);
+        assert!(core.open(&dir.db()).is_none(), "{name}");
+        assert_eq!(told.take(), [Notice::Closed(Closed::Database)], "{name}");
+    }
+}
+
+#[test]
+fn clock_behind_the_watermark_at_any_step_closes_the_display_until_it_has_caught_up() {
+    let book = book("book");
+    for steps in 0..=4 {
+        let dir = TempDir::new("clock");
+        let mut store = Store::open(&dir.db()).unwrap();
+        store.begin(|| Time(T)).unwrap().commit().unwrap();
+        let hand = Hand::at(T - 1);
+        let clock = hand.clock_after(steps, T);
+        let (core, told) = core(clock, &policy(T, &[(&book, FOREVER)]), &book);
+        let again = core.pass(&mut store);
+        if steps == 4 {
+            assert_eq!((again, told.take()), (None, vec![Notice::Open]));
+            continue;
+        }
+        assert_eq!(again, Some(Time(T - 1 + MINUTE)), "{steps}");
+        assert_eq!(told.take(), [CLOCK], "{steps}");
+        hand.set(T);
+        assert_eq!(core.pass(&mut store), None, "{steps}");
+        assert_eq!(told.take(), [Notice::Open], "{steps}");
+        assert!(has(&store, &book), "{steps}");
+    }
+}
+
+#[test]
+fn policy_of_the_app_that_is_refused_closes_the_display_and_cur_still_cleans() {
+    let (dir, new) = (TempDir::new("refused"), book("new"));
+    let (ended, ending) = (book("ended"), book("ending"));
+    let mut cur = policy(T - 10, &[(&ended, T - 1), (&ending, T + 5)]);
+    cur.rve = vec![(ev(1), Time(T))];
+    left_behind(&dir, T - 10, &cur, &[&ended, &ending]);
+    // It drops a revocation of Cur (S9).
+    let hand = Hand::at(T);
+    let (core, told) = core(hand.clock(), &policy(T, &[(&new, FOREVER)]), &new);
+    let mut store = core.open(&dir.db()).unwrap();
+    assert_eq!(core.pass(&mut store), Some(Time(T + 5)));
+    assert_eq!(told.take(), [CLOSED]);
+    assert_eq!(store.current_policy().unwrap().unwrap().iss, Time(T - 10));
+    let stored = |store: &Store| [&ended, &ending, &new].map(|b| has(store, b));
+    assert_eq!(stored(&store), [false, true, false]);
+    hand.set(T + 5);
+    assert_eq!(core.pass(&mut store), None);
+    assert_eq!(told.take(), []);
+    assert_eq!(stored(&store), [false, false, false]);
+}
+
+#[test]
+fn policy_from_the_future_is_tried_again_when_the_clock_allows_it() {
+    let (dir, old, new) = (TempDir::new("future"), book("old"), book("new"));
+    let cur = policy(T - 10, &[(&old, T - 1)]);
+    left_behind(&dir, T - 10, &cur, &[&old]);
+    let (hand, iss) = (Hand::at(T), T + EPS + 1);
+    let (core, told) = core(hand.clock(), &policy(iss, &[(&new, FOREVER)]), &new);
+    let mut store = core.open(&dir.db()).unwrap();
+    assert_eq!(core.pass(&mut store), Some(Time(iss - EPS)));
+    assert_eq!(told.take(), [CLOSED]);
+    assert!(!has(&store, &old) && !has(&store, &new));
+    // Now it is accepted, but it is not in force yet, and the package has to wait.
+    hand.set(iss - EPS);
+    assert_eq!(core.pass(&mut store), Some(Time(iss)));
+    assert_eq!(told.take(), [Notice::Open]);
+    assert_eq!(store.current_policy().unwrap().unwrap().iss, Time(iss));
+    assert!(!has(&store, &new));
+    hand.set(iss);
+    assert_eq!(core.pass(&mut store), None);
+    assert!(has(&store, &new));
+}
+
+#[test]
+fn package_does_not_wait_for_a_policy_that_has_ended() {
+    let (dir, book) = (TempDir::new("ended"), book("book"));
+    let ended = policy(T - 30 * DAY, &[(&book, FOREVER)]);
+    let (core, told) = core(Hand::at(T).clock(), &ended, &book);
+    let mut store = core.open(&dir.db()).unwrap();
+    assert_eq!(core.pass(&mut store), None);
+    assert_eq!(told.take(), [Notice::Open]);
+    assert!(!has(&store, &book));
+}
+
+#[test]
+fn policy_of_the_app_that_is_not_newer_leaves_cur_and_the_display_opens() {
+    for iss in [T - 1, T] {
+        let (dir, book) = (TempDir::new("not-newer"), book("book"));
+        let cur = policy(T, &[(&book, FOREVER)]);
+        left_behind(&dir, T, &cur, &[]);
+        let (core, told) = core(Hand::at(T).clock(), &policy(iss, &[]), &book);
+        let mut store = core.open(&dir.db()).unwrap();
+        assert_eq!(core.pass(&mut store), None);
+        assert_eq!(told.take(), [Notice::Open]);
+        assert!(has(&store, &book), "by Cur, not by the policy of the app");
+    }
+}
+
+/// A cleanup fails when it has a text to delete.
+const DELETION_FAILS: &str = "CREATE TRIGGER broken BEFORE DELETE ON text_revision \
+                              BEGIN SELECT RAISE(ABORT, 'broken'); END";
+
+#[test]
+fn failed_cleanup_closes_the_display_for_a_day_and_nothing_is_imported() {
+    let (dir, old, new) = (TempDir::new("cleanup"), book("old"), book("new"));
+    left_behind(&dir, T - 10, &policy(T - 10, &[(&old, T)]), &[&old]);
+    alter(&dir.db(), DELETION_FAILS);
+    let hand = Hand::at(T);
+    let (core, told) = core(hand.clock(), &policy(T, &[(&new, FOREVER)]), &new);
+    let mut store = core.open(&dir.db()).unwrap();
+    assert_eq!(core.pass(&mut store), Some(Time(T + DAY)));
+    assert_eq!(told.take(), [CLOSED]);
+    assert!(has(&store, &old) && !has(&store, &new));
+
+    drop(store);
+    alter(&dir.db(), "DROP TRIGGER broken");
+    hand.set(T + DAY);
+    let mut store = core.open(&dir.db()).unwrap();
+    assert_eq!(core.pass(&mut store), None);
+    assert_eq!(told.take(), [Notice::Open]);
+    assert!(!has(&store, &old) && has(&store, &new));
+}
+
+#[test]
+fn failed_cleanup_after_the_import_closes_the_display_too() {
+    let (dir, old, new) = (TempDir::new("second"), book("old"), book("new"));
+    let end = T + 2;
+    left_behind(&dir, T - 10, &policy(T - 10, &[(&old, FOREVER)]), &[&old]);
+    alter(&dir.db(), DELETION_FAILS);
+    // The right to the old text ends after the import: publication, cleanup, import.
+    let clock = Hand::at(end).clock_after(3, T);
+    let bundled = policy(T, &[(&old, end), (&new, FOREVER)]);
+    let (core, told) = core(clock, &bundled, &new);
+    let mut store = core.open(&dir.db()).unwrap();
+    assert_eq!(core.pass(&mut store), Some(Time(end + DAY)));
+    assert_eq!(told.take(), [CLOSED]);
+    assert!(has(&store, &old) && has(&store, &new));
+}
+
+#[test]
+fn failed_import_leaves_the_display_open_and_the_cleanup_after_it_is_done() {
+    let (dir, old, new) = (TempDir::new("import"), book("old"), book("new"));
+    let (ends, stays) = (book("ends"), T + 50);
+    let cur = policy(T - 10, &[(&old, FOREVER), (&ends, FOREVER)]);
+    left_behind(&dir, T - 10, &cur, &[&old, &ends]);
+    alter(
+        &dir.db(),
+        "CREATE TRIGGER broken BEFORE INSERT ON text_revision \
+         BEGIN SELECT RAISE(ABORT, 'broken'); END",
+    );
+    let clock = Hand::at(T + 2).clock_after(3, T);
+    let bundled = policy(T, &[(&old, stays), (&ends, T + 2), (&new, FOREVER)]);
+    let (core, told) = core(clock, &bundled, &new);
+    let mut store = core.open(&dir.db()).unwrap();
+    assert_eq!(core.pass(&mut store), Some(Time(stays)));
+    assert_eq!(told.take(), [Notice::Open]);
+    assert_eq!(
+        [&old, &ends, &new].map(|b| has(&store, b)),
+        [true, false, false]
+    );
+}
+
+#[test]
+fn package_that_cur_does_not_allow_is_not_stored_and_the_display_opens() {
+    let (dir, book) = (TempDir::new("denied"), book("book"));
+    let (core, told) = core(Hand::at(T).clock(), &policy(T, &[]), &book);
+    let mut store = core.open(&dir.db()).unwrap();
+    assert_eq!(core.pass(&mut store), None);
+    assert_eq!(told.take(), [Notice::Open]);
+    assert!(!has(&store, &book));
+}
+
+#[test]
+fn text_whose_right_has_ended_is_deleted_on_time_and_the_watcher_is_told() {
+    let (dir, book) = (TempDir::new("schedule"), book("book"));
+    let hand = Hand::at(T);
+    let (core, told) = core(hand.clock(), &policy(T, &[(&book, T + 5)]), &book);
+    let mut store = core.open(&dir.db()).unwrap();
+    assert_eq!(core.pass(&mut store), Some(Time(T + 5)));
+    assert_eq!(told.take(), [Notice::Open]);
+    hand.set(T + 4);
+    assert_eq!(core.pass(&mut store), Some(Time(T + 5)));
+    assert_eq!(told.take(), []);
+    assert!(has(&store, &book));
+    hand.set(T + 5);
+    assert_eq!(core.pass(&mut store), None);
+    assert_eq!(told.take(), [Notice::Changed]);
+    assert!(!has(&store, &book));
+}
+
+#[test]
+fn clock_is_looked_at_once_a_minute_at_least() {
+    let ms = Duration::from_millis;
+    assert_eq!(pause(Time(T), Time(T + 5)), ms(5));
+    assert_eq!(pause(Time(T), Time(T + MINUTE)), ms(MINUTE));
+    assert_eq!(pause(Time(T), Time(T + MINUTE + 1)), ms(MINUTE));
+}
+
+/// An app with a watcher, whose notices come out of the receiver.
+fn started(dir: &TempDir, hand: &Hand, policy: Policy, package: Package) -> mpsc::Receiver<Notice> {
+    let bundle = Bundle { policy, package };
+    let app = App::start(dir.db(), hand.clock(), bundle).unwrap();
+    let (tell, told) = mpsc::channel();
+    app.watch(move |notice| tell.send(notice).unwrap());
+    told
+}
+
+/// The next notice after those that the display is starting.
+fn next(told: &mpsc::Receiver<Notice>) -> Notice {
+    let starting = Notice::Closed(Closed::Starting);
+    let mut notices = told.iter().filter(|notice| *notice != starting);
+    notices.next().unwrap()
+}
+
+#[test]
+fn started_app_opens_the_display_and_cleans_on_time_by_itself() {
+    let (dir, book, hand) = (TempDir::new("app"), book("book"), Hand::at(T));
+    let bundled = policy(T, &[(&book, T + 200)]);
+    let told = started(&dir, &hand, bundled, book);
+    assert_eq!(next(&told), Notice::Open);
+    hand.set(T + 200);
+    assert_eq!(next(&told), Notice::Changed);
+}
+
+#[test]
+fn started_app_without_its_database_says_why() {
+    let (dir, book) = (TempDir::new("app-busy"), book("book"));
+    let _other = Store::open(&dir.db()).unwrap();
+    let told = started(&dir, &Hand::at(T), policy(T, &[]), book);
+    assert_eq!(next(&told), Notice::Closed(Closed::Busy));
+}

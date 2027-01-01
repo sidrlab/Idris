@@ -15,6 +15,7 @@ members = [
     "crates/signer",
     "crates/storage",
     "crates/search",
+    "crates/app",
     "crates/pdf",
     "crates/pdf-worker",
     "apps/client/src-tauri",

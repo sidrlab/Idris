@@ -1497,6 +1497,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "idris-app"
+version = "0.0.1"
+dependencies = [
+ "idris-codec",
+ "idris-core",
+ "idris-evidence-core",
+ "idris-package",
+ "idris-storage",
+ "rusqlite",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "idris-client"
 version = "0.0.1"
 dependencies = [
