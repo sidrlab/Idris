@@ -637,7 +637,8 @@ fn refusal_to_share_is_that_of_the_quote() {
     assert_eq!(answer, refused(Unavailable::Place));
 }
 
-/// The quote on the screen gives no right to share it later: the gate and the PEP decide anew.
+/// The quote on the screen gives no right to share it later: the gate and the PEP decide anew
+/// (docs/adr/0014-local-pep.md, Д9).
 #[test]
 fn sharing_is_a_display_of_its_own() {
     let book = book();
@@ -652,6 +653,11 @@ fn sharing_is_a_display_of_its_own() {
     assert_eq!(desk.releases(), 1);
     desk.hand.set(END);
     assert_eq!(desk.share(&here, false), STALE);
+    let mut denied = rights(END, &book);
+    let offline = denied.rules.iter_mut().find(|r| r.op == Op::Offline);
+    offline.unwrap().eff = Effect::Deny;
+    desk.publish(&denied);
+    assert_eq!(desk.share(&here, false), refused(Unavailable::Denied));
 }
 
 // The ends of the repetitions.
