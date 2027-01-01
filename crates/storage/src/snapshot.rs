@@ -38,8 +38,8 @@ impl Store {
     /// The snapshot at the moment that `clock` gives, with the request `rqid`, in one read
     /// transaction. It is not a transition: the watermark stays where it is, but a moment
     /// before it is refused with [`Error::ClockBehindWatermark`]. [`Error::Corrupt`] if the
-    /// bytes of Cur are not the policy of its address, the stored Entry is not the one of the
-    /// place of the request, or as in [`Store::current_release_key`] and [`Store::anchors`].
+    /// bytes of Cur are not the policy of its address, the Entry of the place of the request is
+    /// missing or is another one, or as in [`Store::current_release_key`] and [`Store::anchors`].
     pub fn snapshot(
         &mut self,
         clock: impl FnOnce() -> Time,

@@ -165,6 +165,9 @@ MUTANTS = [
     # `prepare`.
     ("prepare: any stored key", RELEASE, ("ReleaseKey::from_bytes(&key.public).is_none()", "false")),
     ("prepare: the request before the policy", RELEASE, (POLICY + STORED, STORED + POLICY)),
+    ("prepare: the trust in the key before the request", RELEASE,
+     (STORED, "    if snapshot.key.as_ref().is_some_and(|key| ReleaseKey::from_bytes(&key.public).is_none()) {\n"
+      "        return Err(Refusal::Store(Error::Corrupt(\"release key\")));\n    }\n" + STORED)),
     ("prepare: the translation before the clock", RELEASE, (SNAPSHOT, TRANSLATION + SNAPSHOT)),
     ("prepare: the translation before the policy", RELEASE, (POLICY, TRANSLATION + POLICY)),
     ("prepare: the translation before the request", RELEASE, (STORED, TRANSLATION + STORED)),
@@ -270,6 +273,11 @@ MUTANTS = [
      ("seed_of(keys, &key_id, &public)?.is_none()", "keys.get(&key_id)?.is_none()")),
     ("key: a key store closed before the reading back", KEY,
      ("seed_of(keys, &key_id, &public)?.is_none()", "seed_of(keys, &key_id, &public).is_ok_and(|seed| seed.is_none())")),
+    ("key: a closed key store is asked again to keep the seed", KEY,
+     (PUT, PUT.replace("?;", ".or_else(|_| keys.put(&key_id, &seed))?;"))),
+    ("key: a closed key store is asked again for the reading back", KEY,
+     ("seed_of(keys, &key_id, &public)?.is_none()",
+      "seed_of(keys, &key_id, &public).or_else(|_| seed_of(keys, &key_id, &public))?.is_none()")),
     ("key: the watermark moves without a key", KEY,
      ("            Some(key_id)\n", "            transition.commit()?;\n            Some(key_id)\n")),
     ("key: the rest of the old seed is removed before the key", KEY,

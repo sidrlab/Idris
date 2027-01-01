@@ -88,6 +88,23 @@ fn the_first_key_waits_for_an_open_key_store() {
     assert_key_works(&device, 1002);
 }
 
+/// The user has closed the window with the password: another one does not open by itself,
+/// neither to keep the seed nor to read it back.
+#[test]
+fn a_key_store_that_was_closed_is_not_asked_again_for_a_new_key() {
+    for keeping in [true, false] {
+        let device = without_a_key();
+        if keeping {
+            device.fault.set(Fault::ClosedOnce);
+        } else {
+            let close = |device: &Device| device.fault.set(Fault::ClosedOnce);
+            *device.meanwhile.borrow_mut() = Some(Box::new(close));
+        }
+        refused!(device.ensure_key(1000), Refusal::KeyUnavailable);
+        assert_eq!(device.key(), None);
+    }
+}
+
 /// The public key reaches the database only after its seed was read back.
 #[test]
 fn a_seed_that_is_not_read_back_makes_no_key() {
@@ -264,6 +281,8 @@ fn a_stored_key_that_cannot_be_trusted_is_refused() {
         let device = Device::empty();
         device.publish(500, &policy(5000));
         device.add_public_key(500, &public);
+        // Without a request there is nothing to sign with it.
+        refused!(device.prepare(1000), Refusal::NoRequest);
         device.ask(500, 7, true);
         // The skeleton is not read before that.
         let prepared = device.prepare_skeleton(1000, &translation());

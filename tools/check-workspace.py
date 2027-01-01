@@ -67,8 +67,10 @@ Rules (ARCHITECTURE §3, ADR-0012, DECISION §31, §39, §42):
      SIGNER_ITEMS, and no macro. Its one trait, KeyStore, has only the functions
      KEY_STORE, without bodies, and there is no `pub` constant. Prepared has no
      public field, and neither Prepared nor Seed derives anything: a derive could
-     make a Prepared, copy either, or print or serialize a seed. What this cannot
-     see — what those functions do, a variant of Refusal or a field of Signed that
+     make a Prepared, copy either, or print or serialize a seed. The body of
+     `prepare` names `store` once, for the snapshot: a second look at the database
+     could miss an import in between, and no test is sure to see it. What this
+     cannot see — what those functions do, a variant of Refusal or a field of Signed that
      gives a seed away, the types in the implementations of traits, code that a
      macro writes, include! of a file that is not .rs, a module by #[path] from
      outside src/ or from the tests — is for the review.
@@ -464,6 +466,10 @@ def signer_violations() -> list[str]:
             ("exported macros", macro_exports(sources), [])):
         if got != expected:
             bad.append(f"rule 12: {what} of idris-signer {got}, expected {expected}")
+    bodies = [b for x in sources.values() for b in re.findall(r"^pub fn prepare\(.*?^\) [^{]*\{\n(.*?)^\}", x, re.M | re.S)]
+    uses = [len(re.findall(r"\bstore\b", b)) for b in bodies]
+    if uses != [1]:
+        bad.append(f"rule 12: `store` is named in the body of `prepare` {uses} times, expected [1]")
     for name in ("Prepared", "Seed"):
         # Its attributes from the end of the item before it, and its fields up to its end.
         item = rf"(?:\A|[;}}])\s*((?:#\[[^\]]*\]\s*)*)pub struct {name}\b[^;{{(]*(;|\{{.*?^\}}|\(.*?\);$)"

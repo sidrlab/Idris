@@ -12,7 +12,7 @@ use idris_evidence_core::{
     Anchor, Entry, Manifest, PageRequest, Policy, ReleaseItem, ReleaseUnit, RequestContext, gate_a,
 };
 use idris_graphemes::Unicode18;
-use idris_storage::{Error, Release, ReleaseKeyRecord, RequestRecords, Store};
+use idris_storage::{Error, Release, ReleaseKeyRecord, RequestRecords, Snapshot, Store};
 use idris_verifier::ReleaseKey;
 
 use crate::Refusal;
@@ -58,15 +58,22 @@ pub struct Signed {
 /// records are of one snapshot and not of the caller (threat У10 of docs/specs/security.md):
 /// read apart, they could miss an import in between, and with it a dispute about the page.
 ///
-/// The checks are in this order: the clock, the policy, the key and the request, the
-/// translation.
+/// The checks are in this order: the clock; every record of the snapshot can be read, or
+/// [`Refusal::Store`]; the policy; the key and the request; V4 can trust the key, or
+/// [`Refusal::Store`]; the translation.
 pub fn prepare(
     store: &Mutex<Store>,
     clock: impl FnOnce() -> Time,
     rqid: Digest,
     skeleton: &[u8],
 ) -> Result<Prepared, Refusal> {
+    // The only use of the database here: rule 12 of tools/check-workspace.py.
     let snapshot = lock(store).snapshot(clock, rqid)?;
+    answer(snapshot, rqid, skeleton)
+}
+
+/// [`prepare`] after the snapshot. Without the database nothing newer can get into the answer.
+fn answer(snapshot: Snapshot, rqid: Digest, skeleton: &[u8]) -> Result<Prepared, Refusal> {
     let policy = snapshot.policy.ok_or(Refusal::NoPolicy)?;
     let (Some(key), Some(records)) = (snapshot.key, snapshot.request) else {
         return Err(Refusal::NoRequest);
