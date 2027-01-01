@@ -8,6 +8,7 @@ use idris_pdf::PdfError;
 use idris_storage::Shown;
 use rusqlite::Connection;
 
+use super::Hand;
 use super::common::{CTX, TempDir, package_with_pages, pair, rev};
 use super::desk::{END, SHOW, T, close, desk, desk_in, picture, policy, publish};
 use super::vault::Vault;
@@ -100,6 +101,26 @@ fn page_without_an_anchor_in_force_is_refused_before_it_is_drawn() {
 }
 
 #[test]
+fn first_of_several_reasons_is_named_before_the_page_is_drawn() {
+    let book = book();
+    let desk = desk(&policy(T, &[&book], &SHOW), &[&book]);
+    desk.while_drawing(|_| panic!("drawn"));
+    // No text has this page, and the pdf process could not take its number.
+    let ask = |rev| desk.page(rev, u64::MAX, 10);
+    desk.hand.set(T - 1);
+    assert_eq!(ask(rev(1)), refused(Unavailable::Missing));
+    let clock = refused(Unavailable::Closed(Closed::Clock));
+    assert_eq!(ask(book.rev()), clock);
+    // Before Cur decides, which has ended.
+    desk.hand.set(END);
+    assert_eq!(ask(book.rev()), refused(Unavailable::NoPage));
+    desk.hand.set(T - 1);
+    desk.close(Closed::Unchecked);
+    let closed = refused(Unavailable::Closed(Closed::Unchecked));
+    assert_eq!(ask(rev(1)), closed);
+}
+
+#[test]
 fn neighbours_are_the_nearest_pages_with_an_anchor_in_force() {
     let book = book();
     let mut rights = policy(T, &[&book], &SHOW);
@@ -129,6 +150,10 @@ fn page_is_shown_until_the_first_revocation_of_its_anchors() {
     let desk = desk(&rights, &[&book]);
     let expected = (0, labels(&["i"]), None, Some(1), T + HOUR);
     assert_eq!(shape(&desk.page(book.rev(), 0, 10)), expected);
+    // The moment of the display is after the drawing.
+    let hand = desk.hand.clone();
+    desk.while_drawing(move |_| hand.set(T + 2 * HOUR));
+    assert_eq!(desk.page(book.rev(), 0, 10), refused(Unavailable::NoPage));
 }
 
 #[test]
@@ -175,6 +200,44 @@ fn what_has_changed_while_the_page_was_drawn_counts() {
     assert_eq!(deleted, refused(Unavailable::Missing));
     let closed = asked(Box::new(|core| close(core, Closed::Clock)));
     assert_eq!(closed, refused(Unavailable::Closed(Closed::Clock)));
+    let deletion = publishing(T + 2, &[]);
+    let both = asked(Box::new(move |core| {
+        deletion(core);
+        close(core, Closed::Unchecked);
+    }));
+    assert_eq!(both, refused(Unavailable::Closed(Closed::Unchecked)));
+
+    // The display begins with the clock.
+    let desk = desk(&policy(T, &[&book], &SHOW), &[&book]);
+    let hand = desk.hand.clone();
+    desk.while_drawing(move |core| {
+        hand.set(T - 1);
+        close(core, Closed::Unchecked);
+    });
+    let clock = refused(Unavailable::Closed(Closed::Clock));
+    assert_eq!(desk.page(book.rev(), 0, 10), clock);
+}
+
+#[test]
+fn labels_and_neighbours_are_those_of_the_moment_after_the_drawing() {
+    let spans = [
+        (1, 0, 1, "i"),
+        (1, 1, 2, "1"),
+        (2, 2, 3, "2"),
+        (3, 3, 4, "3"),
+    ];
+    let book = package_with_pages("a", b"pdf", "abcd", &spans);
+    let desk = desk(&policy(T, &[&book], &SHOW), &[&book]);
+    desk.hand.set(T + 1);
+    let mut next = policy(T + 1, &[&book], &SHOW);
+    next.rva = [0, 2]
+        .map(|i| (book.anchors()[i].aid, Time(T + 1)))
+        .to_vec();
+    desk.while_drawing(move |core| {
+        publish(&mut core.store.get().unwrap().lock().unwrap(), T + 1, &next);
+    });
+    let expected = (0, labels(&["1"]), None, Some(2), END + 1);
+    assert_eq!(shape(&desk.page(book.rev(), 0, 10)), expected);
 }
 
 #[test]
@@ -199,8 +262,9 @@ fn closed_display_an_ended_policy_and_a_clock_behind_refuse_the_page() {
 fn page_that_the_pdf_process_does_not_draw_is_refused_without_a_record() {
     let book = book();
     let (policy, package) = (policy(T, &[&book], &SHOW), book.clone());
+    let hand = Hand::at(T);
     let core = Core::new(
-        Box::new(|| Time(T)),
+        hand.clock(),
         Box::new(|_, _, _| Err(PdfError::Rejected)),
         Box::new(Vault::default()),
         Bundle { policy, package },
@@ -210,11 +274,13 @@ fn page_that_the_pdf_process_does_not_draw_is_refused_without_a_record() {
     core.pass(&mut store);
     let log = store.audit_records().unwrap();
     assert!(core.store.set(store.into()).is_ok());
+    hand.set(T + 1);
     let mut answers = vec![];
     core.page(book.rev(), PageIdx(0), 0, |answer| answers.push(answer));
     assert_eq!(answers, [refused(Unavailable::Pdf)]);
     let store = core.store.get().unwrap().lock().unwrap();
     assert_eq!(store.audit_records().unwrap(), log);
+    assert_eq!(store.watermark().unwrap(), Some(Time(T)));
 }
 
 #[test]
@@ -246,4 +312,6 @@ fn damaged_pdf_is_not_drawn() {
     let desk = desk_in(&dir, &rights, &[&book]);
     desk.while_drawing(|_| panic!("drawn"));
     assert_eq!(desk.page(book.rev(), 0, 10), refused(Unavailable::Failed));
+    // Of a page without an Anchor the PDF is not read.
+    assert_eq!(desk.page(book.rev(), 3, 10), refused(Unavailable::NoPage));
 }

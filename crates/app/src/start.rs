@@ -90,7 +90,7 @@ impl App {
     /// Draw the page `page` of the PDF of `rev`, `width` pixels wide at most. There is one
     /// answer: [`Answer::Page`], or the first reason why not. The display is closed, the text is
     /// not stored, the clock is behind, no Anchor in force names the page: these are found
-    /// before it is drawn, and again after that, before Cur decides.
+    /// before it is drawn, and again after that, the clock then first, before Cur decides.
     pub fn page(&self, rev: RevId, page: PageIdx, width: u32, send: impl FnMut(Answer)) {
         self.core.page(rev, page, width, send);
     }

@@ -240,9 +240,14 @@ impl Desk {
     /// As [`Desk::publish`], and the cleanup after it.
     pub(super) fn clean_up(&self, policy: &Policy) {
         self.publish(policy);
+        self.cleanup();
+    }
+
+    /// The cleanup by Cur.
+    pub(super) fn cleanup(&self) {
         self.store(|store| {
             let ctx = store.context().unwrap();
-            store.cleanup(|| self.hand.now(), &ctx).unwrap()
+            store.cleanup(|| self.hand.now(), &ctx).unwrap();
         });
     }
 

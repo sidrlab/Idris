@@ -45,6 +45,14 @@ fn without(iss: u64, book: &Package, op: Op) -> Policy {
     policy(iss, &[book], &ops)
 }
 
+/// Π that denies `op`.
+fn denying(iss: u64, book: &Package, op: Op) -> Policy {
+    let mut rights = rights(iss, book);
+    let rule = rights.rules.iter_mut().find(|r| r.op == op);
+    rule.unwrap().eff = Effect::Deny;
+    rights
+}
+
 /// Π whose permission to cite has the basis [`CITING`].
 fn apart(iss: u64, book: &Package) -> Policy {
     let mut rights = rights(iss, book);
@@ -331,6 +339,38 @@ fn clock_behind_the_watermark_is_named_without_a_reason_of_the_gate() {
     assert_eq!(answer, why);
 }
 
+#[test]
+fn first_of_several_reasons_is_named() {
+    let book = book();
+    let desk = desk(&without(T, &book, Op::Acquisition), &[&book]);
+    let [never, bad, good] = [(rev(7), 4), (book.rev(), 0), (book.rev(), 4)]
+        .map(|(rev, len)| Passage { rev, aoff: 0, len });
+    let ask = |place| match desk.quote(&place, false) {
+        Answer::Unavailable(why) => why,
+        other => panic!("{other:?}"),
+    };
+    // Without a key its store comes first, then the clock.
+    desk.vault.set_closed(true);
+    desk.hand.set(T - 1);
+    assert_eq!(ask(never), Unavailable::KeyUnavailable);
+    desk.vault.set_closed(false);
+    assert_eq!(ask(never), Unavailable::Closed(Closed::Clock));
+    desk.hand.set(T);
+    assert_eq!(ask(never), Unavailable::Missing);
+    // With a key its store is asked only for the signature.
+    assert!(desk.key().is_some());
+    desk.vault.set_closed(true);
+    let reasons = [Unavailable::Missing, Unavailable::Place];
+    assert_eq!([never, bad].map(ask), reasons);
+    assert_eq!(ask(good), Unavailable::Unknown);
+    desk.hand.set(END);
+    assert_eq!([never, bad].map(ask), reasons);
+    assert_eq!(ask(good), Unavailable::Stale);
+    desk.hand.set(T - 1);
+    desk.close(Closed::Unchecked);
+    assert_eq!(ask(never), Unavailable::Closed(Closed::Unchecked));
+}
+
 // The place and its page.
 
 #[test]
@@ -402,6 +442,18 @@ fn quote_is_shown_until_the_first_revocation_of_its_anchors() {
 // The rights of the display.
 
 #[test]
+fn quote_is_shown_until_the_first_end_of_a_right_to_show_it() {
+    let book = book();
+    let mut rights = rights(T, &book);
+    let offline = rights.rules.iter_mut().find(|r| r.op == Op::Offline);
+    offline.unwrap().until = Time(T + HOUR);
+    let (desk, here) = (desk(&rights, &[&book]), place(&book, 0, 4));
+    assert_eq!(desk.quote(&here, false), abcd(&book, T + HOUR));
+    desk.hand.set(T + HOUR);
+    assert_eq!(desk.quote(&here, false), refused(Unavailable::Unknown));
+}
+
+#[test]
 fn pep_refuses_a_new_place_without_acquisition_and_a_quote_without_offline() {
     let book = book();
     let here = place(&book, 0, 4);
@@ -409,11 +461,8 @@ fn pep_refuses_a_new_place_without_acquisition_and_a_quote_without_offline() {
         let desk = desk(&without(T, &book, op), &[&book]);
         let answer = desk.quote(&here, false);
         assert_eq!(answer, refused(Unavailable::Unknown), "{op:?}");
-        let mut denied = rights(T + 1, &book);
-        let rule = denied.rules.iter_mut().find(|r| r.op == op);
-        rule.unwrap().eff = Effect::Deny;
         desk.hand.set(T + 1);
-        desk.publish(&denied);
+        desk.publish(&denying(T + 1, &book, op));
         let answer = desk.quote(&here, false);
         assert_eq!(answer, refused(Unavailable::Denied), "{op:?}");
     }
@@ -422,17 +471,26 @@ fn pep_refuses_a_new_place_without_acquisition_and_a_quote_without_offline() {
 #[test]
 fn quote_that_may_not_be_saved_is_shown_and_released_again_for_the_next_call() {
     let book = book();
-    let desk = desk(&without(T, &book, Op::Cache), &[&book]);
     let here = place(&book, 0, 4);
-    for n in 1..=2 {
-        let before = desk.log().len();
-        assert_eq!(desk.quote(&here, false), abcd(&book, END));
-        let executed = desk.executed(before);
-        assert!(
-            executed.iter().all(|(op, ..)| *op != Op::Cache),
-            "{executed:?}"
-        );
-        assert_eq!(desk.releases(), n);
+    for rights in [without, denying].map(|rights| rights(T, &book, Op::Cache)) {
+        let desk = desk(&rights, &[&book]);
+        for n in 1..=2 {
+            let (before, mut unit) = (desk.log().len(), None);
+            let answer = desk.quote_while(&here, |step| {
+                if let Step::Show(_, Some(signed)) = step {
+                    unit = Some(Shown::Unit(object_address(&signed.su)));
+                }
+            });
+            assert_eq!(answer, abcd(&book, END));
+            let mut executed = desk.executed(before);
+            executed.retain(|(op, ..)| *op != Op::Acquisition);
+            let expected = [
+                (Op::Offline, book.rev(), unit.unwrap()),
+                (Op::Storage, book.rev(), Shown::Object),
+            ];
+            assert_eq!(executed, expected);
+            assert_eq!(desk.releases(), n);
+        }
     }
 }
 
@@ -487,6 +545,66 @@ fn key_replaced_between_the_snapshot_and_the_signature_gives_the_quote_too() {
 }
 
 #[test]
+fn command_that_begins_anew_still_may_do_without_the_page() {
+    let book = book();
+    let (desk, gap) = (open(&book), place(&book, 3, 3));
+    let mut replaced = false;
+    let answer = desk.go_on(Citing::new(gap, true), |step| {
+        if after(Gap::Snapshot, step, &desk) && !replaced {
+            desk.vault.lose();
+            assert_eq!(desk.replace_key(), Answer::Done);
+            replaced = true;
+        }
+    });
+    assert_eq!(answer, quote(gap, "d e", &[], END));
+}
+
+/// The key store may wait for the user, and the other commands go on.
+#[test]
+fn first_key_and_signature_are_of_a_moment_after_the_wait_for_the_key_store() {
+    let book = book();
+    let desk = open(&book);
+    let efgh = quote(place(&book, 5, 4), "efgh", &[page(1, &["ii"])], END);
+    for (t, aoff, expected) in [(T + 1, 0, abcd(&book, END)), (T + 2, 5, efgh)] {
+        let (core, hand) = (desk.core.clone(), desk.hand.clone());
+        desk.vault.at_the_next_look(move || {
+            hand.set(t);
+            let mut answers = vec![];
+            core.search("abcd", None, |answer| answers.push(answer));
+            assert!(
+                matches!(answers[0], Answer::Fragments { .. }),
+                "{answers:?}"
+            );
+        });
+        let answer = desk.quote(&place(&book, aoff, 4), false);
+        assert_eq!(answer, expected, "{aoff}");
+    }
+}
+
+/// Each of their steps comes after the same step of the other one.
+#[test]
+fn two_commands_for_one_place_at_once_share_its_request_and_its_unit() {
+    let book = book();
+    let (desk, here) = (open(&book), place(&book, 0, 4));
+    let (mut other, mut answers) = (Some(Citing::new(here, false)), vec![]);
+    let mut t = T;
+    let answer = desk.quote_while(&here, |_| {
+        let citing = other.take().unwrap();
+        other = citing.go(&desk.core, &mut |answer| answers.push(answer));
+        // The units are signed at different moments, so they have different addresses.
+        t += 1;
+        desk.hand.set(t);
+    });
+    answers.push(answer);
+    assert_eq!(answers, [abcd(&book, END), abcd(&book, END)]);
+    assert_eq!((desk.acquired(), desk.releases()), (1, 2));
+    let mut shown = desk.executed(0);
+    shown.retain(|(op, ..)| *op == Op::Offline);
+    assert_eq!(shown.len(), 2);
+    assert_eq!(shown[0], shown[1]);
+}
+
+#[test]
 fn text_cleaned_in_any_gap_is_missing() {
     let book = book();
     let here = place(&book, 0, 4);
@@ -511,6 +629,20 @@ fn text_cleaned_in_any_gap_is_missing() {
         store.cleanup(|| Time(T + 1), &ctx).unwrap();
     });
     assert_eq!(desk.quote(&here, false), refused(Unavailable::Missing));
+    // Also when the command may sign no more.
+    let desk = open(&book);
+    let answer = desk.quote_while(&here, |step| match (step, desk.releases()) {
+        (Step::Show(..), 1) => {
+            desk.hand.set(T + 1);
+            desk.publish(&rights(T + 1, &book));
+        }
+        (Step::Show(..), 2) => {
+            desk.hand.set(T + 2);
+            desk.clean_up(&revoked(T + 2, &book));
+        }
+        _ => {}
+    });
+    assert_eq!(answer, refused(Unavailable::Missing));
 }
 
 #[test]
@@ -526,6 +658,20 @@ fn quote_whose_unit_alone_was_cleaned_is_released_again() {
         }
     });
     assert_eq!(answer, abcd(&book, END + 1));
+    assert_eq!((desk.acquired(), desk.releases()), (1, 2));
+
+    // The same Cur, in which the right to keep the unit has ended.
+    let mut rights = rights(T, &book);
+    let cache = rights.rules.iter_mut().find(|r| r.op == Op::Cache);
+    cache.unwrap().until = Time(T + 1);
+    let desk = self::desk(&rights, &[&book]);
+    let answer = desk.quote_while(&here, |step| {
+        if after(Gap::Display, step, &desk) && desk.hand.now() == Time(T) {
+            desk.hand.set(T + 1);
+            desk.cleanup();
+        }
+    });
+    assert_eq!(answer, abcd(&book, END));
     assert_eq!((desk.acquired(), desk.releases()), (1, 2));
 }
 
@@ -573,16 +719,32 @@ fn clock_set_back_before_the_quote_is_saved_or_shown_is_named() {
 }
 
 #[test]
+fn quote_that_was_not_saved_for_the_clock_is_shown_if_the_clock_is_right_again() {
+    let book = book();
+    let (desk, here) = (open(&book), place(&book, 0, 4));
+    let answer = desk.quote_while(&here, |step| match step {
+        Step::Save(..) => desk.hand.set(T - 1),
+        Step::Show(_, Some(_)) => desk.hand.set(T),
+        _ => {}
+    });
+    assert_eq!(answer, abcd(&book, END));
+    assert_eq!(desk.releases(), 1);
+}
+
+#[test]
 fn display_that_closes_before_the_end_shows_nothing() {
     let book = book();
-    let desk = open(&book);
-    let answer = desk.quote_while(&place(&book, 0, 4), |step| {
-        if after(Gap::Display, step, &desk) {
-            desk.close(Closed::Unchecked);
-        }
-    });
-    let why = refused(Unavailable::Closed(Closed::Unchecked));
-    assert_eq!(answer, why);
+    // Of a quote or of a refusal of the gate.
+    for (aoff, len) in [(0, 4), (3, 3)] {
+        let desk = open(&book);
+        let answer = desk.quote_while(&place(&book, aoff, len), |step| {
+            if after(Gap::Display, step, &desk) {
+                desk.close(Closed::Unchecked);
+            }
+        });
+        let why = refused(Unavailable::Closed(Closed::Unchecked));
+        assert_eq!(answer, why, "{aoff}");
+    }
 }
 
 // The command `share`.
@@ -653,10 +815,7 @@ fn sharing_is_a_display_of_its_own() {
     assert_eq!(desk.releases(), 1);
     desk.hand.set(END);
     assert_eq!(desk.share(&here, false), STALE);
-    let mut denied = rights(END, &book);
-    let offline = denied.rules.iter_mut().find(|r| r.op == Op::Offline);
-    offline.unwrap().eff = Effect::Deny;
-    desk.publish(&denied);
+    desk.publish(&denying(END, &book, Op::Offline));
     assert_eq!(desk.share(&here, false), refused(Unavailable::Denied));
 }
 
@@ -690,19 +849,49 @@ fn release_is_tried_once_more_if_cur_has_changed_since_the_snapshot() {
     }
 }
 
+/// Also if the gate withholds the quote, or if the command has begun anew in between.
 #[test]
 fn command_signs_two_units_at_most() {
     let book = book();
-    let (desk, here) = (open(&book), place(&book, 0, 4));
-    let mut t = T;
-    let answer = desk.quote_while(&here, |step| {
-        if after(Gap::Display, step, &desk) {
+    let here = place(&book, 0, 4);
+    for (place, anew) in [(here, false), (place(&book, 3, 3), false), (here, true)] {
+        let desk = open(&book);
+        let mut t = T;
+        let answer = desk.quote_while(&place, |step| {
+            if !after(Gap::Display, step, &desk) {
+                return;
+            }
             t += 1;
             desk.hand.set(t);
-            desk.publish(&rights(t, &book));
+            if anew && t == T + 1 {
+                desk.vault.lose();
+                assert_eq!(desk.replace_key(), Answer::Done);
+            } else {
+                desk.publish(&rights(t, &book));
+            }
+        });
+        assert_eq!(answer, refused(Unavailable::Failed), "{place:?} {anew}");
+        assert_eq!(desk.releases(), 2, "{place:?} {anew}");
+    }
+}
+
+#[test]
+fn release_that_was_not_signed_does_not_count() {
+    let book = book();
+    let (desk, here) = (open(&book), place(&book, 0, 4));
+    let mut replaced = false;
+    let answer = desk.quote_while(&here, |step| {
+        if after(Gap::Snapshot, step, &desk) && !replaced {
+            desk.vault.lose();
+            assert_eq!(desk.replace_key(), Answer::Done);
+            replaced = true;
+        }
+        if after(Gap::Display, step, &desk) && desk.hand.now() == Time(T) {
+            desk.hand.set(T + 1);
+            desk.publish(&rights(T + 1, &book));
         }
     });
-    assert_eq!(answer, refused(Unavailable::Failed));
+    assert_eq!(answer, abcd(&book, END + 1));
     assert_eq!(desk.releases(), 2);
 }
 
@@ -720,6 +909,29 @@ fn command_begins_anew_once_at_most() {
     });
     assert_eq!(answer, refused(Unavailable::Failed));
     assert_eq!((replaced, desk.releases()), (2, 0));
+
+    // A signature in between gives it no other beginning.
+    let desk = open(&book);
+    let mut gaps = vec![Gap::Saving, Gap::Snapshot];
+    let answer = desk.quote_while(&here, |step| {
+        if gaps.last().is_some_and(|gap| after(*gap, step, &desk)) {
+            desk.vault.lose();
+            assert_eq!(desk.replace_key(), Answer::Done);
+            gaps.pop();
+        }
+    });
+    assert_eq!(answer, refused(Unavailable::Failed));
+    assert_eq!((gaps, desk.releases()), (vec![], 1));
+}
+
+#[test]
+fn panic_in_one_command_leaves_the_database_to_the_others() {
+    let book = book();
+    let (desk, here) = (open(&book), place(&book, 0, 4));
+    let core = desk.core.clone();
+    let broken = move || core.quote(here, false, |_| panic!("the channel is broken"));
+    assert!(std::thread::spawn(broken).join().is_err());
+    assert_eq!(desk.quote(&here, false), abcd(&book, END));
 }
 
 // A database that was changed past the core.
@@ -728,12 +940,19 @@ const BARE: &str = "PRAGMA foreign_keys = OFF; \
     DROP TRIGGER release_unit_replaced; DROP TRIGGER quote_request_no_update; \
     DROP TRIGGER quote_request_cleaned; DROP TRIGGER watermark_forward;";
 
+/// Another text of the same PDF, with the same place 0 + 4.
+fn another() -> Package {
+    let spans = [(1, 0, 4, "i"), (2, 5, 9, "ii")];
+    package_with_pages("a", b"pdf", "abcd efgh ij", &spans)
+}
+
 /// The answer of a second run to the question for `place`, if `sql` was run in the database
 /// after the places 0 + 4 and 5 + 4 were quoted in the first. Nothing is released for it.
 #[track_caller]
 fn altered(alter: impl FnOnce(&Connection), place: &Passage, fb: bool) -> Answer {
     let (dir, book) = (TempDir::new("altered"), book());
-    let desk = desk_in(&dir, &rights(T, &book), &[&book]);
+    let rights = policy(T, &[&book, &another()], &CITE);
+    let desk = desk_in(&dir, &rights, &[&book, &another()]);
     for aoff in [0, 5] {
         desk.quote(&self::place(&book, aoff, 4), false);
     }
@@ -742,7 +961,7 @@ fn altered(alter: impl FnOnce(&Connection), place: &Passage, fb: bool) -> Answer
     conn.execute_batch(BARE).unwrap();
     alter(&conn);
     drop(conn);
-    let desk = desk_in(&dir, &rights(T, &book), &[&book]);
+    let desk = desk_in(&dir, &rights, &[&book]);
     let answer = desk.quote(place, fb);
     assert_eq!(desk.quote(place, fb), answer);
     assert_eq!(desk.releases(), 2);
@@ -798,6 +1017,17 @@ fn unit_of_another_request_is_not_shown() {
             "DELETE FROM quote_request WHERE aoff = 5; \
              UPDATE quote_request SET aoff = 5 WHERE aoff = 0",
             self::place(&book, 5, 4),
+            false,
+        ),
+        (
+            "UPDATE quote_request SET len = 3 WHERE aoff = 0",
+            self::place(&book, 0, 3),
+            false,
+        ),
+        (
+            "UPDATE quote_request SET rev = (SELECT t.rev FROM text_revision t \
+             WHERE t.rev <> quote_request.rev) WHERE aoff = 0",
+            self::place(&another(), 0, 4),
             false,
         ),
     ] {

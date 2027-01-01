@@ -198,6 +198,37 @@ fn policy_from_the_future_is_tried_again_when_the_clock_allows_it() {
 }
 
 #[test]
+fn next_pass_is_at_the_first_of_the_moments_of_the_cleanup_and_the_retry() {
+    let (dir, new) = (TempDir::new("moments"), book("new"));
+    let (ending, later) = (book("ending"), book("later"));
+    let cur = policy(T - 10, &[(&ending, T + 5), (&later, T + 50)]);
+    left_behind(&dir, T - 10, &cur, &[&ending, &later]);
+    let (hand, iss) = (Hand::at(T), T + 10 + EPS);
+    let (core, _) = core(hand.clock(), &policy(iss, &[(&new, FOREVER)]), &new);
+    let mut store = core.open(&dir.db()).unwrap();
+    assert_eq!(core.pass(&mut store), Some(Time(T + 5)));
+    hand.set(T + 5);
+    assert_eq!(core.pass(&mut store), Some(Time(T + 10)));
+}
+
+/// The text goes even if the process is stopped during the import.
+#[test]
+fn text_that_the_policy_of_the_app_does_not_allow_is_deleted_before_the_import() {
+    let (dir, old, new) = (TempDir::new("before"), book("old"), book("new"));
+    left_behind(&dir, T - 10, &policy(T - 10, &[(&old, FOREVER)]), &[&old]);
+    alter(
+        &dir.db(),
+        "CREATE TRIGGER alone BEFORE INSERT ON text_revision \
+         WHEN EXISTS (SELECT 1 FROM text_revision) \
+         BEGIN SELECT RAISE(ABORT, 'not alone'); END",
+    );
+    let (core, _) = core(Hand::at(T).clock(), &policy(T, &[(&new, FOREVER)]), &new);
+    let mut store = core.open(&dir.db()).unwrap();
+    core.pass(&mut store);
+    assert_eq!([&old, &new].map(|b| has(&store, b)), [false, true]);
+}
+
+#[test]
 fn package_does_not_wait_for_a_policy_that_has_ended() {
     let (dir, book) = (TempDir::new("ended"), book("book"));
     let ended = policy(T - 30 * DAY, &[(&book, FOREVER)]);

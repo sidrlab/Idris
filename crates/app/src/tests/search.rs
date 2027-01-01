@@ -203,6 +203,23 @@ fn each_text_has_its_own_answer_and_a_refusal_of_one_does_not_hide_the_others() 
 }
 
 #[test]
+fn each_text_is_shown_by_the_rights_of_its_own_moment() {
+    let [one, two] = ["one a", "one b"].map(|text| package(text, b"pdf", text, &[(0, 3)]));
+    let mut rights = policy(T, &[&one, &two], &SHOW);
+    for rule in rights.rules.iter_mut().filter(|r| r.op == Op::Offline) {
+        rule.until = Time(T + 1);
+    }
+    let (desk, mut answers) = (desk(&rights, &[&one, &two]), vec![]);
+    desk.core.search("one", None, |answer| {
+        desk.hand.set(T + 1);
+        answers.push(answer);
+    });
+    assert_eq!(fragments(&answers[0]).1, T + 1);
+    let end = Answer::SearchEnd { revisions: 2 };
+    assert_eq!(answers[1..], [refused(Unavailable::Unknown), end]);
+}
+
+#[test]
 fn next_portion_of_a_text_that_is_not_stored_is_missing() {
     let book = package("a", b"pdf", "one two", &[(0, 3)]);
     let desk = desk(&policy(T, &[&book], &SHOW), &[&book]);
@@ -286,7 +303,9 @@ fn revoked_anchor_gives_no_page_and_one_that_will_be_gives_the_end() {
     let book = with_pages("a", &[(1, 0, 3, "1"), (2, 3, 6, "2"), (3, 6, 9, "3")]);
     let [one, two, three] = [0, 1, 2].map(|i| book.anchors()[i].aid);
     let mut rights = policy(T, &[&book], &SHOW);
-    rights.rva = vec![(one, Time(T + 2)), (two, Time(T)), (three, Time(T + 5))];
+    // Of two lines about one Anchor the earlier moment counts.
+    let lines = [(one, 2), (two, 0), (two, 9), (three, 9), (three, 5)];
+    rights.rva = lines.map(|(aid, t)| (aid, Time(T + t))).to_vec();
     let desk = desk(&rights, &[&book]);
     assert_eq!(page_of(&desk, "aa"), (page(0, &["1"]), T + 2));
     assert_eq!(page_of(&desk, "bb"), (None, END));
@@ -312,6 +331,11 @@ fn portion_is_shown_until_the_first_revocation_of_a_page_in_it() {
     let answers = desk.search("aa", None);
     let (portion, until) = fragments(&answers[0]);
     assert_eq!((portion.fragments.len(), until), (3, T + 7));
+    // The pages of the other portions do not count.
+    let (rev, seen) = (book.rev(), 2);
+    let answers = desk.search("aa", Some(Next { rev, seen }));
+    let (portion, until) = fragments(&answers[0]);
+    assert_eq!((portion.fragments.len(), until), (1, END));
 }
 
 #[test]
