@@ -67,9 +67,17 @@ fn request(store: &mut Store, t: u64, place: Passage, n: u8) -> Result<Requested
 pub(super) fn acquired(store: &mut Store, place: Passage, n: u8) -> Entry {
     let answer = request(store, 100, place, n).unwrap();
     let entry = read_entry_of(&store.conn, &place).unwrap().unwrap();
-    let ev = entry.id;
-    assert_eq!(answer, Requested::Stored { rqid: rqid(n), ev });
+    assert_eq!(answer, stored(n, &entry));
     entry
+}
+
+/// The answer that the request `n` is stored and its place has `entry`.
+fn stored(n: u8, entry: &Entry) -> Requested {
+    Requested::Stored {
+        rqid: rqid(n),
+        ev: entry.id,
+        obj: entry.obj,
+    }
 }
 
 pub(super) fn count(store: &Store, table: &str) -> i64 {
@@ -147,13 +155,12 @@ fn stored_request_is_given_again_whatever_the_policy_says_now() {
     let dir = TempDir::new("request-again");
     let book = text("one two");
     let mut store = store_with(&dir, &book);
-    let ev = acquired(&mut store, place(&book, 0, 3), 1).id;
-    let stored = Requested::Stored { rqid: rqid(1), ev };
+    let entry = acquired(&mut store, place(&book, 0, 3), 1);
     publish(&mut store, 200, &policy(200, &book, Some(Effect::Deny)));
     let log = store.audit_records().unwrap();
     for t in [200, 200 + DELTA] {
         let answer = request(&mut store, t, place(&book, 0, 3), 2).unwrap();
-        assert_eq!(answer, stored);
+        assert_eq!(answer, stored(1, &entry));
         assert_eq!(store.watermark().unwrap(), Some(Time(t)));
     }
     assert_eq!(store.audit_records().unwrap(), log);
@@ -167,7 +174,7 @@ fn another_request_of_the_place_takes_its_entry() {
     let book = text("one two");
     let mut store = store_with(&dir, &book);
     let here = place(&book, 0, 3);
-    let ev = acquired(&mut store, here, 1).id;
+    let entry = acquired(&mut store, here, 1);
     let log = store.audit_records().unwrap();
     let late = || Time(100 + DELTA);
     for (n, fb, loc) in [
@@ -177,7 +184,7 @@ fn another_request_of_the_place_takes_its_entry() {
     ] {
         for again in [n, 9] {
             let answer = store.request(late, &here, fb, loc, rqid(again)).unwrap();
-            assert_eq!(answer, Requested::Stored { rqid: rqid(n), ev });
+            assert_eq!(answer, stored(n, &entry));
         }
     }
     assert_eq!(store.audit_records().unwrap(), log);
@@ -603,7 +610,7 @@ fn new_key_deletes_the_requests_and_keeps_the_entries() {
     let book = text("one two");
     let mut store = store_with(&dir, &book);
     let here = place(&book, 0, 3);
-    let ev = acquired(&mut store, here, 1).id;
+    let entry = acquired(&mut store, here, 1);
     let log = store.audit_records().unwrap();
     add_key(&mut store, 150, [6; 32]);
     assert_eq!(
@@ -611,7 +618,7 @@ fn new_key_deletes_the_requests_and_keeps_the_entries() {
         (1, 0)
     );
     let answer = request(&mut store, 150, here, 2).unwrap();
-    assert_eq!(answer, Requested::Stored { rqid: rqid(2), ev });
+    assert_eq!(answer, stored(2, &entry));
     assert_eq!(store.audit_records().unwrap(), log);
 }
 

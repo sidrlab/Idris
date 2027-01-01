@@ -7,12 +7,12 @@ use idris_codec::{
     Inputs, Meta, N_MAX, Object, QuoteRequest, SCHEMA, SignedUnit, SkeletonRead, read_skeleton,
     skeleton_object, write_manifest, write_request, write_signed_unit,
 };
-use idris_core::{Digest, FacId, PurpId, TerrId, Time};
+use idris_core::{Digest, Time};
 use idris_evidence_core::{
-    Anchor, Entry, Manifest, PageRequest, Policy, ReleaseItem, ReleaseUnit, RequestContext, gate_a,
+    Anchor, Entry, Manifest, Policy, QuoteOut, ReleaseItem, ReleaseUnit, gate_a,
 };
 use idris_graphemes::Unicode18;
-use idris_storage::{Error, Release, ReleaseKeyRecord, RequestRecords, Snapshot, Store};
+use idris_storage::{Error, Release, ReleaseKeyRecord, Snapshot, Store};
 use idris_verifier::ReleaseKey;
 
 use crate::Refusal;
@@ -35,6 +35,8 @@ pub struct Prepared {
     /// The first moment at which a released unit may no longer be signed: the end of Π or
     /// of the term of a quote. `None` if the whole unit is withheld.
     pub(crate) deadline: Option<Time>,
+    /// See [`Signed::has_quote`].
+    pub(crate) has_quote: bool,
 }
 
 /// The signed unit. Its bytes and those of the manifest have the text of the quotes: they
@@ -46,6 +48,8 @@ pub struct Signed {
     pub signature: [u8; 64],
     /// The object of the manifest M.
     pub manifest: Object,
+    /// Whether the unit has a quote. If not, M may have the text of one that is withheld.
+    pub has_quote: bool,
 }
 
 /// Steps 1 and 2 of the release: the answer of the gate to the stored request `rqid` on a
@@ -82,34 +86,9 @@ fn answer(snapshot: Snapshot, rqid: Digest, skeleton: &[u8]) -> Result<Prepared,
     if ReleaseKey::from_bytes(&key.public).is_none() {
         return Err(Refusal::Store(Error::Corrupt("release key")));
     }
-    let rq = quote_request(rqid, &key, &records);
+    let rq = records.quote_request(rqid, &key);
     let (entry, anchors) = (&records.entry, &records.anchors);
     compute(snapshot.t, &policy, &key, &rq, entry, anchors, skeleton)
-}
-
-/// ReqAPI of the stored request `rqid` under the current key (docs/specs/signer.md, «Типы и
-/// байты»): the territory is 0, the purpose 0, personal, and the page asked for is of the PDF
-/// of the revision.
-fn quote_request(rqid: Digest, key: &ReleaseKeyRecord, records: &RequestRecords) -> QuoteRequest {
-    let RequestRecords { request, entry, .. } = records;
-    let place = request.place;
-    QuoteRequest {
-        rqid,
-        c: RequestContext {
-            subj: key.subject(),
-            ter: TerrId(0),
-            pur: PurpId(0),
-            loc: request.loc,
-            sel: Some(place.rev),
-        },
-        rev: place.rev,
-        aoff: place.aoff,
-        len: place.len,
-        preq: Some(PageRequest {
-            fac: FacId(entry.obj.0),
-            fallback: request.fb,
-        }),
-    }
 }
 
 /// Step 3 of the release: sign `prepared` at the moment t_sig that `clock` gives and record
@@ -166,6 +145,7 @@ pub fn sign(
         su: prepared.su,
         signature,
         manifest: prepared.manifest,
+        has_quote: prepared.has_quote,
     })
 }
 
@@ -211,6 +191,7 @@ pub(crate) fn compute(
         ReleaseUnit::Released { .. } => None,
     };
     let deadline = deadline(policy, &unit);
+    let has_quote = quotes(&unit).next().is_some();
     let signed_unit = write_signed_unit(&SignedUnit {
         meta: Meta {
             rqid: rq.rqid,
@@ -242,23 +223,33 @@ pub(crate) fn compute(
             reason,
         },
         deadline,
+        has_quote,
     })
 }
 
 /// See [`Prepared::deadline`]. The terms are compared with the end of Π too, for a unit may
 /// have no quote.
 fn deadline(policy: &Policy, unit: &ReleaseUnit) -> Option<Time> {
-    let ReleaseUnit::Released { items, .. } = unit else {
+    if matches!(unit, ReleaseUnit::Withheld(_)) {
         return None;
-    };
+    }
     // Never beyond u64 here: G3 has refused such a policy.
     let end = Time(policy.iss.0.saturating_add(policy.delta));
-    let terms = items.iter().filter_map(|item| match item {
+    let terms = quotes(unit).map(|quote| quote.vu);
+    Some(terms.fold(end, Time::min))
+}
+
+/// The quotes that `unit` releases.
+fn quotes(unit: &ReleaseUnit) -> impl Iterator<Item = &QuoteOut> {
+    let items = match unit {
+        ReleaseUnit::Released { items, .. } => items.as_slice(),
+        ReleaseUnit::Withheld(_) => &[],
+    };
+    items.iter().filter_map(|item| match item {
         ReleaseItem::Quote {
             decision: Ok(quote),
             ..
-        } => Some(quote.vu),
+        } => Some(quote),
         _ => None,
-    });
-    Some(terms.fold(end, Time::min))
+    })
 }

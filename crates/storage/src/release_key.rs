@@ -71,12 +71,16 @@ impl Store {
 }
 
 fn read_context(conn: &Connection) -> Result<Context, Error> {
-    let key = read_current_release_key(conn)?;
-    Ok(Context {
-        subj: key.map_or(SubjId(0), |key| key.subject()),
+    Ok(context_of(read_current_release_key(conn)?.as_ref()))
+}
+
+/// The context c of the user whose current key is `key`.
+pub(crate) fn context_of(key: Option<&ReleaseKeyRecord>) -> Context {
+    Context {
+        subj: key.map_or(SubjId(0), ReleaseKeyRecord::subject),
         ter: TerrId(0),
         pur: PurpId(0),
-    })
+    }
 }
 
 pub(crate) fn read_current_release_key(

@@ -12,6 +12,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from crate_mutants import main
 
 LIB, RELEASE, KEY, ASSEMBLE = "lib.rs", "release.rs", "key.rs", "assemble.rs"
+# ReqAPI is made by the store, for the release and for V4 alike.
+REQUEST = "../../storage/src/snapshot.rs"
 
 # ---------- The checks of `sign` inside the transition, as they stand in release.rs ----------
 CLOCK = """\
@@ -87,6 +89,11 @@ COMMIT = "            transition.commit()?;\n"
 def source(name: str, old: str, new: str) -> tuple:
     """A field that is signed or recorded, from a wrong source."""
     return f"field: {name}", RELEASE, (old, new)
+
+
+def request(name: str, old: str, new: str) -> tuple:
+    """A field of ReqAPI from a wrong source."""
+    return f"field: {name}", REQUEST, (old, new)
 
 
 META = """\
@@ -175,36 +182,36 @@ MUTANTS = [
     ("prepare: a clock behind the watermark is an error of the database", LIB,
      ("            Error::ClockBehindWatermark => Refusal::Clock,\n", "")),
     ("prepare: without the Anchors", RELEASE, ("(&records.entry, &records.anchors)", "(&records.entry, &vec![])")),
-    # `quote_request` and `compute`: every field from another source.
+    # `compute` and `RequestRecords::quote_request`: every field from another source.
     ("gate: a limit of one item", RELEASE, (GATE, GATE.replace("N_MAX", "1"))),
     ("gate: a limit of 99 items", RELEASE, (GATE, GATE.replace("N_MAX", "N_MAX - 1"))),
     ("gate: another address of M", RELEASE, (GATE, GATE.replace("kid", "rq.rqid"))),
-    ("gate: any revision", RELEASE, (GATE, GATE.replace("&rq.c", "&RequestContext { sel: None, ..rq.c }"))),
+    ("gate: any revision", RELEASE, (GATE, GATE.replace("&rq.c", "&idris_evidence_core::RequestContext { sel: None, ..rq.c }"))),
     ("gate: another moment", RELEASE, (GATE, GATE.replace("t_s", "policy.iss"))),
     source("Meta.rqid", META, META.replace("rq.rqid", "key.key_id")),
-    source("Meta.c", META, META.replace("rq.c,", "RequestContext { sel: None, ..rq.c },")),
+    source("Meta.c", META, META.replace("rq.c,", "idris_evidence_core::RequestContext { sel: None, ..rq.c },")),
     source("Meta.t_s", META, META.replace("t_s,", "t_s: policy.iss,")),
     source("Meta.ppid", META, META.replace("policy.pid", "idris_core::PolicyId(kid)")),
     source("Meta.kid", META, META.replace("kid,", "kid: rq.rqid,")),
-    source("ReqAPI.rqid", "        rqid,\n        c: RequestContext {", "        rqid: key.key_id,\n        c: RequestContext {"),
+    request("ReqAPI.rqid", "            rqid,\n", "            rqid: key.key_id,\n"),
     source("ReqAPI.c", "write_request(rq)",
-           "write_request(&QuoteRequest { c: RequestContext { loc: idris_core::Lang(0), ..rq.c }, ..*rq })"),
-    source("ReqAPI.rev", "        rev: place.rev,\n", "        rev: idris_core::RevId(entry.obj.0),\n"),
-    source("ReqAPI.aoff", "aoff: place.aoff", "aoff: 0"),
-    source("ReqAPI.len", "len: place.len", "len: place.aoff"),
-    source("ReqAPI.preq.fac", "fac: FacId(entry.obj.0)", "fac: FacId(place.rev.0)"),
-    source("ReqAPI.preq.fb, always", "fallback: request.fb", "fallback: true"),
-    source("ReqAPI.preq.fb, never", "fallback: request.fb", "fallback: false"),
+           "write_request(&QuoteRequest { c: idris_evidence_core::RequestContext { loc: idris_core::Lang(0), ..rq.c }, ..*rq })"),
+    request("ReqAPI.rev", "            rev: place.rev,\n", "            rev: idris_core::RevId(self.entry.obj.0),\n"),
+    request("ReqAPI.aoff", "aoff: place.aoff", "aoff: 0"),
+    request("ReqAPI.len", "len: place.len", "len: place.aoff"),
+    request("ReqAPI.preq.fac", "fac: FacId(self.entry.obj.0)", "fac: FacId(place.rev.0)"),
+    request("ReqAPI.preq.fb, always", "fallback: fb", "fallback: true"),
+    request("ReqAPI.preq.fb, never", "fallback: fb", "fallback: false"),
     source("dsk", "skeleton_object(skeleton).address", "kid"),
     source("dsk of an empty skeleton", "skeleton_object(skeleton)", "skeleton_object(&[])"),
     source("dreq", "dreq: write_request(rq).address", "dreq: kid"),
     source("key_id", "        key_id: key.key_id,\n    });", "        key_id: rq.rqid,\n    });"),
-    source("c.subj", "key.subject()", "idris_core::SubjId(0)"),
-    source("c.ter", "TerrId(0)", "TerrId(1)"),
-    source("c.pur", "PurpId(0)", "PurpId(1)"),
-    source("c.loc", "loc: request.loc", "loc: idris_core::Lang(0)"),
-    source("c.loc, always Russian", "loc: request.loc", "loc: idris_core::Lang(0x72_7573)"),
-    source("c.sel", "sel: Some(place.rev)", "sel: None"),
+    request("c.subj", "user.subj", "idris_core::SubjId(0)"),
+    request("c.ter", "user.ter", "idris_core::TerrId(1)"),
+    request("c.pur", "user.pur", "idris_core::PurpId(1)"),
+    request("c.loc", "                loc,\n", "                loc: idris_core::Lang(0),\n"),
+    request("c.loc, always Russian", "                loc,\n", "                loc: idris_core::Lang(0x72_7573),\n"),
+    request("c.sel", "sel: Some(place.rev)", "sel: None"),
     source("AuditLog.rqid", RECORD, RECORD.replace("rq.rqid", "key.key_id")),
     source("AuditLog.reason", RECORD, RECORD.replace("reason,", "reason: None,")),
     ("compute: M of an unreadable skeleton has the Entry", RELEASE,
@@ -213,11 +220,15 @@ MUTANTS = [
      ("anchors: vec![],", "anchors: anchors.to_vec(),")),
     # The deadline.
     ("deadline: of a withheld unit too", RELEASE,
-     ("        return None;\n    };\n", "        return Some(Time(policy.iss.0.saturating_add(policy.delta)));\n    };\n")),
+     ("        return None;\n    }\n", "        return Some(Time(policy.iss.0.saturating_add(policy.delta)));\n    }\n")),
     ("deadline: without the end of the policy", RELEASE,
      ("Some(terms.fold(end, Time::min))", "let _ = end;\n    terms.min()")),
     ("deadline: the last term", RELEASE, ("terms.fold(end, Time::min)", "terms.max().map_or(end, |t| t.min(end))")),
     ("deadline: of the quotes before a withheld one", RELEASE, ("items.iter().filter_map(", "items.iter().map_while(")),
+    # Whether there is a quote to save.
+    ("has_quote: a withheld one counts", RELEASE,
+     ("quotes(&unit).next().is_some()", "matches!(unit, ReleaseUnit::Released { .. })")),
+    ("has_quote: none", RELEASE, ("quotes(&unit).next().is_some()", "false")),
     # `assemble`. That revoked Anchors are left out cannot be written: it has no policy.
     ("assemble: any status", ASSEMBLE, ("matches!(a.st, AnchorStatus::Verified)\n        && ", "")),
     ("assemble: a candidate too", ASSEMBLE,

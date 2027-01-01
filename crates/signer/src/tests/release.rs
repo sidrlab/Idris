@@ -2,6 +2,7 @@
 //! `prepare` and `sign` (docs/specs/signer.md, «Выпуск»). On the device the policy ends the
 //! term of the quote at 2000, the key 0 is current, and the request 7 is stored.
 
+use idris_codec::write_skeleton;
 use idris_core::*;
 use idris_evidence_core::*;
 use idris_storage::{Error, Release};
@@ -94,6 +95,48 @@ fn a_withheld_unit_is_signed_under_a_policy_that_is_not_fresh() {
     device.sign(9000, prepared).unwrap();
     let releases = device.releases();
     assert_eq!(releases[0].1.reason, Some(UnitRefusal::StalePolicy));
+}
+
+/// The core saves only a unit with a quote.
+#[test]
+fn a_signed_unit_tells_whether_it_has_a_quote() {
+    let device = Device::ready();
+    let quote = |pid, preq| {
+        SkeletonItem::Quote(QuoteItem {
+            pid: PropId(pid),
+            ev: device.entry.id,
+            off: 0,
+            len: 3,
+            preq,
+        })
+    };
+    let released = || quote(1, None);
+    // No Anchor names its page.
+    let withheld = || {
+        let page = PageRequest {
+            fac: FacId(device.entry.obj.0),
+            fallback: false,
+        };
+        quote(2, Some(page))
+    };
+    let has_quote = |t, skeleton: &[u8]| {
+        let prepared = device.prepare_skeleton(t, skeleton).unwrap();
+        device.sign(t, prepared).unwrap().has_quote
+    };
+    for (items, expected) in [
+        (vec![released()], true),
+        (vec![withheld()], false),
+        (vec![released(), withheld()], true),
+        (vec![withheld(), released()], true),
+    ] {
+        let uid = UnitId(0);
+        let skeleton = Skeleton { uid, items };
+        let bytes = write_skeleton(&skeleton).unwrap();
+        assert_eq!(has_quote(1000, &bytes), expected, "{skeleton:?}");
+    }
+    assert!(!has_quote(1000, b"?"));
+    // The policy has ended.
+    assert!(!has_quote(5500, &device.skeleton(true)));
 }
 
 #[test]

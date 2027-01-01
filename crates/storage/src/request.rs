@@ -2,7 +2,7 @@
 //! The request of a place of a text (docs/specs/quote-path.md «Запрос и Entry»).
 
 use idris_codec::{Origin, OriginKind, OriginMethod, write_origin};
-use idris_core::{Digest, EvId, Lang, Op, OriginId, RevId, Time};
+use idris_core::{Digest, EvId, Lang, ObjId, Op, OriginId, RevId, Time};
 use idris_evidence_core::PolicyDecision;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
@@ -23,8 +23,8 @@ pub struct Passage {
 /// The answer to [`Store::request`].
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Requested {
-    /// The number of the stored request and the Entry of its place.
-    Stored { rqid: Digest, ev: EvId },
+    /// The number of the stored request, the Entry of its place and the ObjId of its revision.
+    Stored { rqid: Digest, ev: EvId, obj: ObjId },
     /// The revision is not stored: the cleanup has deleted it, or it never was.
     Missing,
     /// The place is empty, ends after the text, cuts a grapheme or is beyond the limits of an
@@ -66,10 +66,10 @@ impl Store {
     ) -> Result<Requested, Error> {
         let mut tr = self.begin(clock)?;
         let stored = tr.step(|tx, _| read_entry_of(tx, place))?;
-        let ev = match stored {
-            Some(entry) => entry.id,
+        let (ev, obj) = match stored {
+            Some(entry) => (entry.id, entry.obj),
             None => match tr.acquire(place)? {
-                Ok(ev) => ev,
+                Ok(acquired) => acquired,
                 Err(refusal) => {
                     if let Requested::Refused(_) = refusal {
                         tr.commit()?;
@@ -80,7 +80,7 @@ impl Store {
         };
         let rqid = tr.request_of(place, fb, loc, rqid)?;
         tr.commit()?;
-        Ok(Requested::Stored { rqid, ev })
+        Ok(Requested::Stored { rqid, ev, obj })
     }
 }
 
@@ -91,8 +91,9 @@ impl Transition<'_> {
         read_request(&self.tx, rqid)
     }
 
-    /// Cut and store the Entry of `place`, which has none, or say why not.
-    fn acquire(&mut self, place: &Passage) -> Result<Result<EvId, Requested>, Error> {
+    /// Cut and store the Entry of `place`, which has none, or say why not. With the address of
+    /// the Entry comes the ObjId of the revision.
+    fn acquire(&mut self, place: &Passage) -> Result<Result<(EvId, ObjId), Requested>, Error> {
         let Some(revision) = self.step(|tx, _| read_text_revision(tx, place.rev))? else {
             return Ok(Err(Requested::Missing));
         };
@@ -128,7 +129,7 @@ impl Transition<'_> {
                 source: place.rev.0,
             };
             insert_provenance(tx, t, &provenance)?;
-            Ok(Ok(ev))
+            Ok(Ok((ev, revision.obj)))
         })
     }
 

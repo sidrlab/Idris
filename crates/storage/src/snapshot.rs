@@ -1,16 +1,18 @@
 // SPDX-License-Identifier: MPL-2.0
 //! What a release is computed from (docs/specs/signer.md «Выпуск», step 1).
 
-use idris_codec::read_policy;
-use idris_core::{Digest, Time};
-use idris_evidence_core::{Anchor, Entry, Policy};
+use idris_codec::{QuoteRequest, read_policy};
+use idris_core::{Digest, FacId, Time};
+use idris_evidence_core::{Anchor, Entry, PageRequest, Policy, RequestContext};
 use rusqlite::{Connection, OptionalExtension};
 
 use crate::content::read_anchors;
 use crate::entry::read_entry_of;
-use crate::release_key::read_current_release_key;
+use crate::release_key::{context_of, read_current_release_key};
 use crate::request::read_request;
-use crate::{Error, ReleaseKeyRecord, Store, StoredRequest, digest_from_sql, read_watermark};
+use crate::{
+    Error, ReleaseKeyRecord, Store, StoredRequest, Transition, digest_from_sql, read_watermark,
+};
 
 /// The state of the store at the moment `t`.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -32,6 +34,40 @@ pub struct RequestRecords {
     pub entry: Entry,
     /// The Anchors of its revision, as [`Store::anchors`] gives them.
     pub anchors: Vec<Anchor>,
+}
+
+impl RequestRecords {
+    /// ReqAPI of this request, whose number is `rqid`, from the user of `key`
+    /// (docs/specs/signer.md «Типы и байты»): the page asked for is of the PDF of the revision.
+    /// The unit is released for it, and V4 compares the unit with it.
+    pub fn quote_request(&self, rqid: Digest, key: &ReleaseKeyRecord) -> QuoteRequest {
+        let StoredRequest { place, fb, loc } = self.request;
+        let user = context_of(Some(key));
+        QuoteRequest {
+            rqid,
+            c: RequestContext {
+                subj: user.subj,
+                ter: user.ter,
+                pur: user.pur,
+                loc,
+                sel: Some(place.rev),
+            },
+            rev: place.rev,
+            aoff: place.aoff,
+            len: place.len,
+            preq: Some(PageRequest {
+                fac: FacId(self.entry.obj.0),
+                fallback: fb,
+            }),
+        }
+    }
+}
+
+impl Transition<'_> {
+    /// The stored request `rqid` with its records, as [`Store::snapshot`] gives them.
+    pub fn request_records(&self, rqid: Digest) -> Result<Option<RequestRecords>, Error> {
+        read_request_records(&self.tx, rqid)
+    }
 }
 
 impl Store {

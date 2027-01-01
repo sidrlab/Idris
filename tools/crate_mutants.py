@@ -4,8 +4,8 @@ codec-mutants.py, verifier-mutants.py and signer-mutants.py, which call `main` a
   python3 -I tools/<name>-mutants.py [PART OF A NAME]     (from anywhere)
 With an argument they take only the mutants with this text in their names.
 
-A mutant is a name, a file of the crate and replacements in it, each of a text that
-stands there exactly once. The crates that the tests need are copied from the working
+A mutant is a name, a file, named from src/ of the crate, and replacements in it, each of a
+text that stands there exactly once. The crates that the tests need are copied from the working
 folder, uncommitted changes included, into a temporary folder, and the tests of the crate
 run there on every mutant, WORKERS at a time. The working folder is not touched. Each copy
 builds in a folder of its own: in a common CARGO_TARGET_DIR the copies run the binaries of

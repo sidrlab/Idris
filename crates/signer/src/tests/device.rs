@@ -147,7 +147,7 @@ impl Device {
         let mut store = self.store();
         let answer = store.request(|| Time(t), &place, fb, loc, digest(n));
         match answer.unwrap() {
-            Requested::Stored { rqid, ev } if ev == self.entry.id => rqid,
+            Requested::Stored { rqid, ev, .. } if ev == self.entry.id => rqid,
             other => panic!("{other:?}"),
         }
     }

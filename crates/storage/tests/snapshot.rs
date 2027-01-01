@@ -7,9 +7,9 @@ mod common;
 use common::{
     CTX, DELTA, EPS, FOREVER, TempDir, anchor, ev, package, pid, policy, rule, storage_policy,
 };
-use idris_codec::{Object, read_policy, write_policy};
-use idris_core::{Digest, Lang, Op, Time};
-use idris_evidence_core::Effect;
+use idris_codec::{Object, QuoteRequest, read_policy, write_policy};
+use idris_core::{Digest, FacId, Lang, Op, PurpId, SubjId, TerrId, Time};
+use idris_evidence_core::{Effect, PageRequest, RequestContext};
 use idris_storage::{Error, Passage, ReleaseKeyRecord, Requested, Store, StoredRequest};
 
 fn publish(store: &mut Store, t: u64, rev: &Object) {
@@ -71,7 +71,10 @@ fn snapshot_has_the_request_asked_for_with_its_entry_and_the_anchors_of_its_revi
     for (n, (_, request)) in (1..).zip(&asked) {
         let StoredRequest { place, fb, loc } = request;
         let answer = store.request(|| Time(100), place, *fb, *loc, rqid(n));
-        let Ok(Requested::Stored { rqid: number, ev }) = answer else {
+        let Ok(Requested::Stored {
+            rqid: number, ev, ..
+        }) = answer
+        else {
             panic!("{answer:?}");
         };
         assert_eq!(number, rqid(n));
@@ -91,10 +94,62 @@ fn snapshot_has_the_request_asked_for_with_its_entry_and_the_anchors_of_its_revi
         let mut anchors = book.anchors().to_vec();
         anchors.sort_by_key(|a| a.aid);
         assert_eq!(found.anchors, anchors);
+        // A display reads the same in its transition.
+        let tr = store.begin(|| Time(100)).unwrap();
+        assert_eq!(tr.request_records(rqid(n)).unwrap(), Some(found));
     }
     let other = store.snapshot(|| Time(100), rqid(4)).unwrap();
     assert_eq!(other.request, None);
     assert!(other.policy.is_some());
+    let tr = store.begin(|| Time(100)).unwrap();
+    assert_eq!(tr.request_records(rqid(4)).unwrap(), None);
+}
+
+/// docs/specs/signer.md «Типы и байты»: what is signed and what V4 expects are made of it.
+#[test]
+fn quote_request_of_the_stored_one_is_for_its_place_and_the_user_of_the_key() {
+    let book = package("a", b"pdf", "one text", &[(0, 8)]);
+    let rev = book.rev();
+    let dir = TempDir::new("snapshot-request");
+    let mut store = Store::open(&dir.db()).unwrap();
+    let mut policy = storage_policy(100, DELTA, &[(rev, FOREVER)], &[]);
+    policy
+        .rules
+        .push(rule(8, Effect::Allow, Op::Acquisition, rev, FOREVER));
+    publish(&mut store, 100, &write_policy(&policy));
+    store.import_package(|| Time(100), &CTX, &book).unwrap();
+    let place = Passage {
+        rev,
+        aoff: 4,
+        len: 3,
+    };
+    for (n, fb, loc) in [(1, true, Lang(7)), (2, false, Lang(8))] {
+        let key = add_key(&mut store, 100, [n; 32]);
+        let asked = store.request(|| Time(100), &place, fb, loc, rqid(n));
+        let Ok(Requested::Stored { obj, .. }) = asked else {
+            panic!("{asked:?}");
+        };
+        let snapshot = store.snapshot(|| Time(100), rqid(n)).unwrap();
+        let expected = QuoteRequest {
+            rqid: rqid(n),
+            c: RequestContext {
+                subj: SubjId(u64::from_be_bytes(key.key_id.0[..8].try_into().unwrap())),
+                ter: TerrId(0),
+                pur: PurpId(0),
+                loc,
+                sel: Some(rev),
+            },
+            rev,
+            aoff: 4,
+            len: 3,
+            preq: Some(PageRequest {
+                fac: FacId(obj.0),
+                fallback: fb,
+            }),
+        };
+        let records = snapshot.request.unwrap();
+        assert_eq!(records.quote_request(rqid(n), &key), expected);
+    }
 }
 
 #[test]
