@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 //! The commands of the interface (docs/specs/quote-path.md, «Команды»). Each calls the function
 //! of [`App`] of the same name and sends what that answers into the channel `answers`; the
-//! promise of the command ends after the last answer and carries nothing. It fails only if the
-//! core has panicked.
+//! promise of the command ends after the last answer and carries nothing. It fails if the
+//! arguments are not those of the command, or the core has panicked.
 //!
 //! build.rs declares them and capabilities/main.json allows them to the window.
 

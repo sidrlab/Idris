@@ -5,12 +5,13 @@
 use std::sync::mpsc::{self, Receiver};
 use std::time::Duration;
 
-use idris_app::{App, Notice};
+use idris_app::{App, Bundle, Notice};
 use idris_core::{PageIdx, Time};
 use idris_pdf::Raster;
 use serde_json::{Value, json};
 use tauri::ipc::{CallbackFn, Channel, InvokeBody, InvokeResponseBody};
 use tauri::test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder};
+use tauri::utils::config::Csp;
 use tauri::webview::InvokeRequest;
 use tauri::{Manager, WebviewWindowBuilder};
 
@@ -21,7 +22,10 @@ use crate::{context, pair, with_commands};
 
 /// The app on the pair a moment after its policy was issued; a page is one pixel for its number.
 fn app(folder: &Folder) -> tauri::App<MockRuntime> {
-    let bundle = bundle();
+    app_with(folder, bundle())
+}
+
+fn app_with(folder: &Folder, bundle: Bundle) -> tauri::App<MockRuntime> {
     let now = Time(bundle.policy.iss.0 + 1);
     let core = App::start(
         folder.path().join("db"),
@@ -157,6 +161,18 @@ fn another_window_has_no_command() {
     }
 }
 
+/// Threat У2 too: markup of a source that got into the window after all would run nothing and
+/// load nothing.
+#[test]
+fn window_runs_and_loads_only_what_the_app_brings() {
+    let policy = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; \
+                  font-src 'self'; connect-src ipc: http://ipc.localhost";
+    let context = context::<MockRuntime>();
+    let security = &context.config().app.security;
+    assert_eq!(security.csp, Some(Csp::Policy(policy.to_owned())));
+    assert_eq!(security.dev_csp, None);
+}
+
 /// A channel, and what was sent to it.
 fn channel() -> (Channel, Receiver<InvokeResponseBody>) {
     let (send, sent) = mpsc::channel();
@@ -245,4 +261,34 @@ fn from_a_search_to_a_quote_its_copy_and_its_page() {
     let (answers, sent) = channel();
     wait(Box::pin(watch(handle(), answers))).unwrap();
     assert_eq!(next(&sent).0, json!({ "kind": "open" }));
+}
+
+#[test]
+fn quote_and_its_copy_go_without_a_page_only_if_the_command_allows_it() {
+    let folder = Folder::new();
+    let mut bundle = bundle();
+    let iss = bundle.policy.iss;
+    let anchors = bundle.package.anchors().iter();
+    bundle.policy.rva = anchors.map(|anchor| (anchor.aid, iss)).collect();
+    let app = app_with(&folder, bundle);
+    let wait = tauri::async_runtime::block_on::<std::pin::Pin<Box<dyn Future<Output = _>>>>;
+    let place = || serde_json::from_value(json!({ "rev": rev(), "aoff": 83, "len": 30 })).unwrap();
+    let ask = |fb| {
+        let (answers, sent) = channel();
+        wait(Box::pin(quote(app.handle().clone(), place(), fb, answers))).unwrap();
+        let quoted = next(&sent).0;
+        let (answers, sent) = channel();
+        wait(Box::pin(share(app.handle().clone(), place(), fb, answers))).unwrap();
+        (quoted, next(&sent).0)
+    };
+
+    let withheld = json!({ "kind": "withheld", "reason": "unverified_page" });
+    assert_eq!(ask(false), (withheld.clone(), withheld));
+
+    let (quoted, shared) = ask(true);
+    assert_eq!(quoted["kind"], "quote");
+    assert_eq!(quoted["pages"], json!([]));
+    let source = quoted["source"].as_str().unwrap();
+    let text = format!("فالاسم يعرف: بالخفض، والتنوين.\n\n{source}");
+    assert_eq!(shared, json!({ "kind": "shared", "text": text }));
 }

@@ -189,7 +189,7 @@ loc      := rus
 
 Обязательные случаи ядра — в тестах [`search`](../../crates/search/tests/search/main.rs), `storage` ([показ](../../crates/storage/src/tests/show.rs), [запрос и Entry](../../crates/storage/src/tests/request.rs), [единицы](../../crates/storage/src/tests/unit.rs)) и `idris-app` ([цитата](../../crates/app/src/tests/quote.rs), [поиск](../../crates/app/src/tests/search.rs), [страница](../../crates/app/src/tests/page.rs), [ключ](../../crates/app/src/tests/key.rs), [запуск](../../crates/app/src/tests/start.rs)). Случайные чередования команд и событий — в [`steps.rs`](../../crates/app/src/tests/steps.rs). Не проверено одно: текст, который удалили, когда поиск его уже прочитал, но ещё не показал. Вмешаться в этот момент тесту негде, а ту же проверку внутри показа закрывает тест страницы.
 
-**Для клиента** — в его тестах: [команды и разрешения окна](../../apps/client/src-tauri/src/tests/commands.rs), [сообщения](../../apps/client/src-tauri/src/tests/wire.rs), [запуск](../../apps/client/src-tauri/src/tests/start.rs), [порядок сообщений](../../apps/client/ui/test/core.test.ts), [интерфейс](../../apps/client/ui/test/app.test.ts), в том числе разметка в тексте источника.
+**Для клиента** — в его тестах: [команды и разрешения окна](../../apps/client/src-tauri/src/tests/commands.rs), [сообщения](../../apps/client/src-tauri/src/tests/wire.rs), [запуск](../../apps/client/src-tauri/src/tests/start.rs), [порядок сообщений](../../apps/client/ui/test/core.test.ts), [интерфейс](../../apps/client/ui/test/app.test.ts), в том числе разметка в тексте источника и в запросе.
 
 **Допустимое время,** назначено до кода; ожидание хранилища ключей ОС не входит:
 
@@ -208,6 +208,7 @@ loc      := rus
 
 - **`idris-search`,** 2027-01-01. На Intel Core i5-3210M в сборке release сам поиск, без чтения базы и показа, занимает на паре меньше 1 мс, а на тексте пары, повторённом до 4 МиБ, — 148 мс для фразы и 258 мс для одной буквы (310 тысяч вхождений). Текст 4 МиБ из одной повторённой буквы — 1,5 с. `cargo-mutants` 27.1.0: 83 мутанта, 51 отклонён, 31 не компилируется, один не замечен и равносилен коду: вхождение не кончается там, где начинается предложение.
 - **`idris-app`,** 2027-01-01. Рецензия `15c2777..885676b`: PASS WITH NON-BLOCKING REMARKS, разбор замечаний и мутанты — в [#102](https://github.com/sidrlab/Idris/issues/102).
+- **Клиент на Linux,** 2027-01-02. Рецензия `09b1e33..39af955`: PASS WITH NON-BLOCKING REMARKS, разбор замечаний, мутанты и пробы в настоящем окне — в [#103](https://github.com/sidrlab/Idris/issues/103).
 
 ## Открыто
 

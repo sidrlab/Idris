@@ -155,6 +155,15 @@ test("markup in the text of a source stays text", async () => {
   assert.equal(t.all("img").length, 0);
 });
 
+test("markup in the query goes to the core as it is, and not to the screen", async () => {
+  const evil = '<img src=x onerror="alert(1)"><script>alert(1)</script>';
+  const t = start();
+  t.app.search(evil);
+  assert.equal(t.asked[0]?.args.query, evil);
+  await t.answer(fragments([]), ended());
+  assert.equal(t.text(), words.nothing);
+});
+
 test("occurrences are marked by scalars, and those that overlap or touch as one", async () => {
   const t = await found(fragments([fragment(10, { text: "𐤀بجدهوزح", occurrences: [[0, 1], [2, 4], [3, 5], [5, 6], [7, 8]] })]), ended());
   assert.deepEqual(t.all("mark").map(text), ["𐤀", "جدهو", "ح"]);
@@ -266,6 +275,15 @@ test("a closed key store: what to do, and the same quote once more", async () =>
   assert.deepEqual(t.asked[2]?.args, t.asked[1]?.args);
 });
 
+test("what may pass by itself can be asked for again, and nothing else", async () => {
+  for (const name of ["key_unavailable", "pdf", "failed", "clock"]) {
+    assert.deepEqual((await research(unavailable(name))).labels(), ["Назад", "Повторить"], name);
+  }
+  for (const name of ["stale", "denied", "revoked", "unknown", "missing", "place", "no_page"]) {
+    assert.deepEqual((await research(unavailable(name))).labels(), ["Назад"], name);
+  }
+});
+
 test("a lost key is replaced only after the user has read what that means; then the quote is asked for again", async () => {
   const t = await research(unavailable("key_lost"));
   assert.ok(t.text().includes("сохранённые цитаты будут проверены и подписаны заново"));
@@ -283,6 +301,14 @@ test("a key that is not replaced leaves the reason", async () => {
   await t.press("Создать новый ключ");
   await t.answer(unavailable("key_unavailable"));
   assert.ok(t.text().includes("Нет доступа к хранилищу ключей системы."));
+});
+
+test("a quote that was left while the key was replaced is not asked for", async () => {
+  const t = await research(unavailable("key_lost"));
+  await t.press("Создать новый ключ");
+  await t.press("Назад");
+  await t.answer({ kind: "done" });
+  assert.deepEqual(t.asked.map((q) => q.command), ["search", "quote", "replace_key"]);
 });
 
 test("a notice while the key is replaced does not lose the quote", async () => {
@@ -411,6 +437,13 @@ test("the earliest moment of all portions counts", async () => {
   await t.press(words.quote);
   await t.answer(quoted({ until: NOON + 800 }));
   assert.equal(t.wake, 300, "also of the list that lies under the quote");
+});
+
+test("the moment of the first portion counts after a later one of the next", async () => {
+  const t = await found(fragments([fragment(10)], { until: NOON + 300, total: 2 }), ended());
+  await t.press(words.more);
+  await t.answer(fragments([fragment(20)], { total: 2, until: NOON + 900 }), ended());
+  assert.equal(t.wake, 300);
 });
 
 test("the clock is looked at each minute, for timers stand still while the device sleeps", async () => {
