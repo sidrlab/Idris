@@ -1,9 +1,10 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* Search mode (docs/design/README.md). Colours are not final UI tokens. On
+/* The three modes (docs/design/README.md). Colours are not final UI tokens. On
    Android the window is drawn edge to edge, hence the safe-area padding. */
 :root {
   color-scheme: light;
   font-family: sans-serif;
+  line-height: 1.5;
   color: #1b1b1b;
   background: #ffffff;
 }
@@ -20,40 +21,183 @@ body {
     env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0);
 }
 
-.search {
+main {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1.5rem;
-  min-height: 100%;
-  padding: 0 1.25rem;
+  gap: 1rem;
   box-sizing: border-box;
+  min-height: 100%;
+  width: min(48rem, 100%);
+  margin: 0 auto;
+  padding: 1.25rem;
 }
 
-.name {
+h1,
+h2,
+p,
+ul {
   margin: 0;
-  font-size: 2.25rem;
+  padding: 0;
+}
+
+h1 {
+  text-align: center;
+  font-size: 1.5rem;
   font-weight: 500;
 }
 
-.query {
+h2 {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+input,
+button {
+  box-sizing: border-box;
+  font: inherit;
+  color: inherit;
+  background: #ffffff;
+  border: 1px solid #767676;
+}
+
+input {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  font-size: 1.125rem;
+  border-radius: 1.5rem;
+}
+
+button {
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid #1d5c4d;
+  outline-offset: 2px;
+}
+
+#content {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+#nav {
+  display: flex;
+  gap: 1rem;
+}
+
+#content > :not(button) {
+  flex: 1 0 100%;
+  min-width: 0;
+}
+
+/* Not #content: its width is asked for while it is empty. */
+#status:empty,
+#nav:empty {
+  display: none;
+}
+
+/* The text of a source. It is not copied without the source (quote-path.md,
+   «Решения»), so it cannot be selected either. */
+.text,
+.attribution {
+  /* In a list item WebKit would take the side from the page. */
+  text-align: start;
+  /* The line breaks stay. With `pre-wrap` WebKitGTK moves words with marks off
+     their line. */
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.text,
+.attribution,
+[lang="ar"] {
+  font-family: "Noto Naskh Arabic UI", "Noto Naskh Arabic", "Amiri", "Scheherazade New", serif;
+}
+
+.text {
+  align-self: stretch;
+  font-size: 1.5rem;
+  line-height: 2;
+}
+
+.attribution {
+  color: #5a4632;
+}
+
+/* Not by colour only. */
+mark {
+  color: inherit;
+  background: #fff3bf;
+  text-decoration: underline;
+  text-underline-offset: 0.35em;
+}
+
+ul {
+  list-style: none;
+}
+
+li {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 0.5rem;
+  padding: 1rem 0;
+  border-top: 1px solid #d6d6d6;
+}
+
+/* Search, before the first query. */
+[data-mode="start"] main {
+  justify-content: center;
+  gap: 1.5rem;
   width: min(36rem, 100%);
 }
 
-.query input {
-  box-sizing: border-box;
-  width: 100%;
-  padding: 0.75rem 1rem;
-  font: inherit;
-  font-size: 1.125rem;
-  border: 1px solid #b9b9b9;
-  border-radius: 1.5rem;
-  background: #ffffff;
-  color: inherit;
+[data-mode="start"] h1 {
+  font-size: 2.25rem;
 }
 
-.query input:focus-visible {
-  outline: 2px solid #1d5c4d;
-  outline-offset: 2px;
+[data-mode="start"] #status {
+  text-align: center;
+}
+
+/* Research. */
+[data-mode="research"] :is(h1, #search),
+[data-mode="reading"] :is(h1, #search) {
+  display: none;
+}
+
+/* Reading: the page alone. The actions are always there for the keyboard and a
+   screen reader; while there is a page, they are seen only when the reader does
+   something. */
+[data-mode="reading"] main {
+  width: min(64rem, 100%);
+  padding: 0.5rem;
+  gap: 0.5rem;
+}
+
+[data-mode="reading"]:has(canvas) #nav {
+  position: fixed;
+  inset: auto 0 env(safe-area-inset-bottom, 0);
+  justify-content: center;
+  padding: 1rem;
+  opacity: 0;
+  pointer-events: none;
+}
+
+[data-mode="reading"].awake:has(canvas) #nav,
+[data-mode="reading"]:has(canvas) #nav:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+canvas {
+  width: 100%;
+  height: auto;
 }

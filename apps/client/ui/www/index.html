@@ -1,8 +1,7 @@
 <!doctype html>
 <!-- SPDX-License-Identifier: MPL-2.0 -->
-<!-- Search mode of docs/design/README.md: a white screen, the name Idris
-     (إدريس) and one input line. The interface language is not decided yet;
-     the accessible name of the field is Russian, like the project documents. -->
+<!-- The three modes of docs/design/README.md. This is the first of them: a white screen,
+     the name Idris (إدريس) and one input line. ui/src/main.ts fills the rest. -->
 <html lang="ru">
   <head>
     <meta charset="utf-8" />
@@ -11,11 +10,12 @@
     <link rel="stylesheet" href="app.css" />
     <script type="module" src="js/main.js"></script>
   </head>
-  <body>
-    <main class="search">
-      <h1 class="name"><span lang="en">Idris</span> <span lang="ar" dir="rtl">إدريس</span></h1>
-      <form class="query" role="search">
+  <body data-mode="start">
+    <main>
+      <h1><span lang="en">Idris</span> <span lang="ar" dir="rtl">إدريس</span></h1>
+      <form id="search" role="search">
         <input
+          id="query"
           type="search"
           name="q"
           dir="auto"
@@ -25,6 +25,9 @@
           spellcheck="false"
         />
       </form>
+      <nav id="nav" aria-label="Действия"></nav>
+      <p id="status" role="status" tabindex="-1"></p>
+      <div id="content"></div>
     </main>
   </body>
 </html>
