@@ -96,6 +96,14 @@ export class App {
     void this.#ask(list);
   }
 
+  /** Leave the top layer for the one under it. False, and nothing changes, if there is none. */
+  back(): boolean {
+    if (this.#layers.length === 1) return false;
+    this.#layers.pop();
+    this.#renewOrDraw(this.#top.left);
+    return true;
+  }
+
   /** Take away what must not be seen any more: for the timer, and for a window that is back. */
   check(): void {
     this.#takeAway((layer) => this.#past(layer));
@@ -160,10 +168,7 @@ export class App {
   }
 
   #back(): Element {
-    return button(words.back, () => {
-      this.#layers.pop();
-      this.#renewOrDraw(this.#top.left);
-    });
+    return button(words.back, () => void this.back());
   }
 
   #refusal(layer: Layer, { kind, reason: name }: Refusal): Element[] {

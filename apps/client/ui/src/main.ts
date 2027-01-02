@@ -73,6 +73,11 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden) app.check();
 });
 
+// From MainActivity.kt; what is not prevented is left to the system.
+window.addEventListener("back", (event) => {
+  if (app.back()) event.preventDefault();
+});
+
 get("search").addEventListener("submit", (event) => {
   event.preventDefault();
   app.search(query.value);

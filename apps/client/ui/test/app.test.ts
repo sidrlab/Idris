@@ -405,6 +405,18 @@ test("back from the page: the quote, and then the list", async () => {
   assert.equal(t.screen.mode, "search");
 });
 
+test("back of the system goes the same way, and is left to the system where there is no way back", async () => {
+  assert.equal(start().app.back(), false);
+  const t = await reading(drawn(2));
+  assert.equal(t.app.back(), true);
+  assert.deepEqual([t.screen.mode, t.headings()], ["research", ["Найденный фрагмент"]]);
+  assert.equal(t.app.back(), true);
+  assert.equal(t.screen.mode, "search");
+  assert.equal(t.screen.focus, t.all("li")[1].attributes.id);
+  assert.equal(t.app.back(), false);
+  assert.equal(t.screen.mode, "search");
+});
+
 // The term and the notices
 
 test("at its moment the content goes, and the command is repeated", async () => {
