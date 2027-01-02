@@ -148,6 +148,25 @@ test("the text of a source is a block of its own, from right to left, in Arabic"
   }
 });
 
+test("a button never ends an item of the list outside a paragraph: a screen reader would crash WebKitGTK", async () => {
+  const t = await found(fragments([fragment(10), fragment(83, { page: null })]), ended());
+  const items = t.all("li");
+  assert.equal(items.length, 2);
+  for (const item of items) {
+    const last = item.children.at(-1);
+    assert.equal(last.tag, "p");
+    assert.equal(text(last), words.quote);
+  }
+});
+
+test("no button comes right after the list: a screen reader would crash WebKitGTK", async () => {
+  const t = await found(fragments([fragment(10)], { total: 2 }), ended());
+  const after = t.screen.body.slice(t.screen.body.findIndex((e: any) => e.tag === "ul") + 1);
+  assert.deepEqual(after.map((e: any) => e.tag), ["hr", "button"]);
+  // It is a line for the eyes: a screen reader has the list and its end.
+  assert.equal(after[0].attributes["aria-hidden"], "true");
+});
+
 test("markup in the text of a source stays text", async () => {
   const evil = '<img src=x onerror="alert(1)">';
   const t = await found(fragments([fragment(10, { text: evil, occurrences: [] })]), ended());

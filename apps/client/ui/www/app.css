@@ -150,6 +150,12 @@ li {
   border-top: 1px solid #d6d6d6;
 }
 
+hr {
+  margin: 0;
+  border: 0;
+  border-top: 1px solid #d6d6d6;
+}
+
 /* Search, before the first query. */
 [data-mode="start"] main {
   justify-content: center;

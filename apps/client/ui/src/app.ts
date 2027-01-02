@@ -202,8 +202,13 @@ export class App {
     const portions = some.flatMap((text) => [
       source("attribution", text.source),
       element("ul", { role: "list" }, ...text.fragments.map((fragment) => this.#fragment(list, text.rev, fragment))),
+      // The line is not only for the eyes: with a button right after the list WebKitGTK 2.54 crashes when
+      // a screen reader asks for the line at the end of the last item.
       ...(text.fragments.length < text.total
-        ? [button(words.more, () => void this.#more(list, query, found, text))]
+        ? [
+            element("hr", { "aria-hidden": "true" }),
+            button(words.more, () => void this.#more(list, query, found, text)),
+          ]
         : []),
     ]);
     const refusals = found.filter((group) => group.kind !== "fragments");
@@ -225,10 +230,16 @@ export class App {
       { id, tabindex: "-1" },
       source("text", ...marked(fragment)),
       ...(fragment.page ? [line(page(fragment.page))] : []),
-      button(words.quote, () => {
-        list.left = id;
-        this.#open(this.#quote({ rev, aoff, len }));
-      }),
+      // Not the last in the item by itself: in a flex `li` with another after it WebKitGTK 2.54 then
+      // counts one line break too many, and crashes when a screen reader asks how the text looks.
+      element(
+        "p",
+        {},
+        button(words.quote, () => {
+          list.left = id;
+          this.#open(this.#quote({ rev, aoff, len }));
+        }),
+      ),
     );
   }
 
