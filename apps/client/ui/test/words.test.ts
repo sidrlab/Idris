@@ -25,20 +25,25 @@ function check(said: (name: string) => string, other: string): void {
   assert.equal(checked, 22);
 }
 
-test("every reason has the words of the table", () => check(reason, "Android"));
-
-test("on Android the key store has words of its own", async () => {
-  const webView = "Mozilla/5.0 (Linux; Android 13; SM-A325F; wv) AppleWebKit/537.36";
+/** The reasons as the window `userAgent` says them. */
+async function on(platform: string, userAgent: string): Promise<typeof reason> {
   const own = Object.getOwnPropertyDescriptor(navigator, "userAgent");
-  Object.defineProperty(navigator, "userAgent", { value: webView, configurable: true });
+  Object.defineProperty(navigator, "userAgent", { value: userAgent, configurable: true });
   try {
     // With another address the module is loaded anew.
-    const android = (await import("../src/words.ts?android" as string)) as { reason: typeof reason };
-    check(android.reason, "Linux");
+    return ((await import(`../src/words.ts?${platform}`)) as { reason: typeof reason }).reason;
   } finally {
     if (own) Object.defineProperty(navigator, "userAgent", own);
     else delete (navigator as { userAgent?: string }).userAgent;
   }
+}
+
+test("every reason has the words of the table, and the key store those of its platform", async () => {
+  // Both windows name Linux.
+  const webKit = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko)";
+  const webView = "Mozilla/5.0 (Linux; Android 13; SM-A325F; wv) AppleWebKit/537.36";
+  check(await on("linux", webKit), "Android");
+  check(await on("android", webView), "Linux");
 });
 
 test("the rows without a name", () => {

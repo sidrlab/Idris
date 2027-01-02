@@ -3,7 +3,7 @@
 // the words for the answers.
 
 export const words = {
-  // What a block is; it stands before the block (docs/specs/quote-path.md, «Интерфейс», 5).
+  // What a block is; it stands before the block (docs/specs/quote-path.md, «Интерфейс»).
   results: "Результаты поиска, ещё не цитаты",
   found: "Найденный фрагмент",
   picture: "Страница источника",

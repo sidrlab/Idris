@@ -86,6 +86,11 @@ test("a command that fails, or ends without an answer, has the answer `failed`",
   const refused = tauri(() => Promise.reject("no"));
   assert.deepEqual(await connect(refused).ask("quote", {}), failed);
   assert.equal(refused.callbacks.size, 0, "the channel is closed");
+  const broken = tauri(async (send) => {
+    send({ message: done, index: 0 });
+    throw "the core has panicked";
+  });
+  assert.deepEqual(await connect(broken).ask("search", {}), failed, "what came before is not given");
   const silent = tauri(async () => 0);
   assert.deepEqual(await connect(silent).ask("quote", {}), failed);
 });

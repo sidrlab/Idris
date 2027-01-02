@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 //! The commands of the interface (docs/specs/quote-path.md, «Команды»). Each calls the function
-//! of [`App`] of the same name and sends what that answers into the channel `answers`; the
-//! promise of the command ends after the last answer and carries only the number of the answers, for
-//! on Android Tauri does not tell the interface the end of a channel. It fails if the arguments are
-//! not those of the command, or the core has panicked.
+//! of [`App`] of the same name and sends what that answers into the channel `answers`. The promise
+//! of the command ends after the last answer and carries only the number of the answers, for on
+//! Android Tauri does not tell the interface the end of a channel; that of `watch` ends at once and
+//! carries nothing. It fails if the arguments are not those of the command, or the core has panicked.
 //!
 //! build.rs declares them and capabilities/main.json allows them to the window.
 
