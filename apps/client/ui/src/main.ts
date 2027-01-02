@@ -84,6 +84,14 @@ get("search").addEventListener("submit", (event) => {
   status.focus();
 });
 
+// The text of a source is not copied without the source (quote-path.md, «Решения»), so it cannot
+// be selected either.
+for (const event of ["selectstart", "copy"]) {
+  document.addEventListener(event, (event) => {
+    if (event.target !== query) event.preventDefault();
+  });
+}
+
 // The actions of the reading mode are seen for a while after the reader has done something.
 let quiet: number | undefined;
 for (const event of ["pointermove", "pointerdown", "keydown"]) {

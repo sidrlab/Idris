@@ -101,8 +101,8 @@ button {
   display: none;
 }
 
-/* The text of a source. It is not copied without the source (quote-path.md,
-   «Решения»), so it cannot be selected either. */
+/* The text of a source. What keeps it from being selected is ui/src/main.ts, and not
+   `user-select`: with that WebKitGTK hangs when a screen reader puts its caret there. */
 .text,
 .attribution {
   /* In a list item WebKit would take the side from the page. */
@@ -111,8 +111,6 @@ button {
      their line. */
   white-space: pre-line;
   overflow-wrap: anywhere;
-  user-select: none;
-  -webkit-user-select: none;
 }
 
 .text,
