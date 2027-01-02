@@ -201,14 +201,9 @@ export class App {
     const total = some.reduce((sum, text) => sum + text.total, 0);
     const portions = some.flatMap((text) => [
       source("attribution", text.source),
-      element("ul", { role: "list" }, ...text.fragments.map((fragment) => this.#fragment(list, text.rev, fragment))),
-      // The line is not only for the eyes: with a button right after the list WebKitGTK 2.54 crashes when
-      // a screen reader asks for the line at the end of the last item.
+      ...text.fragments.map((fragment) => this.#fragment(list, text.rev, fragment)),
       ...(text.fragments.length < text.total
-        ? [
-            element("hr", { "aria-hidden": "true" }),
-            button(words.more, () => void this.#more(list, query, found, text)),
-          ]
+        ? [button(words.more, () => void this.#more(list, query, found, text))]
         : []),
     ]);
     const refusals = found.filter((group) => group.kind !== "fragments");
@@ -222,24 +217,25 @@ export class App {
     };
   }
 
+  /**
+   * An article and not an item of a list: WebKitGTK 2.54 gives an item the text of all that is in it as
+   * its own, in the language of the page. Orca then reads the Arabic in Russian and does not get past the
+   * button, and for some places of the button WebKitGTK crashes.
+   */
   #fragment(list: Layer, rev: string, fragment: Fragment): Element {
     const { aoff, len } = fragment;
     const id = fragmentId(rev, aoff);
+    const text = source("text", ...marked(fragment));
     return element(
-      "li",
-      { id, tabindex: "-1" },
-      source("text", ...marked(fragment)),
+      "article",
+      {},
+      // The focus is for the text: on the article Orca says nothing.
+      { ...text, attributes: { ...text.attributes, id, tabindex: "-1" } },
       ...(fragment.page ? [line(page(fragment.page))] : []),
-      // Not the last in the item by itself: in a flex `li` with another after it WebKitGTK 2.54 then
-      // counts one line break too many, and crashes when a screen reader asks how the text looks.
-      element(
-        "p",
-        {},
-        button(words.quote, () => {
-          list.left = id;
-          this.#open(this.#quote({ rev, aoff, len }));
-        }),
-      ),
+      button(words.quote, () => {
+        list.left = id;
+        this.#open(this.#quote({ rev, aoff, len }));
+      }),
     );
   }
 

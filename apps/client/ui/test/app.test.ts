@@ -148,23 +148,11 @@ test("the text of a source is a block of its own, from right to left, in Arabic"
   }
 });
 
-test("a button never ends an item of the list outside a paragraph: a screen reader would crash WebKitGTK", async () => {
-  const t = await found(fragments([fragment(10), fragment(83, { page: null })]), ended());
-  const items = t.all("li");
-  assert.equal(items.length, 2);
-  for (const item of items) {
-    const last = item.children.at(-1);
-    assert.equal(last.tag, "p");
-    assert.equal(text(last), words.quote);
-  }
-});
-
-test("no button comes right after the list: a screen reader would crash WebKitGTK", async () => {
-  const t = await found(fragments([fragment(10)], { total: 2 }), ended());
-  const after = t.screen.body.slice(t.screen.body.findIndex((e: any) => e.tag === "ul") + 1);
-  assert.deepEqual(after.map((e: any) => e.tag), ["hr", "button"]);
-  // It is a line for the eyes: a screen reader has the list and its end.
-  assert.equal(after[0].attributes["aria-hidden"], "true");
+test("a fragment is an article, not a list item: a screen reader would take the text WebKitGTK gives the item itself", async () => {
+  const t = await found(fragments([fragment(10), fragment(83, { page: null })], { total: 3 }), ended());
+  const tags = t.all("article").map((item: any) => item.children.map((e: any) => e.tag));
+  assert.deepEqual(tags, [["p", "p", "button"], ["p", "button"]]);
+  assert.equal(t.all("ul").length + t.all("li").length, 0);
 });
 
 test("markup in the text of a source stays text", async () => {
@@ -221,9 +209,9 @@ test("the next portion is asked for from what is there, and added to it", async 
   assert.ok(t.text().includes("نص 10"), "the list stays meanwhile");
   assert.equal(t.screen.status, words.searching);
   await t.answer(fragments([fragment(30)], { total: 3 }), ended());
-  assert.equal(t.all("li").length, 3);
+  assert.equal(t.all("article").length, 3);
   assert.ok(!t.labels().includes(words.more));
-  const first = t.all("li")[2];
+  const first = t.all("article")[2].children[0];
   assert.equal(t.screen.focus, first.attributes.id, "the reader goes on from the first new one");
 });
 
@@ -233,14 +221,14 @@ test("a second press for the next portion does not add it twice", async () => {
   await t.press(words.more);
   t.asked[1]?.answer([fragments([fragment(20)], { total: 2 }), ended()]);
   await t.answer(fragments([fragment(20)], { total: 2 }), ended());
-  assert.equal(t.all("li").length, 2);
+  assert.equal(t.all("article").length, 2);
 });
 
 test("a text refused in the next portion loses the fragments it had", async () => {
   const t = await found(fragments([fragment(10)], { total: 2 }), ended());
   await t.press(words.more);
   await t.answer(unavailable("revoked"), ended());
-  assert.equal(t.all("li").length, 0);
+  assert.equal(t.all("article").length, 0);
   assert.ok(t.text().includes("Права на этот текст отозваны."));
 });
 
@@ -251,7 +239,7 @@ test("the answer to a former search is not shown", async () => {
   t.asked[0]?.answer([fragments([fragment(10)]), ended()]);
   await settle();
   assert.equal(t.screen.status, words.searching);
-  assert.equal(t.all("li").length, 0);
+  assert.equal(t.all("article").length, 0);
 });
 
 // Research
@@ -375,7 +363,7 @@ test("back from the quote: the list, at the fragment that was chosen", async () 
   const t = await research(quoted());
   await t.press("Назад");
   assert.equal(t.screen.mode, "search");
-  assert.equal(t.screen.focus, t.all("li")[1].attributes.id);
+  assert.equal(t.screen.focus, t.all("article")[1].children[0].attributes.id);
   assert.equal(t.asked.length, 2, "the list is not asked for again");
 });
 
@@ -431,7 +419,7 @@ test("back of the system goes the same way, and is left to the system where ther
   assert.deepEqual([t.screen.mode, t.headings()], ["research", ["Найденный фрагмент"]]);
   assert.equal(t.app.back(), true);
   assert.equal(t.screen.mode, "search");
-  assert.equal(t.screen.focus, t.all("li")[1].attributes.id);
+  assert.equal(t.screen.focus, t.all("article")[1].children[0].attributes.id);
   assert.equal(t.app.back(), false);
   assert.equal(t.screen.mode, "search");
 });
@@ -443,10 +431,10 @@ test("at its moment the content goes, and the command is repeated", async () => 
   assert.equal(t.wake, 500);
   t.now += 499;
   t.app.check();
-  assert.equal(t.all("li").length, 1);
+  assert.equal(t.all("article").length, 1);
   t.now += 1;
   t.app.check();
-  assert.equal(t.all("li").length, 0);
+  assert.equal(t.all("article").length, 0);
   assert.equal(t.screen.status, "Срок показа вышел, проверяется заново.");
   assert.deepEqual(t.asked[1]?.args, { query: "نص", next: null });
   await t.answer(unavailable("revoked"), ended());
@@ -501,7 +489,7 @@ test("what lies under the page loses its content too, and is asked for on the wa
   assert.equal(t.wake, 60_000, "what is gone has no moment any more");
   await t.press("Назад");
   assert.equal(t.screen.status, "Срок показа вышел, проверяется заново.");
-  assert.equal(t.all("li").length, 0);
+  assert.equal(t.all("article").length, 0);
   assert.equal(t.asked[2]?.command, "search");
 });
 
@@ -524,7 +512,7 @@ test("an answer that was on its way when the notice came is not shown", async ()
   await t.notify({ kind: "closed", reason: "closed" });
   t.asked[0]?.answer([fragments([fragment(10)]), ended()]);
   await settle();
-  assert.equal(t.all("li").length, 0);
+  assert.equal(t.all("article").length, 0);
   await t.answer(unavailable("closed"));
   assert.ok(t.text().includes("Показ закрыт, пока не проверены права."));
 });
@@ -536,7 +524,7 @@ test("a search during the start is repeated when the display opens; no term has 
   await t.notify(open);
   assert.equal(t.screen.status, words.searching);
   await t.answer(fragments([fragment(10)]), ended());
-  assert.equal(t.all("li").length, 1);
+  assert.equal(t.all("article").length, 1);
 });
 
 test("a portion of a former list is not added to the one that is asked for anew", async () => {
@@ -547,7 +535,7 @@ test("a portion of a former list is not added to the one that is asked for anew"
   await t.answer(fragments([fragment(10)], { total: 2 }), ended());
   more?.answer([fragments([fragment(20)], { total: 2 }), ended()]);
   await settle();
-  assert.equal(t.all("li").length, 1);
+  assert.equal(t.all("article").length, 1);
 });
 
 test("a window that comes back does not repeat a question that is still open", async () => {
