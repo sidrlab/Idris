@@ -12,16 +12,33 @@ const rows = (examples.split("## Надписи")[1] ?? "")
   .filter((line) => line.startsWith("| ") && !line.startsWith("| Ответ"))
   .map((line) => line.split("|").slice(1, 3).map((cell) => cell.trim()) as [string, string]);
 
-test("every reason has the words of the table", () => {
+/** Every reason has the words of the table, but for the rows of the platform `other`. */
+function check(said: (name: string) => string, other: string): void {
   let checked = 0;
-  for (const [names, said] of rows) {
-    if (names.endsWith("Android")) continue; // #104
+  for (const [names, words] of rows) {
+    if (names.endsWith(other)) continue;
     for (const [, name] of names.matchAll(/`(\w+)`/g)) {
-      assert.equal(reason(name ?? ""), said, name);
+      assert.equal(said(name ?? ""), words, name);
       checked += 1;
     }
   }
   assert.equal(checked, 22);
+}
+
+test("every reason has the words of the table", () => check(reason, "Android"));
+
+test("on Android the key store has words of its own", async () => {
+  const webView = "Mozilla/5.0 (Linux; Android 13; SM-A325F; wv) AppleWebKit/537.36";
+  const own = Object.getOwnPropertyDescriptor(navigator, "userAgent");
+  Object.defineProperty(navigator, "userAgent", { value: webView, configurable: true });
+  try {
+    // With another address the module is loaded anew.
+    const android = (await import("../src/words.ts?android" as string)) as { reason: typeof reason };
+    check(android.reason, "Linux");
+  } finally {
+    if (own) Object.defineProperty(navigator, "userAgent", own);
+    else delete (navigator as { userAgent?: string }).userAgent;
+  }
 });
 
 test("the rows without a name", () => {

@@ -55,16 +55,20 @@ fn rev() -> String {
     rev.0.0.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// Every command with its arguments.
-fn all() -> Vec<(&'static str, Value)> {
+/// Every command with its arguments and what it returns: the number of its answers.
+fn all() -> Vec<(&'static str, Value, Value)> {
     let place = json!({ "rev": rev(), "aoff": 83, "len": 30 });
     vec![
-        ("search", json!({ "query": "الاسم", "next": null })),
-        ("quote", json!({ "place": place, "fb": false })),
-        ("share", json!({ "place": place, "fb": false })),
-        ("page", json!({ "rev": rev(), "page": 2, "width": 100 })),
-        ("replace_key", json!({})),
-        ("watch", json!({})),
+        ("search", json!({ "query": "الاسم", "next": null }), json!(2)),
+        ("quote", json!({ "place": place, "fb": false }), json!(1)),
+        ("share", json!({ "place": place, "fb": false }), json!(1)),
+        (
+            "page",
+            json!({ "rev": rev(), "page": 2, "width": 100 }),
+            json!(1),
+        ),
+        ("replace_key", json!({}), json!(1)),
+        ("watch", json!({}), Value::Null),
     ]
 }
 
@@ -74,7 +78,7 @@ fn invoke(
     label: &str,
     command: &str,
     arguments: Value,
-) -> Result<(), String> {
+) -> Result<Value, String> {
     let window = app.get_webview_window(label).unwrap_or_else(|| {
         WebviewWindowBuilder::new(app, label, Default::default())
             .build()
@@ -90,11 +94,7 @@ fn invoke(
         invoke_key: INVOKE_KEY.to_owned(),
     };
     match get_ipc_response(&window, request) {
-        Ok(body) => {
-            // The command itself returns no content.
-            assert_eq!(body.deserialize::<Value>().unwrap(), Value::Null);
-            Ok(())
-        }
+        Ok(body) => Ok(body.deserialize().unwrap()),
         Err(why) => Err(why.as_str().unwrap().to_owned()),
     }
 }
@@ -105,14 +105,14 @@ fn with_channel(mut arguments: Value) -> Value {
 }
 
 #[test]
-fn window_has_the_six_commands_and_each_needs_all_of_its_arguments() {
+fn window_has_the_six_commands_and_each_needs_all_of_its_arguments_and_counts_its_answers() {
     let folder = Folder::new();
     let app = app(&folder);
-    for (command, arguments) in all() {
+    for (command, arguments, returned) in all() {
         let arguments = with_channel(arguments);
         assert_eq!(
             invoke(&app, "main", command, arguments.clone()),
-            Ok(()),
+            Ok(returned),
             "{command}"
         );
         for name in arguments.as_object().unwrap().keys() {
@@ -155,7 +155,7 @@ fn window_has_no_command_of_tauri() {
 fn another_window_has_no_command() {
     let folder = Folder::new();
     let app = app(&folder);
-    for (command, arguments) in all() {
+    for (command, arguments, _) in all() {
         let refused = invoke(&app, "other", command, with_channel(arguments)).unwrap_err();
         assert!(refused.contains("not allowed"), "{command}: {refused}");
     }
@@ -259,7 +259,7 @@ fn from_a_search_to_a_quote_its_copy_and_its_page() {
     assert_eq!(next(&sent).0, json!({ "kind": "done" }));
 
     let (answers, sent) = channel();
-    wait(Box::pin(watch(handle(), answers))).unwrap();
+    tauri::async_runtime::block_on(watch(handle(), answers)).unwrap();
     assert_eq!(next(&sent).0, json!({ "kind": "open" }));
 }
 

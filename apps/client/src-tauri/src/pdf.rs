@@ -48,10 +48,6 @@ impl<R: Runtime> Clone for Pdf<R> {
 impl<R: Runtime> Pdf<R> {
     /// The service with `limits`. Not on the Android main thread: the bridge
     /// runs there and this waits for it.
-    #[cfg_attr(
-        not(debug_assertions),
-        expect(dead_code, reason = "the reading path of the core (#79) calls it")
-    )]
     pub fn service(&self, limits: Limits) -> Result<PdfService, String> {
         self.with_stub(None, limits)
     }

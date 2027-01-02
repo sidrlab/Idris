@@ -8,7 +8,8 @@ use idris_core::Time;
 use idris_package::first_policy;
 
 use super::{Folder, Vault, started};
-use crate::start::{bundle, core_in};
+use crate::start::bundle;
+use crate::start::linux::{core_in, render};
 use crate::{clock, pair};
 
 #[test]
@@ -40,7 +41,7 @@ fn without_a_folder_the_core_runs_and_tells_why_the_display_is_closed() {
 #[test]
 fn page_is_not_drawn_without_the_pdf_process() {
     let folder = Folder::new();
-    let render = crate::start::render(folder.path());
+    let render = render(folder.path());
     assert!(matches!(
         render(b"%PDF-1.7", 1, 100),
         Err(idris_pdf::PdfError::Spawn(_))

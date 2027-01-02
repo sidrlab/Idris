@@ -99,44 +99,49 @@ export function connect(tauri: Tauri): Core {
     ask(command, args) {
       return new Promise((resolve) => {
         const answers: Answer[] = [];
-        const channel = open(
-          tauri,
-          (message) => answers.push(message instanceof ArrayBuffer ? picture(message) : (message as Answer)),
-          () => {
-            const [first = FAILED, ...rest] = answers;
-            resolve([first, ...rest]);
-          },
-        );
-        tauri.invoke(command, { ...args, answers: channel }).catch(() => resolve([FAILED]));
+        let count: unknown;
+        const end = (all: Answer[]) => {
+          tauri.unregisterCallback(id);
+          const [first = FAILED, ...rest] = all;
+          resolve([first, ...rest]);
+        };
+        const id = open(tauri, (message) => {
+          answers.push(message instanceof ArrayBuffer ? picture(message) : (message as Answer));
+          if (answers.length === count) end(answers);
+        });
+        // A big answer may come after the command has returned.
+        const returned = (answered: unknown) => {
+          count = answered;
+          if (answers.length === count) end(answers);
+        };
+        tauri.invoke(command, { ...args, answers: address(id) }).then(returned, () => end([]));
       });
     },
     watch(got) {
-      const channel = open(tauri, (message) => got(message as Notice), () => {});
-      void tauri.invoke("watch", { answers: channel });
+      const id = open(tauri, (message) => got(message as Notice));
+      void tauri.invoke("watch", { answers: address(id) });
     },
   };
 }
 
+/** A channel as the argument of a command. */
+const address = (id: number) => `__CHANNEL__:${id}`;
+
 /**
- * A channel for a command, as its argument. Tauri gives a big message by a request of its own, so
- * the messages after it, and the end, may come before it: `index` puts them in order.
+ * A channel for a command. Tauri gives a big message by a request of its own, so the messages after
+ * it may come before it: `index` puts them in order. The `end` of Tauri tells nothing: on Android it
+ * keeps every channel, and the end never comes.
  */
-function open(tauri: Tauri, got: (message: unknown) => void, ended: () => void): string {
+function open(tauri: Tauri, got: (message: unknown) => void): number {
   const early = new Map<number, Message>();
   let next = 0;
-  const id = tauri.transformCallback((message) => {
+  return tauri.transformCallback((message) => {
     early.set(message.index, message);
     for (let turn = early.get(next); turn; turn = early.get(next)) {
       next += 1;
-      if ("end" in turn) {
-        tauri.unregisterCallback(id);
-        ended();
-      } else {
-        got(turn.message);
-      }
+      if (!("end" in turn)) got(turn.message);
     }
   });
-  return `__CHANNEL__:${id}`;
 }
 
 /** See `answer` in wire.rs. */
